@@ -1,0 +1,1 @@
+UPDATE public.campaign_asset_images SET status = 'failed', error_message = 'Timed out during generation (504)' WHERE campaign_id = 'b01f95c3-7ff8-44df-8d25-f7c96be8f182' AND status = 'generating'

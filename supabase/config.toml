@@ -1,0 +1,67 @@
+project_id = "jkopmlyqlemobalimyjm"
+
+[functions.enqueue-campaign-generation]
+verify_jwt = false
+
+[functions.automation-worker]
+verify_jwt = false
+
+[functions.generate-campaign-asset]
+verify_jwt = false
+
+[functions.regenerate-campaign-asset]
+verify_jwt = false
+
+[functions.build-campaign-zip]
+verify_jwt = false
+
+[functions.send-notification]
+verify_jwt = false
+
+[functions.generate-campaign-images]
+verify_jwt = false
+
+[functions.generate-custom-asset-images]
+verify_jwt = false
+
+[functions.ai-form-guide]
+verify_jwt = false
+
+[functions.delete-avatar]
+verify_jwt = false
+
+[functions.kick-worker]
+verify_jwt = true
+
+# Meta OAuth callbacks are hit directly by Meta / users' browsers with no
+# Supabase JWT. State/signature verification is performed inside these functions.
+[functions.meta-oauth-callback]
+verify_jwt = false
+
+[functions.meta-deauthorize]
+verify_jwt = false
+
+[functions.meta-data-deletion]
+verify_jwt = false
+
+[functions.meta-deletion-status]
+verify_jwt = false
+
+
+[functions.social-schedule-post]
+verify_jwt = false
+
+[functions.social-publish-target]
+verify_jwt = false
+
+[functions.social-publish-diagnose]
+verify_jwt = false
+
+[functions.social-publish-worker]
+verify_jwt = false
+
+[functions.social-media-cleanup]
+verify_jwt = false
+
+
+
