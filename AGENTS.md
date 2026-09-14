@@ -106,17 +106,25 @@ commands and no auto-loaded instructions at all** until the export has been run:
 node scripts/export-claude-skills.mjs
 ```
 
-Run it again after checking out any branch that predates `.agents/skills` — including
-`main` and `lovable-sync` as they stand today. Those branches do not track the canonical
-tree, so checking one out takes it away while leaving stale generated files behind. Nothing
-reports this; edits to `.agents/skills` simply stop reaching the agent.
+Run it again after checking out any branch that predates `.agents/skills` — `lovable-sync`
+as it stands today, and any branch cut before `c44ff3b`. Those branches do not track the
+canonical tree, so checking one out takes it away while leaving stale generated files
+behind. Nothing reports this; edits to `.agents/skills` simply stop reaching the agent.
 
-### Not yet configured
+### Issue tracker
 
-`/setup-matt-pocock-skills` has **not** been run in this repo. Until it is, there is no
-`docs/agents/issue-tracker.md`, `triage-labels.md`, `testing.md`, `workflows.md` or
-`domain.md` — only `skill-runtime.md`. Skills that reference those documents will not find
-them. Run the setup skill once to choose an issue tracker, triage labels and doc locations.
+GitHub Issues on `RoyalBullyAgency-RBA/campaign-master-craft` — the `lovable`
+remote, not `origin`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five canonical roles, each label string equal to its name.
+See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context — one `CONTEXT.md` and `docs/adr/` at the repo root, both created
+lazily by `/domain-modeling`. See `docs/agents/domain.md`.
 
 ### Testing
 
