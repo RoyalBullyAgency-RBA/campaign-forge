@@ -1070,6 +1070,7 @@ export type Database = {
         Row: {
           id: string
           invited_by: string | null
+          join_source: string
           joined_at: string
           status: string
           team_id: string
@@ -1078,6 +1079,7 @@ export type Database = {
         Insert: {
           id?: string
           invited_by?: string | null
+          join_source?: string
           joined_at?: string
           status?: string
           team_id: string
@@ -1086,6 +1088,7 @@ export type Database = {
         Update: {
           id?: string
           invited_by?: string | null
+          join_source?: string
           joined_at?: string
           status?: string
           team_id?: string
@@ -1155,6 +1158,51 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_create_team_product: {
+        Args: { p_payload: Json; p_team_id: string }
+        Returns: {
+          benefits: Json
+          brand_voice: string | null
+          call_to_action: string | null
+          category: string | null
+          created_at: string
+          description: string
+          id: string
+          key_features: Json
+          name: string
+          notes: string | null
+          offer_details: string | null
+          pricing: string | null
+          updated_at: string
+          user_id: string
+          usp: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "products"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      admin_join_team: {
+        Args: { p_team_id: string }
+        Returns: {
+          id: string
+          invited_by: string | null
+          join_source: string
+          joined_at: string
+          status: string
+          team_id: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "team_members"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      admin_leave_team: { Args: { p_team_id: string }; Returns: undefined }
       cancel_user_job: {
         Args: { p_job_id: string }
         Returns: {
