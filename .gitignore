@@ -33,3 +33,8 @@ dist-ssr
 coverage
 playwright-report
 test-results
+
+# Generated agent compatibility files - edit .agents/skills instead
+.claude/
+CLAUDE.md
+
