@@ -1155,6 +1155,34 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      cancel_user_job: {
+        Args: { p_job_id: string }
+        Returns: {
+          attempts: number
+          campaign_id: string | null
+          created_at: string
+          id: string
+          idempotency_key: string
+          job_type: string
+          last_error: string | null
+          locked_at: string | null
+          locked_by: string | null
+          max_attempts: number
+          payload: Json
+          run_after: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "automation_jobs"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      clear_user_succeeded_jobs: { Args: never; Returns: number }
+      delete_user_job: { Args: { p_job_id: string }; Returns: undefined }
       get_invitation_preview: {
         Args: { p_token: string }
         Returns: {
@@ -1212,6 +1240,32 @@ export type Database = {
           to: "automation_jobs"
           isOneToOne: false
           isSetofReturn: true
+        }
+      }
+      retry_user_job: {
+        Args: { p_job_id: string }
+        Returns: {
+          attempts: number
+          campaign_id: string | null
+          created_at: string
+          id: string
+          idempotency_key: string
+          job_type: string
+          last_error: string | null
+          locked_at: string | null
+          locked_by: string | null
+          max_attempts: number
+          payload: Json
+          run_after: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "automation_jobs"
+          isOneToOne: true
+          isSetofReturn: false
         }
       }
     }
