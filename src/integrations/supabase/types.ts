@@ -1268,6 +1268,23 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      transfer_team_ownership: {
+        Args: { p_new_owner_id: string; p_team_id: string }
+        Returns: {
+          created_at: string
+          id: string
+          max_members: number
+          name: string
+          owner_id: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "teams"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
     }
     Enums: {
       [_ in never]: never
