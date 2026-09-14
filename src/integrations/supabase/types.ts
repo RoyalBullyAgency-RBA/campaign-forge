@@ -2787,6 +2787,37 @@ export type Database = {
           stale_lock_count: number
         }[]
       }
+      campaign_set_people_profile_version: {
+        Args: { p_campaign_id: string; p_version_id: string }
+        Returns: {
+          avatar_id: string
+          brand_kit_id: string | null
+          channel_mix: Json
+          created_at: string
+          current_version_number: number
+          generation_mode: string
+          id: string
+          included_avatar_file_ids: string[]
+          included_team_file_ids: string[]
+          latest_zip_path: string | null
+          latest_zip_status: string
+          name: string
+          notes: string | null
+          objective: string | null
+          people_profile_access_status: string
+          people_profile_version_id: string | null
+          product_id: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "campaigns"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       can_manage_meta_connection: {
         Args: { _conn_id: string; _uid: string }
         Returns: boolean
