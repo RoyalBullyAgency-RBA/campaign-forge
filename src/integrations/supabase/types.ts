@@ -360,6 +360,51 @@ export type Database = {
           },
         ]
       }
+      brand_kits: {
+        Row: {
+          banned_words: Json
+          colors: Json
+          created_at: string
+          fonts: Json
+          id: string
+          is_default: boolean
+          logo_path: string | null
+          name: string
+          owner_id: string
+          tagline: string | null
+          updated_at: string
+          voice_tone: string | null
+        }
+        Insert: {
+          banned_words?: Json
+          colors?: Json
+          created_at?: string
+          fonts?: Json
+          id?: string
+          is_default?: boolean
+          logo_path?: string | null
+          name: string
+          owner_id: string
+          tagline?: string | null
+          updated_at?: string
+          voice_tone?: string | null
+        }
+        Update: {
+          banned_words?: Json
+          colors?: Json
+          created_at?: string
+          fonts?: Json
+          id?: string
+          is_default?: boolean
+          logo_path?: string | null
+          name?: string
+          owner_id?: string
+          tagline?: string | null
+          updated_at?: string
+          voice_tone?: string | null
+        }
+        Relationships: []
+      }
       campaign_asset_images: {
         Row: {
           campaign_asset_id: string
@@ -582,6 +627,7 @@ export type Database = {
       campaigns: {
         Row: {
           avatar_id: string
+          brand_kit_id: string | null
           channel_mix: Json
           created_at: string
           current_version_number: number
@@ -601,6 +647,7 @@ export type Database = {
         }
         Insert: {
           avatar_id: string
+          brand_kit_id?: string | null
           channel_mix?: Json
           created_at?: string
           current_version_number?: number
@@ -620,6 +667,7 @@ export type Database = {
         }
         Update: {
           avatar_id?: string
+          brand_kit_id?: string | null
           channel_mix?: Json
           created_at?: string
           current_version_number?: number
@@ -643,6 +691,13 @@ export type Database = {
             columns: ["avatar_id"]
             isOneToOne: false
             referencedRelation: "avatars"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaigns_brand_kit_id_fkey"
+            columns: ["brand_kit_id"]
+            isOneToOne: false
+            referencedRelation: "brand_kits"
             referencedColumns: ["id"]
           },
           {
