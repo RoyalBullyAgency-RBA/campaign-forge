@@ -1193,6 +1193,7 @@ export type Database = {
           team_name: string
         }[]
       }
+      get_public_app_setting: { Args: { p_key: string }; Returns: Json }
       get_team_member_ids: {
         Args: { p_team_id: string }
         Returns: {
