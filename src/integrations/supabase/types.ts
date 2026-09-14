@@ -587,6 +587,8 @@ export type Database = {
           current_version_number: number
           generation_mode: string
           id: string
+          included_avatar_file_ids: string[]
+          included_team_file_ids: string[]
           latest_zip_path: string | null
           latest_zip_status: string
           name: string
@@ -604,6 +606,8 @@ export type Database = {
           current_version_number?: number
           generation_mode?: string
           id?: string
+          included_avatar_file_ids?: string[]
+          included_team_file_ids?: string[]
           latest_zip_path?: string | null
           latest_zip_status?: string
           name: string
@@ -621,6 +625,8 @@ export type Database = {
           current_version_number?: number
           generation_mode?: string
           id?: string
+          included_avatar_file_ids?: string[]
+          included_team_file_ids?: string[]
           latest_zip_path?: string | null
           latest_zip_status?: string
           name?: string
