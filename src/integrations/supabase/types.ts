@@ -247,6 +247,7 @@ export type Database = {
       ai_chat_messages: {
         Row: {
           asset_type: string | null
+          client_request_id: string | null
           content: string
           conversation_id: string
           created_at: string
@@ -260,6 +261,7 @@ export type Database = {
         }
         Insert: {
           asset_type?: string | null
+          client_request_id?: string | null
           content?: string
           conversation_id: string
           created_at?: string
@@ -273,6 +275,7 @@ export type Database = {
         }
         Update: {
           asset_type?: string | null
+          client_request_id?: string | null
           content?: string
           conversation_id?: string
           created_at?: string
