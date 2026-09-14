@@ -982,6 +982,272 @@ export type Database = {
           },
         ]
       }
+      meta_accounts: {
+        Row: {
+          account_name: string
+          account_type: string | null
+          can_publish: boolean
+          connection_id: string
+          created_at: string
+          external_account_id: string
+          facebook_page_id: string | null
+          id: string
+          instagram_user_id: string | null
+          is_selected: boolean
+          last_validated_at: string | null
+          platform: string
+          profile_picture_url: string | null
+          status: string
+          tasks: string[]
+          updated_at: string
+          username: string | null
+        }
+        Insert: {
+          account_name: string
+          account_type?: string | null
+          can_publish?: boolean
+          connection_id: string
+          created_at?: string
+          external_account_id: string
+          facebook_page_id?: string | null
+          id?: string
+          instagram_user_id?: string | null
+          is_selected?: boolean
+          last_validated_at?: string | null
+          platform: string
+          profile_picture_url?: string | null
+          status?: string
+          tasks?: string[]
+          updated_at?: string
+          username?: string | null
+        }
+        Update: {
+          account_name?: string
+          account_type?: string | null
+          can_publish?: boolean
+          connection_id?: string
+          created_at?: string
+          external_account_id?: string
+          facebook_page_id?: string | null
+          id?: string
+          instagram_user_id?: string | null
+          is_selected?: boolean
+          last_validated_at?: string | null
+          platform?: string
+          profile_picture_url?: string | null
+          status?: string
+          tasks?: string[]
+          updated_at?: string
+          username?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meta_accounts_connection_id_fkey"
+            columns: ["connection_id"]
+            isOneToOne: false
+            referencedRelation: "meta_connections"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      meta_connections: {
+        Row: {
+          allow_team_admin_publishing: boolean
+          created_at: string
+          declined_scopes: string[]
+          disconnected_at: string | null
+          granted_scopes: string[]
+          id: string
+          last_validated_at: string | null
+          meta_display_name: string | null
+          meta_user_id: string
+          status: string
+          team_id: string | null
+          token_expires_at: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          allow_team_admin_publishing?: boolean
+          created_at?: string
+          declined_scopes?: string[]
+          disconnected_at?: string | null
+          granted_scopes?: string[]
+          id?: string
+          last_validated_at?: string | null
+          meta_display_name?: string | null
+          meta_user_id: string
+          status?: string
+          team_id?: string | null
+          token_expires_at?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          allow_team_admin_publishing?: boolean
+          created_at?: string
+          declined_scopes?: string[]
+          disconnected_at?: string | null
+          granted_scopes?: string[]
+          id?: string
+          last_validated_at?: string | null
+          meta_display_name?: string | null
+          meta_user_id?: string
+          status?: string
+          team_id?: string | null
+          token_expires_at?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meta_connections_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meta_connections_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      meta_credentials: {
+        Row: {
+          connection_id: string
+          created_at: string
+          credential_kind: string
+          encryption_version: number
+          id: string
+          meta_account_id: string | null
+          token_ciphertext: string
+          token_expires_at: string | null
+          token_iv: string
+          updated_at: string
+        }
+        Insert: {
+          connection_id: string
+          created_at?: string
+          credential_kind: string
+          encryption_version?: number
+          id?: string
+          meta_account_id?: string | null
+          token_ciphertext: string
+          token_expires_at?: string | null
+          token_iv: string
+          updated_at?: string
+        }
+        Update: {
+          connection_id?: string
+          created_at?: string
+          credential_kind?: string
+          encryption_version?: number
+          id?: string
+          meta_account_id?: string | null
+          token_ciphertext?: string
+          token_expires_at?: string | null
+          token_iv?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meta_credentials_connection_id_fkey"
+            columns: ["connection_id"]
+            isOneToOne: false
+            referencedRelation: "meta_connections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meta_credentials_meta_account_id_fkey"
+            columns: ["meta_account_id"]
+            isOneToOne: false
+            referencedRelation: "meta_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      meta_data_deletion_requests: {
+        Row: {
+          completed_at: string | null
+          confirmation_code_hash: string
+          error_message: string | null
+          id: string
+          meta_user_id: string | null
+          requested_at: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          completed_at?: string | null
+          confirmation_code_hash: string
+          error_message?: string | null
+          id?: string
+          meta_user_id?: string | null
+          requested_at?: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          completed_at?: string | null
+          confirmation_code_hash?: string
+          error_message?: string | null
+          id?: string
+          meta_user_id?: string | null
+          requested_at?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      meta_oauth_states: {
+        Row: {
+          created_at: string
+          expires_at: string
+          return_path: string
+          state_hash: string
+          team_id: string | null
+          used_at: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          expires_at: string
+          return_path?: string
+          state_hash: string
+          team_id?: string | null
+          used_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          return_path?: string
+          state_hash?: string
+          team_id?: string | null
+          used_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meta_oauth_states_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meta_oauth_states_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notifications: {
         Row: {
           created_at: string
@@ -1125,6 +1391,271 @@ export type Database = {
             columns: ["active_team_id"]
             isOneToOne: false
             referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      social_post_targets: {
+        Row: {
+          attempt_count: number
+          caption_override: string | null
+          created_at: string
+          external_permalink: string | null
+          external_post_id: string | null
+          id: string
+          idempotency_key: string
+          instagram_container_id: string | null
+          last_error: string | null
+          locked_at: string | null
+          locked_by: string | null
+          max_attempts: number
+          meta_account_id: string
+          meta_error_code: number | null
+          meta_error_subcode: number | null
+          next_attempt_at: string
+          platform: string
+          published_at: string | null
+          social_post_id: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          attempt_count?: number
+          caption_override?: string | null
+          created_at?: string
+          external_permalink?: string | null
+          external_post_id?: string | null
+          id?: string
+          idempotency_key: string
+          instagram_container_id?: string | null
+          last_error?: string | null
+          locked_at?: string | null
+          locked_by?: string | null
+          max_attempts?: number
+          meta_account_id: string
+          meta_error_code?: number | null
+          meta_error_subcode?: number | null
+          next_attempt_at?: string
+          platform: string
+          published_at?: string | null
+          social_post_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          attempt_count?: number
+          caption_override?: string | null
+          created_at?: string
+          external_permalink?: string | null
+          external_post_id?: string | null
+          id?: string
+          idempotency_key?: string
+          instagram_container_id?: string | null
+          last_error?: string | null
+          locked_at?: string | null
+          locked_by?: string | null
+          max_attempts?: number
+          meta_account_id?: string
+          meta_error_code?: number | null
+          meta_error_subcode?: number | null
+          next_attempt_at?: string
+          platform?: string
+          published_at?: string | null
+          social_post_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_post_targets_meta_account_id_fkey"
+            columns: ["meta_account_id"]
+            isOneToOne: false
+            referencedRelation: "meta_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "social_post_targets_social_post_id_fkey"
+            columns: ["social_post_id"]
+            isOneToOne: false
+            referencedRelation: "social_posts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      social_posts: {
+        Row: {
+          ai_generated: boolean
+          campaign_asset_id: string | null
+          campaign_asset_image_id: string | null
+          campaign_id: string | null
+          cancelled_at: string | null
+          caption_snapshot: string
+          created_at: string
+          created_by: string
+          id: string
+          last_error: string | null
+          media_bucket: string
+          media_mime_type: string | null
+          media_path: string
+          published_at: string | null
+          scheduled_at: string
+          scheduled_timezone: string
+          status: string
+          team_id: string | null
+          title: string | null
+          updated_at: string
+          updated_by: string | null
+          user_id: string
+        }
+        Insert: {
+          ai_generated?: boolean
+          campaign_asset_id?: string | null
+          campaign_asset_image_id?: string | null
+          campaign_id?: string | null
+          cancelled_at?: string | null
+          caption_snapshot: string
+          created_at?: string
+          created_by: string
+          id?: string
+          last_error?: string | null
+          media_bucket: string
+          media_mime_type?: string | null
+          media_path: string
+          published_at?: string | null
+          scheduled_at: string
+          scheduled_timezone: string
+          status?: string
+          team_id?: string | null
+          title?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          user_id: string
+        }
+        Update: {
+          ai_generated?: boolean
+          campaign_asset_id?: string | null
+          campaign_asset_image_id?: string | null
+          campaign_id?: string | null
+          cancelled_at?: string | null
+          caption_snapshot?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          last_error?: string | null
+          media_bucket?: string
+          media_mime_type?: string | null
+          media_path?: string
+          published_at?: string | null
+          scheduled_at?: string
+          scheduled_timezone?: string
+          status?: string
+          team_id?: string | null
+          title?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_posts_campaign_asset_id_fkey"
+            columns: ["campaign_asset_id"]
+            isOneToOne: false
+            referencedRelation: "campaign_assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "social_posts_campaign_asset_image_id_fkey"
+            columns: ["campaign_asset_image_id"]
+            isOneToOne: false
+            referencedRelation: "campaign_asset_images"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "social_posts_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "social_posts_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "social_posts_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "social_posts_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "social_posts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      social_publish_attempts: {
+        Row: {
+          attempt_number: number
+          completed_at: string | null
+          created_at: string
+          http_status: number | null
+          id: string
+          message: string | null
+          meta_error_code: number | null
+          meta_error_subcode: number | null
+          metadata: Json
+          outcome: string | null
+          started_at: string
+          target_id: string
+        }
+        Insert: {
+          attempt_number: number
+          completed_at?: string | null
+          created_at?: string
+          http_status?: number | null
+          id?: string
+          message?: string | null
+          meta_error_code?: number | null
+          meta_error_subcode?: number | null
+          metadata?: Json
+          outcome?: string | null
+          started_at?: string
+          target_id: string
+        }
+        Update: {
+          attempt_number?: number
+          completed_at?: string | null
+          created_at?: string
+          http_status?: number | null
+          id?: string
+          message?: string | null
+          meta_error_code?: number | null
+          meta_error_subcode?: number | null
+          metadata?: Json
+          outcome?: string | null
+          started_at?: string
+          target_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_publish_attempts_target_id_fkey"
+            columns: ["target_id"]
+            isOneToOne: false
+            referencedRelation: "social_post_targets"
             referencedColumns: ["id"]
           },
         ]
@@ -1368,6 +1899,22 @@ export type Database = {
         }
       }
       admin_leave_team: { Args: { p_team_id: string }; Returns: undefined }
+      can_manage_meta_connection: {
+        Args: { _conn_id: string; _uid: string }
+        Returns: boolean
+      }
+      can_manage_social_post: {
+        Args: { _post_id: string; _uid: string }
+        Returns: boolean
+      }
+      can_read_meta_connection: {
+        Args: { _conn_id: string; _uid: string }
+        Returns: boolean
+      }
+      can_read_social_post: {
+        Args: { _post_id: string; _uid: string }
+        Returns: boolean
+      }
       cancel_user_job: {
         Args: { p_job_id: string }
         Returns: {
@@ -1394,6 +1941,39 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      claim_due_social_targets: {
+        Args: { batch_size: number; worker_id: string }
+        Returns: {
+          attempt_count: number
+          caption_override: string | null
+          created_at: string
+          external_permalink: string | null
+          external_post_id: string | null
+          id: string
+          idempotency_key: string
+          instagram_container_id: string | null
+          last_error: string | null
+          locked_at: string | null
+          locked_by: string | null
+          max_attempts: number
+          meta_account_id: string
+          meta_error_code: number | null
+          meta_error_subcode: number | null
+          next_attempt_at: string
+          platform: string
+          published_at: string | null
+          social_post_id: string
+          status: string
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "social_post_targets"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      cleanup_expired_meta_oauth_states: { Args: never; Returns: number }
       clear_user_succeeded_jobs: { Args: never; Returns: number }
       delete_user_job: { Args: { p_job_id: string }; Returns: undefined }
       demote_team_member: {
