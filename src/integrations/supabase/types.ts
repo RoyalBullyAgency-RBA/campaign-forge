@@ -72,6 +72,228 @@ export type Database = {
           },
         ]
       }
+      ai_chat_attachments: {
+        Row: {
+          conversation_id: string
+          created_at: string
+          extracted_text: string | null
+          extraction_error: string | null
+          extraction_status: string
+          file_name: string
+          file_path: string
+          id: string
+          mime_type: string | null
+          size_bytes: number
+          uploaded_by: string
+        }
+        Insert: {
+          conversation_id: string
+          created_at?: string
+          extracted_text?: string | null
+          extraction_error?: string | null
+          extraction_status?: string
+          file_name: string
+          file_path: string
+          id?: string
+          mime_type?: string | null
+          size_bytes?: number
+          uploaded_by: string
+        }
+        Update: {
+          conversation_id?: string
+          created_at?: string
+          extracted_text?: string | null
+          extraction_error?: string | null
+          extraction_status?: string
+          file_name?: string
+          file_path?: string
+          id?: string
+          mime_type?: string | null
+          size_bytes?: number
+          uploaded_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_chat_attachments_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "ai_chat_conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_chat_attachments_uploaded_by_fkey"
+            columns: ["uploaded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_chat_conversations: {
+        Row: {
+          created_at: string
+          id: string
+          selected_avatar_id: string | null
+          selected_brand_kit_id: string | null
+          selected_product_id: string | null
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          selected_avatar_id?: string | null
+          selected_brand_kit_id?: string | null
+          selected_product_id?: string | null
+          title?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          selected_avatar_id?: string | null
+          selected_brand_kit_id?: string | null
+          selected_product_id?: string | null
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_chat_conversations_selected_avatar_id_fkey"
+            columns: ["selected_avatar_id"]
+            isOneToOne: false
+            referencedRelation: "avatars"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_chat_conversations_selected_brand_kit_id_fkey"
+            columns: ["selected_brand_kit_id"]
+            isOneToOne: false
+            referencedRelation: "brand_kits"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_chat_conversations_selected_product_id_fkey"
+            columns: ["selected_product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_chat_conversations_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_chat_message_images: {
+        Row: {
+          created_at: string
+          error_message: string | null
+          file_path: string | null
+          height: number | null
+          id: string
+          message_id: string
+          mime_type: string | null
+          prompt: string
+          status: string
+          updated_at: string
+          variation_index: number
+          width: number | null
+        }
+        Insert: {
+          created_at?: string
+          error_message?: string | null
+          file_path?: string | null
+          height?: number | null
+          id?: string
+          message_id: string
+          mime_type?: string | null
+          prompt: string
+          status?: string
+          updated_at?: string
+          variation_index: number
+          width?: number | null
+        }
+        Update: {
+          created_at?: string
+          error_message?: string | null
+          file_path?: string | null
+          height?: number | null
+          id?: string
+          message_id?: string
+          mime_type?: string | null
+          prompt?: string
+          status?: string
+          updated_at?: string
+          variation_index?: number
+          width?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_chat_message_images_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "ai_chat_messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_chat_messages: {
+        Row: {
+          asset_type: string | null
+          content: string
+          conversation_id: string
+          created_at: string
+          error_message: string | null
+          generation_status: string
+          id: string
+          message_kind: string
+          role: string
+          structured_content: Json | null
+          updated_at: string
+        }
+        Insert: {
+          asset_type?: string | null
+          content?: string
+          conversation_id: string
+          created_at?: string
+          error_message?: string | null
+          generation_status?: string
+          id?: string
+          message_kind?: string
+          role: string
+          structured_content?: Json | null
+          updated_at?: string
+        }
+        Update: {
+          asset_type?: string | null
+          content?: string
+          conversation_id?: string
+          created_at?: string
+          error_message?: string | null
+          generation_status?: string
+          id?: string
+          message_kind?: string
+          role?: string
+          structured_content?: Json | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_chat_messages_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "ai_chat_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ai_prompts: {
         Row: {
           category: string
@@ -1729,6 +1951,171 @@ export type Database = {
           },
         ]
       }
+      standalone_asset_images: {
+        Row: {
+          created_at: string
+          error_message: string | null
+          file_path: string | null
+          height: number | null
+          id: string
+          mime_type: string | null
+          prompt: string | null
+          standalone_asset_id: string
+          status: string
+          updated_at: string
+          variation_index: number
+          width: number | null
+        }
+        Insert: {
+          created_at?: string
+          error_message?: string | null
+          file_path?: string | null
+          height?: number | null
+          id?: string
+          mime_type?: string | null
+          prompt?: string | null
+          standalone_asset_id: string
+          status?: string
+          updated_at?: string
+          variation_index: number
+          width?: number | null
+        }
+        Update: {
+          created_at?: string
+          error_message?: string | null
+          file_path?: string | null
+          height?: number | null
+          id?: string
+          mime_type?: string | null
+          prompt?: string | null
+          standalone_asset_id?: string
+          status?: string
+          updated_at?: string
+          variation_index?: number
+          width?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "standalone_asset_images_standalone_asset_id_fkey"
+            columns: ["standalone_asset_id"]
+            isOneToOne: false
+            referencedRelation: "standalone_assets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      standalone_asset_versions: {
+        Row: {
+          content: Json
+          created_at: string
+          created_by: string | null
+          id: string
+          standalone_asset_id: string
+          text_content: string | null
+          version_number: number
+        }
+        Insert: {
+          content: Json
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          standalone_asset_id: string
+          text_content?: string | null
+          version_number: number
+        }
+        Update: {
+          content?: Json
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          standalone_asset_id?: string
+          text_content?: string | null
+          version_number?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "standalone_asset_versions_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "standalone_asset_versions_standalone_asset_id_fkey"
+            columns: ["standalone_asset_id"]
+            isOneToOne: false
+            referencedRelation: "standalone_assets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      standalone_assets: {
+        Row: {
+          asset_type: string
+          content: Json
+          created_at: string
+          id: string
+          source_conversation_id: string | null
+          source_message_id: string | null
+          status: string
+          text_content: string | null
+          title: string
+          updated_at: string
+          user_id: string
+          version_number: number
+        }
+        Insert: {
+          asset_type: string
+          content: Json
+          created_at?: string
+          id?: string
+          source_conversation_id?: string | null
+          source_message_id?: string | null
+          status?: string
+          text_content?: string | null
+          title: string
+          updated_at?: string
+          user_id: string
+          version_number?: number
+        }
+        Update: {
+          asset_type?: string
+          content?: Json
+          created_at?: string
+          id?: string
+          source_conversation_id?: string | null
+          source_message_id?: string | null
+          status?: string
+          text_content?: string | null
+          title?: string
+          updated_at?: string
+          user_id?: string
+          version_number?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "standalone_assets_source_conversation_id_fkey"
+            columns: ["source_conversation_id"]
+            isOneToOne: false
+            referencedRelation: "ai_chat_conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "standalone_assets_source_message_id_fkey"
+            columns: ["source_message_id"]
+            isOneToOne: false
+            referencedRelation: "ai_chat_messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "standalone_assets_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       team_files: {
         Row: {
           created_at: string
@@ -2158,6 +2545,18 @@ export type Database = {
         Args: { _connection_id: string }
         Returns: undefined
       }
+      owns_ai_chat_conversation: {
+        Args: { _conversation_id: string; _uid: string }
+        Returns: boolean
+      }
+      owns_ai_chat_message: {
+        Args: { _message_id: string; _uid: string }
+        Returns: boolean
+      }
+      owns_standalone_asset: {
+        Args: { _asset_id: string; _uid: string }
+        Returns: boolean
+      }
       pick_next_job: {
         Args: { worker_id: string }
         Returns: {
@@ -2228,6 +2627,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      save_ai_chat_output_as_asset: {
+        Args: { p_message_id: string }
+        Returns: string
       }
       social_post_cancel: { Args: { p_post_id: string }; Returns: Json }
       social_post_reschedule: {
