@@ -2229,6 +2229,12 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      social_post_cancel: { Args: { p_post_id: string }; Returns: Json }
+      social_post_reschedule: {
+        Args: { p_new_tz: string; p_new_utc: string; p_post_id: string }
+        Returns: Json
+      }
+      social_post_target_retry: { Args: { p_target_id: string }; Returns: Json }
       transfer_team_ownership: {
         Args: { p_new_owner_id: string; p_team_id: string }
         Returns: {
