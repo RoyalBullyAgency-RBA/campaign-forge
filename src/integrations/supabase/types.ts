@@ -1395,6 +1395,75 @@ export type Database = {
           },
         ]
       }
+      social_post_prepared_media: {
+        Row: {
+          ai_generated: boolean
+          bucket: string
+          byte_size: number
+          created_at: string
+          height: number
+          id: string
+          mime_type: string
+          path: string
+          prepared_at: string
+          retention_until: string | null
+          social_post_id: string
+          source_hash: string
+          source_image_id: string
+          updated_at: string
+          width: number
+        }
+        Insert: {
+          ai_generated?: boolean
+          bucket: string
+          byte_size: number
+          created_at?: string
+          height: number
+          id?: string
+          mime_type: string
+          path: string
+          prepared_at?: string
+          retention_until?: string | null
+          social_post_id: string
+          source_hash: string
+          source_image_id: string
+          updated_at?: string
+          width: number
+        }
+        Update: {
+          ai_generated?: boolean
+          bucket?: string
+          byte_size?: number
+          created_at?: string
+          height?: number
+          id?: string
+          mime_type?: string
+          path?: string
+          prepared_at?: string
+          retention_until?: string | null
+          social_post_id?: string
+          source_hash?: string
+          source_image_id?: string
+          updated_at?: string
+          width?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_post_prepared_media_social_post_id_fkey"
+            columns: ["social_post_id"]
+            isOneToOne: false
+            referencedRelation: "social_posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "social_post_prepared_media_source_image_id_fkey"
+            columns: ["source_image_id"]
+            isOneToOne: false
+            referencedRelation: "campaign_asset_images"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       social_post_targets: {
         Row: {
           attempt_count: number
