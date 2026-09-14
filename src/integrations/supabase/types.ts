@@ -3334,6 +3334,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      trigger_people_profile_reconcile: { Args: never; Returns: number }
       trigger_social_publish_dispatch: { Args: never; Returns: number }
     }
     Enums: {
