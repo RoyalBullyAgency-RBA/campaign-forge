@@ -2074,6 +2074,16 @@ export type Database = {
       }
       cleanup_expired_meta_oauth_states: { Args: never; Returns: number }
       clear_user_succeeded_jobs: { Args: never; Returns: number }
+      consume_meta_oauth_state: {
+        Args: { _state_hash: string }
+        Returns: {
+          expires_at: string
+          return_path: string
+          state_hash: string
+          team_id: string
+          user_id: string
+        }[]
+      }
       delete_user_job: { Args: { p_job_id: string }; Returns: undefined }
       demote_team_member: {
         Args: { p_member_user_id: string; p_team_id: string }
@@ -2143,6 +2153,10 @@ export type Database = {
       is_team_owner_or_admin_of_member: {
         Args: { _actor_uid: string; _member_uid: string }
         Returns: boolean
+      }
+      meta_disconnect_local: {
+        Args: { _connection_id: string }
+        Returns: undefined
       }
       pick_next_job: {
         Args: { worker_id: string }
