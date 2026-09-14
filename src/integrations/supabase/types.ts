@@ -917,6 +917,8 @@ export type Database = {
           name: string
           notes: string | null
           objective: string | null
+          people_profile_access_status: string
+          people_profile_version_id: string | null
           product_id: string
           status: string
           updated_at: string
@@ -937,6 +939,8 @@ export type Database = {
           name: string
           notes?: string | null
           objective?: string | null
+          people_profile_access_status?: string
+          people_profile_version_id?: string | null
           product_id: string
           status?: string
           updated_at?: string
@@ -957,6 +961,8 @@ export type Database = {
           name?: string
           notes?: string | null
           objective?: string | null
+          people_profile_access_status?: string
+          people_profile_version_id?: string | null
           product_id?: string
           status?: string
           updated_at?: string
@@ -975,6 +981,13 @@ export type Database = {
             columns: ["brand_kit_id"]
             isOneToOne: false
             referencedRelation: "brand_kits"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaigns_people_profile_version_id_fkey"
+            columns: ["people_profile_version_id"]
+            isOneToOne: false
+            referencedRelation: "people_profile_versions"
             referencedColumns: ["id"]
           },
           {
@@ -1562,6 +1575,238 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      people_profile_connection_secrets: {
+        Row: {
+          connection_id: string
+          created_at: string
+          credential_ciphertext: string
+          credential_iv: string
+          credential_key_version: number
+          rotated_at: string | null
+        }
+        Insert: {
+          connection_id: string
+          created_at?: string
+          credential_ciphertext: string
+          credential_iv: string
+          credential_key_version?: number
+          rotated_at?: string | null
+        }
+        Update: {
+          connection_id?: string
+          created_at?: string
+          credential_ciphertext?: string
+          credential_iv?: string
+          credential_key_version?: number
+          rotated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "people_profile_connection_secrets_connection_id_fkey"
+            columns: ["connection_id"]
+            isOneToOne: true
+            referencedRelation: "people_profile_connections"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      people_profile_connections: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          last_checked_at: string | null
+          last_error_code: string | null
+          last_synced_at: string | null
+          provider: string
+          status: string
+          team_id: string
+          token_prefix: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          id?: string
+          last_checked_at?: string | null
+          last_error_code?: string | null
+          last_synced_at?: string | null
+          provider?: string
+          status?: string
+          team_id: string
+          token_prefix?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          last_checked_at?: string | null
+          last_error_code?: string | null
+          last_synced_at?: string | null
+          provider?: string
+          status?: string
+          team_id?: string
+          token_prefix?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "people_profile_connections_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "people_profile_connections_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: true
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      people_profile_files: {
+        Row: {
+          content: string
+          content_sha256: string
+          created_at: string
+          filename: string
+          id: string
+          people_profile_version_id: string
+        }
+        Insert: {
+          content: string
+          content_sha256: string
+          created_at?: string
+          filename: string
+          id?: string
+          people_profile_version_id: string
+        }
+        Update: {
+          content?: string
+          content_sha256?: string
+          created_at?: string
+          filename?: string
+          id?: string
+          people_profile_version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "people_profile_files_people_profile_version_id_fkey"
+            columns: ["people_profile_version_id"]
+            isOneToOne: false
+            referencedRelation: "people_profile_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      people_profile_versions: {
+        Row: {
+          external_profile_id: string
+          id: string
+          imported_at: string
+          people_profile_id: string
+          published_at: string | null
+          schema_version: number
+          version: number
+        }
+        Insert: {
+          external_profile_id: string
+          id?: string
+          imported_at?: string
+          people_profile_id: string
+          published_at?: string | null
+          schema_version: number
+          version: number
+        }
+        Update: {
+          external_profile_id?: string
+          id?: string
+          imported_at?: string
+          people_profile_id?: string
+          published_at?: string | null
+          schema_version?: number
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "people_profile_versions_people_profile_id_fkey"
+            columns: ["people_profile_id"]
+            isOneToOne: false
+            referencedRelation: "people_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      people_profiles: {
+        Row: {
+          allow_output_retention: boolean
+          availability: string
+          connection_id: string
+          created_at: string
+          current_version_id: string | null
+          display_name: string
+          external_person_id: string
+          id: string
+          last_consent_updated_at: string | null
+          last_seen_at: string | null
+          team_id: string
+          updated_at: string
+        }
+        Insert: {
+          allow_output_retention?: boolean
+          availability?: string
+          connection_id: string
+          created_at?: string
+          current_version_id?: string | null
+          display_name: string
+          external_person_id: string
+          id?: string
+          last_consent_updated_at?: string | null
+          last_seen_at?: string | null
+          team_id: string
+          updated_at?: string
+        }
+        Update: {
+          allow_output_retention?: boolean
+          availability?: string
+          connection_id?: string
+          created_at?: string
+          current_version_id?: string | null
+          display_name?: string
+          external_person_id?: string
+          id?: string
+          last_consent_updated_at?: string | null
+          last_seen_at?: string | null
+          team_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "people_profiles_connection_id_fkey"
+            columns: ["connection_id"]
+            isOneToOne: false
+            referencedRelation: "people_profile_connections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "people_profiles_current_version_fk"
+            columns: ["current_version_id"]
+            isOneToOne: false
+            referencedRelation: "people_profile_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "people_profiles_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
             referencedColumns: ["id"]
           },
         ]
@@ -2713,6 +2958,29 @@ export type Database = {
       owns_standalone_asset: {
         Args: { _asset_id: string; _uid: string }
         Returns: boolean
+      }
+      people_profile_import_snapshot: {
+        Args: {
+          p_allow_output_retention?: boolean
+          p_connection_id: string
+          p_display_name: string
+          p_external_person_id: string
+          p_external_profile_id: string
+          p_files: Json
+          p_last_consent_updated_at?: string
+          p_published_at?: string
+          p_schema_version: number
+          p_version: number
+        }
+        Returns: string
+      }
+      people_profile_reconcile: {
+        Args: {
+          p_connection_id: string
+          p_external_person_ids: string[]
+          p_listing_complete: boolean
+        }
+        Returns: number
       }
       pick_next_job: {
         Args: { worker_id: string }
