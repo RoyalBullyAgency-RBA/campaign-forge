@@ -1936,10 +1936,6 @@ export type Database = {
       }
     }
     Functions: {
-      _seed_vault_secret: {
-        Args: { p_name: string; p_value: string }
-        Returns: undefined
-      }
       admin_create_team_product: {
         Args: { p_payload: Json; p_team_id: string }
         Returns: {
