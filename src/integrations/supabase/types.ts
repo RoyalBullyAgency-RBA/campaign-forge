@@ -918,6 +918,7 @@ export type Database = {
           notes: string | null
           objective: string | null
           people_profile_access_status: string
+          people_profile_purged_at: string | null
           people_profile_version_id: string | null
           product_id: string
           status: string
@@ -940,6 +941,7 @@ export type Database = {
           notes?: string | null
           objective?: string | null
           people_profile_access_status?: string
+          people_profile_purged_at?: string | null
           people_profile_version_id?: string | null
           product_id: string
           status?: string
@@ -962,6 +964,7 @@ export type Database = {
           notes?: string | null
           objective?: string | null
           people_profile_access_status?: string
+          people_profile_purged_at?: string | null
           people_profile_version_id?: string | null
           product_id?: string
           status?: string
@@ -1702,6 +1705,132 @@ export type Database = {
             columns: ["people_profile_version_id"]
             isOneToOne: false
             referencedRelation: "people_profile_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      people_profile_purge_objects: {
+        Row: {
+          attempts: number
+          bucket: string
+          created_at: string
+          deleted_at: string | null
+          event_id: string
+          id: string
+          is_prefix: boolean
+          last_error: string | null
+          path: string
+        }
+        Insert: {
+          attempts?: number
+          bucket: string
+          created_at?: string
+          deleted_at?: string | null
+          event_id: string
+          id?: string
+          is_prefix?: boolean
+          last_error?: string | null
+          path: string
+        }
+        Update: {
+          attempts?: number
+          bucket?: string
+          created_at?: string
+          deleted_at?: string | null
+          event_id?: string
+          id?: string
+          is_prefix?: boolean
+          last_error?: string | null
+          path?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "people_profile_purge_objects_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "people_profile_revocation_events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      people_profile_revocation_events: {
+        Row: {
+          attempts: number
+          completed_at: string | null
+          connection_id: string
+          counters: Json
+          created_at: string
+          detected_at: string
+          display_name: string | null
+          event_key: string
+          external_person_id: string | null
+          id: string
+          last_error: string | null
+          people_profile_id: string | null
+          retention_allowed: boolean
+          state: string
+          team_id: string
+          trigger_source: string
+          updated_at: string
+        }
+        Insert: {
+          attempts?: number
+          completed_at?: string | null
+          connection_id: string
+          counters?: Json
+          created_at?: string
+          detected_at?: string
+          display_name?: string | null
+          event_key: string
+          external_person_id?: string | null
+          id?: string
+          last_error?: string | null
+          people_profile_id?: string | null
+          retention_allowed: boolean
+          state?: string
+          team_id: string
+          trigger_source: string
+          updated_at?: string
+        }
+        Update: {
+          attempts?: number
+          completed_at?: string | null
+          connection_id?: string
+          counters?: Json
+          created_at?: string
+          detected_at?: string
+          display_name?: string | null
+          event_key?: string
+          external_person_id?: string | null
+          id?: string
+          last_error?: string | null
+          people_profile_id?: string | null
+          retention_allowed?: boolean
+          state?: string
+          team_id?: string
+          trigger_source?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "people_profile_revocation_events_connection_id_fkey"
+            columns: ["connection_id"]
+            isOneToOne: false
+            referencedRelation: "people_profile_connections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "people_profile_revocation_events_people_profile_id_fkey"
+            columns: ["people_profile_id"]
+            isOneToOne: false
+            referencedRelation: "people_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "people_profile_revocation_events_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
             referencedColumns: ["id"]
           },
         ]
@@ -2805,6 +2934,7 @@ export type Database = {
           notes: string | null
           objective: string | null
           people_profile_access_status: string
+          people_profile_purged_at: string | null
           people_profile_version_id: string | null
           product_id: string
           status: string
@@ -2990,6 +3120,10 @@ export type Database = {
         Args: { _asset_id: string; _uid: string }
         Returns: boolean
       }
+      people_profile_complete_event: {
+        Args: { p_event_id: string }
+        Returns: boolean
+      }
       people_profile_import_snapshot: {
         Args: {
           p_allow_output_retention?: boolean
@@ -3005,11 +3139,25 @@ export type Database = {
         }
         Returns: string
       }
+      people_profile_purge_event: {
+        Args: { p_event_id: string }
+        Returns: Json
+      }
       people_profile_reconcile: {
         Args: {
           p_connection_id: string
           p_external_person_ids: string[]
           p_listing_complete: boolean
+        }
+        Returns: number
+      }
+      people_profile_record_revocations: {
+        Args: {
+          p_connection_id: string
+          p_connection_revoked?: boolean
+          p_event_key?: string
+          p_person_ids: string[]
+          p_trigger: string
         }
         Returns: number
       }
