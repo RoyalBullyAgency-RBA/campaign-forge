@@ -1072,6 +1072,7 @@ export type Database = {
           invited_by: string | null
           join_source: string
           joined_at: string
+          role: string
           status: string
           team_id: string
           user_id: string
@@ -1081,6 +1082,7 @@ export type Database = {
           invited_by?: string | null
           join_source?: string
           joined_at?: string
+          role?: string
           status?: string
           team_id: string
           user_id: string
@@ -1090,6 +1092,7 @@ export type Database = {
           invited_by?: string | null
           join_source?: string
           joined_at?: string
+          role?: string
           status?: string
           team_id?: string
           user_id?: string
@@ -1191,6 +1194,7 @@ export type Database = {
           invited_by: string | null
           join_source: string
           joined_at: string
+          role: string
           status: string
           team_id: string
           user_id: string
@@ -1231,6 +1235,25 @@ export type Database = {
       }
       clear_user_succeeded_jobs: { Args: never; Returns: number }
       delete_user_job: { Args: { p_job_id: string }; Returns: undefined }
+      demote_team_member: {
+        Args: { p_member_user_id: string; p_team_id: string }
+        Returns: {
+          id: string
+          invited_by: string | null
+          join_source: string
+          joined_at: string
+          role: string
+          status: string
+          team_id: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "team_members"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       get_invitation_preview: {
         Args: { p_token: string }
         Returns: {
@@ -1261,8 +1284,24 @@ export type Database = {
         Args: { _team_id: string; _user_id: string }
         Returns: boolean
       }
+      is_team_admin_of_member: {
+        Args: { _admin_uid: string; _member_uid: string }
+        Returns: boolean
+      }
+      is_team_member_or_owner: {
+        Args: { _actor_uid: string; _team_id: string }
+        Returns: boolean
+      }
       is_team_owner_of_member: {
         Args: { _member_user_id: string; _owner_id: string }
+        Returns: boolean
+      }
+      is_team_owner_or_admin: {
+        Args: { _actor_uid: string; _team_id: string }
+        Returns: boolean
+      }
+      is_team_owner_or_admin_of_member: {
+        Args: { _actor_uid: string; _member_uid: string }
         Returns: boolean
       }
       pick_next_job: {
@@ -1289,6 +1328,25 @@ export type Database = {
           to: "automation_jobs"
           isOneToOne: false
           isSetofReturn: true
+        }
+      }
+      promote_team_member: {
+        Args: { p_member_user_id: string; p_team_id: string }
+        Returns: {
+          id: string
+          invited_by: string | null
+          join_source: string
+          joined_at: string
+          role: string
+          status: string
+          team_id: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "team_members"
+          isOneToOne: true
+          isSetofReturn: false
         }
       }
       retry_user_job: {
