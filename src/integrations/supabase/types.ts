@@ -1919,7 +1919,21 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      social_publish_health: {
+        Row: {
+          cron_job_name: string | null
+          cron_last_run_at: string | null
+          cron_last_run_status: string | null
+          cron_schedule: string | null
+          due_count: number | null
+          failed_count: number | null
+          publishing_count: number | null
+          retry_wait_count: number | null
+          scheduled_count: number | null
+          stale_lock_count: number | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       admin_create_team_product: {
@@ -1968,6 +1982,22 @@ export type Database = {
         }
       }
       admin_leave_team: { Args: { p_team_id: string }; Returns: undefined }
+      admin_run_social_dispatch_now: { Args: never; Returns: number }
+      admin_social_publish_health: {
+        Args: never
+        Returns: {
+          cron_job_name: string
+          cron_last_run_at: string
+          cron_last_run_status: string
+          cron_schedule: string
+          due_count: number
+          failed_count: number
+          publishing_count: number
+          retry_wait_count: number
+          scheduled_count: number
+          stale_lock_count: number
+        }[]
+      }
       can_manage_meta_connection: {
         Args: { _conn_id: string; _uid: string }
         Returns: boolean
@@ -2202,6 +2232,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      trigger_social_publish_dispatch: { Args: never; Returns: number }
     }
     Enums: {
       [_ in never]: never
