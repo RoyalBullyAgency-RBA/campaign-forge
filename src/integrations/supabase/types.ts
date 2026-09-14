@@ -2641,6 +2641,81 @@ export type Database = {
         Returns: Json
       }
       social_post_target_retry: { Args: { p_target_id: string }; Returns: Json }
+      standalone_asset_commit_version: {
+        Args: {
+          p_actor: string
+          p_asset_id: string
+          p_content: Json
+          p_source: string
+          p_text_content: string
+        }
+        Returns: {
+          asset_type: string
+          content: Json
+          created_at: string
+          id: string
+          source_conversation_id: string | null
+          source_message_id: string | null
+          status: string
+          text_content: string | null
+          title: string
+          updated_at: string
+          user_id: string
+          version_number: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "standalone_assets"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      standalone_asset_restore_version: {
+        Args: { p_asset_id: string; p_version_number: number }
+        Returns: {
+          asset_type: string
+          content: Json
+          created_at: string
+          id: string
+          source_conversation_id: string | null
+          source_message_id: string | null
+          status: string
+          text_content: string | null
+          title: string
+          updated_at: string
+          user_id: string
+          version_number: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "standalone_assets"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      standalone_asset_save_edit: {
+        Args: { p_asset_id: string; p_content: Json; p_text_content: string }
+        Returns: {
+          asset_type: string
+          content: Json
+          created_at: string
+          id: string
+          source_conversation_id: string | null
+          source_message_id: string | null
+          status: string
+          text_content: string | null
+          title: string
+          updated_at: string
+          user_id: string
+          version_number: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "standalone_assets"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       transfer_team_ownership: {
         Args: { p_new_owner_id: string; p_team_id: string }
         Returns: {
