@@ -24,20 +24,28 @@ Treat tentative language as exploration. Distinguish the user's explicit decisio
 inferences and proposals. When the user must act, explain why, what it accomplishes, and the
 single next action; perform everything else the agent can safely do itself.
 
-## This repo has two remotes, and they are not the same project
+## This repo is two-way synced with Lovable
 
-| Remote | Repository | Role |
-|---|---|---|
-| `origin` | `RoyalBullyAgency-RBA/campaign-forge` | The original repo. Not connected to Lovable. |
-| `lovable` | `RoyalBullyAgency-RBA/campaign-master-craft` | Created by Lovable's git sync. Two-way synced with the **Campaign Ignition** project. |
+One remote, `origin`, pointing at `RoyalBullyAgency-RBA/campaign-master-craft` — created by
+Lovable's git sync and two-way synced with the **Campaign Ignition** project
+(`67a82b0f-2cf5-47e1-9c56-091a4d144d05`). Trunk is `main`.
 
-Lovable has **no import**. The codebase reached Lovable by force-pushing the local branch
-`lovable-sync` onto `lovable/main`, overwriting the scaffold Lovable generated. That scaffold
-is preserved as the tag `lovable-scaffold` on the `lovable` remote.
+Commits pushed to `origin/main` flow into the Lovable editor; edits made in Lovable come back
+as commits on that branch. **Pull before starting local work and push before prompting
+Lovable**, or the two diverge — that is exactly how 22 agent-authored migrations and three
+local commits ended up on separate lineages on 2026-09-14.
 
-Commits pushed to `lovable/main` flow into the Lovable editor; edits made in Lovable come back
-as commits on that branch. `origin/main` does not participate. **Decide which remote is
-canonical before pushing** — nothing reconciles them automatically.
+Lovable has **no import**. The codebase reached Lovable by force-pushing over the scaffold it
+generated; that scaffold is preserved as the tag `lovable-scaffold` (`f270823`).
+
+A second repo, `RoyalBullyAgency-RBA/campaign-forge`, held the original import. Its only
+commit is an ancestor of `main`, so it carried nothing unique; it is being retired, and a
+mirror sits at `C:UsersAnonCodeWork_backupscampaign-forge-origin.git`.
+
+**Never disconnect the project from GitHub in Lovable to "reconnect" it.** Lovable's
+documentation is explicit that reconnecting **creates a new repository** and leaves this one
+orphaned. Renaming the repo on GitHub is safe — Lovable follows the rename. Transferring it to
+another account or organisation is not: that breaks the sync.
 
 ## The stack mismatch is real and intentional
 
@@ -53,10 +61,14 @@ convention — `host: "::"`, `port: 8080`, `componentTagger()`. Preserve those t
 ## Things that will bite you
 
 - **`src/integrations/supabase/types.ts` is generated.** Never edit by hand.
-- **`supabase/migrations/` is the source of truth** for schema, RLS, RPCs and triggers.
-  The Lovable Cloud database attached to Campaign Ignition is **fresh and empty** — none of the
-  ~90 migrations have been applied there. The app will boot, authenticate, then fail on the
-  first query until they are.
+- **The live database is the source of truth, not `supabase/migrations/`.** The schema is
+  applied — 51 tables, 83 routines, 165 RLS policies, 10 storage buckets — but the folder's 95
+  files cannot reproduce it, because 23 were skipped and 22 agent-authored replacements took
+  their place. `supabase db reset` is expected to fail. Read
+  `docs/adr/0001-lovable-cloud-database-is-the-source-of-truth.md` before touching this folder.
+- **There is no staging database.** One Lovable Cloud database serves everything; local work
+  and the Lovable preview hit the same data. It holds no real data today, which is the only
+  reason that is safe. Revisit before the first real customer record lands.
 - **Internal functions reject the anon key.** The queue worker, generators, ZIP builder and
   notification sender require `INTERNAL_FUNCTION_SECRET`; see
   `supabase/functions/_shared/internalAuth.ts`. Without it they refuse every request.
@@ -69,6 +81,10 @@ convention — `host: "::"`, `port: 8080`, `componentTagger()`. Preserve those t
   side exists.
 - **Email is not wired.** `send-notification` detects `RESEND_API_KEY` / `BREVO_API_KEY` /
   `MAILGUN_CONNECTION_KEY`, but the actual send was never implemented.
+- **Install with pnpm; `package-lock.json` and `bun.lock` are Lovable's.** `pnpm-lock.yaml`
+  is ours, and Lovable never reads it — its cloud build resolves from its own — so the
+  compatibility contract with Lovable is `package.json` alone. When Lovable's bot commits a
+  dependency change, re-run `pnpm install` to catch `pnpm-lock.yaml` up, or it drifts silently.
 - **This machine has Windows PowerShell 5.1 only.** No `pwsh`, no `openssl`. PowerShell 7
   syntax (`&&`, `??`, ternaries) is a parse error. Bundled `.sh` skill helpers need Git Bash.
 
@@ -81,6 +97,8 @@ convention — `host: "::"`, `port: 8080`, `componentTagger()`. Preserve those t
 - `docs/META_APP_CONFIGURATION.md` — every Meta dashboard setting, and the server secrets it
   maps to. Contains no secrets.
 - `docs/PEOPLE_CLONER_WEBHOOK.md` — the webhook contract. Marked **not operational**.
+- `docs/adr/` — decisions that are hard to reverse and surprising without context. Read any
+  that touch the area you are about to work in.
 
 ## Agent skills
 
@@ -106,15 +124,14 @@ commands and no auto-loaded instructions at all** until the export has been run:
 node scripts/export-claude-skills.mjs
 ```
 
-Run it again after checking out any branch that predates `.agents/skills` — `lovable-sync`
-as it stands today, and any branch cut before `c44ff3b`. Those branches do not track the
-canonical tree, so checking one out takes it away while leaving stale generated files
+Run it again after checking out any branch cut before `e59dfb2`. Those branches do not track
+the canonical tree, so checking one out takes it away while leaving stale generated files
 behind. Nothing reports this; edits to `.agents/skills` simply stop reaching the agent.
 
 ### Issue tracker
 
-GitHub Issues on `RoyalBullyAgency-RBA/campaign-master-craft` — the `lovable`
-remote, not `origin`. See `docs/agents/issue-tracker.md`.
+GitHub Issues on `RoyalBullyAgency-RBA/campaign-master-craft` — the `origin` remote.
+See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
@@ -123,8 +140,9 @@ See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 
-Single-context — one `CONTEXT.md` and `docs/adr/` at the repo root, both created
-lazily by `/domain-modeling`. See `docs/agents/domain.md`.
+Single-context — one `CONTEXT.md` and `docs/adr/` at the repo root, created lazily by
+`/domain-modeling`. `docs/adr/` exists; `CONTEXT.md` does not yet.
+See `docs/agents/domain.md`.
 
 ### Testing
 

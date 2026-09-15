@@ -9,7 +9,8 @@ How the engineering skills should consume this repo's domain documentation when 
 
 If any of these files don't exist, **proceed silently**. Don't flag their absence; don't suggest creating them upfront. The `/domain-modeling` skill (reached via `/grill-with-docs` and `/improve-codebase-architecture`) creates them lazily when terms or decisions actually get resolved.
 
-Neither exists yet in this repo. That is the expected starting state.
+`docs/adr/` exists and holds ADR-0001. `CONTEXT.md` does not exist yet — that is still the
+expected starting state for the glossary.
 
 ## File structure
 
