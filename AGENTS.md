@@ -8,8 +8,9 @@ React 18 + Vite + TypeScript, shadcn/ui on Tailwind 3, Supabase (Lovable Cloud) 
 edge functions, Lovable AI Gateway for text, Leonardo AI for images.
 
 The repo directory and the `origin` remote are both named `campaign-forge`. The Lovable project
-is named **Campaign Ignition** (slug `campaign-master-craft`) — the names are historical, the
-product is Campaign Forge.
+is still displayed as **Campaign Ignition**; the GitHub repo was renamed from
+`campaign-master-craft` to `campaign-forge` on 2026-09-16, and Lovable followed the rename
+automatically. The product is Campaign Forge.
 
 ## Decision transparency
 
@@ -26,7 +27,7 @@ single next action; perform everything else the agent can safely do itself.
 
 ## This repo is two-way synced with Lovable
 
-One remote, `origin`, pointing at `RoyalBullyAgency-RBA/campaign-master-craft` — created by
+One remote, `origin`, pointing at `RoyalBullyAgency-RBA/campaign-forge` — created by
 Lovable's git sync and two-way synced with the **Campaign Ignition** project
 (`67a82b0f-2cf5-47e1-9c56-091a4d144d05`). Trunk is `main`.
 
@@ -139,7 +140,7 @@ behind. Nothing reports this; edits to `.agents/skills` simply stop reaching the
 
 ### Issue tracker
 
-GitHub Issues on `RoyalBullyAgency-RBA/campaign-master-craft` — the `origin` remote.
+GitHub Issues on `RoyalBullyAgency-RBA/campaign-forge` — the `origin` remote.
 See `docs/agents/issue-tracker.md`.
 
 ### Triage labels

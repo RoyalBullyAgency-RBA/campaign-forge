@@ -4,17 +4,17 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 
 ## Repository
 
-Every `gh` command below targets **`RoyalBullyAgency-RBA/campaign-master-craft`** (the
+Every `gh` command below targets **`RoyalBullyAgency-RBA/campaign-forge`** (the
 `lovable` remote). Do not let `gh` infer the repo: this clone has two remotes pointing at
 two different projects, and `origin` (`campaign-forge`) is **not** the tracker. A default
 has been set with:
 
 ```
-gh repo set-default RoyalBullyAgency-RBA/campaign-master-craft
+gh repo set-default RoyalBullyAgency-RBA/campaign-forge
 ```
 
 If a command ever errors with a repo prompt, pass
-`-R RoyalBullyAgency-RBA/campaign-master-craft` explicitly rather than accepting a guess.
+`-R RoyalBullyAgency-RBA/campaign-forge` explicitly rather than accepting a guess.
 
 ## Conventions
 

@@ -30,3 +30,12 @@ or watchers it carried (it had none). The mirror restores code, not GitHub metad
 reconnect it. Lovable's documentation states that reconnecting creates a *new* repository and
 leaves the existing one orphaned — which would recreate exactly the two-repo mess this
 decision ended. Renaming on GitHub is safe; transferring to another org is not.
+
+---
+
+**Update, 2026-09-16.** The follow-up rename happened. `stefan1575` was made an organization
+owner, `campaign-master-craft` was renamed to `campaign-forge`, and Lovable's sync followed it
+without intervention, as its documentation said it would. The local remote URL was updated to
+match; GitHub's redirect means the old URL would have kept working either way. Names above are
+left as they were written, because they describe the repository as it was when the decision
+was taken.

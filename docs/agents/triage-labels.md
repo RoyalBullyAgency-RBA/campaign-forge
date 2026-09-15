@@ -16,7 +16,7 @@ Edit the right-hand column to match whatever vocabulary you actually use.
 
 ## Current state on the tracker
 
-`wontfix` already exists on `RoyalBullyAgency-RBA/campaign-master-craft`, from GitHub's
+`wontfix` already exists on `RoyalBullyAgency-RBA/campaign-forge`, from GitHub's
 stock label set (white, "This will not be worked on"). Apply it rather than creating a
 duplicate.
 
