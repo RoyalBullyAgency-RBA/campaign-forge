@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { LegalLayout } from "@/components/legal/LegalLayout";
 import { dataDeletionIntro, dataDeletionSections } from "@/content/legal/dataDeletion";
 import { supabase } from "@/integrations/supabase/client";
+import { FunctionsHttpError } from "@supabase/supabase-js";
 import { Loader2 } from "lucide-react";
 
 interface DeletionStatus {
@@ -27,15 +28,19 @@ function StatusLookup({ initialCode }: { initialCode: string | null }) {
     setLoading(true);
     setResult(null);
     try {
-      const url = `https://jkopmlyqlemobalimyjm.supabase.co/functions/v1/meta-deletion-status?code=${encodeURIComponent(c)}`;
-      const res = await fetch(url, { method: "GET" });
-      if (!res.ok) {
-        if (res.status === 404) setError("No deletion request matches that code.");
-        else if (res.status === 429) setError("Too many lookups. Please wait a minute and try again.");
+      // Routed through the shared client so the project ref follows configuration
+      // rather than a literal. The function is GET-only and verify_jwt = false.
+      const { data, error: fnError } = await supabase.functions.invoke<DeletionStatus>(
+        `meta-deletion-status?code=${encodeURIComponent(c)}`,
+        { method: "GET" },
+      );
+      if (fnError) {
+        const status = fnError instanceof FunctionsHttpError ? fnError.context.status : undefined;
+        if (status === 404) setError("No deletion request matches that code.");
+        else if (status === 429) setError("Too many lookups. Please wait a minute and try again.");
         else setError("Could not look up that deletion request.");
       } else {
-        const body = (await res.json()) as DeletionStatus;
-        setResult(body);
+        setResult(data);
       }
     } catch {
       setError("Network error. Please retry.");
