@@ -20,5 +20,6 @@ Edit the right-hand column to match whatever vocabulary you actually use.
 stock label set (white, "This will not be worked on"). Apply it rather than creating a
 duplicate.
 
-The other four — `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human` — do
-not exist yet. Create them on first use with `gh label create <name> --description "..."`.
+The other four now exist too, created 2026-09-16: `needs-triage` (FBCA04),
+`needs-info` (D4C5F9), `ready-for-agent` (0E8A16), `ready-for-human` (1D76DB).
+All five roles are present on the tracker — apply them, do not create duplicates.
