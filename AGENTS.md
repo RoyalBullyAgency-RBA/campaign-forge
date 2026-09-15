@@ -82,8 +82,16 @@ convention — `host: "::"`, `port: 8080`, `componentTagger()`. Preserve those t
 - **Internal functions reject the anon key.** The queue worker, generators, ZIP builder and
   notification sender require `INTERNAL_FUNCTION_SECRET`; see
   `supabase/functions/_shared/internalAuth.ts`. Without it they refuse every request.
-- **`.env` is gitignored and holds only publishable values.** Service-role keys, Leonardo,
-  Meta and People Cloner secrets live in Lovable Cloud secrets, read via `Deno.env.get(...)`.
+- **`.env` is TRACKED, and holds only publishable values.** It was gitignored until
+  2026-09-16, which is why the published site rendered blank: Vite inlined
+  `VITE_SUPABASE_URL` as `undefined` and `createClient` threw before React mounted. Lovable's
+  agent maintains this file, and `VITE_*` values are compiled into the browser bundle anyway,
+  so they carry no secrecy — RLS is the control. Service-role keys, Leonardo, Meta and People
+  Cloner secrets live in Lovable Cloud secrets, read via `Deno.env.get(...)`, never here.
+- **Two secret stores, and they are not interchangeable.** Lovable Cloud secrets feed
+  `Deno.env.get()` inside *edge functions*. The Supabase **Vault** feeds `vault.decrypted_secrets`,
+  which is what the *Postgres* pg_cron dispatchers read. Postgres cannot see an edge function's
+  environment, so setting a value in one store does nothing for the other.
 - **Two subsystems ship dormant.** The `meta-*` functions (Facebook/Instagram publishing) and
   the `people-cloner-*` functions (People Profiles import) are deliberately unconfigured.
   Unset secrets are the intended state, not a gap. People Cloner is first-party — it points at
