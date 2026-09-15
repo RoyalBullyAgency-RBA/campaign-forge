@@ -23,8 +23,11 @@ dist-ssr
 *.sln
 *.sw?
 
-# Environment files (may contain secrets — never commit)
-.env
+# Environment files.
+# .env is TRACKED ON PURPOSE. Lovable's bot maintains it, and it carries only
+# publishable values (project ref + anon key) that Vite compiles into the browser
+# bundle anyway. Real secrets (SUPABASE_SERVICE_ROLE_KEY, INTERNAL_FUNCTION_SECRET,
+# LEONARDO_API_KEY, Meta, People Cloner) go in Lovable Cloud secrets — never here.
 .env.local
 .env.*.local
 !.env.example
