@@ -69,6 +69,15 @@ convention — `host: "::"`, `port: 8080`, `componentTagger()`. Preserve those t
 - **There is no staging database.** One Lovable Cloud database serves everything; local work
   and the Lovable preview hit the same data. It holds no real data today, which is the only
   reason that is safe. Revisit before the first real customer record lands.
+- **The Vault is a second secret store, and it is empty.** `INTERNAL_FUNCTION_SECRET` in
+  Lovable Cloud secrets covers edge functions via `Deno.env.get()`. It does **not** cover the
+  pg_cron dispatchers: `trigger_social_publish_dispatch()` and
+  `trigger_people_profile_reconcile()` read `internal_function_secret`,
+  `social_publish_worker_url` and `people_cloner_reconcile_url` from
+  `vault.decrypted_secrets`, and silently `RAISE NOTICE` and return when they are missing.
+  As of 2026-09-16 the vault holds nothing, so cron has fired 1,248 times with zero HTTP
+  requests issued. `docs/SOCIAL_SCHEDULER_RUNBOOK.md` has the `vault.create_secret` calls.
+  Rotating the secret means changing it in **both** places.
 - **Internal functions reject the anon key.** The queue worker, generators, ZIP builder and
   notification sender require `INTERNAL_FUNCTION_SECRET`; see
   `supabase/functions/_shared/internalAuth.ts`. Without it they refuse every request.
