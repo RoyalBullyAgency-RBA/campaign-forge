@@ -93,9 +93,16 @@ convention — `host: "::"`, `port: 8080`, `componentTagger()`. Preserve those t
   As of 2026-09-16 the vault holds nothing, so cron has fired 1,248 times with zero HTTP
   requests issued. `docs/SOCIAL_SCHEDULER_RUNBOOK.md` has the `vault.create_secret` calls.
   Rotating the secret means changing it in **both** places.
-- **Internal functions reject the anon key.** The queue worker, generators, ZIP builder and
-  notification sender require `INTERNAL_FUNCTION_SECRET`; see
-  `supabase/functions/_shared/internalAuth.ts`. Without it they refuse every request.
+- **Internal functions reject the anon key — but they do *not* require
+  `INTERNAL_FUNCTION_SECRET`.** `supabase/functions/_shared/internalAuth.ts` accepts *either*
+  `SUPABASE_SERVICE_ROLE_KEY` *or* `INTERNAL_FUNCTION_SECRET`, and explicitly denylists
+  publishable/anon tokens. Supabase injects the service-role key into every edge function
+  automatically, and `getInternalCallToken()` returns exactly that — so the whole internal
+  call chain (automation-worker → generators → ZIP → notifications) authenticates with the
+  service key and works with `INTERNAL_FUNCTION_SECRET` unset. That secret matters only for
+  *external* callers, notably the pg_cron dispatchers, which read it from the Vault. An
+  earlier version of this entry said internal functions "refuse every request" without it;
+  that was wrong and would send you hunting a secret you do not need.
 - **`.env` is TRACKED, and holds only publishable values.** It was gitignored until
   2026-09-16, which is why the published site rendered blank: Vite inlined
   `VITE_SUPABASE_URL` as `undefined` and `createClient` threw before React mounted. Lovable's
