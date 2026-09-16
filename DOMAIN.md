@@ -1,8 +1,12 @@
 # Campaign Forge — Domain Model
 
-The model: what the entities are, what owns what, and **where today's schema diverges from
-the model the business actually needs**. The glossary lives in `CONTEXT.md`; decisions live
-in `docs/adr/`. This file is the place for gaps that are known and not yet closed.
+The model: what the entities are, what owns what, and where today's schema and the business
+may not line up. The glossary lives in `CONTEXT.md`; decisions live in `docs/adr/`. This file
+is the place for gaps that are known and not yet closed.
+
+**Anything here that the user has not explicitly confirmed is labelled as unconfirmed.** A
+question raised while thinking out loud is not a requirement, and must not be written up as
+one — see Open question 1, which was.
 
 Verified against the live database on 2026-09-16. `docs/adr/0001` explains why the live
 database, not `supabase/migrations/`, is the reference.
@@ -16,15 +20,24 @@ database, not `supabase/migrations/`, is the reference.
 - **Campaign** — one generation run: an Avatar plus a Product, producing many Assets.
 - **Campaign Asset** — one generated artefact (ad copy, email, social post, image).
 - **Automation Job** — one unit of queued work. The durable spine of generation.
-- **Team** — a set of people who collaborate and pool their work. See the divergence below:
-  a Team is **not** a client.
+- **Team** — a set of people who collaborate and pool their work. Membership takes the union
+  of every member's work rather than partitioning it; see Open question 1.
 
-## Divergence 1 — there is no Client, and the business needs one
+## Open question 1 — everything is scoped per-user, and whether that is a problem is undecided
 
-**The model the business needs.** Royal Bully is an agency with a portfolio of home-services
-contractors — roofing, construction, plumbing, HVAC, solar. Each is a separate brand with its
-own Avatars, Products, Brand Kit and Campaigns, and they must never mix. An operator works on
-one client at a time and switches between them.
+**Status: raised in exploration, never confirmed, not being acted on.**
+
+An earlier version of this section was titled "there is no Client, and the business needs one"
+and described Royal Bully as an agency with a portfolio of home-services contractors whose data
+must never mix. That was an agent inference built on an offhand remark, not a decision. Checked
+directly on 2026-09-16: _"I'm not sure if there is a client at all, I just merely said it."_
+
+The stated direction is the opposite: work with Avatar, Product, Brand Kit, Campaign and Team
+as they already stand, in no particular hierarchy, add nothing, and make the existing pipeline
+work. **No Client entity is planned.**
+
+What follows is kept only because the schema facts are verified and would matter if the
+question were ever reopened. None of it is a requirement.
 
 **What the schema does.** There is no `clients` table among the 51 in the live database.
 Ownership is per-user:
@@ -33,13 +46,15 @@ Ownership is per-user:
 | --- | --- |
 | `avatars`, `products`, `campaigns`, `standalone_assets` | `user_id` |
 | `brand_kits` | `owner_id` (a user) |
-| `people_profiles` | `team_id` — the only team-scoped table |
+| `people_profiles`, `people_profile_connections`, `people_profile_revocation_events` | `team_id` |
+| `team_files`, `team_invitations` | `team_id` — the Team's own content and membership |
 
-**Team cannot stand in for Client.** Two independent reasons, both verified:
+**A Team could not serve as a per-client boundary, if one were ever wanted.** Two independent
+reasons, both verified:
 
 1. **One user owns at most one team.** `src/hooks/useTeam.ts:55-56` queries
    `.eq("owner_id", userId).maybeSingle()`. A second owned team makes that throw. Three
-   clients cannot be three teams.
+   separate clients could not be three Teams.
 2. **Team membership pools work rather than partitioning it.**
    `src/pages/user/AvatarsPage.tsx:124` fetches `.in("user_id", allIds)` — the union of every
    member's Avatars. That is collaboration semantics: colleagues sharing one pile. A client
@@ -49,10 +64,11 @@ There *is* a `TeamSwitcher` (`src/components/team/TeamSwitcher.tsx`) backed by
 `profiles.active_team_id`, so the "switch working context" control exists in the UI. Only its
 backing concept is wrong.
 
-**Why the gap exists.** Campaign Forge is a replication of Anchor Software's Campaign
-Generator (see `CONTEXT.md`). Anchor markets its own product — one company, one brand — and
-for that shape, `user_id` scoping is correct and a Client concept would be dead weight. The
-app is not broken; it was built for a shape of business Royal Bully does not have.
+**Where the question came from.** Campaign Forge is a replication of Anchor Software's Campaign
+Generator (see `CONTEXT.md`). Anchor markets its own product — one company, one brand — and for
+that shape `user_id` scoping is exactly right. The question only arises if Campaign Forge is
+ever pointed at several separate brands at once. Whether it ever will be is unanswered, and
+the app is not broken either way.
 
 **Anchor's schema will never be available for comparison.** Anchor lost access to their own
 Lovable project — a forgotten password — which is why this recreation was commissioned in the
@@ -61,12 +77,21 @@ first place. Their deployed infrastructure keeps serving (7 of 8 edge functions 
 it. There is no reference implementation to copy and there will not be one. The Client design
 is ours to make from scratch.
 
-**Status: open, undecided.** Closing it means a real `Client` entity owning Avatars, Products,
-Brand Kits and Campaigns. Timing matters: every table above holds **zero rows** as of
-2026-09-16, so the migration is free today and stops being free the moment internal use
-begins. Record the decision as an ADR when it is taken.
+**If this is ever reopened**, `/grill-with-docs` is the route — it interviews and writes the
+ADR in one pass. Do not reopen it on an agent's initiative.
 
-## Divergence 2 — the queue works, but nothing restarts it
+One fact worth preserving for whoever does. As of 2026-09-16 the tables hold 1 Avatar, 1
+Product, 1 Campaign, 12 Campaign Assets, 1 Brand Kit, 1 Team and 2 auth users — **all of it
+the pipeline test in Open question 2** ("The 'Unplug to Reconnect' Initiative", Avatar "Agency
+Alex", Product "Alex Agency: Scale-as-a-Service"). That data is disposable, so re-scoping would
+be cheap today and gets more expensive at the first row someone would mind losing.
+
+_An earlier version of this section said every table above held zero rows. That was true when
+written and is not now._
+
+## Open question 2 — the queue works, but nothing restarts it
+
+**Status: confirmed defect, verified against the live database.**
 
 **Resolved in part on 2026-09-16: the pipeline ran end to end for the first time.** Campaign
 "The 'Unplug to Reconnect' Initiative" was enqueued at 00:32:55 UTC and the full chain fired —
