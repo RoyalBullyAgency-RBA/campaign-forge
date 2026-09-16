@@ -61,14 +61,20 @@ convention — `host: "::"`, `port: 8080`, `componentTagger()`. Preserve those t
 
 ## Things that will bite you
 
-- **Edge functions pushed through git sync are never deployed.** Lovable deploys functions
-  *its own agent authors*, as part of its build. Source arriving over git sync lands in the
-  repo and stops there. Verified 2026-09-16: Lovable's sandbox serves
-  `supabase/functions/automation-worker/index.ts` in full, yet all 41 functions return 404
-  from the live project (issue #4). This is permanent, not a one-off — every function added
-  locally and pushed will also fail to deploy, silently. Deploying needs the Supabase CLI
-  against `qkgmmbkhmmanwxhssogt`, or an explicit request to Lovable's agent. The MCP cannot
-  do it: `deploy_project` publishes the frontend only.
+- **Edge functions pushed through git sync are not deployed. Ask Lovable's agent instead.**
+  Lovable deploys functions *its own agent authors* — source arriving over git sync lands in
+  the repo and stops there, silently. All 41 functions sat undeployed from the force-push
+  until 2026-09-16, returning 404 while Lovable's sandbox served their source in full.
+  ValHolla is the control: 71 functions, no deploy script, no CI, all live, because Lovable
+  wrote them there. **The fix is a chat message to Lovable's agent asking it to deploy the
+  existing functions unmodified** — that worked, cost ~2.4 credits, and changed no code. The
+  MCP cannot do it directly: `deploy_project` publishes the frontend only. Expect to repeat
+  this for every function added locally and pushed.
+- **A 404 from a function is not proof it is missing — read the body.** The gateway answers
+  `{"code":"NOT_FOUND","message":"Requested function was not found"}` for a function that is
+  not deployed. A *deployed* function can return its own 404 with a different body:
+  `meta-deletion-status` answers `{"error":"Not found"}` for any request without a valid
+  `?code=`. Probing by status code alone reports it as missing when it is live.
 - **`src/integrations/supabase/types.ts` is generated.** Never edit by hand.
 - **The live database is the source of truth, not `supabase/migrations/`.** The schema is
   applied — 51 tables, 83 routines, 165 RLS policies, 10 storage buckets — but the folder's 95

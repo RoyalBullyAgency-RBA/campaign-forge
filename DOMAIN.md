@@ -68,10 +68,12 @@ begins. Record the decision as an ADR when it is taken.
 
 ## Divergence 2 — the queue has never run
 
-Every Automation Job state transition described above is **unverified in this deployment**.
-41 edge functions exist in the repo and none is deployed (see issue #4), `auth.users` holds
-zero rows, and `automation_jobs` has never held one. The same functions *are* deployed and
-serving on Anchor's project, so the code is proven by proxy, not by observation here.
+Every Automation Job state transition described above is **still unverified in this deployment**.
+All 41 edge functions were deployed on 2026-09-16 (issue #4, closed) and verified live by
+response body rather than status code. But `auth.users` holds zero rows, `automation_jobs`
+has never held one, and no job has ever been picked up. Deployed is not the same as exercised.
+The same functions also run on Anchor's project, so the code is proven by proxy — but it has
+still never been observed working here.
 
 Treat every claim about queue behaviour as describing intended design until the pipeline has
 been watched to run.
