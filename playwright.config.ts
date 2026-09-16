@@ -1,10 +1,43 @@
-import { createLovableConfig } from "lovable-agent-playwright-config/config";
+import { defineConfig, devices } from "@playwright/test";
 
-export default createLovableConfig({
-  // Add your custom playwright configuration overrides here
-  // Example:
-  // timeout: 60000,
-  // use: {
-  //   baseURL: 'http://localhost:3000',
-  // },
+/**
+ * Port 8080 is Lovable's convention, so *every* Lovable-derived project on this
+ * machine defaults to it -- and a sibling project's dev server left running will
+ * answer on it. Playwright cannot tell the difference: with `reuseExistingServer`
+ * it happily adopts whatever is already listening, and the suite then asserts
+ * against a completely different application. That is not hypothetical; it
+ * happened here, against `crm-frontend`.
+ *
+ * So: never reuse, and pass `--strictPort` so Vite refuses to quietly slide to
+ * 8081 and leave `baseURL` pointing at the squatter. A busy port now fails the
+ * run with a port-in-use error instead of producing confident wrong answers.
+ *
+ * Set `E2E_PORT` to run alongside a dev server you want to keep.
+ */
+const PORT = Number(process.env.E2E_PORT ?? 8080);
+const baseURL = `http://localhost:${PORT}`;
+
+export default defineConfig({
+  testDir: "./e2e",
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 2 : 0,
+  workers: process.env.CI ? 1 : undefined,
+  reporter: process.env.CI ? "github" : "list",
+  use: {
+    baseURL,
+    trace: "on-first-retry",
+  },
+  projects: [
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"] },
+    },
+  ],
+  webServer: {
+    command: `pnpm dev --port ${PORT} --strictPort`,
+    url: baseURL,
+    reuseExistingServer: false,
+    timeout: 120_000,
+  },
 });
