@@ -4,20 +4,29 @@ How the engineering skills should consume this repo's domain documentation when 
 
 ## Before exploring, read these
 
-- **`CONTEXT.md`** at the repo root.
+- **`DOMAIN.md`** at the repo root — the model, and the recorded divergences between it
+  and today's schema.
+- **`CONTEXT.md`** at the repo root — the glossary.
 - **`docs/adr/`** — read ADRs that touch the area you're about to work in.
 
 If any of these files don't exist, **proceed silently**. Don't flag their absence; don't suggest creating them upfront. The `/domain-modeling` skill (reached via `/grill-with-docs` and `/improve-codebase-architecture`) creates them lazily when terms or decisions actually get resolved.
 
-`docs/adr/` exists and holds ADR-0001. `CONTEXT.md` does not exist yet — that is still the
-expected starting state for the glossary.
+All three exist as of 2026-09-16: `DOMAIN.md`, `CONTEXT.md`, and `docs/adr/` (0001-0004).
+
+`DOMAIN.md` and `CONTEXT.md` do different jobs and must not merge. `CONTEXT.md` is a
+glossary and nothing else — what a word means, which synonyms to avoid. `DOMAIN.md` holds
+the model: entities, what owns what, and gaps that are known and not yet closed. A finding
+like "the schema has no Client concept but the business needs one" belongs in `DOMAIN.md`:
+it is not a definition, and not yet a decision, so it is neither a glossary entry nor an
+ADR. It becomes an ADR when the decision is taken.
 
 ## File structure
 
-This is a single-context repo — one glossary and one ADR directory, both at the root:
+This is a single-context repo — one model, one glossary, and one ADR directory, all at the root:
 
 ```
 /
+├── DOMAIN.md
 ├── CONTEXT.md
 ├── docs/adr/
 │   ├── 0001-event-sourced-orders.md

@@ -82,6 +82,23 @@ select cron.unschedule(
 );
 ```
 
+**Recreate after an unschedule.** The job was never created by a migration — nothing in
+`supabase/migrations/` schedules it — so if the row is removed, this is the only record of
+how to put it back:
+
+```sql
+select cron.schedule(
+  'social-publish-dispatch-every-minute',
+  '* * * * *',
+  $$select public.trigger_social_publish_dispatch();$$
+);
+```
+
+> Removed on 2026-09-16 ahead of the first edge-function deploy, so the dispatcher could not
+> start hitting a live worker unattended. `update cron.job set active = false` is the gentler
+> option but is not granted to the role the Lovable MCP connects as; `cron.unschedule` is.
+> Recreate it deliberately once `social-publish-worker` has been invoked by hand and watched.
+
 Pausing Cron **does not** cancel scheduled posts — they stay queued and
 resume publishing once Cron is re-enabled.
 

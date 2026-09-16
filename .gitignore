@@ -41,3 +41,6 @@ test-results
 .claude/
 CLAUDE.md
 
+
+# Local agent scratch space (see AGENTS.md)
+.scratch/

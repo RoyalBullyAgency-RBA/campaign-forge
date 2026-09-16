@@ -2,6 +2,20 @@
 
 A master reference for the application, its frontend, backend, data model, integrations, and operational details.
 
+> **Provenance: this document describes Anchor Software's deployment, not this one.**
+>
+> Campaign Forge is a replication of Anchor's Campaign Generator. This file came across with
+> the code, and its claims were written about Anchor's running system — which is live: seven of
+> eight edge functions probed on Anchor's Supabase project (`jkopmlyqlemobalimyjm`) answer,
+> while all 41 return 404 here (issue #4).
+>
+> So read it as **an accurate description of a different deployment**, and a good source of
+> hints about intended design. It is *not* a statement about what works in Campaign Forge.
+> Nothing in it has been verified against this project.
+>
+> For what is true here, see `DOMAIN.md` (the model and its known divergences) and
+> `CONTEXT.md` (the glossary).
+
 ---
 
 ## 1. Application Overview
@@ -11,7 +25,7 @@ A master reference for the application, its frontend, backend, data model, integ
 - **Problem solved:** Marketers and agencies need to produce many on-brand, audience-specific assets per campaign. Manually briefing/writing each piece is slow. This app automates generation end-to-end using a durable job queue, schema-validated AI outputs, and image generation.
 - **Target users / audience:** Solo founders, growth marketers, in-house marketing teams, and small agencies that run multi-channel campaigns.
 - **Core value proposition:** Define an Avatar + a Product once, then generate a complete, validated, editable set of campaign assets (text + images) per campaign — with version history, team collaboration, and a single ZIP download.
-- **Current status:** Production-deployed on Lovable Cloud, internally used. Beyond generation, the app now includes public legal pages, a full Meta (Facebook Page + Instagram) publishing integration — OAuth, encrypted token storage, scheduling, a cron-driven publisher and deletion callbacks — plus brand kits. Meta App Review is the remaining external dependency (see §8).
+- **Current status (Anchor's deployment, unverified here):** Production-deployed on Lovable Cloud, internally used. Beyond generation, the app now includes public legal pages, a full Meta (Facebook Page + Instagram) publishing integration — OAuth, encrypted token storage, scheduling, a cron-driven publisher and deletion callbacks — plus brand kits. Meta App Review is the remaining external dependency (see §8).
 
 ---
 

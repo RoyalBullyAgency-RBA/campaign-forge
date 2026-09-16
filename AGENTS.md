@@ -61,6 +61,14 @@ convention — `host: "::"`, `port: 8080`, `componentTagger()`. Preserve those t
 
 ## Things that will bite you
 
+- **Edge functions pushed through git sync are never deployed.** Lovable deploys functions
+  *its own agent authors*, as part of its build. Source arriving over git sync lands in the
+  repo and stops there. Verified 2026-09-16: Lovable's sandbox serves
+  `supabase/functions/automation-worker/index.ts` in full, yet all 41 functions return 404
+  from the live project (issue #4). This is permanent, not a one-off — every function added
+  locally and pushed will also fail to deploy, silently. Deploying needs the Supabase CLI
+  against `qkgmmbkhmmanwxhssogt`, or an explicit request to Lovable's agent. The MCP cannot
+  do it: `deploy_project` publishes the frontend only.
 - **`src/integrations/supabase/types.ts` is generated.** Never edit by hand.
 - **The live database is the source of truth, not `supabase/migrations/`.** The schema is
   applied — 51 tables, 83 routines, 165 RLS policies, 10 storage buckets — but the folder's 95
@@ -108,8 +116,13 @@ convention — `host: "::"`, `port: 8080`, `componentTagger()`. Preserve those t
 
 ## Domain documentation
 
-- `docs/TECHNICAL_CONTEXT.md` — the system of record for architecture, the queue, asset
-  schemas, and each subsystem's phases.
+- **`DOMAIN.md`** — the model: entities, what owns what, and the recorded divergences
+  between the model the business needs and today's schema. Read it before changing
+  anything about ownership or scoping.
+- **`CONTEXT.md`** — the glossary, with the synonyms to avoid.
+- `docs/TECHNICAL_CONTEXT.md` — architecture, the queue, asset schemas, and each
+  subsystem's phases. **Describes Anchor's deployment, not this one** — accurate about
+  a different running system, unverified here. Hints, not a system of record.
 - `docs/database_schema.sql` — schema reference.
 - `docs/SOCIAL_SCHEDULER_RUNBOOK.md` — scheduling and publish operations.
 - `docs/META_APP_CONFIGURATION.md` — every Meta dashboard setting, and the server secrets it
@@ -158,8 +171,8 @@ See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 
-Single-context — one `CONTEXT.md` and `docs/adr/` at the repo root, created lazily by
-`/domain-modeling`. `docs/adr/` exists; `CONTEXT.md` does not yet.
+Single-context, with `DOMAIN.md` (the model) and `CONTEXT.md` (the glossary) kept separate,
+plus `docs/adr/` at the repo root. All three exist as of 2026-09-16.
 See `docs/agents/domain.md`.
 
 ### Testing
