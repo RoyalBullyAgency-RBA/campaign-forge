@@ -26,6 +26,7 @@ import {
   getSchemaTemplate,
 } from '../_shared/assetSchemas.ts';
 import { kickWorker } from '../_shared/kickWorker.ts';
+import { maxTokensForAsset } from '../_shared/tokenBudget.ts';
 import {
   LIMITS,
   CHAT_MODEL,
@@ -163,9 +164,7 @@ ${schemaTemplate}`;
       { role: 'system', content: systemPrompt },
       { role: 'user', content: userPrompt },
     ];
-    const maxTokens = ['campaign_brief', 'landing_page_copy', 'blog_post', 'cta_variations'].includes(type)
-      ? 8192
-      : 4096;
+    const maxTokens = maxTokensForAsset(type, schemaTemplate);
 
     let attemptMessages = [...baseMessages];
     let validated: Record<string, unknown> | null = null;

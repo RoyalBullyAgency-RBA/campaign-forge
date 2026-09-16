@@ -289,6 +289,7 @@ export async function generateWithMessages(
 import { validateAgainstSchema, extractJson, structuredToText, getSchemaTemplate } from './assetSchemas.ts';
 
 export { getSchemaTemplate };
+import { maxTokensForAsset } from './tokenBudget.ts';
 
 export async function generateStructuredAI(
   systemPrompt: string,
@@ -296,7 +297,7 @@ export async function generateStructuredAI(
   assetType: string,
   model = 'google/gemini-3-flash-preview',
 ): Promise<{ structured: Record<string, unknown>; textContent: string; validationErrors?: string[] }> {
-  const maxTokens = ['campaign_brief', 'landing_page_copy', 'blog_post', 'cta_variations'].includes(assetType) ? 8192 : 4096;
+  const maxTokens = maxTokensForAsset(assetType);
   
   const rawResponse = await generateWithAI(systemPrompt, userPrompt, model, maxTokens);
   const { parsed, error: parseError } = extractJson(rawResponse);

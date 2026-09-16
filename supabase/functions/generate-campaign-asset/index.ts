@@ -9,6 +9,7 @@ import {
 } from '../_shared/utils.ts';
 import { assertInternalAuth } from '../_shared/internalAuth.ts';
 import { validateAgainstSchema, structuredToText } from '../_shared/assetSchemas.ts';
+import { maxTokensForAsset } from '../_shared/tokenBudget.ts';
 import { loadPeopleProfileContext, PEOPLE_PROFILE_BLOCK_MESSAGE } from '../_shared/peopleProfileContext.ts';
 
 const JSON_SYSTEM_PROMPT = `You are a professional marketing content generator. You MUST respond with ONLY valid JSON matching the exact schema provided. Do not include any text, markdown, or explanation outside the JSON object. Do not wrap the JSON in code fences. Every string field must be filled with high-quality, relevant content — never leave fields empty.`;
@@ -205,7 +206,7 @@ Fill in ALL fields with high-quality content. Do not add or remove any keys.`;
             { role: 'user', content: regenMessage },
           ];
 
-          const regenMaxTokens = ['campaign_brief', 'landing_page_copy', 'blog_post', 'cta_variations'].includes(assetType) ? 8192 : 4096;
+          const regenMaxTokens = maxTokensForAsset(assetType, schemaTemplate);
           const rawContent = await callOpenAI(messages, regenMaxTokens);
 
           let parsed: Record<string, unknown>;
@@ -238,7 +239,7 @@ Fill in ALL fields with high-quality content. Do not add or remove any keys.`;
           }
 
           const assetSystemPrompt = dbPrompt?.system_prompt ?? JSON_SYSTEM_PROMPT;
-          const maxTokens = ['campaign_brief', 'landing_page_copy', 'blog_post', 'cta_variations'].includes(assetType) ? 8192 : 4096;
+          const maxTokens = maxTokensForAsset(assetType, schemaTemplate);
           const expectedSchema = schemaTemplate;
 
           const initialMessages = [

@@ -34,6 +34,7 @@ import {
   interpolatePrompt,
 } from '../_shared/utils.ts';
 import { validateAgainstSchema, extractJson, structuredToText } from '../_shared/assetSchemas.ts';
+import { maxTokensForAsset } from '../_shared/tokenBudget.ts';
 import { kickWorker } from '../_shared/kickWorker.ts';
 import {
   STANDALONE_ASSET_TYPES,
@@ -568,9 +569,7 @@ ${schemaTemplate}`;
           { role: 'user', content: userPrompt },
         ];
 
-        const maxTokens = ['campaign_brief', 'landing_page_copy', 'blog_post', 'cta_variations'].includes(type)
-          ? 8192
-          : 4096;
+        const maxTokens = maxTokensForAsset(type, schemaTemplate);
 
         let attemptMessages = [...baseMessages];
         let validated: Record<string, unknown> | null = null;
