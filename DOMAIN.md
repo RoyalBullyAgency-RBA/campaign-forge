@@ -66,14 +66,29 @@ Brand Kits and Campaigns. Timing matters: every table above holds **zero rows** 
 2026-09-16, so the migration is free today and stops being free the moment internal use
 begins. Record the decision as an ADR when it is taken.
 
-## Divergence 2 — the queue has never run
+## Divergence 2 — the queue works, but nothing restarts it
 
-Every Automation Job state transition described above is **still unverified in this deployment**.
-All 41 edge functions were deployed on 2026-09-16 (issue #4, closed) and verified live by
-response body rather than status code. But `auth.users` holds zero rows, `automation_jobs`
-has never held one, and no job has ever been picked up. Deployed is not the same as exercised.
-The same functions also run on Anchor's project, so the code is proven by proxy — but it has
-still never been observed working here.
+**Resolved in part on 2026-09-16: the pipeline ran end to end for the first time.** Campaign
+"The 'Unplug to Reconnect' Initiative" was enqueued at 00:32:55 UTC and the full chain fired —
+`generation_enqueued` → `pick_next_job` → generate → schema-validate → persist → partial
+re-queue → self-kick → email_notification succeeded. `campaign_brief` generated successfully.
+The queue, its locking, its partial-completion re-queue and its self-kick all work here.
 
-Treat every claim about queue behaviour as describing intended design until the pipeline has
-been watched to run.
+**What does not work: recovery from a failed attempt.** `ad_copy` failed ("AI returned invalid
+JSON"), the job went to `queued` with `attempts = 2` and a `run_after` two minutes in the past,
+unlocked, and nothing picked it up. Ten assets remain `queued` and the campaign sits in
+`generating` indefinitely.
+
+The worker self-kicks only *while it is running*. Once it returns with a job in retry-wait,
+the only wake-up paths are `kick-worker` called from the frontend on enqueue/resume, or a
+cron — and `cron.job` holds no entry for the queue worker, only `people_profile_reconcile`.
+So a single transient generation failure strands a campaign until a human presses resume.
+
+Whether Anchor's deployment carries a queue cron that this recreation lacks cannot be checked;
+their project is unreachable.
+
+**Error text is masked, and it misleads.** The job's `last_error` reads "AI service temporarily
+unavailable. Please try again in a few minutes." The actual asset failure was "AI returned
+invalid JSON — please retry". `sanitizeUpstreamError` in `_shared/utils.ts` flattens a
+schema/parse failure into a generic availability message, which points debugging at an outage
+that did not happen.
