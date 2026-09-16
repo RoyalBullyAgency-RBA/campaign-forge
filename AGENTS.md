@@ -129,9 +129,10 @@ convention — `host: "::"`, `port: 8080`, `componentTagger()`. Preserve those t
 
 ## Domain documentation
 
-- **`DOMAIN.md`** — the model: entities, what owns what, and the recorded divergences
-  between the model the business needs and today's schema. Read it before changing
-  anything about ownership or scoping.
+- **`DOMAIN.md`** — the model: entities, what owns what, and the open questions about
+  where the schema and the business may not line up. Each carries a status line, and anything
+  the user has not explicitly confirmed says so — an idea raised while thinking out loud is
+  not a requirement. Read it before changing anything about ownership or scoping.
 - **`CONTEXT.md`** — the glossary, with the synonyms to avoid.
 - `docs/TECHNICAL_CONTEXT.md` — architecture, the queue, asset schemas, and each
   subsystem's phases. **Describes Anchor's deployment, not this one** — accurate about
