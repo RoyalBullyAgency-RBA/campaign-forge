@@ -12,19 +12,6 @@ is still displayed as **Campaign Ignition**; the GitHub repo was renamed from
 `campaign-master-craft` to `campaign-forge` on 2026-09-16, and Lovable followed the rename
 automatically. The product is Campaign Forge.
 
-## Decision transparency
-
-When the user asks for a recommendation, prioritization, workflow route, or judgement call,
-give an inspectable reasoning summary rather than only the conclusion. State the situation
-you inferred, the evidence that matters, why the recommendation fits, the realistic
-alternatives considered, and any uncertainty that could change it. Develop the answer enough
-for the user to correct the shared understanding; routine facts and implementation updates
-can stay brief.
-
-Treat tentative language as exploration. Distinguish the user's explicit decisions from agent
-inferences and proposals. When the user must act, explain why, what it accomplishes, and the
-single next action; perform everything else the agent can safely do itself.
-
 ## This repo is two-way synced with Lovable
 
 One remote, `origin`, pointing at `RoyalBullyAgency-RBA/campaign-forge` — created by
@@ -133,7 +120,7 @@ convention — `host: "::"`, `port: 8080`, `componentTagger()`. Preserve those t
   where the schema and the business may not line up. Each carries a status line, and anything
   the user has not explicitly confirmed says so — an idea raised while thinking out loud is
   not a requirement. Read it before changing anything about ownership or scoping.
-- **`CONTEXT.md`** — the glossary, with the synonyms to avoid.
+- **`GLOSSARY.md`** — the glossary, with the synonyms to avoid.
 - `docs/TECHNICAL_CONTEXT.md` — architecture, the queue, asset schemas, and each
   subsystem's phases. **Describes Anchor's deployment, not this one** — accurate about
   a different running system, unverified here. Hints, not a system of record.
@@ -147,49 +134,20 @@ convention — `host: "::"`, `port: 8080`, `componentTagger()`. Preserve those t
 
 ## Agent skills
 
-### Portable workflows
-
-The canonical skills live in `.agents/skills/<name>/SKILL.md`. Before using a skill,
-read `docs/agents/skill-runtime.md`, then its full `SKILL.md` and required references.
-Resolve sibling skills here even if the app has not included them in its picker.
-Read only the skills needed for the task.
-
-Treat `/ask-matt`, `$ask-matt`, and "use ask-matt" as the same workflow request when
-that text reaches the agent. Apply this mapping to every skill name. `ask-matt`
-recommends a route; it does not automatically begin implementation.
-Maintain shared instructions here, never in generated app compatibility files.
-
-**`.claude/skills/` and `CLAUDE.md` are generated, and both are gitignored.**
-`scripts/export-claude-skills.mjs` writes one stub per skill to
-`.claude/skills/<name>/SKILL.md` that points back at the canonical folder;
-`scripts/check-agent-skills.mjs` validates the set. A fresh clone therefore has **no slash
-commands and no auto-loaded instructions at all** until the export has been run:
-
-```
-node scripts/export-claude-skills.mjs
-```
-
-Run it again after checking out any branch cut before `e59dfb2`. Those branches do not track
-the canonical tree, so checking one out takes it away while leaving stale generated files
-behind. Nothing reports this; edits to `.agents/skills` simply stop reaching the agent.
-
 ### Issue tracker
 
-GitHub Issues on `RoyalBullyAgency-RBA/campaign-forge` — the `origin` remote.
-See `docs/agents/issue-tracker.md`.
+Issues live in this repo's GitHub Issues. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
-The five canonical roles, each label string equal to its name.
-See `docs/agents/triage-labels.md`.
+The five default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`,
+`wontfix`. See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 
-Single-context, with `DOMAIN.md` (the model) and `CONTEXT.md` (the glossary) kept separate,
-plus `docs/adr/` at the repo root. All three exist as of 2026-09-16.
-See `docs/agents/domain.md`.
+Single-context. See `docs/agents/domain.md`.
 
-### Testing
+## Testing
 
 Vitest + Testing Library for units, beside the code they test or under `src/test/`.
 Playwright for end-to-end (`playwright.config.ts`). Deno tests cover the edge-function

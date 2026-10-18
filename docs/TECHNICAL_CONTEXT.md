@@ -14,7 +14,7 @@ A master reference for the application, its frontend, backend, data model, integ
 > Nothing in it has been verified against this project.
 >
 > For what is true here, see `DOMAIN.md` (the model and its known divergences) and
-> `CONTEXT.md` (the glossary).
+> `GLOSSARY.md` (the glossary).
 
 ---
 

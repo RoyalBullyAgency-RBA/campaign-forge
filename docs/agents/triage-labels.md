@@ -12,14 +12,4 @@ The skills speak in terms of five canonical triage roles. This file maps those r
 
 When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
 
-Edit the right-hand column to match whatever vocabulary you actually use.
-
-## Current state on the tracker
-
-`wontfix` already exists on `RoyalBullyAgency-RBA/campaign-forge`, from GitHub's
-stock label set (white, "This will not be worked on"). Apply it rather than creating a
-duplicate.
-
-The other four now exist too, created 2026-09-16: `needs-triage` (FBCA04),
-`needs-info` (D4C5F9), `ready-for-agent` (0E8A16), `ready-for-human` (1D76DB).
-All five roles are present on the tracker — apply them, do not create duplicates.
+Edit the "Label in our tracker" column to match whatever vocabulary you actually use.

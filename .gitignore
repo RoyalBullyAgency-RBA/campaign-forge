@@ -37,9 +37,8 @@ coverage
 playwright-report
 test-results
 
-# Generated agent compatibility files - edit .agents/skills instead
+# Local agent settings
 .claude/
-CLAUDE.md
 
 
 # Local agent scratch space (see AGENTS.md)

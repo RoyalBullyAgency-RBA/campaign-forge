@@ -1,7 +1,7 @@
 # Campaign Forge — Domain Model
 
 The model: what the entities are, what owns what, and where today's schema and the business
-may not line up. The glossary lives in `CONTEXT.md`; decisions live in `docs/adr/`. This file
+may not line up. The glossary lives in `GLOSSARY.md`; decisions live in `docs/adr/`. This file
 is the place for gaps that are known and not yet closed.
 
 **Anything here that the user has not explicitly confirmed is labelled as unconfirmed.** A
@@ -65,7 +65,7 @@ There *is* a `TeamSwitcher` (`src/components/team/TeamSwitcher.tsx`) backed by
 backing concept is wrong.
 
 **Where the question came from.** Campaign Forge is a replication of Anchor Software's Campaign
-Generator (see `CONTEXT.md`). Anchor markets its own product — one company, one brand — and for
+Generator (see `GLOSSARY.md`). Anchor markets its own product — one company, one brand — and for
 that shape `user_id` scoping is exactly right. The question only arises if Campaign Forge is
 ever pointed at several separate brands at once. Whether it ever will be is unanswered, and
 the app is not broken either way.
