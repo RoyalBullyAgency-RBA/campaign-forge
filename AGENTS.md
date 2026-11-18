@@ -140,8 +140,11 @@ Issues live in this repo's GitHub Issues. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
-The five default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`,
-`wontfix`. See `docs/agents/triage-labels.md`.
+- `needs-triage`: not evaluated yet
+- `needs-info`: waiting on more information
+- `ready-for-agent`: fully specified, an agent can build it
+- `ready-for-human`: needs a person to do it
+- `wontfix`: will not be done
 
 ### Domain docs
 
