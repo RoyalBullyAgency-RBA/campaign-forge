@@ -13,8 +13,10 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { LoadingState } from "@/components/shared/LoadingState";
 import { formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
+import { Wordmark } from "@/components/shared/Wordmark";
+import { APP_NAME } from "@/lib/brand";
 
-const ONBOARDING_KEY = "anchor_onboarding_dismissed";
+const ONBOARDING_KEY = "onboarding_dismissed";
 
 async function handleDownloadZip(zipPath: string | null) {
   if (!zipPath) {
@@ -203,7 +205,7 @@ export default function DashboardPage() {
                 Getting Started
               </span>
               <h2 className="mt-2 text-xl sm:text-2xl font-bold text-foreground">
-                Welcome to Anchor Campaign Generator!
+                Welcome to {APP_NAME}!
               </h2>
               <p className="mt-1.5 text-sm text-muted-foreground max-w-2xl">
                 You're just 3 steps away from generating your first full marketing campaign. Start by creating a customer avatar.
@@ -220,13 +222,7 @@ export default function DashboardPage() {
       )}
       {/* Branding */}
       <div className="flex flex-col items-center text-center">
-        <img
-          src="/anchor-logo.png"
-          alt="Anchor"
-          className="w-auto max-h-12 max-w-[260px] object-contain mb-3"
-          onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
-        />
-        <h2 className="text-xl font-bold text-foreground">Anchor Campaign Generator</h2>
+        <Wordmark size="lg" stacked />
       </div>
 
       {/* Welcome */}

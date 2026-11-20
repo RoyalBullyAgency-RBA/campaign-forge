@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { NavLink } from "react-router-dom";
 import { cn } from "@/lib/utils";
+import { Wordmark } from "@/components/shared/Wordmark";
 
 interface MobileNavProps {
   open: boolean;
@@ -47,7 +48,7 @@ export function MobileNav({ open, onClose }: MobileNavProps) {
       <nav className="absolute left-0 top-0 bottom-0 w-72 bg-sidebar border-r border-sidebar-border p-4 flex flex-col">
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-2.5">
-            <img src="/anchor-logo.png" alt="Anchor" className="w-auto max-h-9 max-w-[180px] object-contain object-left shrink-0" />
+            <Wordmark />
           </div>
           <button onClick={onClose} className="text-muted-foreground hover:text-foreground">
             <X className="h-5 w-5" />

@@ -9,6 +9,8 @@ import { Label } from "@/components/ui/label";
 import { Zap, Mail, Lock, Loader2, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { LegalFooter } from "@/components/legal/LegalFooter";
+import { Wordmark } from "@/components/shared/Wordmark";
+import { APP_NAME } from "@/lib/brand";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -52,9 +54,9 @@ export default function LoginPage() {
     <div className="min-h-screen flex items-center justify-center bg-background px-4">
       <div className="w-full max-w-sm space-y-8">
         <div className="flex flex-col items-center gap-3">
-          <img src="/anchor-logo.png" alt="Anchor" className="w-auto max-h-12 max-w-[220px] object-contain" />
+          <Wordmark size="lg" />
           <h1 className="text-2xl font-bold text-foreground">Welcome back</h1>
-          <p className="text-sm text-muted-foreground">Sign in to Anchor Campaign Generator</p>
+          <p className="text-sm text-muted-foreground">Sign in to {APP_NAME}</p>
         </div>
 
         <form onSubmit={handleLogin} className="space-y-4">

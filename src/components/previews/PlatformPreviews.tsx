@@ -309,7 +309,7 @@ function FacebookAdPreview({ v }: { v: ParsedVariation }) {
       {/* CTA bar */}
       <div className="px-3 py-2.5 flex items-center justify-between border-b border-border/50">
         <div className="min-w-0">
-          <p className="text-[11px] text-muted-foreground uppercase tracking-wide truncate">anchorcomputersoftware.com</p>
+          <p className="text-[11px] text-muted-foreground uppercase tracking-wide truncate">yourwebsite.com</p>
           {v.headline && <p className="text-sm font-semibold text-foreground truncate">{v.headline}</p>}
         </div>
         {v.cta && (

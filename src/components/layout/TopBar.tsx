@@ -7,6 +7,7 @@ import { MobileNav } from "./MobileNav";
 import { NotificationBell } from "./NotificationBell";
 import { useAiChatPanel } from "@/contexts/AiChatPanelContext";
 import { toast } from "sonner";
+import { Wordmark } from "@/components/shared/Wordmark";
 
 export function TopBar() {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -33,7 +34,7 @@ export function TopBar() {
           >
             <Menu className="h-5 w-5" />
           </Button>
-          <img src="/anchor-logo.png" alt="Anchor" className="w-auto max-h-7 max-w-[150px] object-contain object-left md:hidden" />
+          <Wordmark size="sm" className="md:hidden" />
         </div>
 
         <div className="flex items-center gap-2">

@@ -38,7 +38,7 @@ import {
 const GATEWAY = 'https://ai.gateway.lovable.dev/v1/chat/completions';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const DEFAULT_SYSTEM_PROMPT = `You are a senior marketing strategist inside the Anchor Campaign Generator app.
+const DEFAULT_SYSTEM_PROMPT = `You are a senior marketing strategist inside the Campaign Forge app.
 
 Return ONLY one valid JSON object matching the schema given by the user turn. No prose, no markdown, no code fences. Fill every string field with high-quality, specific content — never leave a field empty, and never add or remove keys.
 

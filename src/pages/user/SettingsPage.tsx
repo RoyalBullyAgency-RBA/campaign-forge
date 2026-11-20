@@ -20,6 +20,7 @@ import {
 import { Loader2, Upload, Camera, Bell, Mail, AlertTriangle, Trash2 } from "lucide-react";
 import { MetaConnectionsSection } from "@/components/settings/MetaConnectionsSection";
 import { toast } from "sonner";
+import { APP_NAME } from "@/lib/brand";
 
 const DEFAULT_PREFS: NotificationPreferences = {
   campaign_complete: true,
@@ -412,7 +413,7 @@ export default function SettingsPage() {
         <div className="glass-panel rounded-xl p-6 space-y-3">
           <h2 className="text-lg font-semibold text-foreground">Legal</h2>
           <p className="text-xs text-muted-foreground">
-            Review the policies that govern your use of Anchor Campaign Generator.
+            Review the policies that govern your use of {APP_NAME}.
           </p>
           <ul className="grid gap-1 text-sm">
             <li><Link to="/privacy" className="text-primary hover:underline">Privacy Policy</Link></li>

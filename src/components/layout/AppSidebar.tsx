@@ -8,6 +8,7 @@ import {
 import { SidebarNavItem } from "./SidebarNavItem";
 import { TeamSwitcher } from "@/components/team/TeamSwitcher";
 import { cn } from "@/lib/utils";
+import { Wordmark } from "@/components/shared/Wordmark";
 
 const userNav = [
   { to: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
@@ -51,21 +52,7 @@ export function AppSidebar() {
     >
       {/* Brand */}
       <div className="flex items-center gap-2.5 px-4 h-16 border-b border-sidebar-border shrink-0 overflow-hidden">
-        {collapsed ? (
-          <img
-            src="/anchor-logo.png"
-            alt="Anchor"
-            className="w-auto max-h-8 max-w-[40px] object-contain object-left shrink-0"
-            onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
-          />
-        ) : (
-          <img
-            src="/anchor-logo.png"
-            alt="Anchor"
-            className="w-auto max-h-9 max-w-[180px] object-contain object-left shrink-0"
-            onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
-          />
-        )}
+        <Wordmark iconOnly={collapsed} />
       </div>
 
       {/* Team Switcher */}

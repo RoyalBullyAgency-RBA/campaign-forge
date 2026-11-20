@@ -3,6 +3,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 import { LegalFooter } from "./LegalFooter";
 import { ArrowLeft } from "lucide-react";
+import { Wordmark } from "@/components/shared/Wordmark";
+import { APP_NAME } from "@/lib/brand";
 
 export interface LegalSection {
   id: string;
@@ -46,7 +48,7 @@ export function LegalLayout({
   ownerNotice,
   extraTop,
 }: LegalLayoutProps) {
-  useDocumentMeta({ title: `${title} · Anchor Campaign Generator`, description: metaDescription });
+  useDocumentMeta({ title: `${title} · ${APP_NAME}`, description: metaDescription });
   const { isAuthenticated, role } = useAuth();
   const backHref = isAuthenticated ? "/dashboard" : "/login";
   const backLabel = isAuthenticated ? "Back to dashboard" : "Back to sign in";
@@ -57,14 +59,10 @@ export function LegalLayout({
         <div className="mx-auto flex h-full max-w-3xl items-center justify-between px-4 lg:px-6">
           <Link
             to="/"
-            aria-label="Anchor Campaign Generator home"
+            aria-label={`${APP_NAME} home`}
             className="flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
           >
-            <img
-              src="/anchor-logo.png"
-              alt="Anchor"
-              className="w-auto max-h-7 max-w-[160px] object-contain object-left"
-            />
+            <Wordmark size="sm" />
           </Link>
           <Link
             to={backHref}
@@ -81,7 +79,7 @@ export function LegalLayout({
         <article className="prose-legal">
           <header className="mb-8 space-y-2">
             <p className="text-xs uppercase tracking-wider text-muted-foreground">
-              Anchor Campaign Generator
+              {APP_NAME}
             </p>
             <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">{title}</h1>
             {effectiveDate && (

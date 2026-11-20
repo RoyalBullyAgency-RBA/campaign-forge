@@ -1,9 +1,10 @@
 import type { LegalSection } from "@/components/legal/LegalLayout";
+import { APP_NAME, COMPANY_NAME, SUPPORT_EMAIL } from "@/lib/brand";
 
 export const dataDeletionIntro = (
   <>
     <p>
-      This page explains how to delete your data from Anchor Campaign Generator, how to disconnect the Service from
+      This page explains how to delete your data from {APP_NAME}, how to disconnect the Service from
       Meta, and what to expect after a deletion request.
     </p>
   </>
@@ -12,7 +13,7 @@ export const dataDeletionIntro = (
 export const dataDeletionSections: LegalSection[] = [
   {
     id: "delete-account",
-    heading: "Delete the entire Anchor Campaign Generator account",
+    heading: `Delete the entire ${APP_NAME} account`,
     body: (
       <>
         <ol>
@@ -56,11 +57,10 @@ export const dataDeletionSections: LegalSection[] = [
         <p>You can also remove the app directly from Meta:</p>
         <ul>
           <li>
-            On Facebook: <em>Settings &amp; privacy → Settings → Apps and Websites</em>, then remove Anchor Campaign
-            Generator.
+            On Facebook: <em>Settings &amp; privacy → Settings → Apps and Websites</em>, then remove {APP_NAME}.
           </li>
           <li>
-            On Instagram: <em>Settings → Apps and Websites</em>, then remove Anchor Campaign Generator.
+            On Instagram: <em>Settings → Apps and Websites</em>, then remove {APP_NAME}.
           </li>
         </ul>
         <p>
@@ -76,8 +76,8 @@ export const dataDeletionSections: LegalSection[] = [
     body: (
       <>
         <p>
-          If you cannot sign in, email <strong>[Privacy Email]</strong> with the subject line
-          <strong> "Anchor Campaign Generator Data Deletion Request"</strong>.
+          If you cannot sign in, email <strong><a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></strong> with the subject line
+          <strong> "{APP_NAME} Data Deletion Request"</strong>.
         </p>
         <p>
           Include only the minimum information needed to locate and verify your account (for example, the email
@@ -143,10 +143,10 @@ export const dataDeletionSections: LegalSection[] = [
     heading: "Contact",
     body: (
       <ul>
-        <li><strong>[Company Legal Name]</strong></li>
+        <li><strong>{COMPANY_NAME}</strong></li>
         <li>[Business Address]</li>
-        <li>Privacy: <strong>[Privacy Email]</strong></li>
-        <li>Support: <strong>[Support Email]</strong></li>
+        <li>Privacy: <strong><a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></strong></li>
+        <li>Support: <strong><a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></strong></li>
       </ul>
     ),
   },

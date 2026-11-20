@@ -4,6 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Loader2, CheckCircle2, AlertTriangle, Users, Mail } from "lucide-react";
+import { Wordmark } from "@/components/shared/Wordmark";
 
 interface InvitationPreview {
   team_name: string;
@@ -76,7 +77,7 @@ export default function AcceptInvitePage() {
     <div className="min-h-screen flex items-center justify-center bg-background px-4">
       <div className="w-full max-w-md glass-panel rounded-xl p-8 space-y-6">
         <div className="flex flex-col items-center gap-2">
-          <img src="/anchor-logo.png" alt="Anchor" className="w-auto max-h-10 max-w-[200px] object-contain" />
+          <Wordmark size="lg" />
         </div>
         {children}
       </div>

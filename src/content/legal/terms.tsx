@@ -1,10 +1,11 @@
 import type { LegalSection } from "@/components/legal/LegalLayout";
+import { APP_NAME, COMPANY_NAME, SUPPORT_EMAIL } from "@/lib/brand";
 
 export const termsIntro = (
   <>
     <p>
-      These Terms of Service ("Terms") govern your access to and use of Anchor Campaign Generator (the "Service"),
-      operated by <strong>[Company Legal Name]</strong>. By using the Service you agree to these Terms.
+      These Terms of Service ("Terms") govern your access to and use of {APP_NAME} (the "Service"),
+      operated by <strong>{COMPANY_NAME}</strong>. By using the Service you agree to these Terms.
     </p>
   </>
 );
@@ -26,7 +27,7 @@ export const termsSections: LegalSection[] = [
     body: (
       <p>
         You are responsible for the accuracy of your account information, for keeping credentials confidential, and
-        for all activity under your account. Notify us at <strong>[Support Email]</strong> if you suspect unauthorized use.
+        for all activity under your account. Notify us at <strong><a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></strong> if you suspect unauthorized use.
       </p>
     ),
   },
@@ -172,7 +173,7 @@ export const termsSections: LegalSection[] = [
     heading: "Limitation of liability",
     body: (
       <p>
-        To the maximum extent permitted by law, <strong>[Company Legal Name]</strong> and its affiliates will not be
+        To the maximum extent permitted by law, <strong>{COMPANY_NAME}</strong> and its affiliates will not be
         liable for indirect, incidental, special, consequential, exemplary, or punitive damages, or for lost profits,
         revenue, data, goodwill, or use. Aggregate liability is subject to owner and counsel review to reflect local
         legal requirements.
@@ -184,7 +185,7 @@ export const termsSections: LegalSection[] = [
     heading: "Indemnification",
     body: (
       <p>
-        To the extent permitted by law, you will indemnify and hold harmless <strong>[Company Legal Name]</strong>,
+        To the extent permitted by law, you will indemnify and hold harmless <strong>{COMPANY_NAME}</strong>,
         its affiliates, and their personnel from claims arising out of your content, your use of the Service, or your
         violation of these Terms.
       </p>
@@ -216,9 +217,9 @@ export const termsSections: LegalSection[] = [
     heading: "Contact",
     body: (
       <ul>
-        <li><strong>[Company Legal Name]</strong></li>
+        <li><strong>{COMPANY_NAME}</strong></li>
         <li>[Business Address]</li>
-        <li>Support: <strong>[Support Email]</strong></li>
+        <li>Support: <strong><a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></strong></li>
       </ul>
     ),
   },

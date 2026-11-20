@@ -443,7 +443,7 @@ export function ScheduleSocialDialog({ open, onOpenChange, campaignId, campaignA
                     <Alert>
                       <Info className="h-4 w-4" />
                       <AlertDescription className="text-xs">
-                        Anchor's own scheduler runs this — you are not limited to Meta Business Suite's window.
+                        This app's own scheduler runs this — you are not limited to Meta Business Suite's window.
                         Very-far-future posts may need Meta reconnection before they can send.
                       </AlertDescription>
                     </Alert>

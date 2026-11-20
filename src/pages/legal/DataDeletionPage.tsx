@@ -5,6 +5,7 @@ import { dataDeletionIntro, dataDeletionSections } from "@/content/legal/dataDel
 import { supabase } from "@/integrations/supabase/client";
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import { Loader2 } from "lucide-react";
+import { APP_NAME } from "@/lib/brand";
 
 interface DeletionStatus {
   confirmation_code: string;
@@ -104,7 +105,7 @@ export default function DataDeletionPage() {
   return (
     <LegalLayout
       title="Data Deletion"
-      metaDescription="How to delete your Anchor Campaign Generator account, disconnect Meta, and request removal of your data."
+      metaDescription={`How to delete your ${APP_NAME} account, disconnect Meta, and request removal of your data.`}
       intro={dataDeletionIntro}
       effectiveDate="[Effective Date]"
       sections={dataDeletionSections}

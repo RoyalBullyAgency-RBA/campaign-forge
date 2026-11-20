@@ -53,7 +53,7 @@ import {
 const GATEWAY = 'https://ai.gateway.lovable.dev/v1/chat/completions';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const DEFAULT_TEXT_SYSTEM_PROMPT = `You are a senior marketing strategist inside the Anchor Campaign Generator app.
+const DEFAULT_TEXT_SYSTEM_PROMPT = `You are a senior marketing strategist inside the Campaign Forge app.
 
 You are in ORDINARY CONVERSATION mode. Answer the user's question directly, helpfully and concisely in markdown. Give practical marketing advice, critique, explanations and short examples.
 

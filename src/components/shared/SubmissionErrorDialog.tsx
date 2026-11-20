@@ -72,17 +72,21 @@ export function SubmissionErrorDialog({ error, onClose }: Props) {
           </p>
         </div>
 
-        <p className="text-xs text-muted-foreground">
-          If this keeps happening, you can send a report to our support team and we'll look into it.
-        </p>
+        {supportEmail && (
+          <p className="text-xs text-muted-foreground">
+            If this keeps happening, you can send a report to our support team and we'll look into it.
+          </p>
+        )}
 
         <DialogFooter className="gap-2 sm:gap-2">
           <Button variant="outline" onClick={onClose} className="border-border">
             Close
           </Button>
-          <Button onClick={handleSendReport} className="gradient-primary text-primary-foreground gap-2">
-            <Mail className="h-4 w-4" /> Send report to support
-          </Button>
+          {supportEmail && (
+            <Button onClick={handleSendReport} className="gradient-primary text-primary-foreground gap-2">
+              <Mail className="h-4 w-4" /> Send report to support
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

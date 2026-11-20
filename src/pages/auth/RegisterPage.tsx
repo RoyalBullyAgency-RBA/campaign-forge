@@ -8,6 +8,8 @@ import { Label } from "@/components/ui/label";
 import { Zap, Mail, Lock, User, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { LegalFooter } from "@/components/legal/LegalFooter";
+import { Wordmark } from "@/components/shared/Wordmark";
+import { APP_NAME } from "@/lib/brand";
 
 export default function RegisterPage() {
   const [name, setName] = useState("");
@@ -73,9 +75,9 @@ export default function RegisterPage() {
     <div className="min-h-screen flex items-center justify-center bg-background px-4">
       <div className="w-full max-w-sm space-y-8">
         <div className="flex flex-col items-center gap-3">
-          <img src="/anchor-logo.png" alt="Anchor" className="w-auto max-h-12 max-w-[220px] object-contain" />
+          <Wordmark size="lg" />
           <h1 className="text-2xl font-bold text-foreground">Create account</h1>
-          <p className="text-sm text-muted-foreground">Get started with Anchor Campaign Generator</p>
+          <p className="text-sm text-muted-foreground">Get started with {APP_NAME}</p>
         </div>
 
         <form onSubmit={handleRegister} className="space-y-4">

@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { SUPPORT_EMAIL } from "@/lib/brand";
 
-const FALLBACK_SUPPORT_EMAIL = "Francis@anchor-software.com";
+const FALLBACK_SUPPORT_EMAIL = SUPPORT_EMAIL;
 
 export function useSupportEmail(): string {
   const { data } = useQuery({

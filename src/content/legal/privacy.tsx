@@ -1,10 +1,11 @@
 import type { LegalSection } from "@/components/legal/LegalLayout";
+import { APP_NAME, COMPANY_NAME, SUPPORT_EMAIL } from "@/lib/brand";
 
 export const privacyIntro = (
   <>
     <p>
-      This Privacy Policy describes how <strong>[Company Legal Name]</strong> ("we", "us", or "our") collects,
-      uses, and shares information when you use Anchor Campaign Generator (the "Service"), including our web
+      This Privacy Policy describes how <strong>{COMPANY_NAME}</strong> ("we", "us", or "our") collects,
+      uses, and shares information when you use {APP_NAME} (the "Service"), including our web
       application, its AI generation features, and any optional third-party integrations you choose to connect.
     </p>
     <p>
@@ -175,7 +176,7 @@ export const privacySections: LegalSection[] = [
           <li>Delete your account from Settings → Danger Zone.</li>
           <li>Disconnect Meta from Settings (when the integration is enabled), or revoke it in Meta.</li>
           <li>
-            Submit privacy requests to <strong>[Privacy Email]</strong>.
+            Submit privacy requests to <strong><a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></strong>.
           </li>
         </ul>
         <p>
@@ -202,7 +203,7 @@ export const privacySections: LegalSection[] = [
     body: (
       <p>
         The Service is not directed to children under 13, or the minimum applicable digital-consent age in your
-        jurisdiction. If you believe a child has provided us personal information, contact <strong>[Privacy Email]</strong>.
+        jurisdiction. If you believe a child has provided us personal information, contact <strong><a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></strong>.
       </p>
     ),
   },
@@ -233,10 +234,10 @@ export const privacySections: LegalSection[] = [
       <>
         <p>Questions or requests? Contact us at:</p>
         <ul>
-          <li><strong>[Company Legal Name]</strong></li>
+          <li><strong>{COMPANY_NAME}</strong></li>
           <li>[Business Address]</li>
-          <li>Privacy: <strong>[Privacy Email]</strong></li>
-          <li>Support: <strong>[Support Email]</strong></li>
+          <li>Privacy: <strong><a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></strong></li>
+          <li>Support: <strong><a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></strong></li>
         </ul>
       </>
     ),

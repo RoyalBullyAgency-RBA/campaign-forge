@@ -21,6 +21,7 @@ import { useStandaloneAssets } from "@/hooks/useStandaloneAssets";
 import { STANDALONE_ASSETS_PAGE_SIZE } from "@/lib/standaloneAssetsApi";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 import { useDebounce } from "@/hooks/useDebounce";
+import { APP_NAME } from "@/lib/brand";
 
 function label(type: string) {
   return ASSET_TYPE_LABELS[type] ?? type.replace(/_/g, " ");
@@ -28,7 +29,7 @@ function label(type: string) {
 
 export default function AssetsPage() {
   useDocumentMeta({
-    title: "Assets | Anchor Campaign Generator",
+    title: `Assets | ${APP_NAME}`,
     description: "Browse, search and manage the standalone marketing deliverables you saved from AI Chat.",
   });
 

@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Loader2, Save, Settings, Bell, Shield } from "lucide-react";
 import { toast } from "sonner";
 import type { Json } from "@/integrations/supabase/types";
+import { APP_NAME, SUPPORT_EMAIL } from "@/lib/brand";
 
 type AppSetting = {
   id: string;
@@ -20,12 +21,12 @@ type AppSetting = {
 };
 
 const DEFAULT_SETTINGS: Record<string, Json> = {
-  app_name: "Anchor Campaign Generator" as Json,
+  app_name: APP_NAME as Json,
   maintenance_mode: false as Json,
   max_campaigns_per_user: 50 as Json,
   notifications_enabled: true as Json,
   leonardo_style_id: "111dc692-d470-4eec-b791-3475abac4c46" as Json,
-  support_email: "Francis@anchor-software.com" as Json,
+  support_email: SUPPORT_EMAIL as Json,
 };
 
 export default function AdminSettingsPage() {
@@ -50,7 +51,7 @@ export default function AdminSettingsPage() {
   const [leonardoStyleId, setLeonardoStyleId] = useState<string | null>(null);
   const [supportEmail, setSupportEmail] = useState<string | null>(null);
 
-  const displayAppName = appName ?? (getSettingValue("app_name") as string) ?? "Anchor Campaign Generator";
+  const displayAppName = appName ?? (getSettingValue("app_name") as string) ?? APP_NAME;
   const displayMaxCampaigns = maxCampaigns ?? String((getSettingValue("max_campaigns_per_user") as number) ?? 50);
   const displayLeonardoStyleId = leonardoStyleId ?? (getSettingValue("leonardo_style_id") as string) ?? "";
   const displaySupportEmail = supportEmail ?? (getSettingValue("support_email") as string) ?? "";

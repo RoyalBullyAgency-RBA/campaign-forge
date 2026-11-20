@@ -51,6 +51,7 @@ import {
   useStandaloneAssetMutations,
   useStandaloneAssetVersions,
 } from "@/hooks/useStandaloneAssets";
+import { APP_NAME } from "@/lib/brand";
 
 function errText(e: unknown, fallback: string) {
   const msg = e instanceof Error ? e.message : String(e ?? "");
@@ -76,7 +77,7 @@ export default function StandaloneAssetDetailPage() {
   const [deleteOpen, setDeleteOpen] = useState(false);
 
   useDocumentMeta({
-    title: asset ? `${asset.title} | Assets` : "Asset | Anchor Campaign Generator",
+    title: asset ? `${asset.title} | Assets` : `Asset | ${APP_NAME}`,
     description: "View, edit, regenerate and manage a saved standalone marketing deliverable.",
   });
 
