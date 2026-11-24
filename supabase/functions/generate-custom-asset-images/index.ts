@@ -8,7 +8,7 @@ async function requestImageBytes(
   styleId: string,
   imagePrompt: string,
 ): Promise<{ bytes: Uint8Array; format: string } | undefined> {
-  // Submit generation to LeonardoAI (Nano Banana Pro / gemini-image-2)
+  // Submit generation to LeonardoAI
   const createResponse = await fetch("https://cloud.leonardo.ai/api/rest/v2/generations", {
     method: "POST",
     headers: {

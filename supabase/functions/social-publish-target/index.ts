@@ -276,8 +276,6 @@ async function processTarget(db: ReturnType<typeof admin>, targetId: string, opt
   }
 }
 
-// (Manual-mode authorization removed in Phase 2 — publisher is internal-only.)
-
 // ── Facebook publishing ────────────────────────────────────────────────
 async function publishFacebook(
   db: ReturnType<typeof admin>, target: any, post: any, account: any,

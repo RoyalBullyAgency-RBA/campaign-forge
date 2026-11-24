@@ -1,7 +1,6 @@
-// Internal worker: scheduled People Cloner reconciliation.
+// Internal worker: People Cloner reconciliation.
 //
-// Called hourly by pg_cron and on demand by the connection function. It
-// re-validates every usable connection against the provider and records
+// Re-validates every usable connection against the provider and records
 // authoritative revocations, then finishes any outstanding cleanup.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";

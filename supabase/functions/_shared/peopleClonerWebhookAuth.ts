@@ -1,4 +1,4 @@
-// Phase 6: versioned HMAC verification for the (not yet operational) People
+// Versioned HMAC verification for the (not yet operational) People
 // Cloner webhook receiver.
 //
 // Contract v1 — headers on every delivery:

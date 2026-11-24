@@ -380,8 +380,8 @@ Your entire output is a single JSON object — no prose, no code fences.`;
               .select("id")
               .single();
             imageJobId = imageJob?.id ?? null;
-            // The automation-worker (cron-triggered) will dispatch the queued custom_asset_image
-            // job to generate-custom-asset-images using the service role. No direct invocation here.
+            // No direct invocation here: automation-worker dispatches the queued job
+            // to generate-custom-asset-images the next time it runs.
           }
 
           const eventLine = `data: ${JSON.stringify({

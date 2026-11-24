@@ -1,4 +1,4 @@
-// Standalone Assets — dedicated regeneration endpoint (Phase 6).
+// Standalone Assets — dedicated regeneration endpoint.
 //
 // Regenerates a Standalone Asset in place *as a new version*. It never touches
 // campaigns, never invents a campaign_id, and never overwrites version history:

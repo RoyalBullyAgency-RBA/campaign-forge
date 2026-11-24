@@ -1,4 +1,4 @@
-// Deno tests for Phase 6: revocation detection, durable cleanup, retention,
+// Deno tests for revocation detection, durable cleanup, retention,
 // retry-safety and the webhook contract.
 //
 // Run with:

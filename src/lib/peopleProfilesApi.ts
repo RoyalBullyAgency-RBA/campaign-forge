@@ -1,12 +1,12 @@
 import { supabase } from "@/integrations/supabase/client";
 
 /**
- * Client access layer for People Profiles (Phase 3 UI).
+ * Client access layer for People Profiles.
  *
  * Reads go straight to the database and are protected by RLS: only active
  * members of the owning team can select rows, and imported data is read-only
  * for every client role. All privileged actions (connect / rotate / sync /
- * disconnect) go through the Phase 2 Edge Function — React never touches the
+ * disconnect) go through the Edge Function — React never touches the
  * credential tables.
  */
 
@@ -258,7 +258,7 @@ export const CONNECTION_ERROR_HINTS: Record<string, string> = {
 };
 
 /* ------------------------------------------------------------------ *
- * Campaign selection + immutable version pinning (Phase 4)
+ * Campaign selection + immutable version pinning
  * ------------------------------------------------------------------ */
 
 export interface SelectableProfile {

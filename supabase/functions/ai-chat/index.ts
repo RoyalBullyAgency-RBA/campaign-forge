@@ -1,7 +1,7 @@
 // Standalone AI Chat — durable conversational + structured-generation backend.
 //
 // Campaign-free by design: no campaign_id is accepted and no campaign row is
-// ever created. All persistence lives in the ai_chat_* tables from Phase 1.
+// ever created. All persistence lives in the ai_chat_* tables.
 //
 // Request (POST JSON):
 //   conversation_id?:      uuid | null

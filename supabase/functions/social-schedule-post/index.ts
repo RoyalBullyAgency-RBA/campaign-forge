@@ -1,7 +1,7 @@
 // Creates a social_posts row and one social_post_targets row per destination
-// in a single authenticated call. Uses the caller's JWT so all RLS policies
-// enforce authorization. If any target insert fails, the parent post is
-// rolled back manually so no partial state is left behind.
+// in a single authenticated call. Reads use the caller's JWT so RLS applies;
+// writes use service_role after an explicit authorization check. If any target
+// insert fails, the parent post is deleted so no partial state is left behind.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 
 const corsHeaders = {
@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-    // Client scoped to the caller — RLS enforces everything.
+    // Client scoped to the caller — RLS applies to its reads.
     const asUser = createClient(supabaseUrl, anonKey, {
       global: { headers: { Authorization: authHeader } },
       auth: { persistSession: false, autoRefreshToken: false },
@@ -164,7 +164,7 @@ Deno.serve(async (req) => {
 
     // ── Server-side authorization gate ────────────────────────────────
     // Broad DML on social_posts/social_post_targets is revoked from
-    // authenticated in Fix Phase 2, so writes must go through service_role.
+    // authenticated, so writes must go through service_role.
     // We re-check that the caller may create posts in this workspace before
     // performing any admin write.
     let mayCreate = false;
@@ -201,8 +201,7 @@ Deno.serve(async (req) => {
       return json(400, { error: `Invalid IANA timezone: ${payload.scheduled_timezone}` });
     }
 
-    // ── Atomic insert (service_role, single transaction via one RPC) ──
-    // We use a single insert-with-CTE so parent + targets commit together.
+    // ── Insert parent, then targets (service_role) ─────────────────────
     const targetValues = payload.destinations.map((d) => {
       const acc = accounts.find((a) => a.id === d.meta_account_id)!;
       return {
@@ -285,11 +284,11 @@ Deno.serve(async (req) => {
     });
 
     // Publish-now optimization: if scheduled_at is already due, kick the
-    // worker once from the server. Cron remains the reliability fallback.
+    // worker once from the server.
     if (scheduledMs <= Date.now() + 5_000) {
       const workerUrl = `${Deno.env.get("SUPABASE_URL")}/functions/v1/social-publish-worker`;
       const internalSecret = Deno.env.get("INTERNAL_FUNCTION_SECRET") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-      // Fire-and-forget; if this fails Cron will pick it up within the next tick.
+      // Fire-and-forget.
       fetch(workerUrl, {
         method: "POST",
         headers: {

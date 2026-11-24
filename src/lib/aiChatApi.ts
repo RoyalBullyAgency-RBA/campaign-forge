@@ -1,4 +1,4 @@
-// Standalone AI Chat — conversation management API (Phase 2, no UI).
+// Standalone AI Chat — conversation management API.
 //
 // Every operation here runs as the signed-in user through the normal Supabase
 // client, so RLS is the authorization boundary: a caller can only ever see or
@@ -62,21 +62,6 @@ export async function getConversation(conversationId: string) {
     .maybeSingle();
   if (error) throw error;
   return data;
-}
-
-/** Paginated messages for a conversation, oldest first. */
-export async function listMessages(
-  conversationId: string,
-  { limit = AI_CHAT_MESSAGE_PAGE_SIZE, offset = 0 }: { limit?: number; offset?: number } = {},
-) {
-  const { data, error } = await supabase
-    .from("ai_chat_messages")
-    .select("*")
-    .eq("conversation_id", conversationId)
-    .order("created_at", { ascending: true })
-    .range(offset, offset + limit - 1);
-  if (error) throw error;
-  return data ?? [];
 }
 
 export async function createConversation(userId: string, title = "New chat") {
@@ -309,17 +294,6 @@ export async function deleteChatAttachment(attachment: Pick<AiChatAttachment, "i
 
 // -------------------------------------------------------------- chat images
 
-/** Image jobs belonging to one chat output, ordered by variation. */
-export async function listMessageImages(messageId: string) {
-  const { data, error } = await supabase
-    .from("ai_chat_message_images")
-    .select("*")
-    .eq("message_id", messageId)
-    .order("variation_index", { ascending: true });
-  if (error) throw error;
-  return data ?? [];
-}
-
 /** Signed URL for a private chat image or attachment (1 hour). */
 export async function getChatFileUrl(filePath: string, expiresInSeconds = 3600) {
   const { data, error } = await supabase.storage
@@ -370,7 +344,7 @@ export async function listImagesForMessages(messageIds: string[]) {
   return data ?? [];
 }
 
-// ------------------------------------------------------- save as asset (P5)
+// ------------------------------------------------------- save as asset
 
 export type StandaloneAsset = Database["public"]["Tables"]["standalone_assets"]["Row"];
 

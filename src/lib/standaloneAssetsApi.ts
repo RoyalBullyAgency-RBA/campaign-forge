@@ -1,4 +1,4 @@
-// Standalone Assets — library, detail, editing and regeneration API (Phase 6).
+// Standalone Assets — library, detail, editing and regeneration API.
 //
 // Reads run as the signed-in user, so RLS is the authorization boundary.
 // Every mutation goes through an RPC or Edge Function that re-checks ownership

@@ -1,4 +1,4 @@
-// Phase 6: durable, retry-safe revocation cleanup for People Profiles.
+// Durable, retry-safe revocation cleanup for People Profiles.
 //
 // State machine per revocation event (people_profile_revocation_events.state):
 //

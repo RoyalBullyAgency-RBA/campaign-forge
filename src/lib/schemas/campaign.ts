@@ -41,9 +41,6 @@ export const ASSET_TYPE_DESCRIPTIONS: Record<string, string> = {
   landing_page_copy: "Full landing page copy, section by section.",
 };
 
-// Keep CHANNEL_OPTIONS for backward compat (used in sample data generation etc.)
-export const CHANNEL_OPTIONS = ASSET_TYPE_OPTIONS.map((o) => o.value);
-
 export const INPUT_TYPES = [
   { value: "logo", label: "Logo" },
   { value: "product_image", label: "Product Image" },
@@ -64,13 +61,3 @@ export const campaignSchema = z.object({
 });
 
 export type CampaignFormData = z.infer<typeof campaignSchema>;
-
-export const defaultCampaignValues: CampaignFormData = {
-  name: "",
-  avatar_id: "",
-  product_id: "",
-  objective: "",
-  channel_mix: [],
-  generation_mode: "full",
-  notes: "",
-};

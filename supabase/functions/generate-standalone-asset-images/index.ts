@@ -1,4 +1,4 @@
-// Standalone Assets — durable image generation worker (Phase 6).
+// Standalone Assets — durable image generation worker.
 //
 // Fulfils `standalone_asset_images` rows that were queued by
 // regenerate-standalone-asset (or by an owner retrying one variation).

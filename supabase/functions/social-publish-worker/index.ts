@@ -1,14 +1,14 @@
 // social-publish-worker
 //
-// Phase 6 dispatcher. Invoked every minute by pg_cron (via pg_net) and, as an
-// optimization, once from server-side "Publish now" flows. Never invoked from
-// the browser — auth is service_role or INTERNAL_FUNCTION_SECRET only.
+// Dispatcher, called by social-schedule-post for a post that is already due.
+// Never invoked from the browser — auth is service_role or
+// INTERNAL_FUNCTION_SECRET only.
 //
 // Behavior:
 //  1. Claims a small batch via public.claim_due_social_targets (SKIP LOCKED).
 //  2. Sequentially invokes social-publish-target for each claimed target.
 //  3. One failed target never aborts the batch.
-//  4. Does NOT self-invoke. If more work is due, the next Cron tick handles it.
+//  4. Does NOT self-invoke.
 //
 // Returns a sanitized batch summary. No tokens, signed URLs, captions or raw
 // Meta responses are ever included in the response body or console logs.
@@ -95,7 +95,7 @@ Deno.serve(async (req) => {
 
   for (const t of targets) {
     if (Date.now() > deadline) {
-      // Release remaining claimed targets so the next tick can pick them up.
+      // Release remaining claimed targets so the next run can pick them up.
       await releaseTarget(db, t.id, workerId);
       results.push({ target_id: t.id, status: "released", detail: "worker budget exhausted" });
       continue;
@@ -106,7 +106,7 @@ Deno.serve(async (req) => {
     const { data: parent, error: parentErr } = await db
       .from("social_posts").select("status").eq("id", t.social_post_id).maybeSingle();
     if (parentErr) {
-      // Cannot verify parent state — release the lock and let the next tick
+      // Cannot verify parent state — release the lock and let the next run
       // re-claim rather than risk publishing a cancelled post.
       console.error(`[social-publish-worker] ${correlationId} parent read failed for ${t.id}: ${parentErr.message}`);
       await releaseTarget(db, t.id, workerId);
@@ -151,7 +151,7 @@ Deno.serve(async (req) => {
         : `http_${res.status}`;
       // Publisher always returns 200 for terminal outcomes. Any non-2xx (or a
       // 2xx without a recognized outcome field) means the row may still be
-      // locked in 'publishing'. Release the lock so the next tick retries
+      // locked in 'publishing'. Release the lock so the next run retries
       // within the stale-lock window instead of waiting 5 minutes.
       if (!res.ok || outcome.startsWith("http_")) {
         await releaseTarget(db, t.id, workerId);
@@ -161,7 +161,7 @@ Deno.serve(async (req) => {
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       console.error(`[social-publish-worker] ${correlationId} target=${t.id} error: ${msg}`);
-      // Release lock so cron retries this target within the stale-lock window.
+      // Release lock so the next run retries this target within the stale-lock window.
       await releaseTarget(db, t.id, workerId);
       results.push({ target_id: t.id, status: "error" });
     }

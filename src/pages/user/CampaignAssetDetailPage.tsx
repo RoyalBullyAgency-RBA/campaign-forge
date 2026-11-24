@@ -218,7 +218,6 @@ export default function CampaignAssetDetailPage() {
   }, [asset?.id, asset?.version_number, asset?.updated_at]);
 
   const isTextEditable = asset ? TEXT_EDITABLE.includes(asset.asset_type) : false;
-  // isFileAsset removed (was unused)
 
   // Save mutation — creates new version
   const saveMutation = useMutation({

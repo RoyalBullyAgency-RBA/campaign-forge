@@ -1,4 +1,4 @@
-// Standalone Assets — ownership-verified deletion with storage cleanup (Phase 6).
+// Standalone Assets — ownership-verified deletion with storage cleanup.
 //
 // Deleting a Standalone Asset removes only that asset: its version history, its
 // generated images, and the image objects in storage. The originating chat

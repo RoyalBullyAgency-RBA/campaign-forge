@@ -1,7 +1,7 @@
 // Synchronization orchestration for People Cloner.
 //
 // Pure of HTTP concerns: it receives an adapter (real or fake) plus a
-// service-role Supabase client and drives the Phase 1 atomic RPCs.
+// service-role Supabase client and drives the atomic RPCs.
 //
 // Guarantees:
 //   * every person import goes through people_profile_import_snapshot, which is
@@ -65,7 +65,7 @@ export async function runSync(
   } catch (e) {
     const outcome = failureOutcome(e);
     if (outcome.status === "revoked") {
-      // Phase 6: an authoritative 401 starts the durable revocation cleanup.
+      // An authoritative 401 starts the durable revocation cleanup.
       await admin.rpc("people_profile_record_revocations", {
         p_connection_id: connectionId,
         p_person_ids: [],
@@ -158,7 +158,7 @@ export async function runSync(
   let reconciled = false;
 
   if (credentialRevoked) {
-    // Phase 6: a provider 401 is authoritative. Revoke the connection and start
+    // A provider 401 is authoritative. Revoke the connection and start
     // the durable revocation cleanup for every person behind it.
     await admin.rpc("people_profile_record_revocations", {
       p_connection_id: connectionId,

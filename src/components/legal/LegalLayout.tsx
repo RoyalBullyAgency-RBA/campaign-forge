@@ -19,11 +19,7 @@ interface LegalLayoutProps {
   intro?: React.ReactNode;
   effectiveDate?: string;
   sections: LegalSection[];
-  /**
-   * HTML comment reminder shown to app admins only.
-   * The comment itself lives permanently in the JSX so business owners
-   * can grep for placeholders.
-   */
+  /** Reminder shown to app admins only. */
   ownerNotice?: string;
   /** Optional element rendered above the section list (e.g. deletion-status lookup). */
   extraTop?: React.ReactNode;

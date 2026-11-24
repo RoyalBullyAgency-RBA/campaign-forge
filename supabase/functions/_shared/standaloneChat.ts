@@ -1,4 +1,4 @@
-// Shared helpers for the Standalone AI Chat backend (Phase 2).
+// Shared helpers for the Standalone AI Chat backend.
 //
 // Standalone chat is deliberately campaign-free: there is no campaign_id, no
 // team scoping and no campaign row is ever created. Context (Avatar / Product /

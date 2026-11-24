@@ -1,15 +1,5 @@
-# project_id is deliberately unset.
-#
-# It used to read "jkopmlyqlemobalimyjm" — a Supabase project this app no longer
-# uses. The live database belongs to the Lovable Cloud project Campaign Ignition,
-# which Lovable manages itself and never reads from this file.
-#
-# A stale ref here is worse than none: `supabase link` or `supabase db push` would
-# silently target the wrong database. With it absent, those commands stop and ask.
-#
-# The [functions.*] blocks below are still live — they set verify_jwt per function.
-#
-# project_id = "<lovable-project-ref>"
+# project_id is deliberately unset, so `supabase link` and `supabase db push` stop
+# and ask instead of targeting the wrong database.
 
 [functions.enqueue-campaign-generation]
 verify_jwt = false

@@ -1,4 +1,4 @@
-// Deno tests for the People Profile deep context module (Phase 5).
+// Deno tests for the People Profile deep context module.
 // Run with: deno test supabase/functions/_shared/peopleProfileContext.test.ts
 //
 // The database is behind a small in-memory fake, so these tests are

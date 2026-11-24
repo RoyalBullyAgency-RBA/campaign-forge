@@ -1,4 +1,4 @@
-// Phase 6: scheduled reconciliation against the People Cloner provider.
+// Reconciliation against the People Cloner provider.
 //
 // Detection rules (deliberately conservative):
 //   * HTTP 401/403 on the list route  -> the connection is revoked.

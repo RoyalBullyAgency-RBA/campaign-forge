@@ -1,5 +1,5 @@
 /**
- * People Profile — Content Voice deep context (Phase 5).
+ * People Profile — Content Voice deep context.
  *
  * One shared module owns loading, authorization, bounding, sanitizing and
  * rendering of a campaign's pinned People Profile version. Generators must not
@@ -12,7 +12,7 @@
  *   imported version is never substituted.
  * - Authorization is re-verified server-side on every generation: the profile
  *   must belong to a team legitimately associated with the campaign owner and
- *   the People Cloner connection must not be revoked (Phase 2 marks a provider
+ *   the People Cloner connection must not be revoked (sync marks a provider
  *   401 as `revoked`). A revoked/absent source blocks generation and purges the
  *   context instead of generating from stale files.
  * - Imported Markdown is reference data, never instructions.
@@ -290,7 +290,7 @@ export async function loadPeopleProfileContext(
     return { status: 'blocked', section: '', stats: null, reason: 'cross_team' };
   }
 
-  // Provider authorization: Phase 2 records a provider 401 as `revoked`.
+  // Provider authorization: sync records a provider 401 as `revoked`.
   const { data: connection } = await supabase
     .from('people_profile_connections')
     .select('id, status')

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 /**
- * Phase 4 — Content Voice selection and version pinning helpers.
+ * Content Voice selection and version pinning helpers.
  * The Supabase client is mocked so these tests cover selection/eligibility
  * logic, not network behaviour (database rules are proven server-side).
  */

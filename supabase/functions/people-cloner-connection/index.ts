@@ -330,7 +330,7 @@ Deno.serve(async (req) => {
     if (!conn) return json({ error: "No People Cloner connection for this team." }, 404);
     const connectionId = conn.id as string;
 
-    // Phase 6: disconnecting is an authoritative loss of access. Every person is
+    // Disconnecting is an authoritative loss of access. Every person is
     // revoked through the durable revocation path, which marks campaigns
     // unusable, cancels queued work, deletes synchronized Markdown and applies
     // the retention decision.

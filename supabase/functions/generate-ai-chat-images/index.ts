@@ -1,4 +1,4 @@
-// Standalone AI Chat — durable image generation worker (Phase 3).
+// Standalone AI Chat — durable image generation worker.
 //
 // Invoked by automation-worker for `ai_chat_image` jobs, or directly by the
 // owner to retry a single failed variation. Never trusts request ownership:

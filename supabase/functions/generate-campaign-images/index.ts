@@ -168,7 +168,7 @@ serve(async (req) => {
         const cleanPrompt = `${basePrompt}${instructionSuffix}`.trim().slice(0, maxPromptLength);
         const generationPrompt = `Generate a NEW image for variation ${vIndex + 1}: ${cleanPrompt}`;
 
-        // Submit generation to LeonardoAI (Nano Banana Pro / gemini-image-2)
+        // Submit generation to LeonardoAI
         const createResponse = await fetch('https://cloud.leonardo.ai/api/rest/v2/generations', {
           method: 'POST',
           headers: {
