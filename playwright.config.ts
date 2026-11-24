@@ -19,6 +19,9 @@ const baseURL = `http://localhost:${PORT}`;
 
 export default defineConfig({
   testDir: "./e2e",
+  // Playwright empties this folder at the start of every run. Screenshots go to
+  // test-results/screens (e2e/helpers.ts), beside it, so they outlive a run.
+  outputDir: "test-results/run",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
@@ -27,6 +30,10 @@ export default defineConfig({
   use: {
     baseURL,
     trace: "on-first-retry",
+    // Second lock behind e2e/fake-backend.ts: the browser can look up no host but this machine.
+    launchOptions: {
+      args: ["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost"],
+    },
   },
   projects: [
     {

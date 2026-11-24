@@ -1,4 +1,5 @@
-import { expect, test, type ConsoleMessage, type Page } from "@playwright/test";
+import type { ConsoleMessage, Page } from "@playwright/test";
+import { expect, STAFF, test } from "./fake-backend";
 
 /**
  * The load-bearing smoke test.
@@ -10,8 +11,8 @@ import { expect, test, type ConsoleMessage, type Page } from "@playwright/test";
  * that too -- but the error listener is what names the cause instead of just
  * reporting an empty page.
  *
- * Read-only by design: there is no staging database, so this
- * runs against live Lovable Cloud data and must not write to it.
+ * Runs against the fake backend: the tracked `.env` points at the live
+ * database, and no test may reach it.
  */
 function collectPageErrors(page: Page) {
   const errors: string[] = [];
@@ -52,5 +53,39 @@ test.describe("sign-in page", () => {
     await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
 
     expect(errors).toEqual([]);
+  });
+});
+
+test.describe("the old dashboard", () => {
+  test.describe("signed in", () => {
+    test.use({ signedIn: true });
+
+    test("still opens", async ({ page, backend }) => {
+      backend.allowOldDashboard();
+      const errors = collectPageErrors(page);
+
+      await page.goto("/dashboard");
+
+      await expect(page.getByRole("heading", { level: 1, name: "Welcome back" })).toBeVisible();
+      await expect(page.getByText(STAFF.name).first()).toBeVisible();
+      await expect(page.locator('a[href^="/v2"]')).toHaveCount(0);
+
+      expect(errors).toEqual([]);
+    });
+  });
+
+  test("opens from the sign-in form", async ({ page, backend }) => {
+    backend.allowOldDashboard();
+
+    await page.goto("/login");
+    await page.getByLabel("Email").fill(STAFF.email);
+    await page.getByLabel("Password").fill("wrong");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page.getByText("Invalid login credentials").first()).toBeVisible();
+
+    await page.getByLabel("Password").fill(STAFF.password);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Welcome back" })).toBeVisible();
   });
 });

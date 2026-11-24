@@ -47,6 +47,8 @@ import PrivacyPage from "@/pages/legal/PrivacyPage";
 import TermsPage from "@/pages/legal/TermsPage";
 import DataDeletionPage from "@/pages/legal/DataDeletionPage";
 import NotFound from "@/pages/NotFound";
+import { V2Layout } from "@/v2/layout/V2Layout";
+import { v2Routes } from "@/v2/routes";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -122,6 +124,10 @@ const App = () => (
               <Route path="/admin/teams" element={<AdminRoute><AdminTeamsPage /></AdminRoute>} />
               <Route path="/admin/teams/:teamId" element={<AdminRoute><AdminTeamDetailPage /></AdminRoute>} />
               <Route path="/admin/settings" element={<AdminRoute><AdminSettingsPage /></AdminRoute>} />
+            </Route>
+
+            <Route path="/v2" element={<ProtectedRoute><V2Layout /></ProtectedRoute>}>
+              {v2Routes}
             </Route>
 
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
