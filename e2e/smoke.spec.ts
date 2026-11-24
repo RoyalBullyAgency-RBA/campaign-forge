@@ -10,7 +10,7 @@ import { expect, test, type ConsoleMessage, type Page } from "@playwright/test";
  * that too -- but the error listener is what names the cause instead of just
  * reporting an empty page.
  *
- * Read-only by design: there is no staging database (docs/adr/0003), so this
+ * Read-only by design: there is no staging database, so this
  * runs against live Lovable Cloud data and must not write to it.
  */
 function collectPageErrors(page: Page) {

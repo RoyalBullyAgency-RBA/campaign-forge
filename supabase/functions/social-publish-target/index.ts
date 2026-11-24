@@ -338,7 +338,7 @@ async function publishInstagram(
     // is_ai_generated is not universally accepted by the Instagram Content
     // Publishing API at time of writing. We surface a verified limitation on
     // the returned metadata rather than falsely claiming the disclosure was
-    // sent. See docs/META_APP_CONFIGURATION.md → "AI disclosure".
+    // sent.
 
     const create = await metaFetch<{ id?: string }>(
       `${igUserId}/media`,

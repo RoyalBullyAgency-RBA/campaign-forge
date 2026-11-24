@@ -4,8 +4,6 @@
 // PEOPLE_CLONER_WEBHOOK_SECRET is configured here AND People Cloner ships the
 // matching sender. Scheduled reconciliation and just-in-time validation remain
 // the required recovery paths regardless.
-//
-// See docs/PEOPLE_CLONER_WEBHOOK.md for the full contract.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { corsHeaders } from "../_shared/utils.ts";

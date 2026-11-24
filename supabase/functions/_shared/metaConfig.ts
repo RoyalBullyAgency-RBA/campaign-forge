@@ -29,7 +29,7 @@ export function getMetaConfig(): MetaConfig {
   const appUrl = Deno.env.get("APP_URL") ?? "";
   const encryptionKeyB64 = Deno.env.get("META_TOKEN_ENCRYPTION_KEY") ?? "";
   // Optional — only set when the app uses Facebook Login for Business "Use Case"
-  // configurations. See docs/META_APP_CONFIGURATION.md §10.
+  // configurations.
   const loginConfigId = Deno.env.get("META_LOGIN_CONFIG_ID") || null;
 
   const missing: string[] = [];
