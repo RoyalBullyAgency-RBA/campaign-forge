@@ -19,7 +19,3 @@ Issues live in this repo's GitHub Issues. See `docs/agents/issue-tracker.md`.
 - `ready-for-agent`: fully specified, an agent can build it
 - `ready-for-human`: needs a person to do it
 - `wontfix`: will not be done
-
-### Domain docs
-
-Single-context. See `docs/agents/domain.md`.
