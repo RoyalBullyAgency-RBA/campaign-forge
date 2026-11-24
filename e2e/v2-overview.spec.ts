@@ -151,6 +151,23 @@ test("says which API keys are connected, and only Owners and Admins get a link t
   }
 });
 
+test("a key connected in Settings shows as connected, and alone", async ({ page }) => {
+  await seedClients(page, [ACORN]);
+  await page.goto("/v2/settings/api-keys");
+  await page.getByRole("button", { name: "Add ElevenLabs key" }).click();
+  await page.getByLabel("ElevenLabs key", { exact: true }).fill("made-up-Ocelot-key");
+  await page.getByRole("button", { name: "Save key" }).click();
+  await expect(page.getByText("ElevenLabs shows as connected.")).toBeVisible();
+  await sidebar(page).getByRole("link", { name: "Dashboard" }).click();
+  await expect(keys(page).getByRole("listitem")).toHaveText([
+    "Leonardo: not connected",
+    "ElevenLabs: connected",
+    "Claude: not connected",
+  ]);
+  await expect(row(page, "Acorn Roofing")).toBeVisible();
+  await screenshots(page, "dashboard-key-connected");
+});
+
 test("with no clients, leads to adding one, and then counts it", async ({ page }) => {
   await page.goto("/v2");
   await expect(clients(page).getByRole("heading", { name: "No clients yet" })).toBeVisible();

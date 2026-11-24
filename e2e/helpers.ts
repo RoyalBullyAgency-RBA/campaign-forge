@@ -140,7 +140,7 @@ export async function expectNoSidewaysScroll(page: Page) {
 
 /**
  * Shoots the whole page as it is now, at desktop and phone size, into test-results/screens/ as
- * `<name>-desktop.png` and `<name>-phone.png`.
+ * `<name>-desktop.png` and `<name>-phone.png`. Sticky bars are drawn in their own place.
  */
 export async function screenshots(page: Page, name: string) {
   const before = page.viewportSize();
@@ -153,6 +153,7 @@ export async function screenshots(page: Page, name: string) {
       path: `test-results/screens/${name}-${size}.png`,
       fullPage: true,
       animations: "disabled",
+      style: ".sticky { position: static !important; }",
     });
   }
   if (before) await page.setViewportSize(before);
