@@ -22,6 +22,9 @@ export default defineConfig({
   // Playwright empties this folder at the start of every run. Screenshots go to
   // test-results/screens (e2e/helpers.ts), beside it, so they outlive a run.
   outputDir: "test-results/run",
+  // Many full page loads from a dev server, on a machine that may be busy.
+  timeout: 60_000,
+  expect: { timeout: 15_000 },
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,

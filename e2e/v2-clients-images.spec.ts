@@ -287,7 +287,6 @@ test.describe("on a phone", () => {
   test.use({ viewport: PHONE, hasTouch: true });
 
   test("nothing scrolls sideways, with everything long", async ({ page }) => {
-    test.slow(); // It loads every tab, to read and to edit.
     const long = "Supercalifragilistic".repeat(6);
     const many = Array.from({ length: 12 }, (_, index) => `${long}${index}`);
     await seedClients(page, [
