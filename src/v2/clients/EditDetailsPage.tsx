@@ -27,7 +27,7 @@ import { ImagesField } from "./ImagesField";
 import { TextField } from "./TextField";
 
 /** One of a list field, in words. */
-const ONE: Partial<Record<FieldKey, string>> = {
+const SINGULAR: Partial<Record<FieldKey, string>> = {
   services: "service",
   cities: "city",
   offers: "offer",
@@ -162,7 +162,7 @@ export default function EditDetailsPage() {
           <TextListField
             id={id}
             field={field}
-            one={ONE[key] ?? "row"}
+            one={SINGULAR[key] ?? "row"}
             swatches={shape === "colorList"}
             value={draft[key] as string[]}
             onChange={(rows) => change(key, rows)}
@@ -176,7 +176,7 @@ export default function EditDetailsPage() {
           <ImagesField
             id={id}
             field={field}
-            one={ONE[key] ?? "image"}
+            one={SINGULAR[key] ?? "image"}
             value={draft[key] as ClientImage[]}
             onChange={(images) => change(key, images)}
             onChoose={(files, replacing) => void choose(key, files, replacing)}
@@ -216,13 +216,17 @@ export default function EditDetailsPage() {
       />
       <DetailTabs current={tab} />
       <form noValidate onSubmit={(event) => void save(event)}>
-        <div className="grid max-w-2xl grid-cols-1 gap-5 pb-8 [&_:is(input,textarea,button)]:scroll-mb-28 [&_:is(input,textarea,button)]:scroll-mt-36">
+        {/* Typing after the save was sent wouldn't be in it. */}
+        <fieldset
+          disabled={update.isPending}
+          className="grid min-w-0 max-w-2xl grid-cols-1 gap-5 pb-8 [&_:is(input,textarea,button)]:scroll-mb-28 [&_:is(input,textarea,button)]:scroll-mt-36"
+        >
           {tab.fields.map((field) => (
             <div key={field.key} className="min-w-0">
               {editor(field)}
             </div>
           ))}
-        </div>
+        </fieldset>
         <div className="sticky bottom-0 z-10 -mx-4 border-t bg-background px-4 py-3 md:mx-0 md:px-0">
           <div className="grid max-w-2xl grid-cols-1 gap-3">
             {update.isError && <ErrorMessage error={update.error} />}

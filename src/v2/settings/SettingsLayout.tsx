@@ -1,5 +1,5 @@
 import { useContext, useState } from "react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { matchPath, NavLink, Outlet, useLocation } from "react-router-dom";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
@@ -27,7 +27,8 @@ export function SettingsLayout() {
 
   const { role } = person.data;
   const mayOpen = (tab: (typeof TABS)[number]) => !tab.managersOnly || canManageSettings(role);
-  const tab = TABS.find(({ path }) => pathname.endsWith(`/${path}`)) ?? TABS[0];
+  // As the router reads an address: capitals and a last slash make no difference.
+  const tab = TABS.find(({ path }) => matchPath(`/v2/settings/${path}`, pathname)) ?? TABS[0];
 
   return (
     <>
@@ -73,7 +74,7 @@ function ViewAs({ role, onChosen }: { role: Role; onChosen: () => void }) {
     onChosen();
   };
   return (
-    <div className="flex w-72 max-w-full flex-wrap items-center gap-x-3 gap-y-1 sm:justify-end sm:text-right">
+    <div className="flex w-52 max-w-full flex-wrap items-center gap-x-3 gap-y-1">
       <Label htmlFor="view-as" className="text-sm font-normal text-muted-foreground">
         View as
       </Label>

@@ -208,6 +208,13 @@ test("a Member is refused People and API keys, by tab and by address", async ({ 
   await expect(page).toHaveTitle(/API keys/);
   await expect(refused).toBeVisible();
   await expect(page.getByText("ElevenLabs")).toHaveCount(0);
+  for (const address of ["/v2/settings/api-keys/", "/v2/settings/API-Keys"]) {
+    await open("/v2/settings/account");
+    await expect(page.getByRole("button", { name: "Save name and email" })).toBeVisible();
+    await open(address);
+    await expect(refused).toBeVisible();
+    await expect(page.getByText("ElevenLabs")).toHaveCount(0);
+  }
   await open("/v2/settings/account");
   await expect(page.getByRole("button", { name: "Save name and email" })).toBeVisible();
   await open("/v2/settings/people");

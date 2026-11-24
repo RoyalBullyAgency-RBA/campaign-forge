@@ -10,7 +10,8 @@ export const NAME_REQUIRED = "Add a legal or stage company name.";
 // A name between dots in an address, such as "example" in example.com.
 const LABEL = String.raw`[\p{L}\p{N}]([\p{L}\p{N}-]*[\p{L}\p{N}])?`;
 const HOST = String.raw`${LABEL}(\.${LABEL})+`;
-const BEFORE_AT = String.raw`[^\s@,;<>().]+(\.[^\s@,;<>().]+)*`;
+const WORD = String.raw`[\p{L}\p{M}\p{N}!#$%&'*+/=?^_\x60{|}~-]+`;
+const BEFORE_AT = String.raw`${WORD}(\.${WORD})*`;
 const EMAIL_FORM = new RegExp(`^${BEFORE_AT}@${HOST}$`, "u");
 const HOST_FORM = new RegExp(`^${HOST}$`, "u");
 

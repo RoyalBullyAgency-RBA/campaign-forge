@@ -1,4 +1,4 @@
-import { expect, specsWithoutTheFake, test } from "./fake-backend";
+import { expect, specsWithoutTheFake, STAFF, test } from "./fake-backend";
 
 const ELSEWHERE = "https://made-up.example.com/rest/v1/clients";
 
@@ -65,10 +65,13 @@ test.describe("the fake backend", () => {
     test("refuses and records a read of someone else's profile", async ({ page, backend, project }) => {
       await page.goto("/v2");
       await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
-      const path = "/rest/v1/profiles?id=eq.someone-else";
-      await page.evaluate((url) => fetch(url).catch(() => null), project + path);
+      const others = "/rest/v1/profiles?id=eq.someone-else";
+      const more = `/rest/v1/profiles?id=eq.${STAFF.id}&role=eq.admin`;
+      for (const path of [others, more]) {
+        await page.evaluate((url) => fetch(url).catch(() => null), project + path);
+      }
 
-      expect(backend.unexpected).toEqual([`GET ${path}`]);
+      expect(backend.unexpected).toEqual([`GET ${others}`, `GET ${more}`]);
       backend.unexpected.length = 0;
     });
   });
@@ -83,6 +86,27 @@ test.describe("the fake backend", () => {
     });
   }
 
+  test("records a file the app doesn't have, and a socket to its own address", async ({
+    page,
+    backend,
+    baseURL,
+  }) => {
+    await page.goto("/login");
+    await page.evaluate(
+      (url) =>
+        new Promise((resolve) => {
+          new Image().src = "/made-up.png";
+          new WebSocket(url).onclose = () => resolve(null);
+        }),
+      `${baseURL!.replace("http", "ws")}/made-up`,
+    );
+
+    await expect
+      .poll(() => [...backend.unexpected].sort())
+      .toEqual([`GET ${baseURL}/made-up.png`, `WEBSOCKET ${baseURL!.replace("http", "ws")}/made-up`]);
+    backend.unexpected.length = 0;
+  });
+
   test("refuses and records a realtime message it doesn't know", async ({ page, backend, project }) => {
     backend.allowOldDashboard();
     await page.goto("/login");
@@ -91,14 +115,14 @@ test.describe("the fake backend", () => {
       (url) =>
         new Promise((resolve) => {
           const socket = new WebSocket(url);
-          const message = { topic: "realtime:made-up", event: "broadcast", payload: {}, ref: "1" };
+          const message = { topic: "phoenix", event: "phx_join", payload: {}, ref: "1" };
           socket.onopen = () => socket.send(JSON.stringify(message));
           socket.onclose = () => resolve(null);
         }),
       address,
     );
 
-    expect(backend.unexpected).toEqual(["WEBSOCKET broadcast realtime:made-up"]);
+    expect(backend.unexpected).toEqual(["WEBSOCKET phx_join phoenix"]);
     backend.unexpected.length = 0;
   });
 
@@ -132,6 +156,9 @@ test.describe("the fake backend", () => {
     expect(() => request.get("/")).toThrow(refusal);
     expect(() => page.request.fetch("/")).toThrow(refusal);
     expect(() => playwright.request.newContext()).toThrow(refusal);
+    expect(() => playwright.chromium.launch()).toThrow(refusal);
+    expect(() => playwright.chromium.launchPersistentContext("")).toThrow(refusal);
+    expect(() => browser.browserType().launch()).toThrow(refusal);
     expect(() => fetch("http://localhost")).toThrow(refusal);
     expect(specsWithoutTheFake()).toEqual([]);
   });

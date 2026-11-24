@@ -3,8 +3,8 @@
 // The Supabase project is answered in this file, and only for the requests listed below. Anything
 // else that leaves the dev server's own address is refused, recorded, and fails the test when it
 // ends, so a live call can't slip through. Nothing here talks to a network.
-import { readFileSync, readdirSync } from "node:fs";
-import { test as base, expect, type BrowserContext, type Route } from "@playwright/test";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { test as base, expect, type BrowserContext, type Request, type Route } from "@playwright/test";
 import { loadEnv } from "vite";
 
 const env = loadEnv("development", process.cwd(), "VITE_");
@@ -85,11 +85,20 @@ function bodyOf(route: Route): Record<string, unknown> {
 function answerSignedIn(answers: Map<string, Answer>, refuse: Answer) {
   answers.set("GET /rest/v1/profiles", (route) => {
     const { searchParams } = new URL(route.request().url());
-    return searchParams.get("id") === `eq.${STAFF.id}`
+    const asked = [...searchParams.keys()].sort().join();
+    return asked === "id,select" && searchParams.get("id") === `eq.${STAFF.id}`
       ? route.fulfill({ json: PROFILE })
       : refuse(route);
   });
   answers.set("POST /auth/v1/logout", (route) => route.fulfill({ status: 204 }));
+}
+
+/** A page, or one of the app's own files: the app asks its own address for nothing else. */
+function isAppFile(request: Request, path: string): boolean {
+  if (request.method() !== "GET") return false;
+  if (["fetch", "xhr", "ping", "eventsource"].includes(request.resourceType())) return false;
+  if (request.resourceType() === "document") return true;
+  return /^\/(src|node_modules|@[^/]+)\//.test(path) || /^\/@/.test(path) || existsSync(`public${path}`);
 }
 
 const installed = new WeakMap<BrowserContext, FakeBackend>();
@@ -152,9 +161,8 @@ async function install(context: BrowserContext, baseURL: string, signedIn: boole
       body: request.postData() ?? "",
       headers: JSON.stringify(request.headers()),
     });
-    // The dev server only serves the app's files: the app itself asks it for nothing.
-    const asked = ["fetch", "xhr", "ping", "eventsource"].includes(request.resourceType());
-    if (new URL(request.url()).host === app.host && (asked || request.method() !== "GET")) {
+    const url = new URL(request.url());
+    if (url.host === app.host && !isAppFile(request, url.pathname)) {
       backend.unexpected.push(`${request.method()} ${request.url()}`);
     }
   });
@@ -177,7 +185,7 @@ async function install(context: BrowserContext, baseURL: string, signedIn: boole
 
   // The dev server's own socket, for reloading, is the only one let through.
   await context.routeWebSocket(
-    (url) => url.host !== app.host,
+    (url) => url.host !== app.host || url.pathname !== "/" || !url.searchParams.has("token"),
     (socket) => {
       const url = new URL(socket.url());
       if (!realtime || url.host !== SUPABASE.host || url.pathname !== "/realtime/v1/websocket") {
@@ -190,8 +198,11 @@ async function install(context: BrowserContext, baseURL: string, signedIn: boole
         const { topic, event } = Array.isArray(message)
           ? { topic: String(message[2]), event: String(message[3]) }
           : (message as { topic: string; event: string });
-        const known = ["phx_join", "phx_leave", "heartbeat", "access_token"].includes(event);
-        if (!known || !/^(phoenix$|realtime:)/.test(topic)) {
+        const known =
+          topic === "phoenix"
+            ? event === "heartbeat"
+            : topic.startsWith("realtime:") && ["phx_join", "phx_leave", "access_token"].includes(event);
+        if (!known) {
           backend.unexpected.push(`WEBSOCKET ${event} ${topic}`);
           void socket.close();
           return;
@@ -213,6 +224,15 @@ async function install(context: BrowserContext, baseURL: string, signedIn: boole
 const refuseEscape = () => {
   throw new Error("Use the test's own page or context: only they have the fake backend.");
 };
+
+/** Makes these functions refuse. Gives back what undoes it. */
+function block<T extends object>(target: T, ...names: (keyof T)[]): () => void {
+  const before = names.map((name) => [name, target[name]] as const);
+  for (const name of names) target[name] = refuseEscape as never;
+  return () => {
+    for (const [name, value] of before) target[name] = value;
+  };
+}
 
 type Fixtures = {
   /** `test.use({ signedIn: true })` starts the browser signed in as STAFF. */
@@ -246,19 +266,17 @@ export const test = base.extend<Fixtures>({
   request: async ({ baseURL: _ }, provide) => provide(new Proxy({}, { get: refuseEscape }) as never),
   strictness: [
     async ({ backend, browser, context, playwright }, provide) => {
-      const { newContext, newPage } = browser;
-      const { newContext: newRequests } = playwright.request;
-      const { fetch } = globalThis;
-      browser.newContext = refuseEscape;
-      browser.newPage = refuseEscape;
-      // These two go from Node, where neither the fake nor the browser's lock sees them.
-      playwright.request.newContext = refuseEscape;
-      globalThis.fetch = refuseEscape;
+      const undo = [
+        block(browser, "newContext", "newPage"),
+        // Another browser, or Node itself: neither the fake nor this browser's lock sees those.
+        ...[playwright.chromium, playwright.firefox, playwright.webkit].map((type) =>
+          block(type, "launch", "launchPersistentContext", "launchServer", "connect", "connectOverCDP"),
+        ),
+        block(playwright.request, "newContext"),
+        block(globalThis, "fetch"),
+      ];
       await provide();
-      browser.newContext = newContext;
-      browser.newPage = newPage;
-      playwright.request.newContext = newRequests;
-      globalThis.fetch = fetch;
+      for (const each of undo) each();
       // A page's last requests may still be on their way to the fake.
       await Promise.all(context.pages().map((page) => page.waitForTimeout(50).catch(() => {})));
       expect(backend.unexpected, "requests the fake backend didn't expect").toEqual([]);

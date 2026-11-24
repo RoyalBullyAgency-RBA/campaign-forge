@@ -91,6 +91,11 @@ export const TABS: Tab[] = [
   },
 ];
 
+/** What a field is called on screen. */
+export function fieldLabel(key: FieldKey): string {
+  return TABS.flatMap((tab) => tab.fields).find((field) => field.key === key)?.label ?? key;
+}
+
 /** The tab for an address such as ?tab=owner; anything else is Facts. */
 export function tabFrom(key: string | null | undefined): Tab {
   return TABS.find((tab) => tab.key === key) ?? TABS[0];

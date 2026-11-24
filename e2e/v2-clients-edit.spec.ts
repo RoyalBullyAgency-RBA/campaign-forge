@@ -1,20 +1,19 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fake-backend";
-import { ACORN, allowStorage, BIRCH, failStorage, leaveDialog, seedClients, sidebar } from "./helpers";
+import {
+  ACORN,
+  allowStorage,
+  BIRCH,
+  deleteBehindNextRead,
+  failStorage,
+  holdSaves,
+  leaveDialog,
+  seedClients,
+  sidebar,
+} from "./helpers";
+import { box, edit, group, press, save, tab } from "./v2-clients-form";
 
 test.use({ signedIn: true });
-
-const tab = (page: Page, name: string) =>
-  page.getByRole("navigation", { name: "Details" }).getByRole("link", { name, exact: true });
-const group = (page: Page, name: string) => page.getByRole("group", { name, exact: true });
-const box = (page: Page, label: string) => page.getByRole("textbox", { name: label, exact: true });
-const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
-const save = (page: Page) => press(page, "Save client");
-
-async function edit(page: Page, id: string, tabKey = "facts") {
-  await page.goto(`/v2/clients/${id}/details/edit?tab=${tabKey}`);
-  await expect(page.getByRole("heading", { level: 1, name: "Edit details" })).toBeVisible();
-}
 
 async function fillFacts(page: Page) {
   await box(page, "Legal company name").fill("Birch Sample LLC");
@@ -202,23 +201,33 @@ test.describe("leaving an edit", () => {
     await seedClients(page, [ACORN, BIRCH]);
     await edit(page, "acorn");
     await box(page, "Own phone").fill("555-0120");
-    // Another tab's delete, queued right behind the first thing the save does.
-    await page.evaluate(() => {
-      const get = IDBObjectStore.prototype.get;
-      IDBObjectStore.prototype.get = function (key) {
-        IDBObjectStore.prototype.get = get;
-        const request = get.call(this, key);
-        const { name, transaction } = this;
-        transaction.db.transaction(name, "readwrite").objectStore(name).delete("acorn");
-        return request;
-      };
-    });
+    await deleteBehindNextRead(page, "acorn");
     await save(page);
     await expect(page).toHaveURL(/\/acorn\/details(\?|$)|\/details\/edit/);
     await page.waitForTimeout(500);
     await page.goto("/v2/clients/birch");
     await page.goto("/v2/clients/acorn");
     await expect(page.getByRole("heading", { name: "This client doesn't exist" })).toBeVisible();
+  });
+
+  test("nothing can be typed while a save is on its way, so nothing is lost", async ({ page }) => {
+    await seedClients(page, [BIRCH]);
+    await edit(page, "birch");
+    await box(page, "Own phone").fill("555-0120");
+    const release = await holdSaves(page);
+    await save(page);
+    await expect(box(page, "Own phone")).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Add service" })).toBeDisabled();
+    await release();
+    await expect(group(page, "Own phone")).toContainText("555-0120");
+
+    await page.goto("/v2/clients/new");
+    await box(page, "Stage company name").fill("Dogwood Fencing");
+    const releaseNew = await holdSaves(page);
+    await save(page);
+    await expect(box(page, "Stage company name")).toBeDisabled();
+    await releaseNew();
+    await expect(group(page, "Stage company name")).toContainText("Dogwood Fencing");
   });
 
   test("typing undone, or a blank row, doesn't ask", async ({ page }) => {
@@ -245,6 +254,7 @@ test.describe("problems", () => {
     ["Facade email", "not-an-email", "a@example.com", EMAIL],
     ["Own email", "two@@example.com", "b@example.com", EMAIL],
     ["Own email", "two..dots@example.com", "two.dots@example.com", EMAIL],
+    ["Facade email", 'bad"quote@example.com', "o'hara+ads@example.com", EMAIL],
     ["Facade email", "a@-example.com", "a@my-example.com", EMAIL],
     ["Website", "not a link", "example.com", LINK],
     ["Website", "https://-example.com", "my-example.com", LINK],

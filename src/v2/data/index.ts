@@ -5,6 +5,7 @@ export {
   displayName,
   emptyClient,
   FACADE_EXPLANATION,
+  fieldLabel,
   isFilled,
   NEVER_DISPLAYED,
   newFacadePhone,

@@ -11,20 +11,9 @@ import {
   screenshots,
   seedClients,
 } from "./helpers";
+import { box, edit, group, press, save, tab } from "./v2-clients-form";
 
 test.use({ signedIn: true });
-
-const tab = (page: Page, name: string) =>
-  page.getByRole("navigation", { name: "Details" }).getByRole("link", { name, exact: true });
-const group = (page: Page, name: string) => page.getByRole("group", { name, exact: true });
-const box = (page: Page, label: string) => page.getByRole("textbox", { name: label, exact: true });
-const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
-const save = (page: Page) => press(page, "Save client");
-
-async function edit(page: Page, id: string, tabKey: string) {
-  await page.goto(`/v2/clients/${id}/details/edit?tab=${tabKey}`);
-  await expect(page.getByRole("heading", { level: 1, name: "Edit details" })).toBeVisible();
-}
 
 type Upload = { name: string; mimeType: string; buffer: Buffer };
 

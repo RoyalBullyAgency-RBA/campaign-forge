@@ -131,6 +131,50 @@ export async function allowStorage(page: Page) {
   });
 }
 
+/** Deletes a client the way another tab would, right behind the app's next read of one. */
+export async function deleteBehindNextRead(page: Page, id: string) {
+  await page.evaluate((client) => {
+    const { get } = IDBObjectStore.prototype;
+    IDBObjectStore.prototype.get = function (key) {
+      IDBObjectStore.prototype.get = get;
+      const request = get.call(this, key);
+      const { name, transaction } = this;
+      transaction.db.transaction(name, "readwrite").objectStore(name).delete(client);
+      return request;
+    };
+  }, id);
+}
+
+/** Keeps the app's saves waiting until the function it gives back is called. */
+export async function holdSaves(page: Page): Promise<() => Promise<void>> {
+  await page.evaluate(
+    ({ name, version, store }) =>
+      new Promise<void>((resolve, reject) => {
+        const win = window as unknown as { savesHeld?: boolean };
+        win.savesHeld = true;
+        const open = indexedDB.open(name, version);
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          // A transaction lasts as long as it keeps asking, and the app's wait behind it.
+          const held = open.result.transaction(store, "readwrite").objectStore(store);
+          const ask = () => {
+            held.count().onsuccess = () => {
+              resolve();
+              if (win.savesHeld) ask();
+              else open.result.close();
+            };
+          };
+          ask();
+        };
+      }),
+    { name: DB_NAME, version: DB_VERSION, store: STORE },
+  );
+  return () =>
+    page.evaluate(() => {
+      (window as unknown as { savesHeld?: boolean }).savesHeld = false;
+    });
+}
+
 /** Everything this browser keeps for the app, as one text, to prove what isn't in it. */
 export async function everythingStored(page: Page): Promise<string> {
   const cookies = await page.context().cookies();
