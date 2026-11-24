@@ -22,7 +22,7 @@ Part 2 replaces what is behind `data/index.ts` and leaves the screens alone. Not
 - After a delete, navigate away at once: the pages show the client until then.
 - `TABS`, `tabFrom(key)`, `displayName(client)`, `completeness(client)` and `isFilled` are the only source of tabs, labels, shapes and what's missing. Mark `neverDisplayed` fields with `NeverDisplayedMark`; a field's `help` holds the Facade or Own explanation.
 - Checks: `clientIssues(input)` for a whole draft; `emailProblem`, `linkProblem`, `colorProblem` for one value. `prepareImage(file)` gives an image for the draft or rejects with the reason. A reference image's written name goes in its `name`, which starts as the file name: set it to what the person writes. A replaced image is a new image.
-- Settings: `useCurrentPerson`, `useChangeAccount`, `usePeople`, `useChangePerson`, `useRemovePerson`, `useInvites`, `useCreateInvite`, `useCancelInvite`, `useApiKeys`, `useConnectKey(provider)`, `useDisconnectKey(provider)`, `useViewAs`. All in memory, gone on reload. Who is signed in comes from the old `AuthContext`.
+- Settings: `useCurrentPerson`, `useChangeAccount`, `usePeople`, `useChangePerson`, `useRemovePerson`, `useInvites`, `useCreateInvite`, `useCancelInvite`, `useApiKeys`, `useConnectKey`, `useDisconnectKey` (both `mutateAsync(provider)`), `useViewAs`. All in memory, gone on reload. Who is signed in comes from the old `AuthContext`.
 - Role rules: `canManageSettings`, `rolesToGive`, `whyNotEdit`, `whyNotRole`, `whyNotRemove`. A "why not" is the reason to show, or null.
 - A typed API key or password never leaves its input: pass no text to the data module, don't copy it into a URL or a mutation, and clear it when done. `passwordProblem` takes lengths and yes/no only.
 
@@ -41,11 +41,11 @@ Part 2 replaces what is behind `data/index.ts` and leaves the screens alone. Not
 
 - The switcher is the one loud thing: whose work this is. Everything else is quiet.
 - Build on `src/components/ui` and the Tailwind tokens. Dark only. Left aligned. Inter.
-- Type: page `text-2xl` semibold, section `text-base` semibold, everything else `text-sm`. Nothing smaller than `text-xs`, and that only for marks.
+- Type: page `text-2xl` semibold, section `text-base` semibold, everything else `text-sm`, but typing is `text-base` on a phone so iOS doesn't zoom in. Nothing smaller than `text-xs`, and that only for marks.
 - Space: `gap-2` between a label and its input, `gap-5` between fields, `Section` between groups. Boxes only for a thing acted on as one; separate the rest with `Section`'s rule.
 - Sentence case. No all-caps labels, arrows, gradients, or hover lifts. Buttons say what they do ("Save client"), one primary button per view.
 - Red is for destructive actions and failures, amber for Never displayed and warnings. Never color alone.
-- Targets at least 40px high. Keep the focus ring. Add `motion-reduce:` to any motion.
+- Targets at least 40px high. Keep the focus ring. Add `motion-reduce:` to any motion, as `motion-reduce:!animate-none` on the shared pop-ups.
 - At 390px nothing scrolls sideways: `min-w-0` on flex and grid children, `break-words` on typed text.
 
 ## Tests
@@ -53,5 +53,5 @@ Part 2 replaces what is behind `data/index.ts` and leaves the screens alone. Not
 Browser tests only, against the fake backend. `E2E_PORT=5611 pnpm test:e2e`.
 
 - Import `test` and `expect` from `./fake-backend`, never from Playwright. `test.use({ signedIn: true })` starts signed in as `STAFF`. A request it doesn't expect fails the test; v2 needs none added.
-- `e2e/helpers.ts`: `seedClients(page, […])` before the first `goto`; `failStorage(page, "save" | "read", "full" | "broken")` on an open page and `allowStorage`; `everythingStored(page)` and `backend.sent` to prove what was never kept or sent; `switcher`, `sidebar`, `leaveDialog`; `expectNoSidewaysScroll`; `screenshots(page, name)` into `test-results/screens/`. Look at them.
+- `e2e/helpers.ts`, the one test file that knows how clients are kept: `seedClients(page, […])` before the first `goto`; `failStorage(page, "save" | "read", "full" | "broken")` on an open page and `allowStorage`; `everythingStored(page)` and `backend.sent` to prove what was never kept or sent; `switcher`, `sidebar`, `leaveDialog`; `expectNoSidewaysScroll`; `screenshots(page, name)` into `test-results/screens/`. Look at them.
 - Made-up data only: 555-01xx phones and example.com.

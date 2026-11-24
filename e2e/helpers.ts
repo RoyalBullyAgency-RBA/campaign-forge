@@ -1,7 +1,7 @@
 // What the v2 browser tests share besides the fake backend.
 import type { Page } from "@playwright/test";
 import { emptyClient } from "../src/v2/data/fields";
-import { DB_NAME, DB_VERSION, STORE, type StoredClient } from "../src/v2/data/store";
+import { DB_NAME, DB_VERSION, IMAGE_FIELDS, STORE, type StoredClient } from "../src/v2/data/store";
 import type { ClientInput } from "../src/v2/data/types";
 import { expect } from "./fake-backend";
 
@@ -44,6 +44,43 @@ export async function seedClients(page: Page, clients: SeedClient[]) {
         };
       }),
     { name: DB_NAME, version: DB_VERSION, store: STORE, rows: records },
+  );
+}
+
+/** Gives a seeded client one drawn picture in each image field. Run it right after `seedClients`. */
+export async function seedImages(page: Page, id: string) {
+  await page.evaluate(
+    async ({ name, version, store, fields, client }) => {
+      const canvas = Object.assign(document.createElement("canvas"), { width: 120, height: 120 });
+      const draw = canvas.getContext("2d")!;
+      draw.fillStyle = "#f4c95d";
+      draw.fillRect(10, 10, 100, 100);
+      const file = await new Promise<Blob>((done) => canvas.toBlob((blob) => done(blob!)));
+      await new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open(name, version);
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const writing = open.result.transaction(store, "readwrite");
+          const read = writing.objectStore(store).get(client);
+          read.onsuccess = () => {
+            const record = read.result;
+            for (const field of fields) {
+              record[field] = [
+                { id: field, name: "Sample", type: "image/png", size: file.size, url: "" },
+              ];
+              record.files[field] = file;
+            }
+            writing.objectStore(store).put(record);
+          };
+          writing.onabort = () => reject(writing.error);
+          writing.oncomplete = () => {
+            open.result.close();
+            resolve();
+          };
+        };
+      });
+    },
+    { name: DB_NAME, version: DB_VERSION, store: STORE, fields: [...IMAGE_FIELDS], client: id },
   );
 }
 

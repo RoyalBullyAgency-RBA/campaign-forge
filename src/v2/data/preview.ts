@@ -93,7 +93,7 @@ export async function listPeople(me: Identity): Promise<Person[]> {
   return [await currentPerson(me), ...state.people];
 }
 
-async function found(me: Identity, id: string) {
+async function findPerson(me: Identity, id: string) {
   const people = await listPeople(me);
   const person = people.find((p) => p.id === id);
   if (!person) throw new DataError("not-found", "This person isn't on the list any more.");
@@ -105,7 +105,7 @@ export async function changePerson(
   id: string,
   change: { name: string; role: Role },
 ): Promise<void> {
-  const { people, person } = await found(me, id);
+  const { people, person } = await findPerson(me, id);
   refuse(whyNotEdit(state.viewAs, person) ?? whyNotRole(state.viewAs, person, change.role, people));
   checkName(change.name);
   const name = change.name.trim();
@@ -118,7 +118,7 @@ export async function changePerson(
 }
 
 export async function removePerson(me: Identity, id: string): Promise<void> {
-  const { people, person } = await found(me, id);
+  const { people, person } = await findPerson(me, id);
   refuse(whyNotRemove(state.viewAs, person, people));
   state.people = state.people.filter((p) => p.id !== id);
 }

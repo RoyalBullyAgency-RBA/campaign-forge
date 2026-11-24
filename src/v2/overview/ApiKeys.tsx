@@ -12,6 +12,7 @@ export function ApiKeys() {
   return (
     <Section
       title="API keys"
+      description="Preview: no key is really connected."
       action={
         person && canManageSettings(person.role) ? (
           <Button asChild variant="outline">

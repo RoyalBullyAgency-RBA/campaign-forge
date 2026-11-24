@@ -23,7 +23,7 @@ export function ErrorMessage({ error, onRetry }: { error: unknown; onRetry?: () 
         {error instanceof Error ? error.message : "Something went wrong. Try again."}
       </span>
       {onRetry && (
-        <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+        <Button type="button" variant="outline" onClick={onRetry}>
           Try again
         </Button>
       )}

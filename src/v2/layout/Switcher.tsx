@@ -47,7 +47,7 @@ export function Switcher({ client }: { client: Client | null }) {
       <PopoverContent
         align="start"
         aria-label="Switch client"
-        className="w-[min(22rem,calc(100vw-2rem))] p-0 motion-reduce:animate-none"
+        className="w-[min(22rem,calc(100vw-2rem))] p-0 motion-reduce:!animate-none"
       >
         <Command
           label="Search clients"
@@ -55,7 +55,7 @@ export function Switcher({ client }: { client: Client | null }) {
             words.join(" ").toLowerCase().includes(search.trim().toLowerCase()) ? 1 : 0
           }
         >
-          <div className="flex items-center gap-2.5 border-b px-3">
+          <div className="flex items-center gap-2.5 rounded-t-md border-b px-3 focus-within:ring-2 focus-within:ring-inset focus-within:ring-ring">
             <Search aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground" />
             <Command.Input
               placeholder="Search by name"

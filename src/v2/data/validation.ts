@@ -7,10 +7,17 @@ export const MAX_IMAGE_MB = 10;
 
 export const NAME_REQUIRED = "Add a legal or stage company name.";
 
+// A name between dots in an address, such as "example" in example.com.
+const LABEL = String.raw`[\p{L}\p{N}]([\p{L}\p{N}-]*[\p{L}\p{N}])?`;
+const HOST = String.raw`${LABEL}(\.${LABEL})+`;
+const BEFORE_AT = String.raw`[^\s@,;<>().]+(\.[^\s@,;<>().]+)*`;
+const EMAIL_FORM = new RegExp(`^${BEFORE_AT}@${HOST}$`, "u");
+const HOST_FORM = new RegExp(`^${HOST}$`, "u");
+
 /** Null when it's empty or fine. The others here work the same way. */
 export function emailProblem(value: string): string | null {
   const email = value.trim();
-  if (!email || /^[^\s@,;<>()]+@[^\s@,;<>().]+(\.[^\s@,;<>().]+)+$/.test(email)) return null;
+  if (!email || EMAIL_FORM.test(email)) return null;
   return "Enter an email address like name@example.com.";
 }
 
@@ -22,7 +29,7 @@ export function fullLink(value: string): string | null {
   try {
     const url = new URL(full);
     const web = url.protocol === "https:" || url.protocol === "http:";
-    const host = /^[^.]+(\.[^.]+)+$/.test(url.hostname);
+    const host = HOST_FORM.test(url.hostname);
     return web && host && !url.username && !url.password ? full : null;
   } catch {
     return null;
@@ -73,8 +80,8 @@ export function clientIssues(input: ClientInput): Issue[] {
   return issues;
 }
 
-/** The client as it's saved: trimmed, empty rows dropped, links and colors written in full. */
-export function cleaned(input: ClientInput): ClientInput {
+/** The draft without what's never saved: spaces around text, and empty rows. */
+export function trimmed(input: ClientInput): ClientInput {
   const list = (items: string[]) => items.map((item) => item.trim()).filter(Boolean);
   return {
     legalName: input.legalName.trim(),
@@ -83,7 +90,7 @@ export function cleaned(input: ClientInput): ClientInput {
       .map((row) => ({ id: row.id, platform: row.platform.trim(), phone: row.phone.trim() }))
       .filter((row) => row.platform || row.phone),
     facadeEmail: input.facadeEmail.trim(),
-    website: fullLink(input.website) ?? "",
+    website: input.website.trim(),
     ownPhone: input.ownPhone.trim(),
     ownEmail: input.ownEmail.trim(),
     services: list(input.services),
@@ -95,8 +102,18 @@ export function cleaned(input: ClientInput): ClientInput {
     voice: input.voice.trim(),
     logos: input.logos,
     tagline: input.tagline.trim(),
-    colors: list(input.colors).map((color) => `#${color.replace("#", "").toUpperCase()}`),
+    colors: list(input.colors),
     referenceImages: input.referenceImages.map((image) => ({ ...image, name: image.name.trim() })),
     reelInstructions: input.reelInstructions.trim(),
+  };
+}
+
+/** The client as it's saved: trimmed, with links and colors written in full. */
+export function cleaned(input: ClientInput): ClientInput {
+  const client = trimmed(input);
+  return {
+    ...client,
+    website: fullLink(client.website) ?? "",
+    colors: client.colors.map((color) => `#${color.replace("#", "").toUpperCase()}`),
   };
 }

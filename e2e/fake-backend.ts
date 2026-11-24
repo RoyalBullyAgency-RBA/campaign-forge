@@ -82,8 +82,13 @@ function bodyOf(route: Route): Record<string, unknown> {
 }
 
 // Signed-in pages: who is signed in, and signing out. /v2 makes no other Supabase request.
-function answerSignedIn(answers: Map<string, Answer>) {
-  answers.set("GET /rest/v1/profiles", json(PROFILE));
+function answerSignedIn(answers: Map<string, Answer>, refuse: Answer) {
+  answers.set("GET /rest/v1/profiles", (route) => {
+    const { searchParams } = new URL(route.request().url());
+    return searchParams.get("id") === `eq.${STAFF.id}`
+      ? route.fulfill({ json: PROFILE })
+      : refuse(route);
+  });
   answers.set("POST /auth/v1/logout", (route) => route.fulfill({ status: 204 }));
 }
 
@@ -113,6 +118,11 @@ async function install(context: BrowserContext, baseURL: string, signedIn: boole
     backend.unexpected.push(request);
     return route.abort("blockedbyclient");
   };
+  const signIn = () =>
+    answerSignedIn(answers, (route) => {
+      const url = new URL(route.request().url());
+      return refuse(route, `${route.request().method()} ${url.pathname}${url.search}`);
+    });
 
   // Sign-in and every protected page ask whether the app is in maintenance.
   answers.set("POST /rest/v1/rpc/get_public_app_setting", (route) =>
@@ -130,10 +140,10 @@ async function install(context: BrowserContext, baseURL: string, signedIn: boole
         json: { code: "invalid_credentials", message: "Invalid login credentials" },
       });
     }
-    answerSignedIn(answers);
+    signIn();
     return route.fulfill({ json: session() });
   });
-  if (signedIn) answerSignedIn(answers);
+  if (signedIn) signIn();
 
   context.on("request", (request) => {
     backend.sent.push({
@@ -142,6 +152,11 @@ async function install(context: BrowserContext, baseURL: string, signedIn: boole
       body: request.postData() ?? "",
       headers: JSON.stringify(request.headers()),
     });
+    // The dev server only serves the app's files: the app itself asks it for nothing.
+    const asked = ["fetch", "xhr", "ping", "eventsource"].includes(request.resourceType());
+    if (new URL(request.url()).host === app.host && (asked || request.method() !== "GET")) {
+      backend.unexpected.push(`${request.method()} ${request.url()}`);
+    }
   });
 
   await context.route(
@@ -172,6 +187,15 @@ async function install(context: BrowserContext, baseURL: string, signedIn: boole
       }
       socket.onMessage((text) => {
         const message: unknown = JSON.parse(String(text));
+        const { topic, event } = Array.isArray(message)
+          ? { topic: String(message[2]), event: String(message[3]) }
+          : (message as { topic: string; event: string });
+        const known = ["phx_join", "phx_leave", "heartbeat", "access_token"].includes(event);
+        if (!known || !/^(phoenix$|realtime:)/.test(topic)) {
+          backend.unexpected.push(`WEBSOCKET ${event} ${topic}`);
+          void socket.close();
+          return;
+        }
         const payload = { status: "ok", response: {} };
         if (Array.isArray(message)) {
           const [join, ref, topic] = message as unknown[];
@@ -221,13 +245,20 @@ export const test = base.extend<Fixtures>({
   project: async ({ baseURL: _ }, provide) => provide(SUPABASE.origin),
   request: async ({ baseURL: _ }, provide) => provide(new Proxy({}, { get: refuseEscape }) as never),
   strictness: [
-    async ({ backend, browser, context }, provide) => {
+    async ({ backend, browser, context, playwright }, provide) => {
       const { newContext, newPage } = browser;
+      const { newContext: newRequests } = playwright.request;
+      const { fetch } = globalThis;
       browser.newContext = refuseEscape;
       browser.newPage = refuseEscape;
+      // These two go from Node, where neither the fake nor the browser's lock sees them.
+      playwright.request.newContext = refuseEscape;
+      globalThis.fetch = refuseEscape;
       await provide();
       browser.newContext = newContext;
       browser.newPage = newPage;
+      playwright.request.newContext = newRequests;
+      globalThis.fetch = fetch;
       // A page's last requests may still be on their way to the fake.
       await Promise.all(context.pages().map((page) => page.waitForTimeout(50).catch(() => {})));
       expect(backend.unexpected, "requests the fake backend didn't expect").toEqual([]);
@@ -238,12 +269,13 @@ export const test = base.extend<Fixtures>({
 
 export { expect };
 
-/** Spec files that take `test` or `expect` from anywhere but here. */
+/** Test files that could go around the fake: their own `test`, or a network library. */
 export function specsWithoutTheFake(): string[] {
   return readdirSync("e2e").filter(
     (file) =>
-      file.endsWith(".spec.ts") &&
-      /import\s+(?!type\b)[^;]*from\s+["']@playwright\/test["']/.test(
+      file.endsWith(".ts") &&
+      file !== "fake-backend.ts" &&
+      /import\s+(?!type\b)([^;]*from\s+)?["'](@?playwright[^"']*|undici|(node:)?(https?|http2|net|tls))["']|\b(import|require)\(/.test(
         readFileSync(`e2e/${file}`, "utf8"),
       ),
   );

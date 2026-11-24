@@ -79,18 +79,16 @@ export async function getClient(id: string): Promise<Client | null> {
 export async function createClient(input: ClientInput): Promise<Client> {
   const now = new Date().toISOString();
   const client = { ...checked(input), id: crypto.randomUUID(), createdAt: now, updatedAt: now };
-  await store.write(toStore(client));
+  await store.add(toStore(client));
   return client;
 }
 
 export async function updateClient(id: string, input: ClientInput): Promise<Client> {
-  const fields = checked(input);
-  const existing = await store.readOne(id);
-  if (!existing) throw gone();
-  const updatedAt = new Date().toISOString();
-  const client = { ...fields, id, createdAt: existing.createdAt, updatedAt };
-  await store.write(toStore(client));
-  return client;
+  const now = new Date().toISOString();
+  const client = { ...checked(input), id, createdAt: now, updatedAt: now };
+  const replaced = await store.replace(toStore(client));
+  if (!replaced) throw gone();
+  return { ...client, createdAt: replaced.createdAt };
 }
 
 export async function deleteClient(id: string): Promise<void> {

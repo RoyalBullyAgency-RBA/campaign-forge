@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/v2/components/ConfirmDialog";
 import { Panel, Section } from "@/v2/components/Page";
@@ -14,6 +14,7 @@ import { useLeaveGuard } from "@/v2/leave-guard/useLeaveGuard";
 import { showErrors } from "./forms";
 import { Result } from "./Result";
 import { SecretField } from "./SecretField";
+import { useFocusReturn } from "./useFocusReturn";
 
 const when = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -99,15 +100,7 @@ type RowProps = {
 
 function KeyRow({ status, editing, onEdit, onRemove, onClose }: RowProps) {
   const { label, connected, lastChanged } = status;
-  const opener = useRef<HTMLButtonElement>(null);
-  const wasEditing = useRef(false);
-  // Closing the form puts the keyboard back where it was, unless it went to another key's form.
-  useEffect(() => {
-    if (wasEditing.current && !editing && document.activeElement === document.body) {
-      opener.current?.focus();
-    }
-    wasEditing.current = editing;
-  }, [editing]);
+  const opener = useFocusReturn(editing);
 
   return (
     <>

@@ -56,7 +56,7 @@ export function ConfirmDialog({
 
   return (
     <AlertDialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
-      <AlertDialogContent className="w-[calc(100%-2rem)] rounded-lg motion-reduce:animate-none sm:max-w-md">
+      <AlertDialogContent className="w-[calc(100%-2rem)] rounded-lg motion-reduce:!animate-none sm:max-w-md">
         <AlertDialogHeader className="text-left">
           <AlertDialogTitle className="break-words">{title}</AlertDialogTitle>
           <AlertDialogDescription className="break-words">{description}</AlertDialogDescription>

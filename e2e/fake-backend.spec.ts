@@ -59,6 +59,49 @@ test.describe("the fake backend", () => {
     backend.unexpected.length = 0;
   });
 
+  test.describe("signed in", () => {
+    test.use({ signedIn: true });
+
+    test("refuses and records a read of someone else's profile", async ({ page, backend, project }) => {
+      await page.goto("/v2");
+      await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+      const path = "/rest/v1/profiles?id=eq.someone-else";
+      await page.evaluate((url) => fetch(url).catch(() => null), project + path);
+
+      expect(backend.unexpected).toEqual([`GET ${path}`]);
+      backend.unexpected.length = 0;
+    });
+  });
+
+  for (const method of ["GET", "POST"]) {
+    test(`records a ${method} to the app's own address`, async ({ page, backend, baseURL }) => {
+      await page.goto("/login");
+      await page.evaluate((verb) => fetch("/api/made-up", { method: verb }), method);
+
+      expect(backend.unexpected).toEqual([`${method} ${baseURL}/api/made-up`]);
+      backend.unexpected.length = 0;
+    });
+  }
+
+  test("refuses and records a realtime message it doesn't know", async ({ page, backend, project }) => {
+    backend.allowOldDashboard();
+    await page.goto("/login");
+    const address = `${project.replace("https", "wss")}/realtime/v1/websocket`;
+    await page.evaluate(
+      (url) =>
+        new Promise((resolve) => {
+          const socket = new WebSocket(url);
+          const message = { topic: "realtime:made-up", event: "broadcast", payload: {}, ref: "1" };
+          socket.onopen = () => socket.send(JSON.stringify(message));
+          socket.onclose = () => resolve(null);
+        }),
+      address,
+    );
+
+    expect(backend.unexpected).toEqual(["WEBSOCKET broadcast realtime:made-up"]);
+    backend.unexpected.length = 0;
+  });
+
   test("answers a write only when the test allows it", async ({ page, backend, project }) => {
     backend.allow("POST /functions/v1/allowed", (route) => route.fulfill({ json: { ok: true } }));
     await page.goto("/login");
@@ -82,12 +125,14 @@ test.describe("the fake backend", () => {
     backend.unexpected.length = 0;
   });
 
-  test("is the only way to a browser or the network", ({ browser, page, request }) => {
+  test("is the only way to a browser or the network", ({ browser, page, playwright, request }) => {
     const refusal = "only they have the fake backend";
     expect(() => browser.newPage()).toThrow(refusal);
     expect(() => browser.newContext()).toThrow(refusal);
     expect(() => request.get("/")).toThrow(refusal);
     expect(() => page.request.fetch("/")).toThrow(refusal);
+    expect(() => playwright.request.newContext()).toThrow(refusal);
+    expect(() => fetch("http://localhost")).toThrow(refusal);
     expect(specsWithoutTheFake()).toEqual([]);
   });
 

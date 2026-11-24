@@ -132,7 +132,7 @@ function AccountMenu() {
         <span className="hidden max-w-48 truncate sm:block">{name}</span>
         <CircleUser aria-hidden className="h-5 w-5 shrink-0" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60 motion-reduce:animate-none">
+      <DropdownMenuContent align="end" className="w-60 motion-reduce:!animate-none">
         <DropdownMenuLabel className="font-normal">
           <span className="block truncate font-medium">{person?.name}</span>
           <span className="block truncate text-muted-foreground">{person?.email}</span>

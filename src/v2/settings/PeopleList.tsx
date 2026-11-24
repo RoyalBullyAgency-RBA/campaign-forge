@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/v2/components/ConfirmDialog";
 import { ErrorMessage } from "@/v2/components/States";
@@ -16,6 +16,7 @@ import { Field } from "./Field";
 import { nameMissing, showErrors } from "./forms";
 import { Result } from "./Result";
 import { RoleField } from "./RoleField";
+import { useFocusReturn } from "./useFocusReturn";
 
 const called = (person: Person) => person.name || person.email;
 
@@ -80,15 +81,7 @@ function PersonRow({ person, people, role, onResult, onRemove }: RowProps) {
     setEditing(false);
     onResult(done);
   };
-  const opener = useRef<HTMLButtonElement>(null);
-  const wasEditing = useRef(false);
-  // Closing the form puts the keyboard back where it was, unless it went to another form.
-  useEffect(() => {
-    if (wasEditing.current && !editing && document.activeElement === document.body) {
-      opener.current?.focus();
-    }
-    wasEditing.current = editing;
-  }, [editing]);
+  const opener = useFocusReturn(editing);
 
   return (
     <li className="min-w-0 py-4 first:pt-0 last:pb-0">

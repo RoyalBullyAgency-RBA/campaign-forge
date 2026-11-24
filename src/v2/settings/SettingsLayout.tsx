@@ -73,7 +73,7 @@ function ViewAs({ role, onChosen }: { role: Role; onChosen: () => void }) {
     onChosen();
   };
   return (
-    <div className="flex w-72 max-w-full flex-wrap items-center gap-x-3 gap-y-1">
+    <div className="flex w-72 max-w-full flex-wrap items-center gap-x-3 gap-y-1 sm:justify-end sm:text-right">
       <Label htmlFor="view-as" className="text-sm font-normal text-muted-foreground">
         View as
       </Label>
@@ -81,9 +81,9 @@ function ViewAs({ role, onChosen }: { role: Role; onChosen: () => void }) {
         <SelectTrigger id="view-as" aria-describedby="view-as-means" className="w-32">
           <SelectValue />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent className="motion-reduce:!animate-none">
           {ROLES.map((each) => (
-            <SelectItem key={each} value={each}>
+            <SelectItem key={each} value={each} className="min-h-10">
               {each}
             </SelectItem>
           ))}

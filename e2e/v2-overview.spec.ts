@@ -1,5 +1,4 @@
 import type { Page } from "@playwright/test";
-import { DB_NAME, DB_VERSION, STORE } from "../src/v2/data/store";
 import { expect, test } from "./fake-backend";
 import {
   ACORN,
@@ -10,6 +9,7 @@ import {
   PHONE,
   screenshots,
   seedClients,
+  seedImages,
   sidebar,
   type SeedClient,
 } from "./helpers";
@@ -20,7 +20,7 @@ const clients = (page: Page) => page.getByRole("region", { name: "Clients" });
 const row = (page: Page, name: string) =>
   clients(page).getByRole("listitem").filter({ has: page.getByRole("link", { name, exact: true }) });
 
-/** Every field but the images, which `seedComplete` adds. */
+/** Every field but the images, which `seedImages` adds. */
 const CEDAR: SeedClient = {
   id: "cedar",
   legalName: "Cedar Sample Painting LLC",
@@ -44,39 +44,7 @@ const CEDAR: SeedClient = {
 /** Seeds clients and CEDAR with every field filled, image files included. */
 async function seedComplete(page: Page, others: SeedClient[] = []) {
   await seedClients(page, [...others, CEDAR]);
-  await page.evaluate(
-    async ({ name, version, store, id }) => {
-      const canvas = Object.assign(document.createElement("canvas"), { width: 120, height: 120 });
-      const draw = canvas.getContext("2d")!;
-      draw.fillStyle = "#f4c95d";
-      draw.fillRect(10, 10, 100, 100);
-      const file = await new Promise<Blob>((done) => canvas.toBlob((blob) => done(blob!)));
-      await new Promise<void>((resolve, reject) => {
-        const open = indexedDB.open(name, version);
-        open.onerror = () => reject(open.error);
-        open.onsuccess = () => {
-          const writing = open.result.transaction(store, "readwrite");
-          const read = writing.objectStore(store).get(id);
-          read.onsuccess = () => {
-            const record = read.result;
-            for (const field of ["ownerPhotos", "logos", "referenceImages"]) {
-              record[field] = [
-                { id: field, name: "Sample", type: "image/png", size: file.size, url: "" },
-              ];
-              record.files[field] = file;
-            }
-            writing.objectStore(store).put(record);
-          };
-          writing.onabort = () => reject(writing.error);
-          writing.oncomplete = () => {
-            open.result.close();
-            resolve();
-          };
-        };
-      });
-    },
-    { name: DB_NAME, version: DB_VERSION, store: STORE, id: "cedar" },
-  );
+  await seedImages(page, CEDAR.id);
 }
 
 test("counts the clients and opens any of them", async ({ page }) => {
@@ -164,6 +132,7 @@ test("a key connected in Settings shows as connected, and alone", async ({ page 
     "ElevenLabs: connected",
     "Claude: not connected",
   ]);
+  await expect(keys(page).getByText("Preview: no key is really connected.")).toBeVisible();
   await expect(row(page, "Acorn Roofing")).toBeVisible();
   await screenshots(page, "dashboard-key-connected");
 });

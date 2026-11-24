@@ -28,6 +28,7 @@ export {
   MAX_IMAGE_MB,
   NAME_REQUIRED,
   passwordProblem,
+  trimmed,
 } from "./validation";
 export * from "./roles";
 export { prepareImage } from "./clients";

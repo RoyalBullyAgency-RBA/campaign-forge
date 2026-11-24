@@ -10,6 +10,7 @@ import {
   tabFrom,
   TABS,
   toInput,
+  trimmed,
   useUpdateClient,
   type ClientImage,
   type ClientInput,
@@ -39,18 +40,8 @@ const ONE: Partial<Record<FieldKey, string>> = {
 const domId = (key: FieldKey, index?: number) =>
   index === undefined ? `field-${key}` : `field-${key}-${index}`;
 
-/** What a draft would save, to tell whether anything changed: a blank row changes nothing. */
-function fingerprint(input: ClientInput): string {
-  const list = (items: string[]) => items.filter((item) => item.trim());
-  return JSON.stringify({
-    ...input,
-    facadePhones: input.facadePhones.filter((row) => row.platform.trim() || row.phone.trim()),
-    services: list(input.services),
-    cities: list(input.cities),
-    offers: list(input.offers),
-    colors: list(input.colors),
-  });
-}
+/** What a draft would save, to tell whether anything changed. */
+const fingerprint = (input: ClientInput) => JSON.stringify(trimmed(input));
 
 export default function EditDetailsPage() {
   const client = useRouteClient();

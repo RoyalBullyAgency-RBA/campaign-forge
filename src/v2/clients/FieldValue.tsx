@@ -4,7 +4,7 @@ import { NotAdded } from "@/v2/components/States";
 import type { Client, ClientImage, FacadePhone, Field } from "@/v2/data";
 
 const LINK =
-  "inline-flex min-h-10 max-w-full items-center underline decoration-muted-foreground underline-offset-4 hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0";
+  "inline-flex min-h-10 max-w-full items-center underline decoration-muted-foreground underline-offset-4 hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:-my-2.5";
 
 function TextLink({ href, children }: { href: string; children: string }) {
   const web = /^https?:/i.test(href);
@@ -35,7 +35,7 @@ export function FieldValue({ client, field }: { client: Client; field: Field }) 
       return <p className="max-w-prose whitespace-pre-wrap break-words">{value as string}</p>;
     case "facadePhones":
       return (
-        <ul className="grid grid-cols-1 gap-3 sm:gap-2">
+        <ul className="grid grid-cols-1 gap-3 sm:gap-5">
           {(value as FacadePhone[]).map((row) => (
             <li key={row.id} className="grid min-w-0 grid-cols-1 gap-x-4 sm:grid-cols-[10rem_minmax(0,1fr)]">
               <span className="min-w-0 break-words text-muted-foreground">

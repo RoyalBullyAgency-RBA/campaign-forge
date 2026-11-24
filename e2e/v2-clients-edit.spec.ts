@@ -198,11 +198,36 @@ test.describe("leaving an edit", () => {
     }
   });
 
+  test("saving a client that was just deleted elsewhere doesn't bring it back", async ({ page }) => {
+    await seedClients(page, [ACORN, BIRCH]);
+    await edit(page, "acorn");
+    await box(page, "Own phone").fill("555-0120");
+    // Another tab's delete, queued right behind the first thing the save does.
+    await page.evaluate(() => {
+      const get = IDBObjectStore.prototype.get;
+      IDBObjectStore.prototype.get = function (key) {
+        IDBObjectStore.prototype.get = get;
+        const request = get.call(this, key);
+        const { name, transaction } = this;
+        transaction.db.transaction(name, "readwrite").objectStore(name).delete("acorn");
+        return request;
+      };
+    });
+    await save(page);
+    await expect(page).toHaveURL(/\/acorn\/details(\?|$)|\/details\/edit/);
+    await page.waitForTimeout(500);
+    await page.goto("/v2/clients/birch");
+    await page.goto("/v2/clients/acorn");
+    await expect(page.getByRole("heading", { name: "This client doesn't exist" })).toBeVisible();
+  });
+
   test("typing undone, or a blank row, doesn't ask", async ({ page }) => {
     await seedClients(page, [ACORN]);
     await edit(page, "acorn");
     await box(page, "Own phone").fill("555-0120");
     await box(page, "Own phone").fill("555-0199");
+    // Spaces around the text aren't saved, so they aren't a change.
+    await box(page, "Stage company name").fill("Acorn Roofing  ");
     await press(page, "Add service");
     await press(page, "Add Facade phone");
     await press(page, "Cancel");
@@ -219,9 +244,12 @@ test.describe("problems", () => {
   for (const [label, bad, good, message] of [
     ["Facade email", "not-an-email", "a@example.com", EMAIL],
     ["Own email", "two@@example.com", "b@example.com", EMAIL],
+    ["Own email", "two..dots@example.com", "two.dots@example.com", EMAIL],
+    ["Facade email", "a@-example.com", "a@my-example.com", EMAIL],
     ["Website", "not a link", "example.com", LINK],
+    ["Website", "https://-example.com", "my-example.com", LINK],
   ]) {
-    test(`a bad ${label} is refused beside the field, and nothing is lost`, async ({ page }) => {
+    test(`a bad ${label}, ${bad}, is refused beside the field, and nothing is lost`, async ({ page }) => {
       await seedClients(page, [ACORN]);
       await edit(page, "acorn");
       await box(page, "Own phone").fill("555-0150");

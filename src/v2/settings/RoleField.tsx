@@ -21,7 +21,7 @@ export function RoleField({ role, onRole, whyNot }: Props) {
         <SelectTrigger id={id} aria-describedby={`${id}-means`}>
           <SelectValue />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent className="motion-reduce:!animate-none">
           {ROLES.map((each) => (
             <SelectItem key={each} value={each} disabled={!!whyNot(each)} className="min-h-10">
               {each}

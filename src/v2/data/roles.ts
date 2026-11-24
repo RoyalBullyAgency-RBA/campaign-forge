@@ -3,9 +3,9 @@ import type { Person, Role } from "./types";
 export const ROLES: Role[] = ["Owner", "Admin", "Member"];
 
 export const ROLE_SUMMARY: Record<Role, string> = {
-  Owner: "Everything.",
-  Admin: "Everything except change or remove an Owner.",
-  Member: "Clients and their own account.",
+  Owner: "Can do everything.",
+  Admin: "Can do everything except change or remove an Owner.",
+  Member: "Can work on clients and their own account.",
 };
 
 /** People and API keys are for Owners and Admins. */

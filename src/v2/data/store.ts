@@ -53,12 +53,28 @@ function problem(error: unknown, doing: Doing): DataError {
   );
 }
 
-async function run<T>(doing: Doing, work: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+async function run<T>(
+  doing: Doing,
+  work: (store: IDBObjectStore) => IDBRequest<T>,
+  /** More to do with the answer, in the same transaction. */
+  next?: (store: IDBObjectStore, answer: T) => void,
+): Promise<T> {
   try {
     const db = await open();
     return await new Promise<T>((resolve, reject) => {
       const transaction = db.transaction(STORE, doing === "open" ? "readonly" : "readwrite");
-      const request = work(transaction.objectStore(STORE));
+      const store = transaction.objectStore(STORE);
+      const request = work(store);
+      if (next) {
+        request.onsuccess = () => {
+          try {
+            next(store, request.result);
+          } catch (error) {
+            reject(error);
+            transaction.abort();
+          }
+        };
+      }
       // Saved only once the whole transaction is, which is also where a full disk shows up.
       transaction.oncomplete = () => resolve(request.result);
       transaction.onabort = () => reject(transaction.error ?? request.error);
@@ -71,5 +87,14 @@ async function run<T>(doing: Doing, work: (store: IDBObjectStore) => IDBRequest<
 export const readAll = () => run<StoredClient[]>("open", (store) => store.getAll());
 export const readOne = (id: string) =>
   run<StoredClient | undefined>("open", (store) => store.get(id));
-export const write = (record: StoredClient) => run("save", (store) => store.put(record));
+export const add = (record: StoredClient) => run("save", (store) => store.add(record));
+/** Replaces what's kept, unless it has been deleted. Resolves to what it replaced, if anything. */
+export const replace = (record: StoredClient) =>
+  run<StoredClient | undefined>(
+    "save",
+    (store) => store.get(record.id),
+    (store, kept) => {
+      if (kept) store.put({ ...record, createdAt: kept.createdAt });
+    },
+  );
 export const remove = (id: string) => run("delete", (store) => store.delete(id));
