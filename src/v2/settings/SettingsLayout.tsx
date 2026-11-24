@@ -1,3 +1,4 @@
+import { useContext, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -5,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { PageHeader } from "@/v2/components/Page";
 import { ErrorMessage, Loading } from "@/v2/components/States";
 import { canManageSettings, ROLE_SUMMARY, ROLES, useCurrentPerson, useViewAs, type Role } from "@/v2/data";
+import { LeaveGuardContext } from "@/v2/leave-guard/useLeaveGuard";
 
 const TABS = [
   { path: "account", label: "Account", managersOnly: false },
@@ -16,6 +18,8 @@ const TABS = [
 export function SettingsLayout() {
   const { pathname } = useLocation();
   const person = useCurrentPerson();
+  // Choosing another View as starts the page over, so no typing is carried into it.
+  const [views, setViews] = useState(0);
   if (person.isPending) return <Loading />;
   if (person.isError) {
     return <ErrorMessage error={person.error} onRetry={() => void person.refetch()} />;
@@ -30,7 +34,7 @@ export function SettingsLayout() {
       <PageHeader
         title="Settings"
         documentTitle={`${tab.label} | Settings`}
-        actions={<ViewAs role={role} />}
+        actions={<ViewAs role={role} onChosen={() => setViews(views + 1)} />}
       />
       <nav aria-label="Settings" className="-mt-2 mb-8 flex gap-6 border-b">
         {TABS.filter(mayOpen).map(({ path, label }) => (
@@ -51,23 +55,29 @@ export function SettingsLayout() {
         ))}
       </nav>
       {mayOpen(tab) ? (
-        <Outlet />
+        <Outlet key={views} />
       ) : (
-        <p>Only Owners and Admins can open this page.</p>
+        <p className="text-sm">Only Owners and Admins can open this page.</p>
       )}
     </>
   );
 }
 
 /** Part 1 only: roles aren't enforced yet, so this shows what each would see. */
-function ViewAs({ role }: { role: Role }) {
+function ViewAs({ role, onChosen }: { role: Role; onChosen: () => void }) {
   const viewAs = useViewAs();
+  const { mayLeave } = useContext(LeaveGuardContext);
+  const choose = async (next: Role) => {
+    if (!(await mayLeave())) return;
+    await viewAs.mutateAsync(next);
+    onChosen();
+  };
   return (
     <div className="flex w-72 max-w-full flex-wrap items-center gap-x-3 gap-y-1">
       <Label htmlFor="view-as" className="text-sm font-normal text-muted-foreground">
         View as
       </Label>
-      <Select value={role} onValueChange={(next) => viewAs.mutate(next as Role)}>
+      <Select value={role} onValueChange={(next) => void choose(next as Role)}>
         <SelectTrigger id="view-as" aria-describedby="view-as-means" className="w-32">
           <SelectValue />
         </SelectTrigger>
