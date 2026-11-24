@@ -49,7 +49,7 @@ function Fields({ label, fields }: { label: "Missing" | "Filled"; fields: Field[
   if (fields.length === 0) return null;
   return (
     <div className="grid gap-x-6 gap-y-2 sm:grid-cols-[6rem_minmax(0,1fr)]">
-      <div className="flex text-muted-foreground">
+      <div className="flex items-start text-muted-foreground">
         <Status tone={label === "Filled" ? "good" : "missing"}>{label}</Status>
       </div>
       <FieldNames label={label} fields={fields} />
