@@ -88,7 +88,6 @@ function fakeAdmin(opts: { importFails?: Set<string>; knownActive?: string[] } =
       return Promise.resolve({ data: PROFILE_ID, error: null });
     },
   };
-  // deno-lint-ignore no-explicit-any
   return client as any;
 }
 

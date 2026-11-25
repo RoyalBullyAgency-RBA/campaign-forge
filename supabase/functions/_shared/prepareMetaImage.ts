@@ -19,7 +19,6 @@
 //
 // Nothing in this module logs signed URLs, tokens, or bytes.
 
-// deno-lint-ignore-file no-explicit-any
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { Image } from "https://deno.land/x/imagescript@1.2.17/mod.ts";
 import decodeWebp from "https://esm.sh/@jsquash/webp@1.4.0/decode.js?bundle";

@@ -3,12 +3,10 @@
 
 import { getInternalCallToken } from './internalAuth.ts';
 
-// deno-lint-ignore no-explicit-any
 declare const EdgeRuntime: any;
 
 type SupabaseLike = {
   from: (table: string) => {
-    // deno-lint-ignore no-explicit-any
     insert: (rows: any) => PromiseLike<any>;
   };
 };
