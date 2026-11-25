@@ -51,7 +51,6 @@ function StatusLookup({ initialCode }: { initialCode: string | null }) {
 
   useEffect(() => {
     if (initialCode) void lookup(initialCode);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialCode]);
 
   return (

@@ -124,7 +124,6 @@ function fakeAdmin(opts: {
       },
     },
   };
-  // deno-lint-ignore no-explicit-any
   return client as any;
 }
 
