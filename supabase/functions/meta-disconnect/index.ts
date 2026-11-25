@@ -1,8 +1,3 @@
-// meta-disconnect: individual or team owner-initiated disconnect.
-// Delegates the actual work to _shared/metaDisconnect.ts so that other
-// entrypoints (delete-account, deauth, data-deletion) can reuse it without
-// re-registering an HTTP handler.
-
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { canDisconnect, loadConnection } from "../_shared/metaAuthorization.ts";
 import { performDisconnect } from "../_shared/metaDisconnect.ts";

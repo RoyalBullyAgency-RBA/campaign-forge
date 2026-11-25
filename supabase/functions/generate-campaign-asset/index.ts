@@ -93,7 +93,6 @@ serve(async (req) => {
     let contextStr = buildContextFromVars(vars);
 
 
-    // Inject avatar + product + team file context (reference-only, bounded)
     const fileCtx = await buildFileContextSection(supabase, campaign, avatar, product);
     if (fileCtx.section) {
       contextStr = `${contextStr}\n\n${fileCtx.section}`;
@@ -180,7 +179,6 @@ serve(async (req) => {
         let savedHistory: Array<{ role: string; content: string }>;
 
         if (conversationHistory && Array.isArray(conversationHistory) && conversationHistory.length > 0) {
-          // Regeneration with conversation history — include schema for structure reference
           const schemaTemplate = getSchemaTemplate(assetType, campaign.name, channels);
 
           let regenMessage: string;
@@ -226,7 +224,6 @@ Fill in ALL fields with high-quality content. Do not add or remove any keys.`;
             { role: 'assistant', content: rawContent },
           ];
         } else {
-          // Fresh generation — use structured JSON mode
           const dbPrompt = promptsMap[assetType];
           const schemaTemplate = getSchemaTemplate(assetType, campaign.name, channels);
 
@@ -284,7 +281,6 @@ Fill in ALL fields with high-quality content. Do not add or remove any keys.`;
           ];
         }
 
-        // Build content object with structured data
         const contentObj: Record<string, unknown> = {
           generated: true,
           model: 'google/gemini-3-flash-preview',

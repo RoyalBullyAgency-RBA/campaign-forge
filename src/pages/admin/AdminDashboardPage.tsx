@@ -103,7 +103,6 @@ export default function AdminDashboardPage() {
     },
   });
 
-  // Fetch problem jobs for the table
   const { data: problemJobs = [] } = useQuery({
     queryKey: ["admin-stats-problem-jobs"],
     queryFn: async () => {
@@ -120,7 +119,6 @@ export default function AdminDashboardPage() {
     },
   });
 
-  // ── User Analytics queries ─────────────────────────────────
   const { data: analyticsCampaigns } = useQuery({
     queryKey: ["admin-analytics-campaigns", selectedPeriod],
     queryFn: async () => {
@@ -255,7 +253,6 @@ export default function AdminDashboardPage() {
     <div className="space-y-6">
       <PageHeader title="Admin Dashboard" description="System-wide overview and metrics" />
 
-      {/* Stats Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {stats.map((stat) => (
           <Card
@@ -274,7 +271,6 @@ export default function AdminDashboardPage() {
         ))}
       </div>
 
-      {/* ── User Analytics ─────────────────────────────────────────── */}
       <Card className="bg-card border-border">
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between gap-4 flex-wrap">
@@ -397,10 +393,7 @@ export default function AdminDashboardPage() {
           </div>
         </CardContent>
       </Card>
-      {/* ── End User Analytics ──────────────────────────────────────── */}
-
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Problem Jobs */}
         {(failedJobs > 0 || deadLetterJobs > 0) && (
           <Card className="bg-card border-destructive/30">
             <CardHeader className="pb-3">
@@ -441,7 +434,6 @@ export default function AdminDashboardPage() {
           </Card>
         )}
 
-        {/* Recent Activity */}
         <Card className="bg-card border-border">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
@@ -472,7 +464,6 @@ export default function AdminDashboardPage() {
           </CardContent>
         </Card>
 
-        {/* Recent Campaigns */}
         <Card className="bg-card border-border">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">

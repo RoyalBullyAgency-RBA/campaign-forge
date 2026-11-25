@@ -1,6 +1,3 @@
-// Server-side authorization helpers for Meta connection management.
-// Uses a Supabase service-role client but always keys off the authenticated caller id.
-
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 
 export interface ConnectionContext {
@@ -62,7 +59,6 @@ export async function canStartConnection(
   return await isTeamOwner(admin, userId, teamId);
 }
 
-// Publish/select management: individual owner, team owner, or team admin when flag set.
 export async function canManageConnection(
   admin: SupabaseClient,
   userId: string,

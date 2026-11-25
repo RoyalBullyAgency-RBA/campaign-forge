@@ -66,20 +66,17 @@ const App = () => (
           <Toaster />
           <Sonner />
           <Routes>
-            {/* Public */}
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/accept-invite" element={<AcceptInvitePage />} />
 
-            {/* Public legal pages — no auth, no maintenance blocking */}
             <Route path="/privacy" element={<PrivacyPage />} />
             <Route path="/terms" element={<TermsPage />} />
             <Route path="/data-deletion" element={<DataDeletionPage />} />
 
 
-            {/* Authenticated shell */}
             <Route
               element={
                 <ProtectedRoute>
@@ -87,7 +84,6 @@ const App = () => (
                 </ProtectedRoute>
               }
             >
-              {/* User routes */}
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/avatars" element={<AvatarsPage />} />
               <Route path="/avatars/:id" element={<AvatarDetailPage />} />
@@ -110,7 +106,6 @@ const App = () => (
               <Route path="/team" element={<TeamPage />} />
               <Route path="/settings" element={<SettingsPage />} />
 
-              {/* Admin routes */}
               <Route path="/admin" element={<AdminRoute><AdminDashboardPage /></AdminRoute>} />
               <Route path="/admin/users" element={<AdminRoute><AdminUsersPage /></AdminRoute>} />
               <Route path="/admin/users/:userId" element={<AdminRoute><AdminUserDetailPage /></AdminRoute>} />

@@ -16,8 +16,6 @@ import { getSchemaTemplate } from "./assetSchemas.ts";
 const channels = (n: number) => Array.from({ length: n }, (_, i) => `Channel ${i + 1}`);
 const adCopyTemplate = (n: number) => getSchemaTemplate("ad_copy", "A Campaign", channels(n));
 
-// --------------------------------------------------------------- the regression
-
 // The bug: a 12-channel campaign asked for ~6,800 output tokens against a flat
 // 4096 cap, so the JSON came back truncated and JSON.parse threw. Bisected on
 // 2026-09-16: green at 7 channels, red at 9, 11 and 12.
@@ -47,8 +45,6 @@ Deno.test("the budget grows with the channel count", () => {
   assert(small <= medium, `${small} should not exceed ${medium}`);
   assert(medium < large, `${medium} should be below ${large}`);
 });
-
-// ------------------------------------------------------- unchanged behaviour
 
 Deno.test("long-form prose keeps its 8192 floor despite a tiny template", () => {
   // blog_post's template is under 400 characters but the output is an article,

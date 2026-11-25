@@ -24,17 +24,14 @@ serve(async (req) => {
     const results: Array<{ jobId: string; status: string; error?: string }> = [];
 
     for (let i = 0; i < MAX_JOBS_PER_RUN; i++) {
-      // Atomic pick: grab one job that's ready
       const { data: jobs } = await supabase.rpc('pick_next_job', { worker_id: WORKER_ID });
 
       const job = Array.isArray(jobs) ? jobs[0] : jobs;
       if (!job) break;
 
       try {
-        // Check if this is a campaign-related job
         const isCampaignJob = job.job_type.startsWith('campaign_');
         
-        // Skip campaign jobs where campaign_id is missing (orphaned) or campaign was deleted
         if (isCampaignJob) {
           if (!job.campaign_id) {
             await supabase.from('automation_jobs').update({
@@ -52,7 +49,6 @@ serve(async (req) => {
             .eq('id', job.campaign_id)
             .single();
 
-          // Campaign was deleted or doesn't exist
           if (!campaign) {
             await supabase.from('automation_jobs').update({
               status: 'succeeded', locked_at: null, locked_by: null,
@@ -88,7 +84,6 @@ serve(async (req) => {
           eventType: 'job_started', message: `Processing ${job.job_type} (attempt ${job.attempts + 1})`,
         });
 
-        // Dispatch by job type
         const baseUrl = Deno.env.get('SUPABASE_URL')!;
         const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
         let targetFn = '';
@@ -124,7 +119,6 @@ serve(async (req) => {
         });
 
         if (fnRes.status === 202) {
-          // Partial completion — re-queue immediately so remaining work continues
           await supabase.from('automation_jobs').update({
             status: 'queued', locked_at: null, locked_by: null,
             attempts: job.attempts + 1,
@@ -142,7 +136,6 @@ serve(async (req) => {
           const errText = await fnRes.text();
           throw new Error(sanitizeUpstreamError(fnRes.status, errText, `${targetFn} failed. Please try again.`));
         } else {
-          // Mark succeeded
           await supabase.from('automation_jobs').update({
             status: 'succeeded', locked_at: null, locked_by: null,
             attempts: job.attempts + 1,
@@ -186,7 +179,6 @@ serve(async (req) => {
           metadata: { attempt: attempts, max: job.max_attempts },
         });
 
-        // If dead-lettered and it was a campaign job, mark campaign failed
         if (isDeadLetter && job.campaign_id) {
           await supabase.from('campaigns').update({ status: 'failed' }).eq('id', job.campaign_id);
         }
@@ -195,7 +187,6 @@ serve(async (req) => {
       }
     }
 
-    // If there's more queued work that's ready to run, self-kick another worker run.
     const hasPartial = results.some((r) => r.status === 'partial_requeued' || r.status === 'retry');
     let moreReady = hasPartial;
     if (!moreReady) {

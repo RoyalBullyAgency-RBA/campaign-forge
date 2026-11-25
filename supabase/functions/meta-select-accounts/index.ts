@@ -1,5 +1,3 @@
-// meta-select-accounts: allow the connection manager to toggle destination selection.
-
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { canManageConnection, loadConnection } from "../_shared/metaAuthorization.ts";
 
@@ -54,7 +52,6 @@ Deno.serve(async (req) => {
   }
 
   if (Array.isArray(body.selections)) {
-    // Load candidate account rows to enforce can_publish=true constraint on selection=true.
     const ids = body.selections.map((s) => s.account_id);
     const { data: rows, error: rErr } = await admin
       .from("meta_accounts")

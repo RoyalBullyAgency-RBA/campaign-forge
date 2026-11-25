@@ -23,13 +23,11 @@ serve(async (req) => {
     const { campaign_id, asset_type, user_instructions } = await req.json();
     if (!campaign_id || !asset_type) return errorResponse('campaign_id and asset_type required');
 
-    // Verify ownership
     const { data: campaign } = await userClient.from('campaigns').select('*').eq('id', campaign_id).single();
     if (!campaign) return errorResponse('Campaign not found', 404);
 
     const supabase = createServiceClient();
 
-    // Block generation when a pinned People Profile is no longer available.
     if (campaign.people_profile_access_status === 'revoked') {
       return errorResponse(
         'The People Profile selected for this campaign is no longer available. Reconnect or choose another before generating.',
@@ -84,14 +82,12 @@ serve(async (req) => {
 
     if (jobErr) throw jobErr;
 
-    // Reset asset status with new version number
     await supabase.from('campaign_assets')
       .update({ status: 'queued', text_content: null, content: {}, version_number: newVersionNumber })
       .eq('campaign_id', campaign_id)
       .eq('asset_type', asset_type)
       .eq('version_number', newVersionNumber - 1);
 
-    // Update campaign status to regenerating
     await supabase.from('campaigns')
       .update({ status: 'generating' })
       .eq('id', campaign_id);

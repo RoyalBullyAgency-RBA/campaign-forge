@@ -34,7 +34,6 @@ interface PurgeObject {
 
 const MAX_EVENTS_PER_RUN = 25;
 
-/** Deletes one queued storage entry (single object or a whole prefix). */
 async function deleteObject(
   admin: SupabaseClient,
   obj: PurgeObject,
@@ -103,7 +102,6 @@ export async function runRevocationCleanup(admin: SupabaseClient): Promise<Clean
       }
     }
 
-    // Retry any storage entry that is still outstanding.
     const { data: pending } = await admin
       .from("people_profile_purge_objects")
       .select("id, bucket, path, is_prefix, attempts")

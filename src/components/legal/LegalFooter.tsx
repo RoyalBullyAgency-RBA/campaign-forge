@@ -1,9 +1,5 @@
 import { Link } from "react-router-dom";
 
-/**
- * Shared footer with links to public legal pages.
- * Reused across auth pages and the legal page layout to avoid duplication.
- */
 export function LegalFooter({ className = "" }: { className?: string }) {
   return (
     <footer

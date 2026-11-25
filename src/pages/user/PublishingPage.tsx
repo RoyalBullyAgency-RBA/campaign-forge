@@ -284,7 +284,6 @@ export default function PublishingPage() {
         </TabsContent>
       </Tabs>
 
-      {/* Detail */}
       <Dialog open={!!detailPost} onOpenChange={(o) => !o && setDetailPost(null)}>
         <DialogContent className="max-w-2xl">
           {detailPost && (
@@ -341,7 +340,6 @@ export default function PublishingPage() {
                     <Button variant="outline" onClick={() => {
                       const d = new Date(detailPost.scheduled_at);
                       const pad = (n: number) => String(n).padStart(2, "0");
-                      // Represent in the post's timezone
                       const fmt = new Intl.DateTimeFormat("en-CA", {
                         timeZone: detailPost.scheduled_timezone, hour12: false,
                         year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit"
@@ -364,7 +362,6 @@ export default function PublishingPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Cancel confirm */}
       <AlertDialog open={!!cancelPost} onOpenChange={(o) => !o && setCancelPost(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -378,7 +375,6 @@ export default function PublishingPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Reschedule */}
       <Dialog open={!!reschedulePost} onOpenChange={(o) => !o && setReschedulePost(null)}>
         <DialogContent>
           <DialogHeader>

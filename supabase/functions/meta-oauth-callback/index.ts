@@ -99,7 +99,6 @@ Deno.serve(async (req) => {
     }
   }
 
-  // 1. Exchange code -> short token
   const codeRes = await exchangeCodeForToken(cfg, code);
   if (!codeRes.ok || !codeRes.data?.access_token) {
     console.error("oauth-callback: code exchange failed", codeRes.status, codeRes.errorCode);
@@ -107,7 +106,6 @@ Deno.serve(async (req) => {
   }
   const shortToken = codeRes.data.access_token;
 
-  // 2. Extend to long-lived user token
   const longRes = await exchangeForLongLivedUserToken(cfg, shortToken);
   const userToken = longRes.ok && longRes.data?.access_token
     ? longRes.data.access_token
@@ -116,7 +114,6 @@ Deno.serve(async (req) => {
     ? new Date(Date.now() + longRes.data.expires_in * 1000).toISOString()
     : null;
 
-  // 3. Identify user & permissions
   const meRes = await fetchMe(cfg, userToken);
   if (!meRes.ok || !meRes.data?.id) {
     console.error("oauth-callback: /me failed", meRes.status, meRes.errorCode);
@@ -137,14 +134,12 @@ Deno.serve(async (req) => {
   const missingRequired = REQUIRED_META_SCOPES.filter((s) => !grantedScopes.includes(s));
   const reconnectRequired = missingRequired.length > 0;
 
-  // 4. Discover Pages + linked Instagram
   const accountsRes = await fetchAccounts(cfg, userToken);
   if (!accountsRes.ok) {
     console.error("oauth-callback: /me/accounts failed", accountsRes.status, accountsRes.errorCode);
     return redirectTo(failureUrl("accounts_failed", returnPath));
   }
 
-  // 5. Upsert meta_connection
   const nowIso = new Date().toISOString();
   const connectionPayload = {
     user_id: userId,
@@ -202,7 +197,6 @@ Deno.serve(async (req) => {
     connectionId = inserted.id;
   }
 
-  // 6. Encrypt + store user token (credential_kind = 'facebook_user')
   const encUser = await encryptToken(userToken, cfg.encryptionKeyB64);
   const { error: delUserCredErr } = await admin
     .from("meta_credentials")
@@ -228,7 +222,6 @@ Deno.serve(async (req) => {
     return redirectTo(failureUrl("save_failed", returnPath));
   }
 
-  // 7. Upsert each Page + linked IG account as a destination
   const pages = accountsRes.data?.data ?? [];
   const seenAccountIds = new Set<string>();
 
@@ -288,7 +281,6 @@ Deno.serve(async (req) => {
     }
     seenAccountIds.add(pageAccountId);
 
-    // Encrypt + store page token (credential_kind = 'facebook_page')
     const encPage = await encryptToken(page.access_token, cfg.encryptionKeyB64);
     const { error: delPageCredErr } = await admin
       .from("meta_credentials")
@@ -313,7 +305,6 @@ Deno.serve(async (req) => {
       return redirectTo(failureUrl("save_failed", returnPath));
     }
 
-    // Linked Instagram Professional account
     const igId = page.instagram_business_account?.id;
     if (igId) {
       const igRes = await fetchInstagramAccount(cfg, igId, page.access_token);
@@ -376,7 +367,6 @@ Deno.serve(async (req) => {
     }
   }
 
-  // 8. Mark any previously known destinations that were not returned as revoked.
   if (seenAccountIds.size > 0) {
     const idsList = Array.from(seenAccountIds);
     const { error: revokeErr } = await admin

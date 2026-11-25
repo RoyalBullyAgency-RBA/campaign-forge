@@ -10,9 +10,7 @@ const SIZES = {
 
 interface WordmarkProps {
   size?: keyof typeof SIZES;
-  /** Show only the icon tile, e.g. in the collapsed sidebar. */
   iconOnly?: boolean;
-  /** Stack the icon above the name, for centred auth screens. */
   stacked?: boolean;
   className?: string;
 }

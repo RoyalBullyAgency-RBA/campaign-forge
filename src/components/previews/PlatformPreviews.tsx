@@ -5,7 +5,6 @@ import { CopyButton } from "@/components/shared/CopyButton";
 import { cn } from "@/lib/utils";
 import { sanitizeIssueText } from "@/lib/jobIssues";
 
-// ─── Types ────────────────────────────────────────────────────────────
 export interface AssetImage {
   id: string;
   variation_index: number;
@@ -18,7 +17,6 @@ export interface AssetImage {
   campaign_id?: string;
 }
 
-// ─── Parser ───────────────────────────────────────────────────────────
 interface ParsedVariation {
   platform: string;
   variationLabel: string;
@@ -30,22 +28,21 @@ interface ParsedVariation {
   image?: AssetImage;
 }
 
-/** Strip markdown symbols like **, ###, *, _, `, etc. and return clean text */
 export function stripMarkdown(text: string): string {
   return text
-    .replace(/#{1,6}\s+/g, "")       // ### headings
-    .replace(/\*\*\*(.+?)\*\*\*/g, "$1") // ***bold italic***
-    .replace(/\*\*(.+?)\*\*/g, "$1")  // **bold**
-    .replace(/__(.+?)__/g, "$1")      // __bold__
-    .replace(/\*(.+?)\*/g, "$1")      // *italic*
-    .replace(/_(.+?)_/g, "$1")        // _italic_
-    .replace(/~~(.+?)~~/g, "$1")      // ~~strikethrough~~
-    .replace(/`(.+?)`/g, "$1")        // `code`
-    .replace(/^\s*[-*+]\s+/gm, "• ")  // bullet lists → •
-    .replace(/^\s*>\s+/gm, "")        // > blockquotes
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1") // [link](url) → link
-    .replace(/\[([^\]]+)\]/g, "$1")          // [Learn More] → Learn More
-    .replace(/^\*+|\*+$/g, "")        // lone leading/trailing asterisks
+    .replace(/#{1,6}\s+/g, "")
+    .replace(/\*\*\*(.+?)\*\*\*/g, "$1")
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/__(.+?)__/g, "$1")
+    .replace(/\*(.+?)\*/g, "$1")
+    .replace(/_(.+?)_/g, "$1")
+    .replace(/~~(.+?)~~/g, "$1")
+    .replace(/`(.+?)`/g, "$1")
+    .replace(/^\s*[-*+]\s+/gm, "• ")
+    .replace(/^\s*>\s+/gm, "")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/\[([^\]]+)\]/g, "$1")
+    .replace(/^\*+|\*+$/g, "")
     .trim();
 }
 
@@ -59,20 +56,16 @@ export function parseVariations(text: string | null | undefined): ParsedVariatio
 
   const flush = () => {
     if (current && bodyLines.length > 0) {
-      // Trim trailing empty lines
       while (bodyLines.length > 0 && bodyLines[bodyLines.length - 1] === "") {
         bodyLines.pop();
       }
-      // For email variations without an explicit subject, use the first non-empty body line as subject
       let inferredSubject = current.subject;
       const platform = normalizePlatform(current.platform || "");
       if (!inferredSubject && platform === "email" && bodyLines.length > 0) {
         const firstLine = bodyLines[0].trim();
-        // Use first line as subject if it's short enough and looks like a subject
         if (firstLine.length > 0 && firstLine.length < 120) {
           inferredSubject = firstLine;
           bodyLines.shift();
-          // Remove leading empty line after extracting subject
           while (bodyLines.length > 0 && bodyLines[0] === "") {
             bodyLines.shift();
           }
@@ -95,7 +88,6 @@ export function parseVariations(text: string | null | undefined): ParsedVariatio
   for (const line of lines) {
     const trimmed = line.trim();
 
-    // Separator: *** or --- or ___
     if (/^(\*{3,}|-{3,}|_{3,})$/.test(trimmed)) {
       flush();
       continue;
@@ -129,7 +121,6 @@ export function parseVariations(text: string | null | undefined): ParsedVariatio
     const optionMatch = trimmed.match(/^Option\s+(\d+)[:\s]+(.+)/i);
     if (optionMatch) {
       flush();
-      // Try to extract platform from parenthetical
       const platformHint = optionMatch[2].match(/\(([^)]+)\)\s*$/);
       const label = optionMatch[2].trim();
       if (platformHint) {
@@ -148,7 +139,6 @@ export function parseVariations(text: string | null | undefined): ParsedVariatio
       continue;
     }
 
-    // Field lines within a variation
     if (current) {
       const headlineMatch = trimmed.match(/^\*?\s*\*?\*?Headline:\*?\*?\s*(.*)/i);
       const subjectMatch = trimmed.match(/^\*?\s*\*?\*?Subject(?:\s*Line)?:\*?\*?\s*(.*)/i);
@@ -163,14 +153,12 @@ export function parseVariations(text: string | null | undefined): ParsedVariatio
       if (bodyMatch) { bodyLines.push(bodyMatch[1].trim()); continue; }
 
       if (trimmed === "---") { flush(); continue; }
-      // Preserve empty lines as paragraph breaks within body content
       if (trimmed) {
         bodyLines.push(trimmed);
       } else if (bodyLines.length > 0) {
         bodyLines.push("");
       }
     } else if (trimmed && trimmed !== "---") {
-      // Start a new variation implicitly
       current = { platform: currentPlatform, variationLabel: `Post ${variations.length + 1}` };
       bodyLines.push(trimmed);
     }
@@ -191,7 +179,6 @@ function normalizePlatform(platform: string): string {
   return "generic";
 }
 
-// ─── Carousel wrapper ─────────────────────────────────────────────────
 function VariationCarousel({ variations, renderCard, currentIndex, onIndexChange }: {
   variations: ParsedVariation[];
   renderCard: (v: ParsedVariation, index: number) => React.ReactNode;
@@ -251,7 +238,6 @@ function resolveSocialPostImage(
   return images.find((img) => img.status === "completed" && img.public_url);
 }
 
-// ─── Image placeholder / actual image ─────────────────────────────────
 function AdImageArea({ image, aspectClass = "aspect-video", headline, placeholderLabel = "Ad Creative" }: {
   image?: AssetImage;
   aspectClass?: string;
@@ -285,11 +271,9 @@ function AdImageArea({ image, aspectClass = "aspect-video", headline, placeholde
   );
 }
 
-// ─── Facebook Ad Preview ──────────────────────────────────────────────
 function FacebookAdPreview({ v }: { v: ParsedVariation }) {
   return (
     <div className="bg-card border border-border rounded-xl overflow-hidden max-w-[420px] mx-auto shadow-sm">
-      {/* Page header */}
       <div className="flex items-center gap-2.5 p-3 pb-2">
         <div className="h-10 w-10 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold text-sm">M</div>
         <div className="flex-1 min-w-0">
@@ -300,13 +284,10 @@ function FacebookAdPreview({ v }: { v: ParsedVariation }) {
         </div>
         <MoreHorizontal className="h-5 w-5 text-muted-foreground" />
       </div>
-      {/* Body text */}
       <div className="px-3 pb-2">
         <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap">{v.body}</p>
       </div>
-      {/* Image */}
       <AdImageArea image={v.image} headline={v.headline} placeholderLabel="Ad Creative" />
-      {/* CTA bar */}
       <div className="px-3 py-2.5 flex items-center justify-between border-b border-border/50">
         <div className="min-w-0">
           <p className="text-[11px] text-muted-foreground uppercase tracking-wide truncate">yourwebsite.com</p>
@@ -318,7 +299,6 @@ function FacebookAdPreview({ v }: { v: ParsedVariation }) {
           </button>
         )}
       </div>
-      {/* Reactions bar */}
       <div className="px-3 py-2 flex items-center justify-between text-muted-foreground">
         <div className="flex items-center gap-4 text-xs font-medium">
           <span className="flex items-center gap-1 hover:text-primary cursor-pointer"><ThumbsUp className="h-4 w-4" /> Like</span>
@@ -330,7 +310,6 @@ function FacebookAdPreview({ v }: { v: ParsedVariation }) {
   );
 }
 
-// ─── Instagram Preview ────────────────────────────────────────────────
 function InstagramPreview({ v }: { v: ParsedVariation }) {
   return (
     <div className="bg-card border border-border rounded-xl overflow-hidden max-w-[420px] mx-auto shadow-sm">
@@ -360,7 +339,6 @@ function InstagramPreview({ v }: { v: ParsedVariation }) {
   );
 }
 
-// ─── LinkedIn Preview ─────────────────────────────────────────────────
 function LinkedInPreview({ v }: { v: ParsedVariation }) {
   return (
     <div className="bg-card border border-border rounded-xl overflow-hidden max-w-[420px] mx-auto shadow-sm">
@@ -394,7 +372,6 @@ function LinkedInPreview({ v }: { v: ParsedVariation }) {
   );
 }
 
-// ─── Twitter/X Preview ────────────────────────────────────────────────
 function TwitterPreview({ v }: { v: ParsedVariation }) {
   return (
     <div className="bg-card border border-border rounded-xl overflow-hidden max-w-[420px] mx-auto shadow-sm">
@@ -431,11 +408,9 @@ function TwitterPreview({ v }: { v: ParsedVariation }) {
   );
 }
 
-// ─── Email Preview ────────────────────────────────────────────────────
 function EmailPreview({ v }: { v: ParsedVariation }) {
   return (
     <div className="bg-card border border-border rounded-xl overflow-hidden max-w-[480px] mx-auto shadow-sm">
-      {/* Email header */}
       <div className="border-b border-border/50 p-4 bg-muted/30 space-y-1.5">
         {v.subject && (
           <div className="flex items-start gap-2">
@@ -458,7 +433,6 @@ function EmailPreview({ v }: { v: ParsedVariation }) {
           </div>
         )}
       </div>
-      {/* Email body */}
       <div className="p-5 space-y-4">
         <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap">{v.body}</p>
         {v.cta && (
@@ -469,7 +443,6 @@ function EmailPreview({ v }: { v: ParsedVariation }) {
           </div>
         )}
       </div>
-      {/* Footer */}
       <div className="border-t border-border/50 px-5 py-3 bg-muted/20">
         <p className="text-[10px] text-muted-foreground text-center">
           MaxCass Plus · 123 Business Ave · You received this because you signed up.
@@ -479,7 +452,6 @@ function EmailPreview({ v }: { v: ParsedVariation }) {
   );
 }
 
-// ─── Generic Preview ──────────────────────────────────────────────────
 function GenericPreview({ v }: { v: ParsedVariation }) {
   return (
     <div className="bg-card border border-border rounded-xl overflow-hidden max-w-[420px] mx-auto shadow-sm p-4 space-y-2">
@@ -496,7 +468,6 @@ function GenericPreview({ v }: { v: ParsedVariation }) {
   );
 }
 
-// ─── Social Captions Preview (numbered posts) ─────────────────────────
 function SocialCaptionPreview({ v }: { v: ParsedVariation }) {
   return (
     <div className="bg-card border border-border rounded-xl overflow-hidden max-w-[420px] mx-auto shadow-sm">
@@ -519,7 +490,6 @@ function SocialCaptionPreview({ v }: { v: ParsedVariation }) {
   );
 }
 
-// ─── Social Captions with Platform Preview ────────────────────────────
 function SocialCaptionsPlatformPreview({ textContent, images = [], imageAssociations, imagePool, currentPostIndex, onPostIndexChange }: {
   textContent: string;
   images?: AssetImage[];
@@ -542,7 +512,6 @@ function SocialCaptionsPlatformPreview({ textContent, images = [], imageAssociat
       };
     });
 
-  // Attach images using association → positional → fallback priority
   for (let i = 0; i < posts.length; i++) {
     posts[i].image = resolveSocialPostImage(i, images, imageAssociations, imagePool);
   }
@@ -569,7 +538,6 @@ function SocialCaptionsPlatformPreview({ textContent, images = [], imageAssociat
 
   return (
     <div className="space-y-4">
-      {/* Platform selector */}
       <div className="flex flex-wrap gap-1.5">
         {platforms.map((p) => (
           <button
@@ -587,7 +555,6 @@ function SocialCaptionsPlatformPreview({ textContent, images = [], imageAssociat
         ))}
       </div>
 
-      {/* Carousel */}
       <VariationCarousel
         variations={posts}
         renderCard={renderForPlatform}
@@ -598,7 +565,6 @@ function SocialCaptionsPlatformPreview({ textContent, images = [], imageAssociat
   );
 }
 
-/** Render inline markdown (bold, italic) as React elements */
 function renderInlineMarkdown(text: string): React.ReactNode {
   const parts: React.ReactNode[] = [];
   const regex = /(\*\*\*(.+?)\*\*\*|\*\*(.+?)\*\*|\*(.+?)\*)/g;
@@ -625,7 +591,6 @@ function renderInlineMarkdown(text: string): React.ReactNode {
   return parts.length > 0 ? <>{parts}</> : text;
 }
 
-// ─── Landing Page Preview (long-form) ─────────────────────────────────
 function LandingPagePreview({ textContent, assetType = "landing_page_copy" }: { textContent: string; assetType?: string }) {
   const labelMap: Record<string, string> = {
     landing_page_copy: "Landing Page Copy",
@@ -647,32 +612,27 @@ function LandingPagePreview({ textContent, assetType = "landing_page_copy" }: { 
       continue;
     }
 
-    // H1: # heading
     const h1Match = trimmed.match(/^#\s+(.+)/);
     if (h1Match) {
       elements.push(<h1 key={i} className="text-2xl font-bold text-foreground mt-6 mb-2">{stripMarkdown(h1Match[1])}</h1>);
       continue;
     }
-    // H2: ## heading
     const h2Match = trimmed.match(/^##\s+(.+)/);
     if (h2Match) {
       elements.push(<h2 key={i} className="text-xl font-bold text-foreground mt-5 mb-2">{stripMarkdown(h2Match[1])}</h2>);
       continue;
     }
-    // H3: ### heading
     const h3Match = trimmed.match(/^###\s+(.+)/);
     if (h3Match) {
       elements.push(<h3 key={i} className="text-lg font-semibold text-foreground mt-4 mb-1.5">{stripMarkdown(h3Match[1])}</h3>);
       continue;
     }
-    // H4: #### heading
     const h4Match = trimmed.match(/^####\s+(.+)/);
     if (h4Match) {
       elements.push(<h4 key={i} className="text-base font-semibold text-foreground mt-3 mb-1">{stripMarkdown(h4Match[1])}</h4>);
       continue;
     }
 
-    // Separator
     if (/^(\*{3,}|-{3,}|_{3,})$/.test(trimmed)) {
       elements.push(<hr key={i} className="border-border/50 my-4" />);
       continue;
@@ -708,7 +668,6 @@ function LandingPagePreview({ textContent, assetType = "landing_page_copy" }: { 
       continue;
     }
 
-    // Regular paragraph with inline formatting
     elements.push(<p key={i} className="text-sm text-foreground/90 leading-relaxed">{renderInlineMarkdown(trimmed)}</p>);
   }
 
@@ -724,7 +683,6 @@ function LandingPagePreview({ textContent, assetType = "landing_page_copy" }: { 
   );
 }
 
-// ─── Banner Graphics Preview (carousel with image + prompt) ───────────
 function parseBannerVariations(text: string): { title: string; details: string }[] {
   const variations: { title: string; details: string }[] = [];
 
@@ -741,7 +699,6 @@ function parseBannerVariations(text: string): { title: string; details: string }
     sections = text.split(/(?=^\d+\.\s+\*{0,2}|^\*\*(?:Banner|Ad|Size)\s)/m).filter(s => s.trim());
   }
 
-  // Fallback: split by --- separators
   if (sections.length <= 1) {
     sections = text.split(/\n-{3,}\n/).filter(s => s.trim());
   }
@@ -763,7 +720,6 @@ function parseBannerVariations(text: string): { title: string; details: string }
   return variations;
 }
 
-// ─── Image Prompts Preview (prompt-by-prompt with image on top) ────────
 function parseImagePromptsList(text: string): string[] {
   const prompts: string[] = [];
   const lines = text.split("\n");
@@ -819,7 +775,6 @@ function ImagePromptsPreview({ textContent, images }: { textContent: string; ima
   return (
     <div className="space-y-3">
       <div className="bg-card border border-border rounded-xl overflow-hidden shadow-sm max-w-[560px] mx-auto">
-        {/* Image area */}
         {image?.status === "completed" && image.public_url ? (
           <div className="relative overflow-hidden bg-muted">
             <img src={image.public_url} alt={`Prompt ${currentIdx + 1}`} className="w-full h-auto block" />
@@ -849,14 +804,12 @@ function ImagePromptsPreview({ textContent, images }: { textContent: string; ima
           </div>
         )}
 
-        {/* Prompt text */}
         <div className="p-4 space-y-1">
           <p className="text-xs font-semibold text-primary uppercase tracking-wider">Prompt {currentIdx + 1} of {prompts.length}</p>
           <p className="text-sm text-foreground leading-relaxed">{prompt}</p>
         </div>
       </div>
 
-      {/* Navigation */}
       {prompts.length > 1 && (
         <div className="flex items-center justify-center gap-3">
           <Button variant="outline" size="icon" className="h-8 w-8 border-border"
@@ -894,7 +847,6 @@ function BannerGraphicsPreview({ textContent, images }: { textContent: string; i
   return (
     <div className="space-y-3">
       <div className="bg-card border border-border rounded-xl overflow-hidden shadow-sm max-w-[560px] mx-auto">
-        {/* Image area */}
         {image?.status === 'completed' && image.public_url ? (
           <div className="relative overflow-hidden bg-muted">
             <img src={image.public_url} alt={banner.title} className="w-full h-auto block" />
@@ -924,7 +876,6 @@ function BannerGraphicsPreview({ textContent, images }: { textContent: string; i
           </div>
         )}
 
-        {/* Banner details */}
         <div className="p-4 space-y-2">
           <p className="text-xs font-semibold text-primary uppercase tracking-wider">Banner {currentIdx + 1} of {bannerVariations.length}</p>
           <h4 className="text-sm font-semibold text-foreground">{banner.title}</h4>
@@ -934,7 +885,6 @@ function BannerGraphicsPreview({ textContent, images }: { textContent: string; i
         </div>
       </div>
 
-      {/* Navigation */}
       {bannerVariations.length > 1 && (
         <div className="flex items-center justify-center gap-3">
           <Button variant="outline" size="icon" className="h-8 w-8 border-border"
@@ -954,7 +904,6 @@ function BannerGraphicsPreview({ textContent, images }: { textContent: string; i
   );
 }
 
-// ─── Offer Variations Preview (2-col grid of angles) ──────────────────
 function parseOfferAngles(text: string): { title: string; body: string }[] {
   const angles: { title: string; body: string }[] = [];
   // Split by ## or ### headings, or bold **Angle/Variation/Offer/Option N** patterns
@@ -964,13 +913,11 @@ function parseOfferAngles(text: string): { title: string; body: string }[] {
     const lines = section.split("\n").map(l => l.trim()).filter(Boolean);
     if (lines.length === 0) continue;
 
-    // Extract title from heading or bold line
     let title = lines[0];
     const headingMatch = title.match(/^#{2,3}\s+(.+)/);
     if (headingMatch) title = headingMatch[1];
     title = stripMarkdown(title);
 
-    // Rest is body
     const bodyLines = lines.slice(1)
       .filter(l => !/^(\*{3,}|-{3,}|_{3,})$/.test(l))
       .map(l => stripMarkdown(l));
@@ -980,7 +927,6 @@ function parseOfferAngles(text: string): { title: string; body: string }[] {
     }
   }
 
-  // Fallback: if no sections found, split by --- separators
   if (angles.length <= 1) {
     const chunks = text.split(/\n-{3,}\n/).filter(s => s.trim());
     if (chunks.length > 1) {
@@ -999,7 +945,6 @@ function parseOfferAngles(text: string): { title: string; body: string }[] {
   return angles;
 }
 
-// ─── Video Script Preview (scene-by-scene) ────────────────────────────
 function parseScenes(text: string): { title: string; body: string }[] {
   const scenes: { title: string; body: string }[] = [];
 
@@ -1012,12 +957,10 @@ function parseScenes(text: string): { title: string; body: string }[] {
     if (lines.length === 0) continue;
 
     let title = lines[0];
-    // Strip markdown heading prefix
     const headingMatch = title.match(/^#{2,3}\s+(.+)/);
     if (headingMatch) title = headingMatch[1];
     title = stripMarkdown(title);
 
-    // Skip preamble sections (duration, music, sound design headers)
     const isMetadata = /^(duration|music|sound\s*design|video\s*script)/i.test(title);
     
     const bodyLines = lines.slice(1)
@@ -1025,7 +968,6 @@ function parseScenes(text: string): { title: string; body: string }[] {
       .map(l => stripMarkdown(l));
 
     if (isMetadata) {
-      // Don't add metadata sections as scenes
       continue;
     }
 
@@ -1034,7 +976,6 @@ function parseScenes(text: string): { title: string; body: string }[] {
     }
   }
 
-  // Fallback: split by --- separators
   if (scenes.length <= 1) {
     const chunks = text.split(/\n-{3,}\n/).filter(s => s.trim());
     if (chunks.length > 1) {
@@ -1070,7 +1011,6 @@ function VideoScriptPreview({ textContent }: { textContent: string }) {
       </div>
       {scenes.map((scene, idx) => (
         <div key={idx} className="relative flex gap-5 bg-card border-x border-border last:border-b last:rounded-b-xl px-5 py-5">
-          {/* Step number circle + connector */}
           <div className="flex flex-col items-center shrink-0">
             <div className="h-10 w-10 rounded-full bg-primary/15 border-2 border-primary flex items-center justify-center">
               <span className="text-sm font-bold text-primary">{String(idx + 1).padStart(2, "0")}</span>
@@ -1079,7 +1019,6 @@ function VideoScriptPreview({ textContent }: { textContent: string }) {
               <div className="w-0.5 flex-1 bg-border mt-2" />
             )}
           </div>
-          {/* Content */}
           <div className="flex-1 min-w-0 pt-1">
             <h4 className="text-sm font-semibold text-foreground mb-2">{scene.title}</h4>
             <p className="text-xs text-muted-foreground leading-relaxed whitespace-pre-wrap">{scene.body}</p>
@@ -1116,8 +1055,6 @@ function OfferVariationsPreview({ textContent }: { textContent: string }) {
     </div>
   );
 }
-
-// ─── Structured JSON renderers ────────────────────────────────────────
 
 function StructuredAdCopyPreview({ data, images }: { data: any; images: AssetImage[] }) {
   const allVariations: ParsedVariation[] = [];
@@ -1184,7 +1121,6 @@ function StructuredAdCopyPreview({ data, images }: { data: any; images: AssetIma
 function StructuredBannerPreview({ data, images }: { data: any; images: AssetImage[] }) {
   const items: any[] = data?.banner_items || [];
 
-  // Build a unified list of cells: one per banner item, plus any extra image rows that don't map to an item.
   type Cell = { key: string; banner: any | null; image: AssetImage | undefined; index: number };
   const cells: Cell[] = items.map((b, i) => ({
     key: `item-${i}`,
@@ -1193,7 +1129,6 @@ function StructuredBannerPreview({ data, images }: { data: any; images: AssetIma
     index: i,
   }));
 
-  // Append orphan images (no matching banner item) so nothing is hidden.
   images.forEach((img, i) => {
     const vi = img.variation_index ?? -1;
     if (vi < 0 || vi >= items.length) {
@@ -1431,7 +1366,6 @@ function StructuredVideoScriptPreview({ data }: { data: any }) {
   );
 }
 
-// ─── Structured Campaign Brief ────────────────────────────────────────
 function SectionCard({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="bg-card border border-border rounded-xl overflow-hidden shadow-sm">
@@ -1571,7 +1505,6 @@ function StructuredCampaignBriefPreview({ data }: { data: any }) {
   );
 }
 
-// ─── Structured Metadata Preview ──────────────────────────────────────
 function StructuredMetadataPreview({ data }: { data: any }) {
   return (
     <div className="space-y-4 max-w-[640px] mx-auto">
@@ -1628,7 +1561,6 @@ function StructuredMetadataPreview({ data }: { data: any }) {
   );
 }
 
-// ─── Structured CTA Variations Preview ────────────────────────────────
 function StructuredCtaVariationsPreview({ data }: { data: any }) {
   const groups = data.intent_groups || [];
   const [activeGroup, setActiveGroup] = useState(0);
@@ -1668,13 +1600,10 @@ function StructuredCtaVariationsPreview({ data }: { data: any }) {
   );
 }
 
-// ─── Main export: grouped by platform ─────────────────────────────────
 export function PlatformPreviewPanel({ textContent, assetType, images = [], content, socialPostIndex, onSocialPostIndexChange, imagePool }: { textContent: string | null | undefined; assetType: string; images?: AssetImage[]; content?: any; socialPostIndex?: number; onSocialPostIndexChange?: (index: number) => void; imagePool?: AssetImage[] }) {
   const imageAssociations = (content?.image_associations ?? null) as Record<string, string> | null;
-  // Hooks must be called before any early returns
   let structured = content?.structured;
   
-  // If no structured data but text_content looks like JSON, try to parse it
   if (!structured && textContent) {
     const trimmed = textContent.trim();
     if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
@@ -1710,7 +1639,6 @@ export function PlatformPreviewPanel({ textContent, assetType, images = [], cont
 
   const [activePlatform, setActivePlatform] = useState(sortedKeys[0] ?? "generic");
 
-  // Now handle structured JSON rendering
   let body: React.ReactNode = null;
 
   if (structured && typeof structured === 'object' && Object.keys(structured).length > 0) {
@@ -1817,7 +1745,6 @@ export function PlatformPreviewPanel({ textContent, assetType, images = [], cont
     }
   }
 
-  // Compute the visible/copyable text for the current preview
   const getCopyText = () => {
     if (assetType === "email_copy" && groups["email"]?.length) {
       return groups["email"].map(v => [v.subject && `Subject: ${v.subject}`, v.body, v.cta && `CTA: ${v.cta}`].filter(Boolean).join("\n")).join("\n\n---\n\n");

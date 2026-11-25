@@ -28,7 +28,6 @@ export default function AcceptInvitePage() {
   const [acceptError, setAcceptError] = useState<string | null>(null);
   const [acceptedTeamName, setAcceptedTeamName] = useState<string | null>(null);
 
-  // Fetch preview on mount
   useEffect(() => {
     if (!token) {
       setPreviewLoading(false);
@@ -47,7 +46,6 @@ export default function AcceptInvitePage() {
     })();
   }, [token]);
 
-  // Auto-accept once authenticated
   useEffect(() => {
     if (
       !token || !preview || preview.status !== "pending" ||
@@ -71,8 +69,6 @@ export default function AcceptInvitePage() {
     })();
   }, [token, preview, authLoading, isAuthenticated, accepting, acceptedTeamName, acceptError, navigate, refreshProfile]);
 
-  // ------------- Render
-
   const Shell = ({ children }: { children: React.ReactNode }) => (
     <div className="min-h-screen flex items-center justify-center bg-background px-4">
       <div className="w-full max-w-md glass-panel rounded-xl p-8 space-y-6">
@@ -84,7 +80,6 @@ export default function AcceptInvitePage() {
     </div>
   );
 
-  // No token
   if (!token) {
     return (
       <Shell>
@@ -99,7 +94,6 @@ export default function AcceptInvitePage() {
     );
   }
 
-  // Loading preview
   if (previewLoading || authLoading) {
     return (
       <Shell>
@@ -111,7 +105,6 @@ export default function AcceptInvitePage() {
     );
   }
 
-  // Preview error or invalid
   if (previewError || !preview) {
     return (
       <Shell>
@@ -148,7 +141,6 @@ export default function AcceptInvitePage() {
     year: "numeric", month: "short", day: "numeric",
   });
 
-  // Logged in — show accepting state / result
   if (isAuthenticated) {
     if (acceptedTeamName) {
       return (
@@ -187,7 +179,6 @@ export default function AcceptInvitePage() {
     );
   }
 
-  // Not logged in — show sign in / register options
   const redirectPath = `/accept-invite?token=${token}`;
   return (
     <Shell>

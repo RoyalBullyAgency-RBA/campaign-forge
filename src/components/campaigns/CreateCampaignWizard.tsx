@@ -65,7 +65,6 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
     enabled: !!user,
   });
 
-  // Default brand_kit_id to the user's default kit once loaded
   if (form.brand_kit_id === null && brandKits.length > 0) {
     const def = brandKits.find((k: any) => k.is_default);
     if (def) {
@@ -77,7 +76,6 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
 
   const activeTeamId = profile?.active_team_id ?? null;
 
-  // --- Content Voice (People Profiles) ---
   const { data: peopleConnection } = usePeopleConnection();
   const peopleConnectionStatus = peopleConnection?.connection?.status ?? null;
   const { data: voiceProfiles = [], isLoading: voiceLoading } = useQuery({
@@ -128,7 +126,6 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
     enabled: !!activeTeamId,
   });
 
-  // Default-select all usable team files when entering the context-files step
   const seedDefaultsForStep5 = () => {
     const usableTeam = teamFiles.filter((f: any) =>
       ["complete", "unsupported"].includes(f.extraction_status)
@@ -194,7 +191,6 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
     if (!user) return;
     setSubmitting(true);
     try {
-      // Avatar/product files now auto-feed — only team files remain user-selectable.
       const usableTeamSet = new Set(
         teamFiles
           .filter((f: any) => ["complete", "unsupported"].includes(f.extraction_status))
@@ -215,7 +211,6 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
       } as any]).select().single();
       if (error) throw error;
 
-      // Upload inputs
       for (const inp of form.inputFiles) {
         const path = `${user.id}/${campaign.id}/${Date.now()}_${inp.file.name}`;
         const { error: upErr } = await supabase.storage.from("campaign-inputs").upload(path, inp.file);
@@ -226,7 +221,6 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
         }]);
       }
 
-      // Activity log
       await supabase.from("activity_logs").insert([{
         actor_user_id: user.id, entity_type: "campaign", entity_id: campaign.id, action: "created",
       }]);
@@ -250,9 +244,7 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-4 min-h-[600px]">
-      {/* Left: Wizard */}
       <div className="space-y-6 min-w-0">
-      {/* Progress */}
       <div className="flex items-center gap-1 overflow-x-auto pb-2">
         {STEPS.map((s, i) => (
           <div key={s} className="flex items-center gap-1">
@@ -264,7 +256,6 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
         ))}
       </div>
 
-      {/* Step 0: Avatar */}
       {step === 0 && (
         <div className="space-y-4">
           <h3 className="text-sm font-semibold text-foreground flex items-center gap-2"><Users className="h-4 w-4 text-primary" /> Select Target Avatar</h3>
@@ -283,7 +274,6 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
         </div>
       )}
 
-      {/* Step 1: Content Voice (optional) */}
       {step === 1 && (
         <div className="space-y-4">
           <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
@@ -328,7 +318,6 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
         </div>
       )}
 
-      {/* Step 2: Product */}
       {step === 2 && (
         <div className="space-y-4">
           <h3 className="text-sm font-semibold text-foreground flex items-center gap-2"><Package className="h-4 w-4 text-info" /> Select Product</h3>
@@ -347,7 +336,6 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
         </div>
       )}
 
-      {/* Step 3: Details */}
       {step === 3 && (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
@@ -386,7 +374,6 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
       )}
 
 
-      {/* Step 4: Asset Types */}
       {step === 4 && (
         <div className="space-y-5">
           <div>
@@ -417,7 +404,6 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
         </div>
       )}
 
-      {/* Step 5: Inputs */}
       {step === 5 && (
         <div className="space-y-4">
           <h3 className="text-sm font-semibold text-foreground flex items-center gap-2"><Upload className="h-4 w-4 text-primary" /> Optional Inputs</h3>
@@ -449,7 +435,6 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
         </div>
       )}
 
-      {/* Step 6: Context Files */}
       {step === 6 && (
         <div className="space-y-5">
           <div>
@@ -478,7 +463,6 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
         </div>
       )}
 
-      {/* Step 7: Review */}
       {step === 7 && (
         <div className="space-y-4">
           <h3 className="text-sm font-semibold text-foreground">Review Campaign</h3>
@@ -500,7 +484,6 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
         </div>
       )}
 
-      {/* Navigation */}
       <div className="flex items-center justify-between pt-2">
         <Button type="button" variant="outline" className="border-border gap-1.5" onClick={step === 0 ? onCancel : () => setStep(step - 1)}>
           <ArrowLeft className="h-4 w-4" /> {step === 0 ? "Cancel" : "Back"}
@@ -520,7 +503,6 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
         )}
       </div>
       </div>
-      {/* Right: AI Guide */}
       <div className="hidden lg:flex lg:flex-col min-h-0 max-h-[700px]">
         <AiFormGuide formType="campaign" onApplySuggestions={handleAiSuggestions} currentValues={{ name: form.name, objective: form.objective, notes: form.notes }} />
       </div>

@@ -62,7 +62,6 @@ Deno.serve(async (req) => {
 
     const cfg = getMetaConfig();
 
-    // Load and decrypt user token
     const { data: userCred, error: credErr } = await admin
       .from("meta_credentials")
       .select("token_ciphertext, token_iv")
@@ -85,7 +84,6 @@ Deno.serve(async (req) => {
       return json({ error: "Credential unreadable; please reconnect" }, 409);
     }
 
-    // Refresh permissions
     const permRes = await fetchPermissions(cfg, userToken);
     if (!permRes.ok) {
       await admin
@@ -108,7 +106,6 @@ Deno.serve(async (req) => {
     const missingRequired = REQUIRED_META_SCOPES.filter((s) => !granted.includes(s));
     const reconnectRequired = missingRequired.length > 0;
 
-    // Refresh accounts
     const accountsRes = await fetchAccounts(cfg, userToken);
     const nowIso = new Date().toISOString();
 

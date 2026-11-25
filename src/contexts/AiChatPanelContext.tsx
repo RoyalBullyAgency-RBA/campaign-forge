@@ -1,9 +1,3 @@
-// Standalone AI Chat panel state.
-//
-// Mounted once inside the authenticated shell so the panel keeps its active
-// conversation and any in-flight generation across route navigation. The
-// database is always authoritative — this state is only the live view of it.
-
 import {
   createContext,
   useCallback,
@@ -22,10 +16,8 @@ import {
 export type AiChatMode = "auto" | "text" | "asset";
 
 export interface AiChatStreamState {
-  /** Conversation the current generation belongs to. */
   conversationId: string | null;
   assistantMessageId: string | null;
-  /** Text streamed so far (text mode only). */
   text: string;
   status: "idle" | "sending" | "generating" | "validating" | "retrying";
   error: string | null;
@@ -60,7 +52,6 @@ interface AiChatPanelContextValue {
   stream: AiChatStreamState;
   isBusy: boolean;
   send: (options: SendOptions) => Promise<void>;
-  /** Message the user just submitted, shown optimistically until it persists. */
   pendingUserMessage: string | null;
 }
 
@@ -83,7 +74,6 @@ export function AiChatPanelProvider({ children }: { children: React.ReactNode })
 
   const close = useCallback(() => {
     setIsOpen(false);
-    // Restore focus to whatever opened the panel.
     window.setTimeout(() => triggerRef.current?.focus?.(), 0);
   }, []);
 
@@ -110,7 +100,7 @@ export function AiChatPanelProvider({ children }: { children: React.ReactNode })
 
   const send = useCallback(
     async (options: SendOptions) => {
-      if (inFlight.current) return; // never double-send
+      if (inFlight.current) return;
       const text = options.message.trim();
       if (!text) return;
 
@@ -185,7 +175,6 @@ export function AiChatPanelProvider({ children }: { children: React.ReactNode })
                 assistantMessageId: payload.assistant_message_id ?? null,
                 status: "generating",
               }));
-              // The optimistic user row now exists server-side.
               invalidate(payload.conversation_id ?? activeConv);
               setPendingUserMessage(null);
             } else if (payload.type === "status") {

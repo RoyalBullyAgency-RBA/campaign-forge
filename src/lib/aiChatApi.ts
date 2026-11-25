@@ -30,7 +30,6 @@ export type CanonicalAssetType = (typeof CANONICAL_ASSET_TYPES)[number];
 export const AI_CHAT_MESSAGE_MAX_CHARS = 8_000;
 export const AI_CHAT_MESSAGE_PAGE_SIZE = 50;
 
-/** Private bucket that holds chat reference files and generated chat images. */
 export const AI_CHAT_BUCKET = "ai-chat-files";
 /** Reference files per request, mirroring the backend limit. */
 export const AI_CHAT_ATTACHMENTS_MAX = 5;
@@ -42,7 +41,6 @@ export type AiChatAttachment = Database["public"]["Tables"]["ai_chat_attachments
 export type AiChatMessageImage = Database["public"]["Tables"]["ai_chat_message_images"]["Row"];
 
 
-/** All of the caller's conversations, most recently active first. */
 export async function listConversations(limit = 50, offset = 0) {
   const { data, error } = await supabase
     .from("ai_chat_conversations")
@@ -53,7 +51,6 @@ export async function listConversations(limit = 50, offset = 0) {
   return data ?? [];
 }
 
-/** One conversation. Returns null when it does not exist or is not the caller's. */
 export async function getConversation(conversationId: string) {
   const { data, error } = await supabase
     .from("ai_chat_conversations")
@@ -210,9 +207,6 @@ export async function sendAiChatMessage(payload: {
   });
 }
 
-// --------------------------------------------------------------- attachments
-
-/** Reference files already attached to a conversation, oldest first. */
 export async function listAttachments(conversationId: string) {
   const { data, error } = await supabase
     .from("ai_chat_attachments")
@@ -223,10 +217,6 @@ export async function listAttachments(conversationId: string) {
   return data ?? [];
 }
 
-/**
- * Upload a reference file into the private chat bucket, record it, and kick off
- * text extraction. Extraction results are written server-side only.
- */
 export async function uploadChatAttachment(
   conversationId: string,
   userId: string,
@@ -283,7 +273,6 @@ export async function uploadChatAttachment(
   return data;
 }
 
-/** Removes the stored object and the row. */
 export async function deleteChatAttachment(attachment: Pick<AiChatAttachment, "id" | "file_path">) {
   if (attachment.file_path) {
     await supabase.storage.from(AI_CHAT_BUCKET).remove([attachment.file_path]);
@@ -292,9 +281,6 @@ export async function deleteChatAttachment(attachment: Pick<AiChatAttachment, "i
   if (error) throw error;
 }
 
-// -------------------------------------------------------------- chat images
-
-/** Signed URL for a private chat image or attachment (1 hour). */
 export async function getChatFileUrl(filePath: string, expiresInSeconds = 3600) {
   const { data, error } = await supabase.storage
     .from(AI_CHAT_BUCKET)
@@ -315,10 +301,6 @@ export async function retryMessageImages(messageId: string, onlyIndex?: number) 
   return data;
 }
 
-/**
- * The most recent `limit` messages of a conversation, oldest-first.
- * Used by the chat panel so long histories load from the end and page backwards.
- */
 export async function listRecentMessages(conversationId: string, limit = AI_CHAT_MESSAGE_PAGE_SIZE) {
   const { data, error } = await supabase
     .from("ai_chat_messages")
@@ -332,7 +314,6 @@ export async function listRecentMessages(conversationId: string, limit = AI_CHAT
   return { messages: rows.slice(0, limit).reverse(), hasMore };
 }
 
-/** All images for a set of chat outputs in one round-trip. */
 export async function listImagesForMessages(messageIds: string[]) {
   if (messageIds.length === 0) return [] as AiChatMessageImage[];
   const { data, error } = await supabase
@@ -343,8 +324,6 @@ export async function listImagesForMessages(messageIds: string[]) {
   if (error) throw error;
   return data ?? [];
 }
-
-// ------------------------------------------------------- save as asset
 
 export type StandaloneAsset = Database["public"]["Tables"]["standalone_assets"]["Row"];
 
@@ -376,7 +355,6 @@ export async function saveChatOutputAsAsset(messageId: string, title?: string) {
   return assetId;
 }
 
-/** Saved Standalone Assets for a set of Chat Outputs, so the UI can show saved state. */
 export async function listSavedAssetsForMessages(messageIds: string[]) {
   if (messageIds.length === 0) return [] as Pick<StandaloneAsset, "id" | "title" | "source_message_id">[];
   const { data, error } = await supabase

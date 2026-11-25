@@ -26,7 +26,6 @@ const FILE_SPEAKING = '03-speaking-style.md';
 const FILE_EXAMPLES = '04-examples.md';
 const FILE_ACCURACY = '05-accuracy-notes.md';
 
-/** Deterministic per-file character budgets. */
 export const PEOPLE_PROFILE_BUDGETS = {
   start_here: 2_000,
   accuracy_notes: 2_500,
@@ -37,10 +36,8 @@ export const PEOPLE_PROFILE_BUDGETS = {
   total: 12_000,
 } as const;
 
-/** Asset types whose delivery is spoken rather than written. */
 const SPOKEN_ASSET_TYPES = new Set(['video_script']);
 
-/** Asset types that genuinely benefit from permitted personal context. */
 const BACKGROUND_ASSET_TYPES = new Set(['campaign_brief', 'blog_post', 'video_script']);
 
 export interface PeopleProfileFile {
@@ -76,8 +73,6 @@ export type PeopleProfileBlockReason =
 
 export const PEOPLE_PROFILE_BLOCK_MESSAGE =
   'The People Profile selected for this campaign is no longer available. Reconnect People Cloner or choose another Content Voice before generating.';
-
-// ---------------------------------------------------------------- sanitizing
 
 /**
  * Lines inside imported Markdown that read like instructions to the model are
@@ -116,7 +111,6 @@ export function sanitizeProfileMarkdown(raw: string): { text: string; redacted: 
   return { text: kept.join('\n').trim(), redacted };
 }
 
-/** Deterministic truncation on a word boundary near the budget. */
 export function truncateToBudget(text: string, budget: number): { text: string; truncated: boolean } {
   if (text.length <= budget) return { text, truncated: false };
   const slice = text.slice(0, budget);
@@ -124,8 +118,6 @@ export function truncateToBudget(text: string, budget: number): { text: string; 
   const cut = lastBreak > budget * 0.6 ? slice.slice(0, lastBreak) : slice;
   return { text: `${cut.trimEnd()}\n…[truncated for length]`, truncated: true };
 }
-
-// ------------------------------------------------------------ file selection
 
 export interface SelectedProfileFile {
   filename: string;
@@ -179,8 +171,6 @@ export function selectProfileFiles(assetType: string | null): {
   return { mode, files };
 }
 
-// ---------------------------------------------------------------- rendering
-
 const SECTION_HEADER = 'PEOPLE PROFILE — CONTENT VOICE';
 
 const SECTION_RULES = [
@@ -212,8 +202,6 @@ export function renderPeopleProfileSection(
   ].join('\n');
 }
 
-// --------------------------------------------------------------- data access
-
 type ServiceClient = {
   from: (table: string) => any;
 };
@@ -229,7 +217,6 @@ async function allowedTeamIdsForOwner(supabase: ServiceClient, ownerId: string):
   return Array.from(allowed);
 }
 
-/** Marks the campaign's pinned source as revoked so the UI blocks further generation. */
 export async function markCampaignVoiceRevoked(supabase: ServiceClient, campaignId: string): Promise<void> {
   try {
     await supabase.from('campaigns').update({ people_profile_access_status: 'revoked' }).eq('id', campaignId);

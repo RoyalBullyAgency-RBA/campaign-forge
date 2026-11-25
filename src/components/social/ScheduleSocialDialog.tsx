@@ -201,7 +201,6 @@ export function ScheduleSocialDialog({ open, onOpenChange, campaignId, campaignA
   const captionLength = captionText.length;
   const hashtagCount = countHashtags(captionText);
 
-  // Instagram-stricter validation when IG is a destination.
   const captionValidation = useMemo(() => {
     const errs: string[] = [];
     if (!captionText.trim()) errs.push("Caption cannot be empty.");
@@ -222,7 +221,6 @@ export function ScheduleSocialDialog({ open, onOpenChange, campaignId, campaignA
 
   const imageReady = !!image && image.status === "completed" && !!image.file_path;
 
-  // ── Timing ────────────────────────────────────────────────────────────
   const scheduledDate = useMemo(() => {
     if (timing === "now") return new Date();
     return wallClockInTzToUtc(localWhen, tz);
@@ -276,7 +274,6 @@ export function ScheduleSocialDialog({ open, onOpenChange, campaignId, campaignA
     }
   };
 
-  // ── UI ────────────────────────────────────────────────────────────────
   const stepTitle = ["Content", "Destinations", "Timing", "Review & confirm"][step - 1];
 
   return (
@@ -293,7 +290,6 @@ export function ScheduleSocialDialog({ open, onOpenChange, campaignId, campaignA
           <div className="flex items-center justify-center py-8"><Loader2 className="h-5 w-5 animate-spin" /></div>
         ) : (
           <>
-            {/* STEP 1 – Content */}
             {step === 1 && (
               <div className="space-y-4">
                 {!imageReady ? (
@@ -329,7 +325,6 @@ export function ScheduleSocialDialog({ open, onOpenChange, campaignId, campaignA
               </div>
             )}
 
-            {/* STEP 2 – Destinations */}
             {step === 2 && (
               <div className="space-y-3">
                 {!connection ? (
@@ -391,7 +386,6 @@ export function ScheduleSocialDialog({ open, onOpenChange, campaignId, campaignA
                       </div>
                     )}
 
-                    {/* Per-target overrides */}
                     {selectedIds.length > 0 && (
                       <div className="pt-2 space-y-3">
                         <div className="text-xs font-medium text-muted-foreground">Optional per-platform caption override</div>
@@ -414,7 +408,6 @@ export function ScheduleSocialDialog({ open, onOpenChange, campaignId, campaignA
               </div>
             )}
 
-            {/* STEP 3 – Timing */}
             {step === 3 && (
               <div className="space-y-4">
                 <RadioGroup value={timing} onValueChange={(v) => setTiming(v as any)}>
@@ -452,7 +445,6 @@ export function ScheduleSocialDialog({ open, onOpenChange, campaignId, campaignA
               </div>
             )}
 
-            {/* STEP 4 – Review */}
             {step === 4 && scheduledDate && (
               <div className="space-y-3">
                 <div className="rounded-lg border border-border p-3">

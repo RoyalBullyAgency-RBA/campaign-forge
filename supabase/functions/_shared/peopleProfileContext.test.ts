@@ -13,8 +13,6 @@ import {
   truncateToBudget,
 } from "./peopleProfileContext.ts";
 
-// ------------------------------------------------------------------ fixtures
-
 const SIX_FILES = [
   "00-start-here.md",
   "01-personal-background.md",
@@ -104,8 +102,6 @@ const CAMPAIGN = {
   people_profile_access_status: "active",
 };
 
-// ------------------------------------------------------------- pure helpers
-
 Deno.test("selection: written assets prioritize the writing-style file", () => {
   const { mode, files } = selectProfileFiles("ad_copy");
   assertEquals(mode, "written");
@@ -166,8 +162,6 @@ Deno.test("truncation is deterministic and marked", () => {
   assert(a.text.length <= 130);
   assertEquals(truncateToBudget("short", 100).truncated, false);
 });
-
-// ------------------------------------------------------------- loader tests
 
 Deno.test("no People Profile pinned produces no section at all", async () => {
   const db = makeDb();

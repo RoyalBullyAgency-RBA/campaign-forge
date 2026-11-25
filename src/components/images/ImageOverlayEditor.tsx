@@ -99,11 +99,9 @@ export function ImageOverlayEditor({
   const [, forceTick] = useState(0);
   const rerender = useCallback(() => forceTick((n) => n + 1), []);
 
-  // Toolbar state for the active text object
   const [activeText, setActiveText] = useState<fabric.Textbox | null>(null);
   const qc = useQueryClient();
 
-  // Load brand kit (best-effort)
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
@@ -138,7 +136,6 @@ export function ImageOverlayEditor({
     };
   }, [open, baseImage.campaign_id]);
 
-  // Mount canvas + load base image when modal opens
   useEffect(() => {
     if (!open || !canvasElRef.current) return;
     let disposed = false;
@@ -164,7 +161,6 @@ export function ImageOverlayEditor({
         const h = img.height ?? 1024;
         baseDimsRef.current = { w, h };
 
-        // Scale to fit a reasonable display width
         const maxDisplay = 720;
         const scale = Math.min(1, maxDisplay / w);
         displayScaleRef.current = scale;
@@ -210,7 +206,6 @@ export function ImageOverlayEditor({
     };
   }, [open, baseImage.file_path, baseImage.public_url]);
 
-  // Auto-add brand kit logo once both kit + canvas are ready (best-effort)
   const addedKitLogoRef = useRef(false);
   useEffect(() => {
     if (!open) {
@@ -282,7 +277,6 @@ export function ImageOverlayEditor({
       borderColor: "#0ea5e9",
     });
     canvas.add(rect);
-    // Keep bar behind text but above background
     canvas.sendObjectToBack(rect);
     canvas.requestRenderAll();
   };
@@ -331,7 +325,6 @@ export function ImageOverlayEditor({
     if (!canvas) return;
     setSaving(true);
     try {
-      // Export at native resolution
       const multiplier = 1 / displayScaleRef.current;
       const dataUrl = canvas.toDataURL({
         format: "png",
@@ -340,7 +333,6 @@ export function ImageOverlayEditor({
       });
       const blob = await (await fetch(dataUrl)).blob();
 
-      // Determine next variation_index
       const { data: existing } = await supabase
         .from("campaign_asset_images")
         .select("variation_index")
@@ -394,7 +386,6 @@ export function ImageOverlayEditor({
         </DialogHeader>
 
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-4">
-          {/* Canvas */}
           <div className="glass-panel rounded-xl p-3 flex items-center justify-center min-h-[420px] overflow-auto">
             {loading && (
               <div className="absolute flex items-center gap-2 text-sm text-muted-foreground">
@@ -404,7 +395,6 @@ export function ImageOverlayEditor({
             <canvas ref={canvasElRef} className={cn(loading && "opacity-30")} />
           </div>
 
-          {/* Toolbar */}
           <div className="space-y-3">
             <div className="glass-panel rounded-xl p-3 space-y-2">
               <p className="text-[11px] uppercase tracking-wider text-muted-foreground">

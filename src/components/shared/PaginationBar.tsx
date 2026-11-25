@@ -15,7 +15,6 @@ export function PaginationBar({ page, pageSize, total, onPageChange }: Paginatio
   const start = (page - 1) * pageSize + 1;
   const end = Math.min(page * pageSize, total);
 
-  // Compute up to 5 page numbers around current page
   const windowSize = 5;
   let from = Math.max(1, page - Math.floor(windowSize / 2));
   const to = Math.min(totalPages, from + windowSize - 1);

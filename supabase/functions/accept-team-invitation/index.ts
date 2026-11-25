@@ -23,7 +23,6 @@ Deno.serve(async (req) => {
     const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 
-    // 1) Verify JWT
     const userClient = createClient(SUPABASE_URL, ANON_KEY, {
       global: { headers: { Authorization: authHeader } },
     });
@@ -36,10 +35,8 @@ Deno.serve(async (req) => {
     const { token } = await req.json().catch(() => ({}));
     if (!token) return json({ error: "token is required" }, 400);
 
-    // 2) Service-role client
     const admin = createClient(SUPABASE_URL, SERVICE_KEY);
 
-    // 3) Look up the invitation
     const { data: invitation, error: invErr } = await admin
       .from("team_invitations")
       .select("id, team_id, email, status, expires_at, invited_by, token")
@@ -48,7 +45,6 @@ Deno.serve(async (req) => {
     if (invErr) return json({ error: invErr.message }, 500);
     if (!invitation) return json({ error: "Invalid invitation link." }, 404);
 
-    // 4) Validate
     if (invitation.status !== "pending") {
       return json({ error: "Invitation already used or cancelled." }, 400);
     }
@@ -61,7 +57,6 @@ Deno.serve(async (req) => {
       return json({ error: "This invitation was sent to a different email address." }, 403);
     }
 
-    // Lookup team
     const { data: team } = await admin
       .from("teams")
       .select("id, name, owner_id, max_members")
@@ -69,7 +64,6 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (!team) return json({ error: "Team no longer exists." }, 404);
 
-    // 5) Capacity check
     const { count: memberCount } = await admin
       .from("team_members")
       .select("*", { count: "exact", head: true })
@@ -79,7 +73,6 @@ Deno.serve(async (req) => {
       return json({ error: "Team is now full." }, 400);
     }
 
-    // 6) Insert team_member
     const { error: insErr } = await admin.from("team_members").insert({
       team_id: team.id,
       user_id: userId,
@@ -95,7 +88,6 @@ Deno.serve(async (req) => {
       await admin.from("team_invitations").update({ status: "accepted" }).eq("token", token);
     }
 
-    // 8) Set active_team_id if null
     const { data: profile } = await admin
       .from("profiles")
       .select("active_team_id, full_name, email")
@@ -105,7 +97,6 @@ Deno.serve(async (req) => {
       await admin.from("profiles").update({ active_team_id: team.id }).eq("id", userId);
     }
 
-    // 9) Notify owner
     const memberName = profile?.full_name || profile?.email || "A new member";
     await admin.from("notifications").insert({
       user_id: team.owner_id,

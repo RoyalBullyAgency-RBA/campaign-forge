@@ -1,6 +1,3 @@
-// Lightweight schema validation for Deno edge functions (no Zod dependency)
-
-// Required keys per asset type — maps asset_type to expected shape
 const REQUIRED_SCHEMAS: Record<string, Record<string, string>> = {
   ad_copy: { channels: 'array' },
   banner_graphics: { banner_items: 'array' },
@@ -27,7 +24,6 @@ const REQUIRED_SCHEMAS: Record<string, Record<string, string>> = {
   },
 };
 
-// Array item required keys
 const ARRAY_ITEM_KEYS: Record<string, Record<string, string[]>> = {
   ad_copy: { channels: ['channel_key', 'channel_label', 'variations'] },
   banner_graphics: { banner_items: ['index', 'size', 'headline', 'body_text', 'cta_text', 'visual_direction'] },
@@ -70,7 +66,6 @@ export function validateAgainstSchema(
     return { valid: false, errors: [`Unknown asset type: ${assetType}`] };
   }
 
-  // Check required top-level keys and types
   for (const [key, expectedType] of Object.entries(requiredKeys)) {
     if (!(key in obj)) {
       errors.push(`Missing required key: ${key}`);
@@ -88,7 +83,6 @@ export function validateAgainstSchema(
     }
   }
 
-  // Check array items have required keys
   const arrayItemKeys = ARRAY_ITEM_KEYS[assetType];
   if (arrayItemKeys) {
     for (const [arrayKey, requiredItemKeys] of Object.entries(arrayItemKeys)) {
@@ -112,7 +106,6 @@ export function validateAgainstSchema(
     }
   }
 
-  // Custom asset: enforce per-item kind/text/image invariants and contiguous indices
   if (assetType === 'custom_asset') {
     const items = (obj as any).items;
     if (Array.isArray(items)) {
@@ -156,20 +149,16 @@ export function validateAgainstSchema(
   return { valid: errors.length === 0, errors };
 }
 
-/** Try to extract JSON from AI response text (handles code fences, surrounding text) */
 export function extractJson(rawText: string): { parsed: unknown; error?: string } {
   if (!rawText?.trim()) return { parsed: null, error: 'Empty response' };
 
-  // Direct parse
   try { return { parsed: JSON.parse(rawText) }; } catch { /* continue */ }
 
-  // Code fence
   const fenceMatch = rawText.match(/```(?:json)?\s*\n?([\s\S]*?)```/);
   if (fenceMatch) {
     try { return { parsed: JSON.parse(fenceMatch[1].trim()) }; } catch { /* continue */ }
   }
 
-  // First { to last }
   const first = rawText.indexOf('{');
   const last = rawText.lastIndexOf('}');
   if (first !== -1 && last > first) {
@@ -179,7 +168,6 @@ export function extractJson(rawText: string): { parsed: unknown; error?: string 
   return { parsed: null, error: 'Could not extract valid JSON from response' };
 }
 
-/** Convert structured JSON asset output to a flat text representation for text_content */
 export function structuredToText(assetType: string, data: Record<string, unknown>): string {
   try {
     switch (assetType) {
@@ -238,7 +226,6 @@ export function structuredToText(assetType: string, data: Record<string, unknown
   }
 }
 
-/** Get the JSON schema template string for a given asset type (used in prompts) */
 export function getSchemaTemplate(assetType: string, campaignName: string, channels: string[]): string {
   const templates: Record<string, unknown> = {
     ad_copy: {

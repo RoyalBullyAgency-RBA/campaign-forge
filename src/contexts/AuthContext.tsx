@@ -205,7 +205,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       .eq("id", user.id);
 
     if (error) {
-      // Roll back to the previous workspace so the UI matches what is stored.
       setProfile((prev) => (prev ? { ...prev, active_team_id: previousTeamId } : prev));
       setActiveTeamId(previousTeamId);
       void recomputeTeamFlags(user.id, previousTeamId);

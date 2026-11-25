@@ -1,11 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-/**
- * Content Voice selection and version pinning helpers.
- * The Supabase client is mocked so these tests cover selection/eligibility
- * logic, not network behaviour (database rules are proven server-side).
- */
-
 type Row = Record<string, any>;
 
 const tables: Record<string, Row[]> = {

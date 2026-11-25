@@ -44,8 +44,6 @@ function profilePayload(overrides: Record<string, unknown> = {}) {
   };
 }
 
-// ---------------------------------------------------------------- fake DB ---
-
 interface RpcCall {
   name: string;
   args: Record<string, unknown>;
@@ -121,8 +119,6 @@ function jsonRes(body: unknown, status = 200, headers: Record<string, string> = 
   return new Response(JSON.stringify(body), { status, headers });
 }
 
-// ------------------------------------------------------------------ crypto --
-
 Deno.test("credential round-trips and ciphertext never contains the token", async () => {
   const token = "pc_live_supersecrettokenvalue";
   const enc = await encryptCredential(token, KEY);
@@ -144,8 +140,6 @@ Deno.test("token shape validation and prefix", () => {
   assert(!isValidTokenShape("pc_live_short"));
   assertEquals(tokenPrefix("pc_live_abcdefghijklmnop"), "pc_live_abc");
 });
-
-// ----------------------------------------------------------------- adapter --
 
 Deno.test("list + profile success path", async () => {
   const adapter = httpAdapter((url) =>
@@ -263,8 +257,6 @@ Deno.test("content hashes are stable", async () => {
   assertEquals(await sha256Hex("hello"), await sha256Hex("hello"));
   assertNotEquals(await sha256Hex("hello"), await sha256Hex("hello!"));
 });
-
-// -------------------------------------------------------------------- sync --
 
 Deno.test("successful sync imports each person and reconciles", async () => {
   const admin = fakeAdmin();

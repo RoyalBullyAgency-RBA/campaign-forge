@@ -440,7 +440,6 @@ export default function JobsPage() {
         </SheetContent>
       </Sheet>
 
-      {/* Clear all completed confirm */}
       <AlertDialog open={confirmClearOpen} onOpenChange={setConfirmClearOpen}>
         <AlertDialogContent className="bg-background border-border">
           <AlertDialogHeader>
@@ -462,7 +461,6 @@ export default function JobsPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Single job delete confirm */}
       <AlertDialog open={confirmDeleteJobOpen} onOpenChange={setConfirmDeleteJobOpen}>
         <AlertDialogContent className="bg-background border-border">
           <AlertDialogHeader>

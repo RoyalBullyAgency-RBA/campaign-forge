@@ -23,7 +23,6 @@ Deno.serve(async (req) => {
     const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 
-    // Verify JWT
     const userClient = createClient(SUPABASE_URL, ANON_KEY, {
       global: { headers: { Authorization: authHeader } },
     });
@@ -37,7 +36,6 @@ Deno.serve(async (req) => {
 
     const admin = createClient(SUPABASE_URL, SERVICE_KEY);
 
-    // Verify the requester is the owner or an active admin of the team
     const { data: team, error: teamErr } = await admin
       .from("teams")
       .select("id, name, owner_id, max_members")
@@ -60,7 +58,6 @@ Deno.serve(async (req) => {
     }
     if (!canManage) return json({ error: "Not authorized to create invite links for this team." }, 403);
 
-    // Reuse an existing unexpired generic invite if one already exists
     const { data: existing } = await admin
       .from("team_invitations")
       .select("token, expires_at")

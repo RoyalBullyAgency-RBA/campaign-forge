@@ -227,7 +227,6 @@ export default function ProductDetailPage() {
         </div>
       </div>
 
-      {/* Inline Edit Dialog */}
       <Dialog open={showEdit} onOpenChange={setShowEdit}>
         <DialogContent className="bg-background border-border max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>

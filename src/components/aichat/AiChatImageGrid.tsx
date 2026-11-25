@@ -1,5 +1,3 @@
-// Generated images belonging to one Chat Output, with per-variation state.
-
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";

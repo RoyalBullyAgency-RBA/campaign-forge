@@ -74,11 +74,9 @@ export default function TeamPage() {
     }
     let token: string | null = null;
     try {
-      // Try parsing as URL first
       const url = new URL(raw);
       token = url.searchParams.get("token");
     } catch {
-      // Not a URL — treat as raw token
       token = raw;
     }
     if (!token) {
@@ -90,7 +88,6 @@ export default function TeamPage() {
     navigate(`/accept-invite?token=${encodeURIComponent(token)}`);
   };
 
-  // ---- Mutations
   const updateNameMutation = useMutation({
     mutationFn: async (newName: string) => {
       if (!ownedTeam) return;
@@ -269,7 +266,6 @@ export default function TeamPage() {
     );
   }
 
-  // ---------------- STATE A: No team
   if (!activeTeam) {
     return (
       <div className="space-y-6">
@@ -326,7 +322,6 @@ export default function TeamPage() {
     );
   }
 
-  // ---------------- STATE B: Owner
   if (ownedTeam && activeTeam.id === ownedTeam.id) {
     const memberCount = ownedTeamMembers.length + 1; // +1 for the owner
     const ownerName = profile?.full_name || user?.email || "You";
@@ -338,7 +333,6 @@ export default function TeamPage() {
         <ShareableInviteLinkCard teamId={ownedTeam.id} />
 
         <div className="grid gap-6 lg:grid-cols-2">
-          {/* Members Card */}
           <div className="glass-panel rounded-xl p-5 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -359,7 +353,6 @@ export default function TeamPage() {
             </div>
 
             <ul className="space-y-2">
-              {/* Owner (you) */}
               <li className="flex items-center gap-3 rounded-lg border border-border/50 bg-muted/20 p-3">
                 <Avatar className="h-8 w-8">
                   <AvatarImage src={profile?.avatar_url ?? undefined} />
@@ -424,7 +417,6 @@ export default function TeamPage() {
             </ul>
           </div>
 
-          {/* Pending Invitations */}
           <div className="glass-panel rounded-xl p-5 space-y-4">
             <div className="flex items-center gap-2">
               <h2 className="text-sm font-semibold text-foreground">Pending Invitations</h2>
@@ -468,7 +460,6 @@ export default function TeamPage() {
 
 
 
-        {/* Team Settings */}
         <div className="glass-panel rounded-xl p-5 space-y-5">
           <h2 className="text-sm font-semibold text-foreground">Team Settings</h2>
 
@@ -514,7 +505,6 @@ export default function TeamPage() {
             )}
           </div>
 
-          {/* Danger Zone */}
           <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-4 space-y-3">
             <div>
               <p className="text-sm font-semibold text-destructive">Danger Zone</p>
@@ -544,7 +534,6 @@ export default function TeamPage() {
           </div>
         </div>
 
-        {/* Modals */}
         <InviteMemberModal
           open={showInvite}
           onOpenChange={setShowInvite}
@@ -559,7 +548,6 @@ export default function TeamPage() {
           members={ownedTeamMembers}
         />
 
-        {/* Remove member confirmation */}
         <AlertDialog open={!!removeMemberId} onOpenChange={(o) => !o && setRemoveMemberId(null)}>
           <AlertDialogContent>
             <AlertDialogHeader>
@@ -584,7 +572,6 @@ export default function TeamPage() {
           </AlertDialogContent>
         </AlertDialog>
 
-        {/* Cancel invite confirmation */}
         <AlertDialog open={!!cancelInviteId} onOpenChange={(o) => !o && setCancelInviteId(null)}>
           <AlertDialogContent>
             <AlertDialogHeader>
@@ -605,7 +592,6 @@ export default function TeamPage() {
           </AlertDialogContent>
         </AlertDialog>
 
-        {/* Disband confirmation */}
         <AlertDialog open={confirmDisband} onOpenChange={setConfirmDisband}>
           <AlertDialogContent>
             <AlertDialogHeader>
@@ -629,7 +615,6 @@ export default function TeamPage() {
     );
   }
 
-  // ---------------- STATE C: Member only (may be Team Admin)
   const team = activeTeam;
   const isAdminOfThisTeam = isActiveTeamAdmin && profile?.active_team_id === team.id;
 
@@ -698,7 +683,6 @@ export default function TeamPage() {
   );
 }
 
-// ---------- Member view (separate component to query owner + members within own RLS)
 function MemberView({
   teamId, teamName, ownerId, onLeave,
 }: { teamId: string; teamName: string; ownerId: string; onLeave: () => void }) {

@@ -97,7 +97,6 @@ export default function AdminSettingsPage() {
       <PageHeader title="Admin Settings" description="Global application configuration" />
 
       <div className="max-w-2xl space-y-6">
-        {/* General */}
         <Card className="bg-card border-border">
           <CardHeader className="pb-3">
             <CardTitle className="text-sm flex items-center gap-2">
@@ -157,7 +156,6 @@ export default function AdminSettingsPage() {
           </CardContent>
         </Card>
 
-        {/* Feature Toggles */}
         <Card className="bg-card border-border">
           <CardHeader className="pb-3">
             <CardTitle className="text-sm flex items-center gap-2">

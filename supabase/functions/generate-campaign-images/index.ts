@@ -10,7 +10,6 @@ function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-// Asset types that should get images generated
 const IMAGE_ASSET_TYPES = ['ad_copy', 'social_captions', 'email_copy', 'banner_graphics', 'image_prompts', 'landing_page_copy', 'blog_post'];
 
 const DEADLINE_MS = 50_000; // Return before 60s edge function timeout
@@ -42,7 +41,6 @@ serve(async (req) => {
     const leonardoApiKey = Deno.env.get('LEONARDO_API_KEY');
     if (!leonardoApiKey) throw new Error('LEONARDO_API_KEY not configured');
 
-    // Load admin-configured LeonardoAI style ID (Dynamic preset by default)
     const { data: styleSetting } = await supabase
       .from('app_settings')
       .select('value')
@@ -53,7 +51,6 @@ serve(async (req) => {
         ? styleSetting.value
         : (styleSetting?.value as any)?.value) ?? '111dc692-d470-4eec-b791-3475abac4c46';
 
-    // Load campaign context for branding
     const { data: campaign } = await supabase
       .from('campaigns')
       .select('*, avatars(*), products(*)')
@@ -67,20 +64,16 @@ serve(async (req) => {
     const avatar = campaign.avatars as any;
     const channels = (campaign.channel_mix as string[]) ?? [];
 
-    // Fetch admin-managed prompts and build vars
     const promptsMap = await fetchPrompts(supabase);
     const brandKit = await loadBrandKit(supabase, (campaign as any).brand_kit_id);
     const vars = buildPromptVars(campaign, avatar, product, channels, brandKit);
 
 
-    // Determine what to generate images for
     let assetIds: string[] = [];
 
     if (assetId) {
-      // Single asset image generation/regeneration
       assetIds = [assetId];
     } else {
-      // Batch: get all completed assets that need images
       const { data: assets } = await supabase
         .from('campaign_assets')
         .select('id, asset_type')
@@ -103,7 +96,6 @@ serve(async (req) => {
     }
 
 
-    // Helper: generate a single image for an asset+variation
     async function generateSingleImage(
       currentAssetId: string,
       assetType: string,
@@ -118,13 +110,11 @@ serve(async (req) => {
         .eq('variation_index', vIndex)
         .maybeSingle();
 
-      // Skip if already completed with valid image — unless this is a regeneration request
       if (!shouldOverwriteExistingImages && existingImage?.status === 'completed' && existingImage.file_path) {
         imagesGenerated++;
         return;
       }
 
-      // Upsert the record: create if missing, update if exists
       let imageRecordId: string;
       if (existingImage) {
         imageRecordId = existingImage.id;
@@ -156,7 +146,6 @@ serve(async (req) => {
           message: `Generating image for ${assetType} variation ${vIndex}`,
         });
 
-        // Keep the prompt short and direct, but always preserve any custom user instruction.
         const normalizedPrompt = imagePrompt.replace(/\n+/g, ' ').replace(/\s+/g, ' ').trim();
         const normalizedInstructions = userInstructions?.replace(/\n+/g, ' ').replace(/\s+/g, ' ').trim() ?? '';
         const instructionSuffix = normalizedInstructions
@@ -168,7 +157,6 @@ serve(async (req) => {
         const cleanPrompt = `${basePrompt}${instructionSuffix}`.trim().slice(0, maxPromptLength);
         const generationPrompt = `Generate a NEW image for variation ${vIndex + 1}: ${cleanPrompt}`;
 
-        // Submit generation to LeonardoAI
         const createResponse = await fetch('https://cloud.leonardo.ai/api/rest/v2/generations', {
           method: 'POST',
           headers: {
@@ -203,7 +191,6 @@ serve(async (req) => {
           createData.id;
         if (!generationId) throw new Error('LeonardoAI did not return a generationId');
 
-        // Poll for completion (max 60 seconds, every 3 seconds)
         let imageUrl: string | null = null;
         for (let attempt = 0; attempt < 20; attempt++) {
           await new Promise((resolve) => setTimeout(resolve, 3000));
@@ -238,7 +225,6 @@ serve(async (req) => {
 
         if (!imageUrl) throw new Error('LeonardoAI generation timed out after 60 seconds');
 
-        // Download generated image bytes from LeonardoAI CDN
         const imgRes = await fetch(imageUrl);
         if (!imgRes.ok) throw new Error(`Failed to download generated image: ${imgRes.status}`);
         const contentType = imgRes.headers.get('content-type') ?? 'image/png';
@@ -318,24 +304,20 @@ serve(async (req) => {
 
       if (!asset || !asset.text_content) continue;
 
-      // Try to get structured JSON data from content.structured
       const structured = (asset.content as any)?.structured as Record<string, unknown> | undefined;
 
       if (asset.asset_type === 'image_prompts') {
-        // Prefer structured JSON prompts
         if (structured?.image_prompts && Array.isArray(structured.image_prompts)) {
           const items = structured.image_prompts as any[];
           for (let i = 0; i < items.length; i++) {
             if (isNearDeadline()) { hitDeadline = true; break; }
             const p = items[i];
-            // Use short descriptive text, not the full instructional prompt
             const promptText = (p.prompt_text || '').replace(/\n+/g, ' ').trim().slice(0, 200);
             if (!promptText || promptText.length < 10) continue;
             if (!shouldProcessVariation(i)) continue;
             await generateSingleImage(currentAssetId, asset.asset_type, promptText, i);
           }
         } else {
-          // Fallback: parse from markdown text
           const prompts = parseImagePrompts(asset.text_content);
           for (let i = 0; i < prompts.length; i++) {
             if (isNearDeadline()) { hitDeadline = true; break; }
@@ -344,10 +326,8 @@ serve(async (req) => {
           }
         }
       } else if (asset.asset_type === 'landing_page_copy') {
-        // Prefer structured: count benefit_sections + hero + credibility + faq + final_cta
         if (structured?.benefit_sections && Array.isArray(structured.benefit_sections)) {
           const sections = structured.benefit_sections as any[];
-          // Generate images for hero + each benefit section + credibility + final CTA
           const sectionCount = 1 + sections.length + 1 + 1; // hero, benefits, credibility, final cta
           for (let i = 0; i < Math.min(10, sectionCount); i++) {
             if (isNearDeadline()) { hitDeadline = true; break; }
@@ -371,7 +351,6 @@ serve(async (req) => {
           }
         }
       } else if (asset.asset_type === 'banner_graphics') {
-        // Prefer structured banner_items
         if (structured?.banner_items && Array.isArray(structured.banner_items)) {
           const items = structured.banner_items as any[];
           for (let i = 0; i < items.length; i++) {
@@ -438,7 +417,6 @@ function buildImagePrompt(
   const brand = product?.name || 'a premium brand';
   const category = product?.category || 'lifestyle';
 
-  // Extract a short, relevant snippet (just keywords/themes)
   const lines = textContent.split('\n').filter(l => l.trim() && !l.startsWith('#') && !l.startsWith('*'));
   const snippet = lines.slice(0, 3).join(' ').slice(0, 150);
 
@@ -466,7 +444,6 @@ function buildImagePrompt(
 
   let prompt = prompts[assetType] || `Professional ${angle} marketing image for ${brand} ${category}. High quality, polished.`;
 
-  // Append concise brand style suffix when a brand kit is attached
   if (brandKit) {
     const colors = Array.isArray(brandKit.colors) ? (brandKit.colors as string[]).slice(0, 5) : [];
     const brandName = brandKit.name ? String(brandKit.name) : brand;
@@ -474,7 +451,6 @@ function buildImagePrompt(
     if (colors.length > 0) suffixParts.push(`use a palette of ${colors.join(', ')}`);
     suffixParts.push(`clean, on-brand, consistent with ${brandName} aesthetic`);
     const suffix = ` Brand style: ${suffixParts.join('; ')}.`;
-    // Trim to keep prompts bounded (~600 chars max)
     const combined = `${prompt}${suffix}`;
     prompt = combined.length > 600 ? combined.slice(0, 600) : combined;
   }
@@ -483,7 +459,6 @@ function buildImagePrompt(
 }
 
 
-/** Parse individual image prompts from the image_prompts asset text content */
 function parseImagePrompts(textContent: string): string[] {
   const prompts: string[] = [];
   const lines = textContent.split('\n');
@@ -491,7 +466,6 @@ function parseImagePrompts(textContent: string): string[] {
 
   for (const line of lines) {
     const trimmed = line.trim();
-    // Skip empty lines, headers, separators
     if (!trimmed || /^#{1,6}\s/.test(trimmed) || /^(\*{3,}|-{3,}|_{3,})$/.test(trimmed)) {
       if (currentPrompt.length > 0) {
         prompts.push(currentPrompt.join(' ').trim());
@@ -505,7 +479,6 @@ function parseImagePrompts(textContent: string): string[] {
       if (currentPrompt.length > 0) {
         prompts.push(currentPrompt.join(' ').trim());
       }
-      // Strip markdown formatting
       currentPrompt = [numbered[1].replace(/\*\*/g, '').replace(/\*/g, '').trim()];
       continue;
     }
@@ -517,32 +490,27 @@ function parseImagePrompts(textContent: string): string[] {
       currentPrompt = [trimmed.replace(/\*\*/g, '').trim()];
       continue;
     }
-    // Continuation line
     currentPrompt.push(trimmed.replace(/\*\*/g, '').replace(/\*/g, '').trim());
   }
   if (currentPrompt.length > 0) {
     prompts.push(currentPrompt.join(' ').trim());
   }
 
-  return prompts.filter(p => p.length > 20); // Filter out too-short fragments
+  return prompts.filter(p => p.length > 20);
 }
 
-/** Count distinct sections in landing page copy to determine how many images to generate */
 function countSections(textContent: string): number {
   const lines = textContent.split('\n');
   let sections = 0;
   for (const line of lines) {
     const trimmed = line.trim();
-    // Count markdown headers or bold section titles
     if (/^#{1,3}\s/.test(trimmed) || /^\*\*[^*]+\*\*/.test(trimmed)) {
       sections++;
     }
   }
-  // Default to 7 if we can't detect sections
   return sections > 0 ? sections : 7;
 }
 
-/** Parse banner graphics text into individual banner sections */
 function parseBannerSections(textContent: string): { title: string; details: string }[] {
   const sections: { title: string; details: string }[] = [];
   const chunks = textContent.split(/(?=^###\s)/m).filter(s => s.trim());
@@ -556,7 +524,6 @@ function parseBannerSections(textContent: string): { title: string; details: str
     sections.push({ title: title.trim(), details: detailLines.join('\n') });
   }
 
-  // Fallback: split by --- separators
   if (sections.length <= 1) {
     const fallbackChunks = textContent.split(/\n-{3,}\n/).filter(s => s.trim());
     if (fallbackChunks.length > 1) {
@@ -572,7 +539,6 @@ function parseBannerSections(textContent: string): { title: string; details: str
   return sections;
 }
 
-/** Build a specific image prompt for a single banner variation */
 function buildBannerImagePrompt(
   banner: { title: string; details: string },
   product: any,
@@ -583,7 +549,6 @@ function buildBannerImagePrompt(
   const brand = product?.name || 'Brand';
   const dimMatch = banner.title.match(/\((\d+)x(\d+)\)/);
   const dimensions = dimMatch ? ` ${dimMatch[1]}x${dimMatch[2]}` : '';
-  // Extract headline from details if present
   const headlineMatch = banner.details.match(/Headline[:\s]*["']?([^"'\n]+)/i);
   const headline = headlineMatch ? headlineMatch[1].trim().slice(0, 60) : '';
   const headlinePart = headline ? ` Text: "${headline}".` : '';

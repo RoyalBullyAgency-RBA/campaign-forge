@@ -61,7 +61,6 @@ export default function CampaignAssetDetailPage() {
   const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false);
 
 
-  // Load asset
   const { data: asset, isLoading, isError, refetch } = useQuery({
     queryKey: ["campaign-asset", assetId],
     queryFn: async () => {
@@ -76,7 +75,6 @@ export default function CampaignAssetDetailPage() {
     enabled: !!assetId,
   });
 
-  // Load campaign info
   const { data: campaign } = useQuery({
     queryKey: ["campaign", campaignId],
     queryFn: async () => {
@@ -86,7 +84,6 @@ export default function CampaignAssetDetailPage() {
     enabled: !!campaignId,
   });
 
-  // Load version history
   const { data: versions = [] } = useQuery({
     queryKey: ["asset-versions", assetId],
     queryFn: async () => {
@@ -100,7 +97,6 @@ export default function CampaignAssetDetailPage() {
     enabled: !!assetId,
   });
 
-  // Load asset images
   const { data: assetImages = [] } = useQuery({
     queryKey: ["asset-images", assetId],
     queryFn: async () => {
@@ -110,7 +106,6 @@ export default function CampaignAssetDetailPage() {
         .eq("campaign_asset_id", assetId!)
         .order("variation_index", { ascending: true });
       const images = (data ?? []) as AssetImage[];
-      // Generate signed URLs for completed images with file_path
       for (const img of images) {
         if (img.status === "completed" && img.file_path && !img.public_url?.includes("token=")) {
           const { data: signedData } = await supabase.storage
@@ -130,7 +125,6 @@ export default function CampaignAssetDetailPage() {
     },
   });
 
-  // Library: all completed images across the campaign (used for the social image picker)
   const isSocialAsset = asset?.asset_type === "social_captions";
   const { data: campaignImagesLibrary = [] } = useQuery({
     queryKey: ["campaign-images-library", campaignId],
@@ -210,7 +204,6 @@ export default function CampaignAssetDetailPage() {
     };
   }, [assetId, campaignId, qc]);
 
-  // Keep editor/preview content in sync when a new regenerated version arrives.
   useEffect(() => {
     if (!asset) return;
     setEditedContent(asset.text_content ?? null);
@@ -219,7 +212,6 @@ export default function CampaignAssetDetailPage() {
 
   const isTextEditable = asset ? TEXT_EDITABLE.includes(asset.asset_type) : false;
 
-  // Save mutation — creates new version
   const saveMutation = useMutation({
     mutationFn: async () => {
       if (!asset || !user || editedContent === null) return;
@@ -237,7 +229,6 @@ export default function CampaignAssetDetailPage() {
       }]);
       if (versionError) throw versionError;
 
-      // Update the asset
       const { error } = await supabase.from("campaign_assets").update({
         text_content: editedContent,
         content: { ...(asset.content as any), manually_edited: true },
@@ -265,7 +256,6 @@ export default function CampaignAssetDetailPage() {
     onError: (err: any) => toast.error(err.message),
   });
 
-  // Restore version mutation
   const restoreMutation = useMutation({
     mutationFn: async (version: any) => {
       if (!asset || !user) return;
@@ -301,14 +291,13 @@ export default function CampaignAssetDetailPage() {
     },
     onSuccess: () => {
       toast.success("Version restored");
-      setEditedContent(null); // reset to reload
+      setEditedContent(null);
       qc.invalidateQueries({ queryKey: ["campaign-asset", assetId] });
       qc.invalidateQueries({ queryKey: ["asset-versions", assetId] });
     },
     onError: (err: any) => toast.error(err.message),
   });
 
-  // Regenerate single asset
   const regenMutation = useMutation({
     mutationFn: async (userInstructions?: string) => {
       const { error } = await supabase.functions.invoke("regenerate-campaign-asset", {
@@ -327,7 +316,6 @@ export default function CampaignAssetDetailPage() {
     onError: (err: any) => toast.error(err.message),
   });
 
-  // Regenerate image for a specific variation
   const regenImageMutation = useMutation({
     mutationFn: async ({ variationIndex, userInstructions }: { variationIndex: number; userInstructions?: string }) => {
       if (!asset || !user) return;
@@ -421,14 +409,12 @@ export default function CampaignAssetDetailPage() {
 
   return (
     <div>
-      {/* Nav */}
       <div className="mb-4">
         <Button variant="ghost" onClick={() => navigate(`/campaigns/${campaignId}`)} className="text-muted-foreground gap-1.5 -ml-2">
           <ArrowLeft className="h-4 w-4" /> {campaign?.name ?? "Campaign"}
         </Button>
       </div>
 
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
         <div>
           <div className="flex items-center gap-3">
@@ -470,7 +456,6 @@ export default function CampaignAssetDetailPage() {
         </div>
       </div>
 
-      {/* Schedule dialog (social captions only) */}
       {isSocialAsset && (() => {
         const captions = ((asset.content as any)?.captions ?? []) as any[];
         const currentCaption = captions[socialPostIndex];
@@ -498,7 +483,6 @@ export default function CampaignAssetDetailPage() {
       })()}
 
 
-      {/* Regenerate dialogs */}
       <RegenerateDialog
         open={regenDialogOpen}
         onOpenChange={setRegenDialogOpen}
@@ -515,7 +499,6 @@ export default function CampaignAssetDetailPage() {
         description="Provide optional instructions for how you'd like the image changed. Leave blank for a completely new variation."
       />
 
-      {/* Image overlay editor */}
       {editorImage && campaign?.user_id && asset && (
         <ImageOverlayEditor
           open={!!editorImage}
@@ -534,7 +517,6 @@ export default function CampaignAssetDetailPage() {
 
 
 
-      {/* Confirm full campaign regeneration */}
       <AlertDialog open={confirmRegenAllOpen} onOpenChange={setConfirmRegenAllOpen}>
         <AlertDialogContent className="bg-background border-border">
           <AlertDialogHeader>
@@ -572,7 +554,6 @@ export default function CampaignAssetDetailPage() {
       </AlertDialog>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Main content area */}
         <div className="lg:col-span-2">
           {isTextEditable && effectiveAssetStatus === "completed" ? (
             <Tabs defaultValue="preview" className="w-full">
@@ -694,9 +675,7 @@ export default function CampaignAssetDetailPage() {
           )}
         </div>
 
-        {/* Sidebar */}
         <div className="space-y-4">
-          {/* Asset Info */}
           <div className="glass-panel rounded-xl p-4 space-y-3">
             <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Details</h3>
             <div className="space-y-2 text-xs">
@@ -709,7 +688,6 @@ export default function CampaignAssetDetailPage() {
             </div>
           </div>
 
-          {/* Quick actions */}
           <div className="glass-panel rounded-xl p-4 space-y-2">
             <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Actions</h3>
             <Button variant="outline" size="sm" className="w-full border-border gap-1.5 justify-start"
@@ -732,7 +710,6 @@ export default function CampaignAssetDetailPage() {
         </div>
       </div>
 
-      {/* Version history panel */}
       {showVersions && (
         <div className="mt-6">
           <h3 className="text-sm font-semibold text-foreground flex items-center gap-2 mb-3">
@@ -786,7 +763,6 @@ function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-// ─── Image Gallery ────────────────────────────────────────────────────
 function AssetImageGallery({ images, onRegenerate, isRegenerating, onEdit }: {
   images: AssetImage[];
   onRegenerate: (variationIndex: number) => void;
@@ -871,7 +847,6 @@ function AssetImageGallery({ images, onRegenerate, isRegenerating, onEdit }: {
   );
 }
 
-// ─── Social Post Image Panel (per-post image management) ──────────────
 function SocialPostImagePanel({
   activeIndex,
   assetId,
@@ -1058,7 +1033,6 @@ function SocialPostImagePanel({
   );
 }
 
-// ─── Refine Composer (chat-to-edit) ──────────────────────────────────
 const REFINE_PREFIX = "Please regenerate this content with the following changes:";
 
 function RefineComposer({

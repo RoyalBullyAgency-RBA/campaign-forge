@@ -132,7 +132,6 @@ Deno.serve(async (req) => {
 
 
 
-    // Download via service role
     const { data: blob, error: dlErr } = await admin.storage.from(bucket).download(file_path);
     if (dlErr || !blob) {
       await admin.from(table).update({

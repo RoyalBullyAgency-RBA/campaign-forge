@@ -1,6 +1,3 @@
-// "Save as Asset" action for one completed Chat Output.
-// Nothing is ever saved without this explicit user action.
-
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -69,7 +66,7 @@ export function SaveAsAssetAction({
         imagesPending={imagesPending}
         isSaving={save.isPending}
         onConfirm={(title) => {
-          if (save.isPending) return; // no double submission
+          if (save.isPending) return;
           save.mutate(
             { messageId: message.id, title },
             {

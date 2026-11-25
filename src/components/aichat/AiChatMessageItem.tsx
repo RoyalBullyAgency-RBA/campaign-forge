@@ -1,5 +1,3 @@
-// One message in the standalone AI Chat panel.
-
 import ReactMarkdown from "react-markdown";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -66,7 +64,6 @@ export function AiChatMessageItem({
   const isAsset = message.message_kind === "asset";
   const status = message.generation_status;
   const body = streamingText && streamingText.length > 0 ? streamingText : message.content;
-  // Only completed, well-formed structured asset outputs can become Standalone Assets.
   const isSavable =
     !isUser &&
     isAsset &&
@@ -75,7 +72,6 @@ export function AiChatMessageItem({
     !!message.structured_content &&
     typeof message.structured_content === "object" &&
     !Array.isArray(message.structured_content);
-  // Structured payloads get the card-based renderer; everything else falls back to markdown.
   const hasStructured =
     !!message.structured_content &&
     typeof message.structured_content === "object" &&

@@ -5,13 +5,9 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
 interface CopyButtonProps {
-  /** The text to copy. If a function, it is called when the user clicks. */
   getText: () => string | null | undefined;
-  /** Variant for full button display. Defaults to "outline". */
   variant?: "outline" | "ghost";
-  /** Size variant. Defaults to "sm". */
   size?: "sm" | "icon";
-  /** Optional label override (only shown when size !== "icon"). Defaults to "Copy". */
   label?: string;
   className?: string;
 }

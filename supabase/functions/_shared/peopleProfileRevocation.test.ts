@@ -19,7 +19,6 @@ interface RpcCall {
   args: Record<string, unknown>;
 }
 
-/** Minimal in-memory stand-in for the service-role Supabase client. */
 function fakeAdmin(opts: {
   activePeople?: string[];
   events?: Array<Record<string, unknown>>;
@@ -62,7 +61,6 @@ function fakeAdmin(opts: {
       then: (resolve: (v: unknown) => unknown) => resolve({ data: rows(), error: null }),
       update(patch: Record<string, unknown>) {
         updates.push({ table, patch });
-        // Reflect object deletions so a second pass sees them done.
         if (table === "people_profile_purge_objects" && patch.deleted_at) {
           for (const o of objects) if (!o.deleted_at) o.deleted_at = patch.deleted_at;
         }
@@ -136,8 +134,6 @@ const adapter = (people: string[]) => ({
   getPublishedProfile: () => Promise.reject(new Error("unused")),
 });
 
-// --------------------------------------------------------------- detection
-
 Deno.test("provider 401 revokes the whole connection", async () => {
   const admin = fakeAdmin({ activePeople: [PERSON_A, PERSON_B] });
   const res = await checkConnection(admin, CONN, {
@@ -191,8 +187,6 @@ Deno.test("reconcileAll skips a connection whose credential cannot be read", asy
   assertEquals(res.results[0].outcome, "skipped");
   assertEquals(res.connectionsChecked, 0);
 });
-
-// ----------------------------------------------------------------- cleanup
 
 Deno.test("cleanup purges, deletes storage and completes the event", async () => {
   const admin = fakeAdmin({
@@ -274,8 +268,6 @@ Deno.test("re-running cleanup on a settled event is a no-op", async () => {
   await runRevocationCleanup(admin);
   assertEquals(admin.removed.length, removedAfterFirst);
 });
-
-// ----------------------------------------------------------------- webhook
 
 Deno.test("webhook is disabled without a configured secret", async () => {
   const v = await verifyWebhook(new Headers(), "{}", undefined);

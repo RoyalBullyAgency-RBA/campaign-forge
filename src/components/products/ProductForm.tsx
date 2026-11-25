@@ -65,14 +65,12 @@ export function ProductForm({ initialData, onSubmit, onCancel, isSubmitting, sub
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-      {/* Fill Sample */}
       <div className="flex justify-end">
         <Button type="button" variant="outline" size="sm" onClick={fillSample} disabled={isFillingAI} className="border-border gap-1.5 text-xs">
           {isFillingAI ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />} {isFillingAI ? "Generating..." : "AI Fill Sample"}
         </Button>
       </div>
 
-      {/* Basic */}
       <div className="glass-panel rounded-xl p-5 space-y-4">
         <h3 className="text-sm font-semibold text-foreground">Basic Info</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -93,7 +91,6 @@ export function ProductForm({ initialData, onSubmit, onCancel, isSubmitting, sub
         </div>
       </div>
 
-      {/* Features & Benefits */}
       <div className="glass-panel rounded-xl p-5 space-y-4">
         <h3 className="text-sm font-semibold text-foreground">Key Features</h3>
         <p className="text-xs text-muted-foreground">Add the standout features of your product</p>
@@ -114,7 +111,6 @@ export function ProductForm({ initialData, onSubmit, onCancel, isSubmitting, sub
         />
       </div>
 
-      {/* Marketing */}
       <div className="glass-panel rounded-xl p-5 space-y-4">
         <h3 className="text-sm font-semibold text-foreground">Marketing Details</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -143,13 +139,11 @@ export function ProductForm({ initialData, onSubmit, onCancel, isSubmitting, sub
         </div>
       </div>
 
-      {/* Notes */}
       <div className="glass-panel rounded-xl p-5 space-y-4">
         <h3 className="text-sm font-semibold text-foreground">Notes</h3>
         <Textarea {...register("notes")} placeholder="Internal notes about this product..." className="bg-card border-border min-h-[80px] resize-y" />
       </div>
 
-      {/* Actions */}
       <div className="flex items-center gap-3 justify-end">
         <Button type="button" variant="outline" onClick={onCancel} className="border-border">Cancel</Button>
         <Button type="submit" disabled={isSubmitting} className="gradient-primary text-primary-foreground gap-2">

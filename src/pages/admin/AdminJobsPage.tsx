@@ -205,7 +205,6 @@ export default function AdminJobsPage() {
         </div>
       </PageHeader>
 
-      {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         {[
           { label: "Total", count: jobs.length, icon: ListChecks, color: "text-foreground" },
@@ -226,7 +225,6 @@ export default function AdminJobsPage() {
         ))}
       </div>
 
-      {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -248,7 +246,6 @@ export default function AdminJobsPage() {
         </Select>
       </div>
 
-      {/* Tabs */}
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="bg-muted/50">
           <TabsTrigger value="all">All ({jobs.length})</TabsTrigger>
@@ -298,7 +295,6 @@ export default function AdminJobsPage() {
         </TabsContent>
       </Tabs>
 
-      {/* Detail Drawer */}
       <Sheet open={!!selectedJob} onOpenChange={(o) => !o && setSelectedJob(null)}>
         <SheetContent className="w-full sm:max-w-lg bg-background border-border overflow-hidden flex flex-col">
           <SheetHeader><SheetTitle className="text-foreground">Job Detail</SheetTitle></SheetHeader>

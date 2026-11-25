@@ -6,11 +6,9 @@ import { loadPeopleProfileContext, PEOPLE_PROFILE_BLOCK_MESSAGE } from "../_shar
 function extractCustomAssetJson(raw: string): unknown | null {
   if (!raw) return null;
 
-  // Strip BOM, whitespace, and non-printable leading characters
   let s = raw.replace(/^[\uFEFF\s]+/, "").replace(/[\uFEFF\s]+$/, "");
   if (!s) return null;
 
-  // 1. Direct parse — happy path with response_format JSON mode.
   try { return JSON.parse(s); } catch { /* try next */ }
 
   // 2. Defensive: AI accidentally wrapped in a code fence (any tag, or none).
@@ -20,7 +18,6 @@ function extractCustomAssetJson(raw: string): unknown | null {
     try { return JSON.parse(inner); } catch { /* try next */ }
   }
 
-  // 3. Greedy: find the LAST balanced object in the string.
   const lastClose = s.lastIndexOf("}");
   if (lastClose !== -1) {
     let depth = 0;
@@ -68,10 +65,8 @@ serve(async (req) => {
       });
     }
 
-    // Create or fetch conversation
     let convId = conversation_id;
     if (convId) {
-      // Verify conversation belongs to this user AND this campaign.
       const { data: existingConv, error: convFetchErr } = await svc
         .from("chat_conversations")
         .select("id, user_id, campaign_id")
@@ -92,23 +87,18 @@ serve(async (req) => {
       convId = conv.id;
     }
 
-    // Save user message
     await svc.from("chat_messages").insert({ conversation_id: convId, role: "user", content: message });
 
-    // Load full conversation history
     const { data: history } = await svc.from("chat_messages").select("role, content").eq("conversation_id", convId).order("created_at");
 
-    // Load campaign context (safe — access already verified above)
     const { data: campaign } = await svc.from("campaigns").select("*, avatars(*), products(*)").eq("id", campaign_id).single();
 
-    // Block AI generation when the campaign's pinned People Profile is unavailable.
     if ((campaign as any)?.people_profile_access_status === "revoked") {
       return new Response(JSON.stringify({
         error: "The People Profile selected for this campaign is no longer available. Reconnect or choose another before generating.",
       }), { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
-    // Load conversation context_config for overridden avatar/product
     const { data: convData } = await svc.from("chat_conversations").select("context_config").eq("id", convId).single();
     const contextConfig = (convData?.context_config ?? {}) as Record<string, string>;
 
@@ -164,7 +154,6 @@ serve(async (req) => {
       }));
     }
 
-    // Try to load system prompt from ai_prompts table
     const { data: promptRow } = await svc
       .from("ai_prompts")
       .select("system_prompt, user_prompt")
@@ -366,7 +355,6 @@ Your entire output is a single JSON object — no prose, no code fences.`;
         if (insertedAsset) {
           let imageJobId: string | null = null;
           if (hasImages) {
-            // Create a job row so it appears in the generation queue page
             const { data: imageJob } = await svc
               .from("automation_jobs")
               .insert({

@@ -194,14 +194,12 @@ Deno.serve(async (req) => {
   }
 
   try {
-    // ---------------------------------------------------------------- status
     if (action === "status") {
       const conn = await loadConnection(admin, teamId);
       if (!conn) return json(statusPayload(null));
       return json(statusPayload(conn, await counts(admin, conn.id as string)));
     }
 
-    // ----------------------------------------------------- connect / rotate
     if (action === "connect" || action === "rotate") {
       const credential = (body.credential ?? "").trim();
       if (!isValidTokenShape(credential)) {
@@ -299,7 +297,6 @@ Deno.serve(async (req) => {
       });
     }
 
-    // ------------------------------------------------------------------ sync
     if (action === "sync") {
       const conn = await loadConnection(admin, teamId);
       if (!conn) return json({ error: "No People Cloner connection for this team." }, 404);
@@ -325,7 +322,6 @@ Deno.serve(async (req) => {
       });
     }
 
-    // ------------------------------------------------------------ disconnect
     const conn = await loadConnection(admin, teamId);
     if (!conn) return json({ error: "No People Cloner connection for this team." }, 404);
     const connectionId = conn.id as string;

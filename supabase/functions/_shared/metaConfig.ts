@@ -1,6 +1,3 @@
-// Shared Meta configuration helpers.
-// All values come from environment secrets; never hardcode secrets here.
-
 export const REQUIRED_META_SCOPES = [
   "pages_show_list",
   "pages_read_engagement",
@@ -68,7 +65,6 @@ export function oauthAuthorizeUrl(cfg: MetaConfig, state: string): string {
   return `https://www.facebook.com/${cfg.apiVersion}/dialog/oauth?${params.toString()}`;
 }
 
-// Allowlist for redirect return paths after callback (relative URLs only).
 const ALLOWED_RETURN_PATHS = new Set<string>([
   "/settings",
   "/settings/integrations",
@@ -78,7 +74,6 @@ export function sanitizeReturnPath(input: unknown): string {
   if (typeof input !== "string") return "/settings";
   if (!input.startsWith("/")) return "/settings";
   if (input.includes("//") || input.includes("..")) return "/settings";
-  // Strip any query/hash before matching.
   const bare = input.split("?")[0].split("#")[0];
   return ALLOWED_RETURN_PATHS.has(bare) ? input : "/settings";
 }

@@ -167,7 +167,6 @@ export default function AvatarDetailPage() {
       </PageHeader>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Main content */}
         <div className="lg:col-span-2 space-y-5">
           <Section title="Demographics"><KVList data={demographics} /></Section>
           <Section title="Psychographics"><KVList data={psychographics} /></Section>
@@ -197,7 +196,6 @@ export default function AvatarDetailPage() {
           />
         </div>
 
-        {/* Sidebar */}
         <div className="space-y-5">
           <div className="glass-panel rounded-xl p-5 space-y-3">
             <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
@@ -236,7 +234,6 @@ export default function AvatarDetailPage() {
         </div>
       </div>
 
-      {/* Inline Edit Dialog */}
       <Dialog open={showEdit} onOpenChange={(open) => { setShowEdit(open); if (!open) setPendingSuggestions(null); }}>
         <DialogContent className="bg-background border-border max-w-6xl w-[95vw] max-h-[90vh] p-0 overflow-hidden flex flex-col">
           <DialogHeader className="px-6 pt-6 pb-3 shrink-0 border-b border-border">

@@ -44,7 +44,6 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Admin check
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
     const { data: profile } = await admin.from("profiles").select("role").eq("id", userId).maybeSingle();
     if (profile?.role !== "admin") {

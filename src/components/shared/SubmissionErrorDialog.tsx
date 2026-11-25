@@ -8,8 +8,8 @@ import { useSupportEmail } from "@/hooks/useSupportEmail";
 export interface SubmissionError {
   title?: string;
   message: string;
-  context?: string; // e.g. "Create Avatar"
-  details?: string; // optional technical detail (for the support email body)
+  context?: string;
+  details?: string;
 }
 
 interface Props {

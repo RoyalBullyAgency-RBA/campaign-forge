@@ -39,8 +39,6 @@ test.describe("sign-in page", () => {
 
     await page.goto("/");
 
-    // "/" redirects to /dashboard, which ProtectedRoute bounces to /login
-    // for a visitor with no session.
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
 

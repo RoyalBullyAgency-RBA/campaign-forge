@@ -38,7 +38,6 @@ export default function ProductsPage() {
 
   const isMemberMode = !!activeTeamId && !isActiveTeamOwner;
 
-  // Fetch team owner info if in member mode
   const { data: teamOwner } = useQuery({
     queryKey: ["team-owner", activeTeamId],
     enabled: isMemberMode && !!activeTeamId,

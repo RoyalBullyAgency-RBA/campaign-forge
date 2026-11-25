@@ -40,7 +40,6 @@ Deno.serve(async (req) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  // Restrict to app admin role.
   const { data: profile } = await admin.from("profiles").select("role").eq("id", userData.user.id).maybeSingle();
   if (profile?.role !== "admin") return json(403, { error: "Admin only" });
 

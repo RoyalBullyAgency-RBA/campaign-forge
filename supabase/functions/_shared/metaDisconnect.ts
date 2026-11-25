@@ -12,7 +12,7 @@ import { revokePermissions } from "./metaApi.ts";
 export interface DisconnectResult {
   ok: boolean;
   local_credentials_deleted: boolean;
-  upstream_revoked: boolean; // best-effort
+  upstream_revoked: boolean;
   error?: string;
 }
 
@@ -38,7 +38,6 @@ export async function performDisconnect(
     upstream_revoked: false,
   };
 
-  // Guard: connection must exist. Load display metadata for upstream revoke.
   const { data: conn, error: connLoadErr } = await admin
     .from("meta_connections")
     .select("id, meta_user_id")
@@ -53,7 +52,6 @@ export async function performDisconnect(
     return { ok: true, local_credentials_deleted: true, upstream_revoked: false };
   }
 
-  // 1. Best-effort upstream Meta revoke.
   try {
     const cfg = getMetaConfig();
     const { data: cred } = await admin
@@ -86,7 +84,6 @@ export async function performDisconnect(
     );
   }
 
-  // 2. TRANSACTIONAL local wipe. Must succeed.
   const { error: rpcErr } = await admin.rpc("meta_disconnect_local", {
     _connection_id: connectionId,
   });
@@ -116,10 +113,6 @@ export async function performDisconnect(
   return result;
 }
 
-/**
- * Perform disconnect for every connection tied to a given Meta user id.
- * Returns true iff every connection was fully purged locally.
- */
 export async function performDisconnectForMetaUser(
   admin: SupabaseClient,
   metaUserId: string,
@@ -140,10 +133,6 @@ export async function performDisconnectForMetaUser(
   return allOk;
 }
 
-/**
- * Perform disconnect for every connection owned individually by an app user.
- * Used by delete-account before deleting the auth user.
- */
 export async function performDisconnectForAppUser(
   admin: SupabaseClient,
   appUserId: string,

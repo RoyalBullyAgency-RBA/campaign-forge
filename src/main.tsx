@@ -17,7 +17,6 @@ class ErrorBoundary extends React.Component<
   }
 
   componentDidCatch() {
-    // Auto-retry on HMR errors
     setTimeout(() => this.setState({ hasError: false }), 100);
   }
 

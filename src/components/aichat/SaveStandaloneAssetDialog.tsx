@@ -1,5 +1,3 @@
-// Explicit conversion of a completed Chat Output into a Standalone Asset.
-
 import { useEffect, useState } from "react";
 import {
   Dialog,

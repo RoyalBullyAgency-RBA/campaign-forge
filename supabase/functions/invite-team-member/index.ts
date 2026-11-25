@@ -23,7 +23,6 @@ Deno.serve(async (req) => {
     const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 
-    // 1) Verify user JWT
     const userClient = createClient(SUPABASE_URL, ANON_KEY, {
       global: { headers: { Authorization: authHeader } },
     });
@@ -36,10 +35,8 @@ Deno.serve(async (req) => {
     if (!team_id || !email) return json({ error: "team_id and email are required" }, 400);
     const normalizedEmail = String(email).trim().toLowerCase();
 
-    // 2) Service-role client
     const admin = createClient(SUPABASE_URL, SERVICE_KEY);
 
-    // 3) Verify owner or active team admin
     const { data: team, error: teamErr } = await admin
       .from("teams")
       .select("id, name, max_members, owner_id")
@@ -62,7 +59,6 @@ Deno.serve(async (req) => {
     }
     if (!canManage) return json({ error: "Not authorized to invite to this team." }, 403);
 
-    // 4) Check team capacity
     const { count: memberCount } = await admin
       .from("team_members")
       .select("*", { count: "exact", head: true })
@@ -72,7 +68,6 @@ Deno.serve(async (req) => {
       return json({ error: "Team is full." }, 400);
     }
 
-    // 5) Pending invite check
     const { data: pending } = await admin
       .from("team_invitations")
       .select("id")
@@ -82,7 +77,6 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (pending) return json({ error: "An invitation to this email is already pending." }, 400);
 
-    // 6) Already a member?
     const { data: existingProfile } = await admin
       .from("profiles")
       .select("id, full_name")
@@ -99,7 +93,6 @@ Deno.serve(async (req) => {
       if (existingMember) return json({ error: "This person is already a member." }, 400);
     }
 
-    // 7) Insert invitation
     const inviteToken = crypto.randomUUID();
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
     const { error: insertErr } = await admin.from("team_invitations").insert({
@@ -112,7 +105,6 @@ Deno.serve(async (req) => {
     });
     if (insertErr) return json({ error: insertErr.message }, 500);
 
-    // 8) Notify existing user (if any)
     const { data: inviterProfile } = await admin
       .from("profiles")
       .select("full_name, email")
@@ -130,7 +122,6 @@ Deno.serve(async (req) => {
       });
     }
 
-    // 9) Build invite URL
     const siteUrl = Deno.env.get("SITE_URL") || req.headers.get("origin") || "";
     const invite_url = `${siteUrl}/accept-invite?token=${inviteToken}`;
 

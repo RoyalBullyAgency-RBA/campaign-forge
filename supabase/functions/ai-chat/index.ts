@@ -117,7 +117,6 @@ async function callGatewayText(
   return json.choices?.[0]?.message?.content ?? '';
 }
 
-/** Decide between conversation and deliverable when response_mode = 'auto'. */
 async function inferIntent(
   message: string,
   recent: Array<{ role: string; content: string }>,
@@ -168,7 +167,6 @@ serve(async (req) => {
   let userId = '';
 
   try {
-    // ---------------------------------------------------------- auth
     const authHeader = req.headers.get('Authorization') ?? '';
     if (!authHeader.startsWith('Bearer ')) return errorResponse('Unauthorized', 401);
     const userClient = createUserClient(authHeader);
@@ -177,7 +175,6 @@ serve(async (req) => {
     userId = user.id;
     svc = createServiceClient();
 
-    // ---------------------------------------------------------- input
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== 'object') return errorResponse('Invalid JSON body', 400);
 
@@ -234,7 +231,6 @@ serve(async (req) => {
       return errorResponse(getErrorMessage(e), 400);
     }
 
-    // -------------------------------------------------- conversation
     let convId: string;
     let conversation: Record<string, any>;
 
@@ -262,7 +258,6 @@ serve(async (req) => {
       conversation = conv;
     }
 
-    // --------------------------------- idempotency (duplicate/retried send)
     if (clientRequestId) {
       const { data: existing } = await svc
         .from('ai_chat_messages')
@@ -293,7 +288,6 @@ serve(async (req) => {
       }
     }
 
-    // ---------------------- reap abandoned placeholders in this conversation
     const staleCutoff = new Date(Date.now() - LIMITS.STALE_PLACEHOLDER_MS).toISOString();
     await svc
       .from('ai_chat_messages')
@@ -306,7 +300,6 @@ serve(async (req) => {
       .in('generation_status', ['pending', 'generating'])
       .lt('created_at', staleCutoff);
 
-    // ------------------------------------------- validate optional context
     const effectiveAvatarId = avatarId === undefined ? conversation.selected_avatar_id : avatarId;
     const effectiveProductId = productId === undefined ? conversation.selected_product_id : productId;
     const effectiveBrandKitId = brandKitId === undefined ? conversation.selected_brand_kit_id : brandKitId;
@@ -338,7 +331,6 @@ serve(async (req) => {
       brandKit = data;
     }
 
-    // Persist changed selections on the conversation (owner-scoped update).
     const selectionPatch: Record<string, unknown> = {};
     if (avatarId !== undefined && avatarId !== conversation.selected_avatar_id) selectionPatch.selected_avatar_id = avatarId;
     if (productId !== undefined && productId !== conversation.selected_product_id) selectionPatch.selected_product_id = productId;
@@ -362,7 +354,6 @@ serve(async (req) => {
 
     const ctx = buildStandaloneContext({ avatar, product, brandKit, attachments });
 
-    // ------------------------------------------- persist the user message
     const { data: userMsg, error: userMsgErr } = await svc
       .from('ai_chat_messages')
       .insert({
@@ -377,7 +368,6 @@ serve(async (req) => {
       .single();
     if (userMsgErr || !userMsg) return errorResponse('Could not save your message', 500);
 
-    // ------------------------------------------------- bounded history
     const { data: historyRows } = await svc
       .from('ai_chat_messages')
       .select('role, message_kind, content, asset_type, generation_status, created_at')
@@ -387,7 +377,6 @@ serve(async (req) => {
       .limit(200);
     const history = buildHistoryMessages((historyRows ?? []) as HistoryRow[]);
 
-    // ------------------------------------------------------ intent
     let mode: 'text' | 'asset' = 'text';
     let assetType: string | null = null;
     let ambiguous = false;
@@ -396,7 +385,6 @@ serve(async (req) => {
       mode = 'asset';
       assetType = requestedAssetType;
     } else if (requestedAssetType) {
-      // requested_asset_type always overrides inference
       mode = 'asset';
       assetType = requestedAssetType;
     } else if (responseMode === 'auto') {
@@ -406,7 +394,6 @@ serve(async (req) => {
       ambiguous = inferred.ambiguous;
     }
 
-    // ------------------------------- durable assistant placeholder row
     const { data: placeholder, error: placeholderErr } = await svc
       .from('ai_chat_messages')
       .insert({
@@ -423,7 +410,6 @@ serve(async (req) => {
 
     const promptsMap = await fetchPrompts(svc);
 
-    // --------------------------------------------------------- stream
     const { readable, writable } = new TransformStream();
     const writer = writable.getWriter();
 
@@ -463,7 +449,6 @@ serve(async (req) => {
         await write({ type: 'status', status: 'generating' });
 
         if (mode === 'text') {
-          // ---------------------------------------------- TEXT MODE
           const dbPrompt = promptsMap['standalone_chat_system'];
           let systemPrompt = (dbPrompt?.system_prompt ?? DEFAULT_TEXT_SYSTEM_PROMPT);
           systemPrompt = interpolatePrompt(systemPrompt.replace(/\{\{\s*context\s*\}\}/g, ctx.section), {
@@ -536,7 +521,6 @@ serve(async (req) => {
           return;
         }
 
-        // --------------------------------------------- ASSET MODE
         const type = assetType!;
         await svc.from('ai_chat_messages').update({ message_kind: 'asset', asset_type: type }).eq('id', assistantId);
 

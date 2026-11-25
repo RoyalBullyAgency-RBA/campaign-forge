@@ -123,7 +123,6 @@ export function MetaConnectionsSection() {
 
   useEffect(() => { load(); }, [load]);
 
-  // Handle ?meta=... query params from OAuth callback
   useEffect(() => {
     const code = searchParams.get("meta");
     if (!code) return;

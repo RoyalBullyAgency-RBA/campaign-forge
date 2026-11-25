@@ -84,7 +84,6 @@ export default function AdminActivityPage() {
     );
   });
 
-  // Group by date
   const grouped = filtered.reduce<Record<string, ActivityLog[]>>((acc, log) => {
     const day = format(new Date(log.created_at), "yyyy-MM-dd");
     (acc[day] ??= []).push(log);
@@ -97,7 +96,6 @@ export default function AdminActivityPage() {
     <div className="space-y-6">
       <PageHeader title="Activity Logs" description="Track all system events and user actions" />
 
-      {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {["campaign", "campaign_asset", "job", "export"].map((et) => {
           const count = logs.filter((l) => l.entity_type === et).length;
@@ -116,7 +114,6 @@ export default function AdminActivityPage() {
         })}
       </div>
 
-      {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -133,7 +130,6 @@ export default function AdminActivityPage() {
         </Select>
       </div>
 
-      {/* Timeline */}
       {filtered.length === 0 ? (
         <EmptyState icon={Activity} title="No activity logged" description="User actions and system events will be tracked here." />
       ) : (

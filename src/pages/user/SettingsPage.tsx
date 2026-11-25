@@ -39,18 +39,15 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
 
-  // Password change
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [changingPassword, setChangingPassword] = useState(false);
 
-  // Email change
   const [showEmailForm, setShowEmailForm] = useState(false);
   const [newEmail, setNewEmail] = useState("");
   const [changingEmail, setChangingEmail] = useState(false);
 
-  // Notification preferences
   const [prefs, setPrefs] = useState<NotificationPreferences>(
     profile?.notification_preferences ?? DEFAULT_PREFS,
   );
@@ -60,7 +57,6 @@ export default function SettingsPage() {
     if (profile?.notification_preferences) setPrefs(profile.notification_preferences);
   }, [profile?.notification_preferences]);
 
-  // Account deletion
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [deletingAccount, setDeletingAccount] = useState(false);
@@ -130,7 +126,6 @@ export default function SettingsPage() {
 
     setChangingPassword(true);
 
-    // 1. Verify current password by re-authenticating
     const { error: signInError } = await supabase.auth.signInWithPassword({
       email: user.email,
       password: currentPassword,
@@ -141,7 +136,6 @@ export default function SettingsPage() {
       return;
     }
 
-    // 2. Update to new password
     const { error } = await supabase.auth.updateUser({ password: newPassword });
     if (error) {
       toast.error(error.message);
@@ -184,7 +178,7 @@ export default function SettingsPage() {
       .eq("id", user.id);
     if (error) {
       toast.error("Failed to save preference");
-      setPrefs(prefs); // rollback
+      setPrefs(prefs);
     } else {
       toast.success("Saved", { duration: 1500 });
       await refreshProfile();
@@ -214,7 +208,6 @@ export default function SettingsPage() {
       <PageHeader title="Settings" description="Manage your account preferences" />
 
       <div className="max-w-lg space-y-6">
-        {/* Profile Section */}
         <div className="glass-panel rounded-xl p-6 space-y-6">
           <h2 className="text-lg font-semibold text-foreground">Profile</h2>
 
@@ -268,7 +261,6 @@ export default function SettingsPage() {
           </Button>
         </div>
 
-        {/* Email Section */}
         <div className="glass-panel rounded-xl p-5 space-y-4">
           <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
             <Mail className="h-5 w-5" /> Email Address
@@ -321,7 +313,6 @@ export default function SettingsPage() {
           )}
         </div>
 
-        {/* Change Password */}
         <div className="glass-panel rounded-xl p-6 space-y-6">
           <h2 className="text-lg font-semibold text-foreground">Change password</h2>
 
@@ -371,7 +362,6 @@ export default function SettingsPage() {
           </Button>
         </div>
 
-        {/* Notification Preferences */}
         <div className="glass-panel rounded-xl p-6 space-y-4">
           <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
             <Bell className="h-5 w-5" /> Notification Preferences
@@ -406,10 +396,8 @@ export default function SettingsPage() {
           ))}
         </div>
 
-        {/* Social Connections (Meta) */}
         <MetaConnectionsSection />
 
-        {/* Legal */}
         <div className="glass-panel rounded-xl p-6 space-y-3">
           <h2 className="text-lg font-semibold text-foreground">Legal</h2>
           <p className="text-xs text-muted-foreground">
@@ -422,7 +410,6 @@ export default function SettingsPage() {
           </ul>
         </div>
 
-        {/* Danger Zone */}
         <div className="rounded-xl border-2 border-destructive/40 bg-destructive/5 p-6 space-y-4">
           <h2 className="text-lg font-semibold text-destructive flex items-center gap-2">
             <AlertTriangle className="h-5 w-5" /> Danger Zone

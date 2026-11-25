@@ -21,7 +21,6 @@ export interface ListStandaloneAssetsParams {
   pageSize?: number;
 }
 
-/** One page of the caller's Standalone Assets, newest first. */
 export async function listStandaloneAssets(params: ListStandaloneAssetsParams = {}) {
   const pageSize = params.pageSize ?? STANDALONE_ASSETS_PAGE_SIZE;
   const page = params.page ?? 0;
@@ -78,7 +77,6 @@ export async function listStandaloneAssetVersions(assetId: string) {
   return data ?? [];
 }
 
-/** Signed URL for a private standalone asset image (1 hour). */
 export async function getStandaloneImageUrl(filePath: string, expiresInSeconds = 3600) {
   const { data, error } = await supabase.storage
     .from(AI_CHAT_BUCKET)
@@ -116,7 +114,6 @@ export async function saveStandaloneAssetEdit(
   return data;
 }
 
-/** Replay an earlier version forward as a new version (history stays intact). */
 export async function restoreStandaloneAssetVersion(assetId: string, versionNumber: number) {
   const { data, error } = await supabase.rpc("standalone_asset_restore_version", {
     p_asset_id: assetId,
@@ -136,7 +133,6 @@ export async function regenerateStandaloneAsset(assetId: string, userInstruction
   return data as { asset_id: string; version_number: number; images_queued: number };
 }
 
-/** Retry image generation for a standalone asset (optionally one variation). */
 export async function retryStandaloneAssetImages(assetId: string, onlyIndex?: number) {
   const { data, error } = await supabase.functions.invoke("generate-standalone-asset-images", {
     body: {

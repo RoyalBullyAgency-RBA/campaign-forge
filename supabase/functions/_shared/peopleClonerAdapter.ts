@@ -11,13 +11,13 @@
 // It never logs the bearer credential or any Markdown content.
 
 export const REQUEST_TIMEOUT_MS = 15_000;
-export const MAX_RESPONSE_BYTES = 2 * 1024 * 1024; // 2 MiB per response
+export const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 
 export type ProviderErrorKind =
-  | "unauthorized" // 401/403 -> credential revoked
-  | "not_found" // 404
-  | "retryable" // 429 / 5xx / timeout / network
-  | "validation"; // malformed payload, oversized, bad redirect
+  | "unauthorized"
+  | "not_found"
+  | "retryable"
+  | "validation";
 
 export class ProviderError extends Error {
   readonly kind: ProviderErrorKind;

@@ -98,7 +98,6 @@ serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    // Validate caller is an authenticated user
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
@@ -123,7 +122,6 @@ serve(async (req) => {
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
 
-    // Fetch admin-managed prompts from DB
     const serviceClient = createClient(
       Deno.env.get('SUPABASE_URL')!,
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
@@ -162,7 +160,6 @@ serve(async (req) => {
         tool = CAMPAIGN_TOOL;
         const db = promptMap['sample_campaign'];
         systemPrompt = db?.system_prompt ?? `You are a digital marketing strategist. Generate creative, realistic sample data for a marketing campaign. The channel_mix MUST only include channels from this exact list: ${(channelOptions || []).join(", ")}. Pick 2-5 channels from that list. Each call should produce a completely different campaign idea.`;
-        // If no DB system prompt, inject channel options into the default
         if (!db?.system_prompt) {
           systemPrompt = `You are a digital marketing strategist. Generate creative, realistic sample data for a marketing campaign. The channel_mix MUST only include channels from this exact list: ${(channelOptions || []).join(", ")}. Pick 2-5 channels from that list. Each call should produce a completely different campaign idea.`;
         }

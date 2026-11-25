@@ -35,7 +35,6 @@ Deno.serve(async (req) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  // Candidates: retention_until passed. Cap per invocation.
   const { data: rows, error } = await db
     .from("social_post_prepared_media")
     .select("id, social_post_id, bucket, path")

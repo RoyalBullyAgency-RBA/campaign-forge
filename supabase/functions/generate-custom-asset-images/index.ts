@@ -8,7 +8,6 @@ async function requestImageBytes(
   styleId: string,
   imagePrompt: string,
 ): Promise<{ bytes: Uint8Array; format: string } | undefined> {
-  // Submit generation to LeonardoAI
   const createResponse = await fetch("https://cloud.leonardo.ai/api/rest/v2/generations", {
     method: "POST",
     headers: {
@@ -43,7 +42,6 @@ async function requestImageBytes(
     createData.id;
   if (!generationId) throw new Error("LeonardoAI did not return a generationId");
 
-  // Poll for completion (max 60 seconds, every 3 seconds)
   let imageUrl: string | null = null;
   for (let attempt = 0; attempt < 20; attempt++) {
     await sleep(3000);
@@ -142,7 +140,6 @@ serve(async (req) => {
         });
       }
     } else {
-      // User-triggered: verify JWT and ownership.
       const userClient = createUserClient(authHeader);
       const { data: { user }, error: authErr } = await userClient.auth.getUser();
       if (authErr || !user) {
@@ -160,7 +157,6 @@ serve(async (req) => {
     const content = (row.structured_content ?? {}) as any;
     const items: any[] = Array.isArray(content?.items) ? [...content.items] : [];
 
-    // Mark the row as generating
     await svc.from("custom_assets")
       .update({ images_status: "generating" })
       .eq("id", custom_asset_id);
@@ -183,7 +179,6 @@ serve(async (req) => {
     const leonardoApiKey = Deno.env.get("LEONARDO_API_KEY");
     if (!leonardoApiKey) throw new Error("LEONARDO_API_KEY not configured");
 
-    // Load admin-configured LeonardoAI style ID (Dynamic preset by default)
     const { data: styleSetting } = await svc
       .from("app_settings")
       .select("value")
@@ -217,7 +212,6 @@ serve(async (req) => {
 
       processedCount++;
 
-      // Mark this item generating
       items[i] = { ...item, image: { ...item.image, status: "generating" } };
       await svc.from("custom_assets")
         .update({ structured_content: { ...content, items } })
@@ -321,7 +315,6 @@ serve(async (req) => {
         .eq("id", custom_asset_id);
     }
 
-    // Determine final status
     let finalStatus: string;
     if (typeof only_index === "number") {
       // Targeted regeneration: recompute aggregate from the full items list

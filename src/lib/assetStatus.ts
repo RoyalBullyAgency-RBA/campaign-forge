@@ -79,7 +79,6 @@ export function getEffectiveAssetStatus(
 
   if (!assetTypeRequiresImages(assetType)) return baseStatus;
   if (baseStatus === "failed" || baseStatus === "draft" || baseStatus === "archived") return baseStatus;
-  // Only evaluate image rows once the base asset has actually been generated.
   if (baseStatus === "queued" || baseStatus === "generating") return baseStatus;
 
   const expectedImageCount = getExpectedImageCount(asset);
@@ -88,7 +87,6 @@ export function getEffectiveAssetStatus(
   const completedImageCount = relatedImages.filter((row) => row.status === "completed").length;
   const failedImageCount = relatedImages.filter((row) => row.status === "failed").length;
 
-  // Only mark the whole asset as failed if ALL images failed (none completed)
   if (failedImageCount > 0 && completedImageCount === 0 && relatedImages.length > 0) {
     const activeCount = relatedImages.filter((row) => ACTIVE_IMAGE_STATUSES.has(row.status ?? "")).length;
     if (activeCount === 0) return "failed";

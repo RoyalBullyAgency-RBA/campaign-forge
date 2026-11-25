@@ -101,14 +101,12 @@ export function AvatarForm({ initialData, onSubmit, onCancel, isSubmitting, subm
       }}
       className="space-y-6"
     >
-      {/* Fill Sample */}
       <div className="flex justify-end">
         <Button type="button" variant="outline" size="sm" onClick={fillSample} disabled={isFillingAI} className="border-border gap-1.5 text-xs">
           {isFillingAI ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />} {isFillingAI ? "Generating..." : "AI Fill Sample"}
         </Button>
       </div>
 
-      {/* Basic Info */}
       <div className="glass-panel rounded-xl p-5 space-y-4">
         <h3 className="text-sm font-semibold text-foreground">Basic Info</h3>
 
@@ -130,7 +128,6 @@ export function AvatarForm({ initialData, onSubmit, onCancel, isSubmitting, subm
         </div>
       </div>
 
-      {/* Demographics & Psychographics */}
       <div className="glass-panel rounded-xl p-5 space-y-4">
         <div className="flex items-center gap-2">
           <h3 className="text-sm font-semibold text-foreground">Demographics</h3>
@@ -167,7 +164,6 @@ export function AvatarForm({ initialData, onSubmit, onCancel, isSubmitting, subm
         />
       </div>
 
-      {/* Tags sections */}
       <div className="glass-panel rounded-xl p-5 space-y-4">
         <div className="flex items-center gap-2">
           <h3 className="text-sm font-semibold text-foreground">Pain Points</h3>
@@ -232,7 +228,6 @@ export function AvatarForm({ initialData, onSubmit, onCancel, isSubmitting, subm
         />
       </div>
 
-      {/* Tone Preferences */}
       <div className="glass-panel rounded-xl p-5 space-y-4">
         <div className="flex items-center gap-2">
           <h3 className="text-sm font-semibold text-foreground">Tone Preferences</h3>
@@ -251,7 +246,6 @@ export function AvatarForm({ initialData, onSubmit, onCancel, isSubmitting, subm
         />
       </div>
 
-      {/* Notes */}
       <div className="glass-panel rounded-xl p-5 space-y-4">
         <div className="flex items-center gap-2">
           <h3 className="text-sm font-semibold text-foreground">Notes</h3>
@@ -268,7 +262,6 @@ export function AvatarForm({ initialData, onSubmit, onCancel, isSubmitting, subm
         />
       </div>
 
-      {/* Actions */}
       <div className="flex items-center gap-3 justify-end">
         <Button type="button" variant="outline" onClick={onCancel} className="border-border">
           Cancel

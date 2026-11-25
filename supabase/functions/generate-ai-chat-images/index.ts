@@ -128,7 +128,6 @@ serve(async (req) => {
     jobId = typeof body.job_id === 'string' ? body.job_id : null;
     if (!messageId || !UUID_RE.test(messageId)) return json({ error: 'message_id is required' }, 400);
 
-    // The message and its owning conversation are the source of truth.
     const { data: msg } = await svc
       .from('ai_chat_messages')
       .select('id, conversation_id, message_kind, asset_type, generation_status')

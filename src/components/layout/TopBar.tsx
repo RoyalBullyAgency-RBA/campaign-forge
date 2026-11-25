@@ -38,7 +38,6 @@ export function TopBar() {
         </div>
 
         <div className="flex items-center gap-2">
-          {/* Role badge */}
           <span className="text-xs text-muted-foreground flex items-center gap-1.5 px-2 py-1 rounded-md bg-muted">
             {role === "admin" ? <Shield className="h-3.5 w-3.5" /> : <User className="h-3.5 w-3.5" />}
             {role}

@@ -21,7 +21,6 @@ serve(async (req) => {
     const versionNumber = job.payload.version_number ?? 1;
     const userId = job.user_id;
 
-    // Update campaign zip status to building
     await supabase.from('campaigns').update({ latest_zip_status: 'building' }).eq('id', campaignId);
 
     await writeLog(supabase, {
@@ -29,7 +28,6 @@ serve(async (req) => {
       eventType: 'zip_building', message: `Building ZIP for v${versionNumber}...`,
     });
 
-    // Load campaign with relations
     const { data: campaign } = await supabase
       .from('campaigns')
       .select('*, avatars(*), products(*)')
@@ -38,7 +36,6 @@ serve(async (req) => {
 
     if (!campaign) throw new Error('Campaign not found');
 
-    // Load completed assets
     const { data: assets } = await supabase.from('campaign_assets')
       .select('*')
       .eq('campaign_id', campaignId)
@@ -48,7 +45,6 @@ serve(async (req) => {
       throw new Error('No completed assets to bundle');
     }
 
-    // Load campaign inputs
     const { data: inputs } = await supabase.from('campaign_inputs')
       .select('*')
       .eq('campaign_id', campaignId);
@@ -56,7 +52,6 @@ serve(async (req) => {
     const encoder = new TextEncoder();
     const files: Record<string, Uint8Array> = {};
 
-    // --- 1. Campaign summary ---
     const avatar = campaign.avatars as any;
     const product = campaign.products as any;
     // Safe People Profile metadata only — the six source Markdown files are
@@ -127,7 +122,6 @@ serve(async (req) => {
 
     files['campaign-summary.json'] = encoder.encode(JSON.stringify(summary, null, 2));
 
-    // --- 2. Text assets as individual files ---
     for (const asset of assets) {
       const folder = `assets/${asset.asset_type}`;
       if (asset.text_content) {
@@ -135,7 +129,6 @@ serve(async (req) => {
         files[`${folder}/${sanitize(asset.title)}_v${asset.version_number}.${ext}`] =
           encoder.encode(asset.text_content);
       }
-      // Asset metadata
       files[`${folder}/_meta.json`] = encoder.encode(JSON.stringify({
         asset_type: asset.asset_type,
         title: asset.title,
@@ -146,7 +139,6 @@ serve(async (req) => {
       }, null, 2));
     }
 
-    // --- 3. Download file-based assets from storage ---
     for (const asset of assets) {
       if (asset.file_path) {
         try {
@@ -162,7 +154,6 @@ serve(async (req) => {
       }
     }
 
-    // --- 4. Download campaign input files ---
     if (inputs && inputs.length > 0) {
       for (const inp of inputs) {
         try {
@@ -177,7 +168,6 @@ serve(async (req) => {
       }
     }
 
-    // --- 5. Manifest ---
     const manifest = {
       campaign_id: campaignId,
       version: versionNumber,
@@ -197,7 +187,6 @@ serve(async (req) => {
     };
     files['manifest.json'] = encoder.encode(JSON.stringify(manifest, null, 2));
 
-    // --- Build ZIP ---
     const zipped = zipSync(files, { level: 6 });
     const zipBlob = new Blob([zipped], { type: 'application/zip' });
 
@@ -210,7 +199,6 @@ serve(async (req) => {
 
     if (uploadErr) throw uploadErr;
 
-    // Update campaign
     await supabase.from('campaigns').update({
       latest_zip_path: zipPath,
       latest_zip_status: 'ready',
@@ -232,7 +220,6 @@ serve(async (req) => {
   } catch (err) {
     console.error(err);
 
-    // Try to mark zip as failed
     try {
       const { job } = await req.clone().json().catch(() => ({ job: null }));
       if (job?.payload?.campaign_id) {

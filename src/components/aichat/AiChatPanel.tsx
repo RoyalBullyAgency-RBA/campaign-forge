@@ -1,6 +1,3 @@
-// Standalone AI Chat panel: right-side drawer on desktop, full screen on mobile.
-// Mounted once in the authenticated shell so it survives route changes.
-
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -78,7 +75,6 @@ export function AiChatPanel() {
   const { rename, remove } = useConversationMutations();
   const attachmentMutations = useAttachmentMutations(conversationId);
 
-  // Reflect the stored context of whichever conversation is active.
   useEffect(() => {
     if (!conversationId) return;
     const conversation = conversations.data?.find((c) => c.id === conversationId);

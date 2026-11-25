@@ -75,11 +75,9 @@ export default function AvatarsPage() {
     }
   }
 
-  // ===== MODE DETECTION =====
   const mode: "personal" | "owner" | "member" =
     !activeTeamId ? "personal" : isActiveTeamOwner ? "owner" : "member";
 
-  // ===== TEAM MEMBER PROFILES (owner mode) =====
   const { data: teamMemberProfiles = [] } = useQuery({
     queryKey: ["team-member-profiles", activeTeamId],
     enabled: mode === "owner" && !!activeTeamId,
@@ -98,7 +96,6 @@ export default function AvatarsPage() {
     },
   });
 
-  // ===== MAIN AVATARS QUERY =====
   const { data: avatars = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["avatars", mode, activeTeamId, user?.id],
     queryFn: async () => {
@@ -126,7 +123,6 @@ export default function AvatarsPage() {
         if (error) throw error;
         return data ?? [];
       }
-      // member
       const { data, error } = await supabase
         .from("avatars")
         .select("*")
@@ -138,7 +134,6 @@ export default function AvatarsPage() {
     enabled: !!user?.id,
   });
 
-  // ===== SHARED AVATARS (member mode) =====
   const { data: sharedAvatars = [] } = useQuery({
     queryKey: ["avatars-shared", user?.id],
     enabled: mode === "member" && !!user?.id,
@@ -165,7 +160,6 @@ export default function AvatarsPage() {
     },
   });
 
-  // Campaign counts (cross-user-safe via RLS)
   const { data: campaignCounts = {} } = useQuery({
     queryKey: ["avatar-campaign-counts", mode, activeTeamId, user?.id],
     queryFn: async () => {
@@ -179,7 +173,6 @@ export default function AvatarsPage() {
     enabled: avatars.length > 0,
   });
 
-  // ===== MUTATIONS =====
   const createMutation = useMutation({
     mutationFn: async (data: AvatarFormData) => {
       const { data: created, error } = await supabase.from("avatars").insert([{
@@ -287,7 +280,6 @@ export default function AvatarsPage() {
     onError: (err: any) => toast.error(err.message),
   });
 
-  // ===== FILTER / SORT =====
   const filtered = useMemo(() => {
     let list = avatars as any[];
     if (mode === "owner") {
@@ -314,7 +306,6 @@ export default function AvatarsPage() {
   if (isLoading) return <LoadingState message="Loading avatars..." />;
   if (isError) return <ErrorState onRetry={refetch} />;
 
-  // ===== OWNER: GROUPED VIEW =====
   const memberProfilesById = new Map(teamMemberProfiles.map((p: any) => [p.id, p]));
   const ownAvatars = filtered.filter((a) => a.user_id === user!.id);
   const memberAvatarsByMember = new Map<string, any[]>();
@@ -352,7 +343,6 @@ export default function AvatarsPage() {
         </Button>
       </PageHeader>
 
-      {/* Owner: tab/filter bar */}
       {mode === "owner" && (avatars.length > 0 || teamMemberProfiles.length > 0) && (
         <div className="flex flex-col sm:flex-row gap-3 mb-4">
           {teamMemberProfiles.length <= 3 ? (
@@ -454,7 +444,6 @@ export default function AvatarsPage() {
         </div>
       )}
 
-      {/* Member: Shared With Me accordion */}
       {mode === "member" && sharedAvatars.length > 0 && (
         <div className="mt-8">
           <Accordion type="single" collapsible defaultValue="shared">
@@ -476,7 +465,6 @@ export default function AvatarsPage() {
         </div>
       )}
 
-      {/* Create Dialog */}
       <Dialog open={showCreate} onOpenChange={(open) => { setShowCreate(open); if (!open) setPendingSuggestions(null); }}>
         <DialogContent className="bg-background border-border max-w-6xl w-[95vw] max-h-[90vh] p-0 overflow-hidden flex flex-col">
           <DialogHeader className="px-6 pt-6 pb-3 shrink-0 border-b border-border">
@@ -506,7 +494,6 @@ export default function AvatarsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Edit Dialog */}
       <Dialog open={!!editingAvatar} onOpenChange={(open) => { if (!open) { setEditingAvatar(null); setPendingSuggestions(null); } }}>
         <DialogContent className="bg-background border-border max-w-6xl w-[95vw] max-h-[90vh] p-0 overflow-hidden flex flex-col">
           <DialogHeader className="px-6 pt-6 pb-3 shrink-0 border-b border-border">
@@ -564,7 +551,6 @@ export default function AvatarsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirm */}
       <AlertDialog open={!!deletingId} onOpenChange={(open) => !open && setDeletingId(null)}>
         <AlertDialogContent className="bg-background border-border">
           <AlertDialogHeader>
@@ -589,7 +575,6 @@ export default function AvatarsPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Share modal */}
       {shareTarget && (
         <ShareAssetModal
           open={!!shareTarget}

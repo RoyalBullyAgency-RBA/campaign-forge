@@ -62,7 +62,6 @@ async function requestImageBytes(
     createData?.id ?? createData?.generation_id ?? createData?.sdGenerationJob?.generationId;
   if (!generationId) throw new Error('Image provider did not return a generation id');
 
-  // Poll until the provider finishes.
   let imageUrl: string | null = null;
   for (let i = 0; i < 40; i++) {
     await sleep(3000);

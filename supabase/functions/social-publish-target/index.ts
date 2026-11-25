@@ -88,7 +88,6 @@ Deno.serve(async (req) => {
 interface ProcessOpts { workerId: string }
 
 async function processTarget(db: ReturnType<typeof admin>, targetId: string, opts: ProcessOpts) {
-  // ── Load rows ────────────────────────────────────────────────────────
   const { data: target, error: tErr } = await db
     .from("social_post_targets")
     .select("*")
@@ -108,7 +107,6 @@ async function processTarget(db: ReturnType<typeof admin>, targetId: string, opt
     .from("meta_connections").select("*").eq("id", account.connection_id).maybeSingle();
   if (!connection) return await failPermanent(db, target, "not_found", "Meta connection is missing.");
 
-  // ── State guards ─────────────────────────────────────────────────────
   if (target.status === "published") {
     return json(200, { skipped: "already_published", target_id: targetId });
   }
@@ -146,7 +144,6 @@ async function processTarget(db: ReturnType<typeof admin>, targetId: string, opt
     return await failPermanent(db, target, "permission_missing", `Account "${account.account_name}" cannot publish.`);
   }
 
-  // ── Prepare media ────────────────────────────────────────────────────
   if (!post.campaign_asset_image_id || !post.media_bucket || !post.media_path) {
     return await failPermanent(db, target, "invalid_media", "Post is missing its media reference.");
   }
@@ -195,7 +192,6 @@ async function processTarget(db: ReturnType<typeof admin>, targetId: string, opt
     );
   }
 
-  // ── Fresh signed URL (verified fetchable, short-lived) ───────────────
   let signed: { url: string; contentType: string };
   try {
     // 1h is enough for IG container creation + polling + publish, and short
@@ -205,7 +201,6 @@ async function processTarget(db: ReturnType<typeof admin>, targetId: string, opt
     return await scheduleRetry(db, target, "server_error", `Signed URL verification failed: ${(err as Error).message}`);
   }
 
-  // ── Load credentials — never returned to callers, kept in memory only ─
   const cfg = getMetaConfig();
 
   // Facebook publishing uses the page credential directly.
@@ -251,7 +246,6 @@ async function processTarget(db: ReturnType<typeof admin>, targetId: string, opt
     ? target.caption_override
     : post.caption_snapshot ?? "";
 
-  // Validation gate before any network call.
   if (account.platform === "instagram") {
     const hashtags = (caption.match(/#[\w\d_]+/g) ?? []).length;
     if (caption.length > IG_MAX_CAPTION) {
@@ -276,7 +270,6 @@ async function processTarget(db: ReturnType<typeof admin>, targetId: string, opt
   }
 }
 
-// ── Facebook publishing ────────────────────────────────────────────────
 async function publishFacebook(
   db: ReturnType<typeof admin>, target: any, post: any, account: any,
   token: string, imageUrl: string, caption: string,
@@ -318,7 +311,6 @@ async function publishFacebook(
   return await markPublished(db, target, post, externalId, permalink, "facebook_page", account.account_name);
 }
 
-// ── Instagram publishing ───────────────────────────────────────────────
 async function publishInstagram(
   db: ReturnType<typeof admin>, target: any, post: any, account: any,
   _pageId: string, token: string, imageUrl: string, caption: string,
@@ -361,7 +353,6 @@ async function publishInstagram(
     }
   }
 
-  // Poll container status.
   let terminal: "FINISHED" | "ERROR" | "EXPIRED" | null = null;
   let lastStatus: NormalizedMetaError | null = null;
   for (let i = 0; i < IG_POLL_MAX_ATTEMPTS; i++) {
@@ -385,7 +376,6 @@ async function publishInstagram(
   if (terminal === "EXPIRED") return await failPermanent(db, target, "invalid_media", "Instagram media container expired before publish.");
   if (terminal !== "FINISHED") return await scheduleRetry(db, target, "server_error", "Instagram container did not become ready in time.");
 
-  // Publish the container.
   const pub = await metaFetch<{ id?: string }>(
     `${igUserId}/media_publish`,
     { method: "POST", accessToken: token, body: { creation_id: creationId }, timeoutMs: REQUEST_TIMEOUT_MS },
@@ -413,7 +403,6 @@ async function publishInstagram(
   return await markPublished(db, target, post, mediaId, permalink, "instagram", account.account_name);
 }
 
-// ── State transitions ─────────────────────────────────────────────────
 async function markPublished(
   db: ReturnType<typeof admin>, target: any, post: any,
   externalId: string | null, permalink: string | null,
@@ -552,7 +541,6 @@ async function handleFailure(
   return await failPermanent(db, target, norm.category, norm.sanitizedMessage, norm);
 }
 
-// ── Attempts log ──────────────────────────────────────────────────────
 interface AttemptRow {
   attempt_number: number;
   http_status: number | null;

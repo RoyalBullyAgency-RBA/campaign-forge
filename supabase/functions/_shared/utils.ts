@@ -1,4 +1,3 @@
-// Shared utilities for edge functions
 export const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version',
@@ -100,13 +99,8 @@ export const ASSET_TYPES = [
   'metadata',
 ] as const;
 
-// All valid selectable asset type keys
 const ALL_ASSET_TYPE_KEYS = new Set(ASSET_TYPES as readonly string[]);
 
-/**
- * Given a campaign's channel_mix array (asset type keys like 'ad_copy', 'email_copy'),
- * return the filtered list of asset types to generate.
- */
 export function getAssetTypesForChannels(channelMix: string[]): string[] {
   const assetSet = new Set<string>();
   for (const item of channelMix) {
@@ -114,7 +108,6 @@ export function getAssetTypesForChannels(channelMix: string[]): string[] {
       assetSet.add(item);
     }
   }
-  // If no valid types found, return empty
   if (assetSet.size === 0) return [];
   return ASSET_TYPES.filter((t) => assetSet.has(t));
 }
@@ -134,9 +127,8 @@ export const ASSET_TITLES: Record<string, string> = {
   metadata: 'Campaign Metadata',
 };
 
-// Exponential backoff with jitter
 export function nextRunAfter(attempts: number): string {
-  const baseDelay = Math.min(30 * Math.pow(2, attempts), 3600); // max 1hr
+  const baseDelay = Math.min(30 * Math.pow(2, attempts), 3600);
   const jitter = Math.random() * baseDelay * 0.3;
   const delaySeconds = baseDelay + jitter;
   return new Date(Date.now() + delaySeconds * 1000).toISOString();
@@ -227,7 +219,6 @@ export async function logActivity(
 
 export { getSchemaTemplate } from './assetSchemas.ts';
 
-// Fetch AI prompts from the database
 export async function fetchPrompts(supabase: ReturnType<typeof createServiceClient>): Promise<Record<string, { system_prompt: string | null; user_prompt: string }>> {
   const { data, error } = await supabase
     .from('ai_prompts')
@@ -246,12 +237,10 @@ export async function fetchPrompts(supabase: ReturnType<typeof createServiceClie
   return map;
 }
 
-// Interpolate custom values into a prompt template
 export function interpolatePrompt(template: string, vars: Record<string, string>): string {
   return template.replace(/\{\{(\w+)\}\}/g, (match, key) => vars[key] ?? match);
 }
 
-// Build the variables map from campaign, avatar, product data
 export function buildPromptVars(
   campaign: any,
   avatar: any,
@@ -260,13 +249,11 @@ export function buildPromptVars(
   brandKit?: any,
 ): Record<string, string> {
   return {
-    // Campaign
     campaign_name: campaign?.name ?? '',
     campaign_objective: campaign?.objective ?? 'General marketing campaign',
     campaign_channels: channels.join(', '),
     campaign_notes: campaign?.notes ?? '',
 
-    // Avatar
     avatar_name: avatar?.name ?? '',
     avatar_industry: avatar?.industry ?? 'General',
     avatar_audience_type: avatar?.audience_type ?? 'General',
@@ -278,7 +265,6 @@ export function buildPromptVars(
     avatar_buying_triggers: JSON.stringify(avatar?.buying_triggers ?? []),
     avatar_tone_preferences: JSON.stringify(avatar?.tone_preferences ?? {}),
 
-    // Product
     product_name: product?.name ?? '',
     product_category: product?.category ?? 'General',
     product_description: product?.description ?? '',
@@ -290,7 +276,6 @@ export function buildPromptVars(
     product_brand_voice: product?.brand_voice ?? 'Professional',
     product_call_to_action: product?.call_to_action ?? 'Learn more',
 
-    // Brand Kit (optional, empty strings when absent)
     brand_name: brandKit?.name ?? '',
     brand_tagline: brandKit?.tagline ?? '',
     brand_voice_tone: brandKit?.voice_tone ?? '',
@@ -302,7 +287,6 @@ export function buildPromptVars(
   };
 }
 
-// Build a "BRAND GUIDELINES" section appended to the context (only when there's content)
 function buildBrandGuidelinesSection(vars: Record<string, string>): string {
   if (!vars.brand_name && !vars.brand_tagline && !vars.brand_voice_tone && !vars.brand_colors && !vars.brand_banned_words) {
     return '';
@@ -317,7 +301,6 @@ function buildBrandGuidelinesSection(vars: Record<string, string>): string {
   return lines.join('\n');
 }
 
-// Build the full context string (used by {{context}}) from vars
 export function buildContextFromVars(vars: Record<string, string>): string {
   const base = `
 CAMPAIGN: "${vars.campaign_name}"
@@ -352,7 +335,6 @@ PRODUCT:
   return brand ? `${base}\n${brand}` : base;
 }
 
-// Load a brand kit row by id using a service client (returns null on failure / missing)
 export async function loadBrandKit(
   supabase: ReturnType<typeof createServiceClient>,
   brandKitId: string | null | undefined,
@@ -485,7 +467,6 @@ export async function buildFileContextSection(
   };
   const parts: string[] = [];
 
-  // ---- Avatar files (auto-feed all extracted files for this avatar)
   if (avatar?.id) {
     try {
       const { data: avatarFiles } = await supabase
@@ -516,7 +497,6 @@ export async function buildFileContextSection(
     }
   }
 
-  // ---- Product files (auto-feed all extracted files for this product)
   if (product?.id) {
     try {
       const { data: productFiles } = await supabase

@@ -26,7 +26,6 @@ export function InviteMemberModal({ open, onOpenChange, team, members, pendingIn
   const [error, setError] = useState<string | null>(null);
   const [inviteLink, setInviteLink] = useState<string | null>(null);
 
-  // Reset on open/close
   useEffect(() => {
     if (!open) {
       setEmail("");

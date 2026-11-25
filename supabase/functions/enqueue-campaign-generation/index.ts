@@ -21,14 +21,12 @@ serve(async (req) => {
     const { campaign_id } = await req.json();
     if (!campaign_id) return errorResponse('campaign_id required');
 
-    // Verify campaign belongs to user
     const { data: campaign, error: campErr } = await userClient
       .from('campaigns').select('*').eq('id', campaign_id).single();
     if (campErr || !campaign) return errorResponse('Campaign not found', 404);
 
     const supabase = createServiceClient();
 
-    // Block generation when a pinned People Profile is no longer available.
     if (campaign.people_profile_access_status === 'revoked') {
       return errorResponse(
         'The People Profile selected for this campaign is no longer available. Reconnect or choose another before generating.',
@@ -39,7 +37,6 @@ serve(async (req) => {
     const assetTypes = getAssetTypesForChannels(channelMix);
     const idempotencyKey = `campaign_generate_full:${campaign_id}:v${campaign.current_version_number}`;
 
-    // Idempotency check
     const { data: existing } = await supabase
       .from('automation_jobs')
       .select('id, status')
@@ -60,10 +57,8 @@ serve(async (req) => {
       .eq('idempotency_key', idempotencyKey)
       .in('status', ['succeeded', 'completed', 'failed', 'cancelled', 'dead_letter']);
 
-    // Update campaign status
     await supabase.from('campaigns').update({ status: 'queued' }).eq('id', campaign_id);
 
-    // Create placeholder assets
     const assetInserts = assetTypes.map((type) => ({
       campaign_id,
       asset_type: type,
@@ -84,7 +79,6 @@ serve(async (req) => {
 
     await supabase.from('campaign_assets').insert(assetInserts);
 
-    // Enqueue the master job
     const { data: job, error: jobErr } = await supabase.from('automation_jobs').insert([{
       user_id: user.id,
       campaign_id,

@@ -50,19 +50,16 @@ export function AppSidebar() {
         collapsed ? "w-16" : "w-60"
       )}
     >
-      {/* Brand */}
       <div className="flex items-center gap-2.5 px-4 h-16 border-b border-sidebar-border shrink-0 overflow-hidden">
         <Wordmark iconOnly={collapsed} />
       </div>
 
-      {/* Team Switcher */}
       {!collapsed && (
         <div className="px-4 py-3 border-b border-white/10">
           <TeamSwitcher />
         </div>
       )}
 
-      {/* Navigation */}
       <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
         {userNav.map((item) => (
           <SidebarNavItem key={item.to} {...item} collapsed={collapsed} />
@@ -86,7 +83,6 @@ export function AppSidebar() {
         )}
       </nav>
 
-      {/* Collapse toggle */}
       <div className="px-3 py-3 border-t border-sidebar-border">
         <button
           onClick={() => setCollapsed(!collapsed)}

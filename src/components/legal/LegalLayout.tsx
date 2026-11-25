@@ -9,7 +9,6 @@ import { APP_NAME } from "@/lib/brand";
 export interface LegalSection {
   id: string;
   heading: string;
-  /** Rendered as paragraphs / lists inside a <section>. */
   body: React.ReactNode;
 }
 
@@ -19,9 +18,7 @@ interface LegalLayoutProps {
   intro?: React.ReactNode;
   effectiveDate?: string;
   sections: LegalSection[];
-  /** Reminder shown to app admins only. */
   ownerNotice?: string;
-  /** Optional element rendered above the section list (e.g. deletion-status lookup). */
   extraTop?: React.ReactNode;
 }
 
@@ -93,13 +90,6 @@ export function LegalLayout({
               <strong className="font-semibold">Admin reminder:</strong> {ownerNotice}
             </div>
           )}
-
-          {/*
-            REMINDER FOR BUSINESS OWNER:
-            Replace every [Bracketed Placeholder] below and obtain
-            qualified legal review before Meta App Review or launch.
-            The bracketed strings are intentionally verbatim so you can grep them.
-          */}
 
           {intro && <div className="mb-8 space-y-4 text-base text-muted-foreground">{intro}</div>}
 

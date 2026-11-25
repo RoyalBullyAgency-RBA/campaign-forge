@@ -96,7 +96,6 @@ function deriveStatus(
   return "ready";
 }
 
-/** Safe connection metadata for the active team. Any active member may read it. */
 export async function fetchConnectionStatus(teamId: string): Promise<PeopleConnectionStatus> {
   const { data, error } = await supabase.functions.invoke("people-cloner-connection", {
     body: { action: "status", team_id: teamId },
@@ -133,7 +132,6 @@ export async function disconnectPeopleCloner(teamId: string): Promise<{ notice?:
   return (data ?? {}) as { notice?: string };
 }
 
-/** Edge Function errors are already sanitized server-side; surface them plainly. */
 function readableFunctionError(error: unknown, data: unknown): string {
   const fromBody = (data as { error?: string } | null)?.error;
   if (fromBody) return fromBody;
@@ -257,10 +255,6 @@ export const CONNECTION_ERROR_HINTS: Record<string, string> = {
   rate_limited: "People Cloner is rate limiting requests. Try syncing again shortly.",
 };
 
-/* ------------------------------------------------------------------ *
- * Campaign selection + immutable version pinning
- * ------------------------------------------------------------------ */
-
 export interface SelectableProfile {
   id: string;
   display_name: string;
@@ -268,10 +262,6 @@ export interface SelectableProfile {
   current_version: number;
 }
 
-/**
- * Ready profiles that a campaign may pin: active availability, an imported
- * current version, and a healthy connection. RLS scopes rows to the team.
- */
 export async function fetchSelectablePeopleProfiles(
   teamId: string,
   connectionStatus: string | null | undefined,

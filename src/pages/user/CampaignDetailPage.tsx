@@ -55,7 +55,6 @@ export default function CampaignDetailPage() {
     Boolean((location.state as any)?.promptGenerate)
   );
 
-  // Clear the promptGenerate state flag from history so it doesn't persist on refresh
   useEffect(() => {
     if ((location.state as any)?.promptGenerate) {
       window.history.replaceState({}, document.title);
@@ -84,7 +83,6 @@ export default function CampaignDetailPage() {
 
   const isGenerating = campaign?.status === "generating" || campaign?.status === "queued";
 
-  // --- Content Voice (pinned People Profile version) ---
   const pinnedVersionId = (campaign as any)?.people_profile_version_id as string | null | undefined;
   const { data: profilePin, isFetched: pinFetched } = useQuery({
     queryKey: ["campaign-people-pin", id, pinnedVersionId],
@@ -160,7 +158,6 @@ export default function CampaignDetailPage() {
     refetchInterval: 10000,
   });
 
-  // Fetch ALL image rows for package-level status (includes completed, failed, queued, generating)
   const { data: allImageRows = [] } = useQuery({
     queryKey: ["campaign-all-images", id],
     queryFn: async () => {
@@ -175,7 +172,6 @@ export default function CampaignDetailPage() {
     refetchInterval: isGenerating ? 10000 : false,
   });
 
-  // Fetch completed image thumbnails grouped by campaign_asset_id for tile previews
   const { data: thumbnailsByAsset } = useQuery({
     queryKey: ["campaign-asset-thumbnails", id],
     queryFn: async () => {
@@ -348,7 +344,6 @@ export default function CampaignDetailPage() {
 
   const stopGenerationMutation = useMutation({
     mutationFn: async () => {
-      // Fetch active jobs so we can split queued (cancellable) from running (must finish).
       const { data: activeJobs } = await supabase
         .from("automation_jobs")
         .select("id, job_type, status")
@@ -358,7 +353,6 @@ export default function CampaignDetailPage() {
       const queuedJobs = (activeJobs ?? []).filter((j) => j.status === "queued");
       const runningJobs = (activeJobs ?? []).filter((j) => j.status === "running");
 
-      // Cancel queued jobs via secure RPC (queued -> dead_letter).
       let cancelled = 0;
       for (const j of queuedJobs) {
         const { error } = await supabase.rpc("cancel_user_job", { p_job_id: j.id });
@@ -375,7 +369,6 @@ export default function CampaignDetailPage() {
       // Do NOT mark queued/generating assets as completed — that fabricates content.
       // Leave campaign_assets in their current state; the campaign-status reconciler will reflect reality.
 
-      // Log activity
       if (user) {
         await logActivity({
           actorUserId: user.id,
@@ -387,7 +380,6 @@ export default function CampaignDetailPage() {
         });
       }
 
-      // Set campaign back to draft so the user can decide what to do next.
       await supabase.from("campaigns").update({ status: "draft" }).eq("id", id!);
 
       return { cancelled, stillRunning: runningJobs.length };
@@ -428,7 +420,6 @@ export default function CampaignDetailPage() {
     onError: (err: any) => toast.error(err.message ?? "Failed to regenerate"),
   });
 
-  // Upload campaign input
   const handleUploadInput = async (file: File) => {
     if (!user || !id) return;
     setUploading(true);
@@ -605,7 +596,6 @@ export default function CampaignDetailPage() {
   useEffect(() => {
     if (!id || !campaign) return;
     if (campaign.status !== "generating" || hasActiveWork) return;
-    // Only auto-complete when there are assets AND every one is completed.
     if (assets.length === 0) return;
     const allDone = assets.every((a: any) => getAssetPackageStatus(a) === "completed");
     if (!allDone) return;
@@ -655,7 +645,6 @@ export default function CampaignDetailPage() {
         </Alert>
       )}
 
-      {/* Auto-generate prompt banner — shown right after campaign creation */}
       {showGeneratePrompt && effectiveCampaignStatus !== "generating" && effectiveCampaignStatus !== "queued" && (
         <div className="relative mb-6 rounded-xl p-5 border border-primary/30 bg-gradient-to-r from-success/10 via-primary/10 to-info/10">
           <button
@@ -723,7 +712,6 @@ export default function CampaignDetailPage() {
         </div>
       </div>
 
-      {/* Summary cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
         <SummaryCard icon={<Users className="h-4 w-4 text-primary" />} label="Avatar" value={avatar?.name ?? "—"} sub={avatar?.industry} onClick={() => avatar && navigate(`/avatars/${avatar.id}`)} />
         <SummaryCard icon={<Package className="h-4 w-4 text-info" />} label="Product" value={product?.name ?? "—"} sub={product?.category} onClick={() => product && navigate(`/products/${product.id}`)} />
@@ -822,7 +810,6 @@ export default function CampaignDetailPage() {
         </div>
       )}
 
-      {/* Channels */}
       {channels.length > 0 && (
         <div className="flex flex-wrap gap-1.5 mb-6">
           {channels.map((ch, i) => (
@@ -839,7 +826,6 @@ export default function CampaignDetailPage() {
       )}
 
 
-      {/* Tabs */}
       <Tabs defaultValue="assets" className="w-full">
         <TabsList className="bg-muted w-full justify-start overflow-x-auto">
           <TabsTrigger value="assets" className="gap-1.5"><FileText className="h-3.5 w-3.5" /> Assets ({assets.length + customAssets.length})</TabsTrigger>
@@ -850,7 +836,6 @@ export default function CampaignDetailPage() {
           <TabsTrigger value="chat" className="gap-1.5"><MessageSquare className="h-3.5 w-3.5" /> AI Chat</TabsTrigger>
         </TabsList>
 
-        {/* Assets */}
         <TabsContent value="assets">
           {campaignLevelIssues.length > 0 && (
             <Alert variant="destructive" className="mb-4">
@@ -883,7 +868,6 @@ export default function CampaignDetailPage() {
               thumbnailsByAsset={thumbnailsByAsset}
             />
           )}
-          {/* Custom Assets */}
           {customAssets.length > 0 && (
             <div className="mt-6">
               <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Custom Assets (from AI Chat)</h3>
@@ -896,9 +880,7 @@ export default function CampaignDetailPage() {
           )}
         </TabsContent>
 
-        {/* Inputs */}
         <TabsContent value="inputs">
-          {/* Upload controls */}
           <div className="flex flex-col sm:flex-row gap-2 mt-4 mb-4">
             <select value={selectedInputType} onChange={(e) => setSelectedInputType(e.target.value)}
               className="bg-card border border-border rounded-md text-xs text-foreground px-2 py-1.5">
@@ -954,7 +936,6 @@ export default function CampaignDetailPage() {
           )}
         </TabsContent>
 
-        {/* Versions */}
         <TabsContent value="versions">
           {versions.length === 0 ? (
             <div className="py-12 text-center">
@@ -975,7 +956,6 @@ export default function CampaignDetailPage() {
           )}
         </TabsContent>
 
-        {/* Logs */}
         <TabsContent value="logs">
           <div className="flex items-center justify-between mt-4 mb-2">
             <h4 className="text-sm font-medium text-foreground">Generation Logs</h4>
@@ -1007,10 +987,8 @@ export default function CampaignDetailPage() {
           )}
         </TabsContent>
 
-        {/* Export */}
         <TabsContent value="export">
           <div className="space-y-4 mt-4">
-            {/* Current ZIP status */}
             <div className="glass-panel rounded-xl p-6 space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
@@ -1056,7 +1034,6 @@ export default function CampaignDetailPage() {
               )}
             </div>
 
-            {/* ZIP contents preview */}
             {campaign.latest_zip_status === "ready" && (
               <div className="glass-panel rounded-xl p-5 space-y-3">
                 <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">ZIP Contents</h4>
@@ -1073,7 +1050,6 @@ export default function CampaignDetailPage() {
               </div>
             )}
 
-            {/* Export history from logs */}
             {(() => {
               const exportLogs = logs.filter((l: any) => l.event_type === "zip_ready" || l.event_type === "zip_building");
               if (exportLogs.length === 0) return null;
@@ -1093,7 +1069,6 @@ export default function CampaignDetailPage() {
             })()}
           </div>
         </TabsContent>
-        {/* AI Chat */}
         <TabsContent value="chat">
           {voiceUnavailable && (
             <Alert variant="destructive" className="mb-4">
@@ -1113,7 +1088,6 @@ export default function CampaignDetailPage() {
         </TabsContent>
       </Tabs>
 
-      {/* Use latest Content Voice version */}
       <Dialog open={showUseLatest} onOpenChange={setShowUseLatest}>
         <DialogContent className="bg-background border-border max-w-md">
           <DialogHeader><DialogTitle className="text-foreground">Use the latest version?</DialogTitle></DialogHeader>
@@ -1132,7 +1106,6 @@ export default function CampaignDetailPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Edit dialog */}
       <Dialog open={showEdit} onOpenChange={setShowEdit}>
         <DialogContent className="bg-background border-border max-w-lg">
           <DialogHeader><DialogTitle className="text-foreground">Edit Campaign</DialogTitle></DialogHeader>
@@ -1157,12 +1130,9 @@ function SummaryCard({ icon, label, value, sub, onClick }: { icon: React.ReactNo
   );
 }
 
-/** Extract a human-readable preview snippet from an asset, avoiding raw JSON */
 function getAssetPreviewText(asset: any): string {
-  // Try structured data first
   const structured = (asset.content as any)?.structured;
   if (structured && typeof structured === 'object') {
-    // Pick a meaningful field based on asset type
     const candidates = [
       structured.campaign_name, structured.objective, structured.title,
       structured.meta_title, structured.meta_description,
@@ -1172,7 +1142,6 @@ function getAssetPreviewText(asset: any): string {
     for (const c of candidates) {
       if (typeof c === 'string' && c.trim()) return c.trim();
     }
-    // Try first item in arrays
     for (const key of Object.keys(structured)) {
       const val = structured[key];
       if (Array.isArray(val) && val.length > 0) {
@@ -1185,7 +1154,6 @@ function getAssetPreviewText(asset: any): string {
       }
     }
   }
-  // Fallback: if text_content looks like JSON, try to extract something
   const text = asset.text_content ?? '';
   if (text.trim().startsWith('{') || text.trim().startsWith('"asset_type"')) {
     try {
@@ -1228,7 +1196,6 @@ function AssetSections({
   const generalAssets = assets.filter((a: any) => GENERAL_ASSET_TYPES.includes(a.asset_type));
   const generatedAssets = assets.filter((a: any) => !GENERAL_ASSET_TYPES.includes(a.asset_type));
 
-  // Build per-asset active work descriptions
   const assetActiveWork = new Map<string, string[]>();
   for (const img of activeImageRows) {
     const items = assetActiveWork.get(img.campaign_asset_id) ?? [];
@@ -1285,7 +1252,6 @@ function AssetSections({
       assetIssuesById.set(assetId, issues);
     };
 
-    // Only map issues to specific assets if the job targets a single asset
     if (typeof payload.asset_id === "string") {
       pushIssue(payload.asset_id, message);
       continue;

@@ -136,7 +136,6 @@ export function EntityFileExplorer({
   const cfg = CONFIG[entityType];
   const { canManageActiveTeam } = useAuth();
   const isOwner = !!currentUserId && currentUserId === ownerId;
-  // Team owners AND team admins may also manage context files for their members' entities.
   const canManage = isOwner || (!!currentUserId && canManageActiveTeam);
   const queryClient = useQueryClient();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -181,7 +180,6 @@ export function EntityFileExplorer({
     enabled: open && !!entityId,
   });
 
-  // Realtime
   useEffect(() => {
     if (!open || !entityId) return;
     const channel = supabase
@@ -232,12 +230,10 @@ export function EntityFileExplorer({
   const currentSubfolders = childrenByParent.get(currentFolderId) ?? [];
   const currentFiles = files.filter((f) => (f.folder_id ?? null) === currentFolderId);
 
-  // Reset folder when reopening
   useEffect(() => {
     if (open) setCurrentFolderId(null);
   }, [open, entityId]);
 
-  // ---- Mutations
   const createFolderMutation = useMutation({
     mutationFn: async (name: string) => {
       if (!currentUserId) throw new Error("Not authenticated");
@@ -403,7 +399,6 @@ export function EntityFileExplorer({
           </DialogHeader>
 
           <div className="grid grid-cols-[220px_1fr] min-h-[480px] max-h-[calc(85vh-80px)]">
-            {/* Left: tree */}
             <div className="border-r border-border/50 overflow-y-auto p-3 space-y-0.5">
               <FolderNode
                 label="All Files"
@@ -421,9 +416,7 @@ export function EntityFileExplorer({
               />
             </div>
 
-            {/* Right: contents */}
             <div className="flex flex-col min-h-0">
-              {/* Toolbar */}
               <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-border/50">
                 <Breadcrumb
                   path={breadcrumb}
@@ -468,7 +461,6 @@ export function EntityFileExplorer({
                 )}
               </div>
 
-              {/* Contents */}
               <div className="flex-1 overflow-y-auto p-4 space-y-3">
                 {currentFolderId !== null && (
                   <button
@@ -645,7 +637,6 @@ export function EntityFileExplorer({
         </DialogContent>
       </Dialog>
 
-      {/* New folder dialog */}
       <Dialog open={newFolderOpen} onOpenChange={setNewFolderOpen}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
@@ -678,7 +669,6 @@ export function EntityFileExplorer({
         </DialogContent>
       </Dialog>
 
-      {/* Rename folder dialog */}
       <Dialog open={!!renameTarget} onOpenChange={(o) => !o && setRenameTarget(null)}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
@@ -713,7 +703,6 @@ export function EntityFileExplorer({
         </DialogContent>
       </Dialog>
 
-      {/* Delete folder confirm */}
       <AlertDialog
         open={!!deleteFolderTarget}
         onOpenChange={(o) => !o && setDeleteFolderTarget(null)}
@@ -740,7 +729,6 @@ export function EntityFileExplorer({
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Delete file confirm */}
       <AlertDialog
         open={!!deleteFileTarget}
         onOpenChange={(o) => !o && setDeleteFileTarget(null)}
@@ -764,7 +752,6 @@ export function EntityFileExplorer({
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* File preview */}
       <FilePreviewDialog
         bucket={cfg.bucket}
         file={previewFile}

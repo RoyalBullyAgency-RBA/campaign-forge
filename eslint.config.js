@@ -12,10 +12,9 @@ export default tseslint.config(
       "coverage",
       "playwright-report",
       "test-results",
-      // Generated Supabase artifacts — owned by tooling, not by us
       "src/integrations/supabase/types.ts",
       "src/integrations/supabase/client.ts",
-      "supabase/functions/**", // Deno runtime, separate tsconfig
+      "supabase/functions/**",
     ],
   },
   {
@@ -32,7 +31,6 @@ export default tseslint.config(
     rules: {
       ...reactHooks.configs.recommended.rules,
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
-      // shadcn/ui components ship with empty interfaces that extend Radix props
       "@typescript-eslint/no-empty-object-type": "off",
       // App code regularly receives untyped JSON from Supabase/AI responses.
       // Prefer real types where possible; downgraded to warn so the build is not
@@ -42,11 +40,9 @@ export default tseslint.config(
         "warn",
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_" },
       ],
-      // Hooks rules-of-hooks stays as error (inherited from recommended)
     },
   },
   {
-    // Tests: relax a few rules
     files: ["**/*.test.{ts,tsx}", "src/test/**"],
     rules: {
       "@typescript-eslint/no-explicit-any": "off",

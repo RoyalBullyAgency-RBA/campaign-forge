@@ -6,10 +6,8 @@
  * small a budget cuts the response off mid-object and `JSON.parse` throws.
  */
 
-/** Floor for schema-driven assets. */
 export const MIN_BUDGET = 4096;
 
-/** Floor for long-form prose assets. */
 export const LONG_FORM_BUDGET = 8192;
 
 /** Ceiling, so a pathological channel list cannot ask for an unbounded completion. */

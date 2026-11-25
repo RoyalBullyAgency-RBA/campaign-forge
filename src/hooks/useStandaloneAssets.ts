@@ -1,5 +1,3 @@
-// React Query bindings for the Standalone Assets library and detail view.
-
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   deleteStandaloneAsset,
@@ -31,7 +29,6 @@ export function useStandaloneAsset(assetId: string | undefined) {
   });
 }
 
-/** Images poll while any variation is still queued or generating. */
 export function useStandaloneAssetImages(assetId: string | undefined) {
   return useQuery({
     queryKey: ["standalone-asset-images", assetId],

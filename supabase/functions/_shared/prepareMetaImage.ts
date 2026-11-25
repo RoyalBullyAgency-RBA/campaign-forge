@@ -102,7 +102,7 @@ function isAnimatedWebp(bytes: Uint8Array): boolean {
     const size = bytes[off + 4] | (bytes[off + 5] << 8) | (bytes[off + 6] << 16) | (bytes[off + 7] << 24);
     if (tag === "VP8X") {
       if (off + 8 >= bytes.length) return false;
-      return (bytes[off + 8] & 0x02) !== 0; // Animation bit.
+      return (bytes[off + 8] & 0x02) !== 0;
     }
     // Chunks are padded to even size.
     off += 8 + size + (size & 1);
@@ -206,7 +206,7 @@ function fitSquare(img: Image, target = TARGET_SIZE): Image {
   const w = Math.max(1, Math.round(img.width * scale));
   const h = Math.max(1, Math.round(img.height * scale));
   img.resize(w, h);
-  const canvas = new Image(target, target).fill(0xffffffff); // opaque white
+  const canvas = new Image(target, target).fill(0xffffffff);
   const x = Math.floor((target - w) / 2);
   const y = Math.floor((target - h) / 2);
   canvas.composite(img, x, y);
@@ -281,7 +281,6 @@ export async function prepareMetaImage(input: PrepareInput): Promise<PreparedMed
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  // 1) Download source bytes with service credentials.
   const { data: blob, error: dlErr } = await admin.storage
     .from(input.sourceBucket)
     .download(input.sourcePath);
@@ -317,7 +316,6 @@ export async function prepareMetaImage(input: PrepareInput): Promise<PreparedMed
   const source_hash = await sha256Hex(source);
   const path = `posts/${input.socialPostId}/${source_hash}.jpg`;
 
-  // 3) Deterministic reuse — verify the existing derivative before trusting.
   const verified = await verifyDerivative(admin, path);
   if (verified) {
     return {
@@ -332,7 +330,6 @@ export async function prepareMetaImage(input: PrepareInput): Promise<PreparedMed
     };
   }
 
-  // 4) Decode → orient → contain-fit → JPEG encode.
   let decoded: Image;
   try {
     decoded = await decodeSource(kind, source);
@@ -347,7 +344,6 @@ export async function prepareMetaImage(input: PrepareInput): Promise<PreparedMed
   const squared = fitSquare(decoded, TARGET_SIZE);
   const outBytes = await encodeJpeg(squared);
 
-  // 5) Verify encoder output.
   if (detectMagic(outBytes) !== "jpeg") {
     throw new MediaPreparationError("encode_failed", "Encoder did not produce a JPEG.");
   }
@@ -355,7 +351,6 @@ export async function prepareMetaImage(input: PrepareInput): Promise<PreparedMed
     throw new MediaPreparationError("encode_failed", "Prepared image has unexpected dimensions.");
   }
 
-  // 6) Upload with upsert on deterministic path. Inspect the error.
   const { error: upErr } = await admin.storage
     .from(PREPARED_BUCKET)
     .upload(path, outBytes, { contentType: OUTPUT_MIME, upsert: true });

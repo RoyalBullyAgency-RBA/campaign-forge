@@ -14,12 +14,10 @@ import {
   type CustomAssetItem,
 } from "@/components/campaigns/CustomAssetItemRenderer";
 
-/** Strip the assistant's fenced ```json:custom-asset block from raw markdown content */
 function stripCustomAssetJsonBlock(text: string): string {
   if (!text) return "";
   return text
     .replace(/```json:custom-asset[\s\S]*?```/gi, "")
-    // Also strip any trailing fenced ```json block in case the tag was lost
     .replace(/```json\s*\n\{[\s\S]*?"asset_type"\s*:\s*"custom_asset"[\s\S]*?\}\s*```/gi, "")
     .trim();
 }
@@ -91,7 +89,6 @@ export default function CustomAssetDetailPage() {
     enabled: !!customAssetId,
   });
 
-  // Realtime: refresh when this custom asset row changes (e.g. images finish)
   useEffect(() => {
     if (!customAssetId) return;
     const channel = supabase
@@ -169,7 +166,6 @@ export default function CustomAssetDetailPage() {
 
   return (
     <div className="container max-w-5xl py-6 space-y-6">
-      {/* Back nav */}
       <Link
         to={`/campaigns/${campaignId}`}
         className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
@@ -178,7 +174,6 @@ export default function CustomAssetDetailPage() {
         Back to Campaign
       </Link>
 
-      {/* Header */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-start gap-3">
           <h1 className="text-2xl md:text-3xl font-bold text-foreground">
@@ -215,7 +210,6 @@ export default function CustomAssetDetailPage() {
         )}
       </div>
 
-      {/* Image failure banner */}
       {(asset.images_status === "failed" || asset.images_status === "partial") && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/40 bg-warning/10 p-3">
           <div className="flex items-center gap-2 text-sm text-foreground">
@@ -241,7 +235,6 @@ export default function CustomAssetDetailPage() {
         </div>
       )}
 
-      {/* Items */}
       <div className="space-y-4">
         <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
           Items ({items.length})

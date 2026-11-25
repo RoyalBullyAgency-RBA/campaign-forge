@@ -135,7 +135,6 @@ serve(async (req) => {
       }
     }
 
-    // ------------------------------------------------------------- prompting
     const type = asset.asset_type as string;
     const workingTitle = asset.title || 'Standalone deliverable';
     const channels = ['Facebook', 'Instagram', 'Email', 'Google Ads'];
@@ -217,7 +216,6 @@ ${schemaTemplate}`;
     });
     if (commitErr) throw commitErr;
 
-    // ----------------------------------------- durable async image generation
     const imagePrompts = extractChatImagePrompts(type, validated);
     let imagesQueued = 0;
     const newVersion = (committed as any)?.version_number ?? asset.version_number + 1;

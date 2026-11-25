@@ -96,7 +96,6 @@ export function CustomAssetCard({ asset, campaignId }: CustomAssetCardProps) {
     typeof firstImage?.public_url === "string" && firstImage.public_url ? firstImage.public_url : null;
   const firstImageUrl = signedThumbnailUrl ?? firstImagePublicUrl;
 
-  // Realtime: refresh list when this row updates (image status flips)
   useEffect(() => {
     const channel = supabase
       .channel(`custom-asset-card-${asset.id}`)
@@ -114,7 +113,6 @@ export function CustomAssetCard({ asset, campaignId }: CustomAssetCardProps) {
       )
       .subscribe();
 
-    // 3s polling fallback while images are still in flight
     const isInFlight =
       asset.images_status === "queued" || asset.images_status === "generating";
     const interval = isInFlight
@@ -151,7 +149,6 @@ export function CustomAssetCard({ asset, campaignId }: CustomAssetCardProps) {
   const handleDelete = async () => {
     setDeleting(true);
     try {
-      // 1. Best-effort: clean up storage objects associated with this custom asset.
       const items: any[] = Array.isArray(asset.structured_content?.items)
         ? asset.structured_content.items
         : [];
@@ -170,7 +167,6 @@ export function CustomAssetCard({ asset, campaignId }: CustomAssetCardProps) {
         }
       }
 
-      // 2. Delete the row.
       const { error } = await supabase.from("custom_assets").delete().eq("id", asset.id);
       if (error) throw error;
 
@@ -192,7 +188,6 @@ export function CustomAssetCard({ asset, campaignId }: CustomAssetCardProps) {
 
   return (
     <div className="glass-panel rounded-xl p-4 hover:border-primary/30 transition-all group flex flex-col relative">
-      {/* Kebab menu */}
       <div className="absolute top-2 right-2 z-10 opacity-0 group-hover:opacity-100 transition-opacity">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -211,7 +206,6 @@ export function CustomAssetCard({ asset, campaignId }: CustomAssetCardProps) {
         </DropdownMenu>
       </div>
 
-      {/* Thumb */}
       <div className="rounded-lg bg-muted/40 border border-border/40 aspect-[16/9] mb-3 overflow-hidden flex items-center justify-center">
         {firstImageUrl ? (
           <img
@@ -225,7 +219,6 @@ export function CustomAssetCard({ asset, campaignId }: CustomAssetCardProps) {
         )}
       </div>
 
-      {/* Header: title + label badge */}
       <div className="flex items-start justify-between gap-2 mb-1">
         <h4 className="text-sm font-semibold text-foreground truncate flex-1 min-w-0">
           {asset.title}
@@ -237,12 +230,10 @@ export function CustomAssetCard({ asset, campaignId }: CustomAssetCardProps) {
         )}
       </div>
 
-      {/* Summary */}
       {summary && (
         <p className="text-xs text-muted-foreground line-clamp-2 mb-3">{summary}</p>
       )}
 
-      {/* Footer */}
       <div className="mt-auto pt-2 border-t border-border/50 flex items-center justify-between gap-2 text-xs text-muted-foreground">
         <div className="flex items-center gap-2 min-w-0">
           <span className="whitespace-nowrap">

@@ -51,7 +51,6 @@ export function CampaignChat({ campaignId, campaignAvatarId, campaignProductId }
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // Fetch conversations for this campaign
   const { data: conversations = [] } = useQuery({
     queryKey: ["chat-conversations", campaignId],
     queryFn: async () => {
@@ -65,7 +64,6 @@ export function CampaignChat({ campaignId, campaignAvatarId, campaignProductId }
     enabled: !!campaignId && !!user,
   });
 
-  // Fetch avatars & products for dropdowns
   const { data: avatars = [] } = useQuery({
     queryKey: ["avatars-list"],
     queryFn: async () => {
@@ -84,7 +82,6 @@ export function CampaignChat({ campaignId, campaignAvatarId, campaignProductId }
     enabled: !!user,
   });
 
-  // Fetch campaign name (used for schema-compliant manual saves)
   const { data: campaign } = useQuery({
     queryKey: ["campaign-name", campaignId],
     queryFn: async () => {
@@ -94,8 +91,6 @@ export function CampaignChat({ campaignId, campaignAvatarId, campaignProductId }
     enabled: !!campaignId,
   });
 
-  // Fetch custom assets that originated from messages in this conversation,
-  // so historical assistant messages can show the "Saved as Custom Asset" pill on reload.
   const { data: convCustomAssets = [] } = useQuery({
     queryKey: ["conv-custom-assets", activeConvId],
     queryFn: async () => {
@@ -110,7 +105,6 @@ export function CampaignChat({ campaignId, campaignAvatarId, campaignProductId }
     enabled: !!activeConvId,
   });
 
-  // Load messages when conversation changes
   useEffect(() => {
     if (!activeConvId) {
       setMessages([]);
@@ -126,7 +120,6 @@ export function CampaignChat({ campaignId, campaignAvatarId, campaignProductId }
     })();
   }, [activeConvId]);
 
-  // Merge custom-asset pills onto historical assistant messages
   const messagesWithAssets = useMemo(() => {
     if (!convCustomAssets.length) return messages;
     const byMsgId = new Map<string, { id: string; label: string }>();
@@ -145,7 +138,6 @@ export function CampaignChat({ campaignId, campaignAvatarId, campaignProductId }
     });
   }, [messages, convCustomAssets]);
 
-  // Auto-scroll
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
@@ -163,7 +155,6 @@ export function CampaignChat({ campaignId, campaignAvatarId, campaignProductId }
     setInput("");
     setIsStreaming(true);
 
-    // Optimistically add user message + synthetic assistant placeholder
     const userMsg: Message = { role: "user", content: text };
     const placeholderId = `pending-${Date.now()}`;
     setMessages((prev) => [
@@ -188,7 +179,6 @@ export function CampaignChat({ campaignId, campaignAvatarId, campaignProductId }
     };
 
     try {
-      // Update context_config if we have a conversation
       if (activeConvId) {
         await supabase.from("chat_conversations").update({
           context_config: { avatar_id: selectedAvatarId, product_id: selectedProductId },
@@ -220,7 +210,6 @@ export function CampaignChat({ campaignId, campaignAvatarId, campaignProductId }
         throw new Error(err.error || `Error ${resp.status}`);
       }
 
-      // Get conversation ID from header (for new conversations)
       const newConvId = resp.headers.get("X-Conversation-Id");
       if (newConvId && !activeConvId) {
         setActiveConvId(newConvId);
@@ -230,14 +219,12 @@ export function CampaignChat({ campaignId, campaignAvatarId, campaignProductId }
         qc.invalidateQueries({ queryKey: ["chat-conversations", campaignId] });
       }
 
-      // Stream synthetic events only — no token rendering anymore.
       const reader = resp.body!.getReader();
       const decoder = new TextDecoder();
       let textBuffer = "";
 
       const handleEvent = (parsed: any) => {
         if (parsed.status === "generating") {
-          // Placeholder already showing.
           return;
         }
         if (parsed.status === "failed") {
@@ -284,7 +271,6 @@ export function CampaignChat({ campaignId, campaignAvatarId, campaignProductId }
         }
       }
 
-      // Flush remaining buffer
       if (textBuffer.trim()) {
         for (let raw of textBuffer.split("\n")) {
           if (!raw) continue;
@@ -317,10 +303,8 @@ export function CampaignChat({ campaignId, campaignAvatarId, campaignProductId }
     }
   }, [input, isStreaming, activeConvId, selectedAvatarId, selectedProductId, campaignId, qc]);
 
-  // Save asset mutation (manual "Save as Asset" path)
   const saveAssetMutation = useMutation({
     mutationFn: async (title: string) => {
-      // Strip the auto-save JSON block so the saved snippet renders as clean prose
       const cleaned = (savingContent ?? "")
         .replace(/```json:custom-asset[\s\S]*?```/gi, "")
         .trim();
@@ -379,7 +363,6 @@ export function CampaignChat({ campaignId, campaignAvatarId, campaignProductId }
 
   return (
     <div className="flex flex-col lg:flex-row gap-4 mt-4">
-      {/* Sidebar */}
       <div className="lg:w-56 shrink-0">
         <ChatSidebar
           conversations={conversations}
@@ -389,9 +372,7 @@ export function CampaignChat({ campaignId, campaignAvatarId, campaignProductId }
         />
       </div>
 
-      {/* Chat area */}
       <div className="flex-1 flex flex-col glass-panel rounded-xl overflow-hidden min-h-[500px]">
-        {/* Context dropdowns */}
         <div className="flex flex-wrap items-center gap-2 p-3 border-b border-border bg-muted/30">
           <span className="text-xs text-muted-foreground">Context:</span>
           <Select value={selectedAvatarId} onValueChange={setSelectedAvatarId}>
@@ -416,7 +397,6 @@ export function CampaignChat({ campaignId, campaignAvatarId, campaignProductId }
           </Select>
         </div>
 
-        {/* Messages */}
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           {messages.length === 0 && (
             <div className="flex flex-col items-center justify-center h-full text-center px-4 py-6">
@@ -464,7 +444,6 @@ export function CampaignChat({ campaignId, campaignAvatarId, campaignProductId }
           <div ref={messagesEndRef} />
         </div>
 
-        {/* Input */}
         <div className="p-3 border-t border-border">
           <div className="flex gap-2">
             <Textarea

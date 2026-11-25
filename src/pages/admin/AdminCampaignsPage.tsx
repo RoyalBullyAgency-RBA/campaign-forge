@@ -146,7 +146,6 @@ export default function AdminCampaignsPage() {
     <div className="space-y-6">
       <PageHeader title="All Campaigns" description="View and manage campaigns across all users" />
 
-      {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -200,7 +199,6 @@ export default function AdminCampaignsPage() {
         </Card>
       )}
 
-      {/* Campaign Detail Drawer */}
       <Sheet open={!!selectedCampaign} onOpenChange={(o) => !o && setSelectedCampaign(null)}>
         <SheetContent className="w-full sm:max-w-lg bg-background border-border overflow-hidden flex flex-col">
           <SheetHeader><SheetTitle className="text-foreground">Campaign Detail</SheetTitle></SheetHeader>
@@ -224,7 +222,6 @@ export default function AdminCampaignsPage() {
                   </div>
                 </div>
 
-                {/* Assets */}
                 <div>
                   <h4 className="text-sm font-medium text-foreground mb-3 flex items-center gap-2">
                     <FileText className="h-4 w-4" /> Assets ({selectedAssets.length})
@@ -249,7 +246,6 @@ export default function AdminCampaignsPage() {
                   )}
                 </div>
 
-                {/* Logs */}
                 <div>
                   <div className="flex items-center justify-between mb-3">
                     <h4 className="text-sm font-medium text-foreground">Recent Logs</h4>
@@ -282,7 +278,6 @@ export default function AdminCampaignsPage() {
                   )}
                 </div>
 
-                {/* Actions */}
                 <div className="flex gap-2">
                   <Button
                     variant="destructive"
@@ -298,7 +293,6 @@ export default function AdminCampaignsPage() {
           )}
         </SheetContent>
       </Sheet>
-      {/* Delete Confirmation */}
       <AlertDialog open={!!deletingCampaignId} onOpenChange={(o) => !o && setDeletingCampaignId(null)}>
         <AlertDialogContent className="bg-background border-border">
           <AlertDialogHeader>

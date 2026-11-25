@@ -1,5 +1,3 @@
-// Standalone Asset detail — preview, edit, version history, regeneration, delete.
-
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -81,7 +79,6 @@ export default function StandaloneAssetDetailPage() {
     description: "View, edit, regenerate and manage a saved standalone marketing deliverable.",
   });
 
-  // Reset the editor whenever the underlying asset version changes.
   useEffect(() => {
     if (asset) {
       setDraft(JSON.stringify(asset.content ?? {}, null, 2));
@@ -390,7 +387,6 @@ export default function StandaloneAssetDetailPage() {
         </TabsContent>
       </Tabs>
 
-      {/* Regenerate */}
       <Dialog open={regenOpen} onOpenChange={setRegenOpen}>
         <DialogContent>
           <DialogHeader>
@@ -435,7 +431,6 @@ export default function StandaloneAssetDetailPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Delete */}
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>

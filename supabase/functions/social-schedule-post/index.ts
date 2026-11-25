@@ -84,7 +84,6 @@ Deno.serve(async (req) => {
       return json(400, { error: "Invalid JSON body" });
     }
 
-    // ── Basic validation ────────────────────────────────────────────────
     if (!payload.campaign_id || !payload.campaign_asset_id || !payload.campaign_asset_image_id) {
       return json(400, { error: "Missing campaign/asset/image identifiers" });
     }
@@ -106,7 +105,6 @@ Deno.serve(async (req) => {
     }
     const scheduledAt = new Date(scheduledMs).toISOString();
 
-    // ── Load the source image + verify it belongs to this asset/campaign ─
     const { data: image, error: imgErr } = await asUser
       .from("campaign_asset_images")
       .select("id, campaign_id, campaign_asset_id, file_path, status")
@@ -124,7 +122,6 @@ Deno.serve(async (req) => {
     const mediaPath = image.file_path as string;
     const mediaMime = mimeFromPath(mediaPath);
 
-    // ── Validate every destination account against RLS-visible rows ──────
     const accountIds = Array.from(new Set(payload.destinations.map((d) => d.meta_account_id)));
     const { data: accounts, error: accErr } = await asUser
       .from("meta_accounts")
@@ -188,12 +185,10 @@ Deno.serve(async (req) => {
       return json(403, { error: "Not authorized to publish in this workspace" });
     }
 
-    // ── Duplicate destination guard ────────────────────────────────────
     if (accountIds.length !== payload.destinations.length) {
       return json(400, { error: "Duplicate destinations are not allowed" });
     }
 
-    // ── Timezone validation ────────────────────────────────────────────
     try {
       // Throws for unknown IANA names.
       new Intl.DateTimeFormat("en-US", { timeZone: payload.scheduled_timezone });
@@ -201,7 +196,6 @@ Deno.serve(async (req) => {
       return json(400, { error: `Invalid IANA timezone: ${payload.scheduled_timezone}` });
     }
 
-    // ── Insert parent, then targets (service_role) ─────────────────────
     const targetValues = payload.destinations.map((d) => {
       const acc = accounts.find((a) => a.id === d.meta_account_id)!;
       return {
@@ -274,7 +268,6 @@ Deno.serve(async (req) => {
       },
     });
 
-    // In-app notification for the poster.
     await admin.from("notifications").insert({
       user_id: caller.id,
       type: "social_post_scheduled",
@@ -288,7 +281,6 @@ Deno.serve(async (req) => {
     if (scheduledMs <= Date.now() + 5_000) {
       const workerUrl = `${Deno.env.get("SUPABASE_URL")}/functions/v1/social-publish-worker`;
       const internalSecret = Deno.env.get("INTERNAL_FUNCTION_SECRET") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-      // Fire-and-forget.
       fetch(workerUrl, {
         method: "POST",
         headers: {

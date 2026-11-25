@@ -1,19 +1,10 @@
-// Renders any structured asset output (every canonical asset_type) as clearly
-// separated, labelled cards instead of one undivided wall of markdown.
-//
-// The renderer is shape-driven, so it degrades gracefully for asset types it
-// has no explicit knowledge of: arrays of objects become numbered item cards,
-// nested objects become sub-sections, and scalars become labelled rows.
-
 import ReactMarkdown from "react-markdown";
 import { CopyButton } from "@/components/shared/CopyButton";
 
 type Json = unknown;
 
-/** Keys that are metadata about the payload, never body content. */
 const HIDDEN_KEYS = new Set(["asset_type", "campaign_name", "index", "public_url", "file_path"]);
 
-/** Keys that most naturally act as the title of an item card. */
 const TITLE_KEYS = [
   "email_label",
   "item_title",
@@ -34,7 +25,6 @@ const TITLE_KEYS = [
   "button_text",
 ];
 
-/** Long-form fields that should be rendered as prose rather than a compact row. */
 const PROSE_KEYS = new Set([
   "body_copy",
   "body_text",
@@ -50,7 +40,6 @@ const PROSE_KEYS = new Set([
   "introduction_hook",
   "supporting_paragraph",
 ]);
-/** Preferred reading order: short identifying fields before long body copy. */
 const FIELD_ORDER = [
   "subject_line",
   "preview_text",
@@ -105,7 +94,6 @@ function pickTitle(obj: Record<string, unknown>): { title: string | null; usedKe
   return { title: null, usedKey: null };
 }
 
-/** Flattens an object/array into copyable plain text. */
 function toPlainText(value: Json, depth = 0): string {
   if (value === null || value === undefined) return "";
   if (typeof value === "string") return value;
@@ -143,7 +131,6 @@ function Prose({ text }: { text: string }) {
   );
 }
 
-/** A single label + value pair inside an item card. */
 function Field({ label, value }: { label: string; value: Json }) {
   if (isEmpty(value)) return null;
 
@@ -233,7 +220,6 @@ function ObjectFields({ value, skipKeys = [] }: { value: Json; skipKeys?: string
   );
 }
 
-/** One numbered item card — the primary unit of visual separation. */
 function ItemCard({ item, position }: { item: Json; position: number }) {
   const obj = isPlainObject(item) ? item : null;
   const { title, usedKey } = obj ? pickTitle(obj) : { title: null, usedKey: null };
@@ -257,7 +243,6 @@ function ItemCard({ item, position }: { item: Json; position: number }) {
   );
 }
 
-/** A group of item cards under a shared section heading. */
 function ItemsSection({ label, items }: { label: string; items: unknown[] }) {
   return (
     <section className="space-y-2">

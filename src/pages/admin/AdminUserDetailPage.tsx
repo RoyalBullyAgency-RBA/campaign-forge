@@ -109,7 +109,6 @@ export default function AdminUserDetailPage() {
         <ArrowLeft className="h-4 w-4 mr-1" /> Back to Users
       </Button>
 
-      {/* Profile Header */}
       <Card className="bg-card border-border">
         <CardContent className="p-6">
           <div className="flex flex-col sm:flex-row sm:items-center gap-4">
@@ -143,7 +142,6 @@ export default function AdminUserDetailPage() {
             )}
           </div>
 
-          {/* Quick stats */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6">
             {[
               { label: "Avatars", count: avatars.length, icon: UserCircle },
@@ -161,7 +159,6 @@ export default function AdminUserDetailPage() {
         </CardContent>
       </Card>
 
-      {/* Tabs */}
       <Tabs defaultValue="campaigns">
         <TabsList className="bg-muted/50">
           <TabsTrigger value="campaigns">Campaigns</TabsTrigger>

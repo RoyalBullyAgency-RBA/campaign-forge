@@ -63,7 +63,6 @@ function PromptEditor({ prompt, onSave, saving }: { prompt: AiPrompt; onSave: (p
   const [isActive, setIsActive] = useState(prompt.is_active);
   const [open, setOpen] = useState(false);
 
-  // Test prompt state
   const [showTest, setShowTest] = useState(false);
   const [testPayload, setTestPayload] = useState(DEFAULT_TEST_PAYLOAD);
   const [testRunning, setTestRunning] = useState(false);
@@ -174,7 +173,6 @@ function PromptEditor({ prompt, onSave, saving }: { prompt: AiPrompt; onSave: (p
               Save Prompt
             </Button>
 
-            {/* Test Prompt Section */}
             <div className="border-t border-border pt-4 mt-4">
               <button
                 type="button"
@@ -293,7 +291,6 @@ export default function AdminPromptsPage() {
       />
 
       <div className="grid grid-cols-1 xl:grid-cols-[1fr_340px] gap-6">
-        {/* Prompt Editor */}
         <div>
           <Tabs defaultValue="text_generation">
             <TabsList className="bg-muted border border-border mb-4">
@@ -329,7 +326,6 @@ export default function AdminPromptsPage() {
           </Tabs>
         </div>
 
-        {/* Custom Values Reference */}
         <CustomValueReference />
       </div>
     </div>

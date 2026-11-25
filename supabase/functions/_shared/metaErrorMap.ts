@@ -2,14 +2,14 @@
 // react to. Nothing here logs raw tokens, headers, or full response bodies.
 
 export type MetaErrorCategory =
-  | "reconnect_required" // token invalid/expired/revoked
-  | "permission_missing" // required scope/task missing
-  | "rate_limited"       // transient, backoff
-  | "server_error"       // transient upstream 5xx
-  | "invalid_media"      // permanent — bad media
-  | "policy_rejected"    // permanent — Meta policy
-  | "invalid_content"    // permanent — caption/limits
-  | "not_found"          // wrong ID/deleted
+  | "reconnect_required"
+  | "permission_missing"
+  | "rate_limited"
+  | "server_error"
+  | "invalid_media"
+  | "policy_rejected"
+  | "invalid_content"
+  | "not_found"
   | "unknown";
 
 export interface NormalizedMetaError {
@@ -83,7 +83,6 @@ export function normalizeMetaError(res: {
 }
 
 export function computeBackoff(attempt: number): number {
-  // Exponential backoff with jitter, capped at 1 hour.
   const base = Math.min(60 * 60, Math.pow(2, attempt) * 30); // seconds
   const jitter = Math.random() * base * 0.25;
   return Math.round((base + jitter) * 1000); // milliseconds

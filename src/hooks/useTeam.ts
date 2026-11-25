@@ -44,7 +44,6 @@ export function useTeam() {
   const queryClient = useQueryClient();
   const userId = user?.id;
 
-  // 1) Owned team (current user is owner)
   const ownedTeamQuery = useQuery({
     queryKey: ["team", "owned", userId],
     enabled: !!userId,
@@ -61,7 +60,6 @@ export function useTeam() {
 
   const ownedTeam = ownedTeamQuery.data ?? null;
 
-  // 2) Member teams (rows in team_members not owned by user)
   const memberTeamsQuery = useQuery({
     queryKey: ["team", "memberOf", userId],
     enabled: !!userId,
@@ -79,12 +77,10 @@ export function useTeam() {
         .select("*")
         .in("id", teamIds);
       if (teamsErr) throw teamsErr;
-      // Exclude any team the user owns (defensive)
       return (teams as Team[]).filter((t) => t.owner_id !== userId);
     },
   });
 
-  // 3) Owned team members (with joined profiles)
   const ownedTeamMembersQuery = useQuery({
     queryKey: ["team", "members", ownedTeam?.id],
     enabled: !!ownedTeam?.id,
@@ -114,7 +110,6 @@ export function useTeam() {
     },
   });
 
-  // 4) Pending invitations for the owned team
   const pendingInvitationsQuery = useQuery({
     queryKey: ["team", "invitations", ownedTeam?.id],
     enabled: !!ownedTeam?.id,
@@ -142,8 +137,6 @@ export function useTeam() {
     queryClient.invalidateQueries({ queryKey: ["team"] });
   };
 
-  // Only the two top-level lookups gate the page shell. Member/invitation lists
-  // render their own inline loading so a slow sub-query can never freeze the page.
   const isLoading = ownedTeamQuery.isLoading || memberTeamsQuery.isLoading;
 
 

@@ -41,7 +41,6 @@ const statusVariant: Record<TeamFile["extraction_status"], { label: string; cls:
 
 interface Props {
   teamId: string;
-  /** Owner can upload/delete. Members/admins can view only. */
   canManageTeamFiles: boolean;
   currentUserId: string | null;
 }

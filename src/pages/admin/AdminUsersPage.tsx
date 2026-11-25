@@ -42,7 +42,6 @@ export default function AdminUsersPage() {
     },
   });
 
-  // Counts per user
   const { data: campaignCounts = {} } = useQuery({
     queryKey: ["admin-user-campaign-counts"],
     queryFn: async () => {
@@ -86,7 +85,6 @@ export default function AdminUsersPage() {
     <div className="space-y-6">
       <PageHeader title="Users" description="Manage all registered users" />
 
-      {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         <Card className="bg-card border-border">
           <CardContent className="p-4 flex items-center gap-3">
@@ -117,7 +115,6 @@ export default function AdminUsersPage() {
         </Card>
       </div>
 
-      {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -133,7 +130,6 @@ export default function AdminUsersPage() {
         </Select>
       </div>
 
-      {/* Table */}
       {filtered.length === 0 ? (
         <EmptyState icon={Users} title="No users found" description="No users match the current filters." />
       ) : (

@@ -32,7 +32,6 @@ export interface ReconcileResult {
 
 export type AdapterFactory = (connectionId: string) => Promise<PeopleClonerAdapter | null>;
 
-/** Checks one connection's authorization and person list. */
 export async function checkConnection(
   admin: SupabaseClient,
   connectionId: string,
@@ -102,7 +101,6 @@ export async function checkConnection(
   };
 }
 
-/** Checks every usable connection. */
 export async function reconcileAll(
   admin: SupabaseClient,
   adapterFor: AdapterFactory,

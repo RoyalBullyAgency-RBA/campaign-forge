@@ -93,8 +93,6 @@ export async function metaFetch<T = unknown>(
   }
 }
 
-// ---- Typed helpers used by the OAuth flow ----
-
 export interface MetaTokenResponse {
   access_token: string;
   token_type?: string;

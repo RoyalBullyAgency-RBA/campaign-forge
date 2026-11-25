@@ -115,12 +115,10 @@ export async function decryptCredential(
   return new TextDecoder().decode(plain);
 }
 
-/** Non-sensitive display fragment stored alongside connection metadata. */
 export function tokenPrefix(token: string): string {
   return token.slice(0, 11);
 }
 
-/** Shape guard for People Cloner credentials. */
 export function isValidTokenShape(token: string): boolean {
   return /^pc_live_[A-Za-z0-9._\-]{16,256}$/.test(token);
 }

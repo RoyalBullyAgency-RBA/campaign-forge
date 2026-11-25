@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-// Asset types the user can select in the channel mix
 export const ASSET_TYPE_OPTIONS = [
   { value: "ad_copy", label: "Ad Copy" },
   { value: "social_captions", label: "Social Assets" },
@@ -10,7 +9,6 @@ export const ASSET_TYPE_OPTIONS = [
   { value: "blog_post", label: "Blog Post" },
 ] as const;
 
-// General/foundational assets that can optionally be included
 export const GENERAL_ASSET_OPTIONS = [
   { value: "campaign_brief", label: "Campaign Brief" },
   { value: "metadata", label: "Campaign Metadata" },
@@ -20,12 +18,10 @@ export const GENERAL_ASSET_OPTIONS = [
   { value: "landing_page_copy", label: "Landing Page Copy" },
 ] as const;
 
-// Friendly display labels for every asset_type (derived from the options above)
 export const ASSET_TYPE_LABELS: Record<string, string> = Object.fromEntries(
   [...ASSET_TYPE_OPTIONS, ...GENERAL_ASSET_OPTIONS].map((o) => [o.value, o.label])
 );
 
-// Short one-line descriptions for each asset_type, shown on tiles and detail pages.
 export const ASSET_TYPE_DESCRIPTIONS: Record<string, string> = {
   ad_copy: "Headline, body & CTA variations for paid ads.",
   social_captions: "Captions, hashtags & matching images for each social platform.",

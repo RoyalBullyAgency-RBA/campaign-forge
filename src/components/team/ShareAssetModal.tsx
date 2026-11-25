@@ -14,7 +14,6 @@ interface ShareAssetModalProps {
   resourceName: string;
   isOpen?: boolean;
   onClose?: () => void;
-  // Alternative to isOpen/onClose; used by the list pages
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }
@@ -34,7 +33,6 @@ export function ShareAssetModal({
   const [existingShareUserIds, setExistingShareUserIds] = useState<Set<string>>(new Set());
   const [submitting, setSubmitting] = useState(false);
 
-  // Support both prop styles
   const dialogOpen = isOpen ?? open ?? false;
   const handleOpenChange = (next: boolean) => {
     if (!next) {

@@ -29,7 +29,6 @@ export function ShareableInviteLinkCard({ teamId }: Props) {
 
   const regenerate = useMutation({
     mutationFn: async () => {
-      // Cancel any existing generic invites for this team
       await supabase
         .from("team_invitations")
         .update({ status: "cancelled" })

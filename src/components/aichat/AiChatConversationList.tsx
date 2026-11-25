@@ -1,5 +1,3 @@
-// Conversation history list for the AI Chat panel.
-
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

@@ -1,6 +1,3 @@
-// React Query hooks for the standalone AI Chat panel.
-// Keys are scoped by the authenticated user where the data is user-wide.
-
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -144,7 +141,6 @@ export function useAttachmentMutations(conversationId: string | null) {
   };
 }
 
-/** Saved-state for the visible Chat Outputs, so "Saved" survives refresh and other devices. */
 export function useSavedAssetsForMessages(messageIds: string[], enabled: boolean) {
   const key = messageIds.join(",");
   return useQuery({
@@ -154,7 +150,6 @@ export function useSavedAssetsForMessages(messageIds: string[], enabled: boolean
   });
 }
 
-/** Human-readable text for the errors the save RPC can raise. */
 function saveErrorMessage(error: unknown): string {
   const err = error as { code?: string; message?: string } | null;
   const raw = err?.message ?? "";
@@ -178,7 +173,6 @@ export function useSaveChatOutputAsAsset() {
     mutationFn: (vars: { messageId: string; title: string }) =>
       saveChatOutputAsAsset(vars.messageId, vars.title),
     onSuccess: () => {
-      // Only saved-state and library counts — chat messages themselves are untouched.
       qc.invalidateQueries({ queryKey: ["ai-chat", "saved-assets"] });
       qc.invalidateQueries({ queryKey: ["standalone-assets", user?.id] });
     },

@@ -39,7 +39,6 @@ Deno.serve(async (req) => {
       return json({ error: "avatar_id required" }, 400);
     }
 
-    // Authorization: owner of avatar or app admin
     const { data: avatar, error: aErr } = await svc
       .from("avatars")
       .select("id, user_id")
@@ -56,7 +55,6 @@ Deno.serve(async (req) => {
     }
     if (!authorized) return json({ error: "Forbidden" }, 403);
 
-    // Collect storage paths
     const { data: files } = await svc
       .from("avatar_files")
       .select("id, file_path")

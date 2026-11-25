@@ -1,5 +1,3 @@
-// Standalone asset images — private storage, per-variation state, retry.
-
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { AlertTriangle, Clock, Download, ImageIcon, Loader2, RefreshCw } from "lucide-react";

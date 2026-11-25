@@ -37,7 +37,6 @@ export default function DashboardPage() {
   const navigate = useNavigate();
   const userId = user?.id;
 
-  // Queries
   const { data: avatarCount = 0, isLoading: loadingAvatars } = useQuery({
     queryKey: ["dashboard-avatar-count", activeTeamId, userId],
     queryFn: async () => {
@@ -134,7 +133,6 @@ export default function DashboardPage() {
     { label: "Active Jobs", value: activeJobCount, icon: LoaderIcon, color: "text-warning", bgColor: "bg-warning/10" },
   ];
 
-  // Workflow steps
   const workflowSteps = [
     {
       step: 1,
@@ -165,7 +163,6 @@ export default function DashboardPage() {
     },
   ];
 
-  // Onboarding banner state — only shown to brand-new users with zero data
   const [onboardingDismissed, setOnboardingDismissed] = useState<boolean>(true);
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -220,12 +217,10 @@ export default function DashboardPage() {
           </div>
         </div>
       )}
-      {/* Branding */}
       <div className="flex flex-col items-center text-center">
         <Wordmark size="lg" stacked />
       </div>
 
-      {/* Welcome */}
       <div>
         <h1 className="text-2xl sm:text-3xl font-bold text-foreground">
           Welcome back, <span className="text-gradient">{firstName}</span>
@@ -235,7 +230,6 @@ export default function DashboardPage() {
         </p>
       </div>
 
-      {/* KPI Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         {kpiCards.map((card) => (
           <div key={card.label} className="glass-panel rounded-xl p-4 space-y-2">
@@ -250,7 +244,6 @@ export default function DashboardPage() {
         ))}
       </div>
 
-      {/* Workflow Guide */}
       <div className="glass-panel rounded-xl p-5 sm:p-6">
         <div className="flex items-center gap-2 mb-5">
           <Zap className="h-5 w-5 text-primary" />
@@ -290,7 +283,6 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Quick Actions */}
       <div className="flex flex-wrap gap-3">
         <Button onClick={() => navigate("/avatars")} className="gradient-primary text-primary-foreground gap-2">
           <Plus className="h-4 w-4" /> New Avatar
@@ -303,9 +295,7 @@ export default function DashboardPage() {
         </Button>
       </div>
 
-      {/* Recent Campaigns & Jobs */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Recent Campaigns */}
         <div className="glass-panel rounded-xl p-5">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-sm font-semibold text-foreground">Recent Campaigns</h2>
@@ -342,7 +332,6 @@ export default function DashboardPage() {
           )}
         </div>
 
-        {/* Recent Jobs */}
         <div className="glass-panel rounded-xl p-5">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-sm font-semibold text-foreground">Recent Jobs</h2>
@@ -380,7 +369,6 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Recent Exports */}
       <div className="glass-panel rounded-xl p-5">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-sm font-semibold text-foreground">Recent Exports</h2>
