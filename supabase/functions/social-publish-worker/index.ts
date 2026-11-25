@@ -95,7 +95,7 @@ Deno.serve(async (req) => {
 
   for (const t of targets) {
     if (Date.now() > deadline) {
-      // Release remaining claimed targets so the next run can pick them up.
+      // Release remaining claimed targets so a later call can pick them up.
       await releaseTarget(db, t.id, workerId);
       results.push({ target_id: t.id, status: "released", detail: "worker budget exhausted" });
       continue;
@@ -106,7 +106,7 @@ Deno.serve(async (req) => {
     const { data: parent, error: parentErr } = await db
       .from("social_posts").select("status").eq("id", t.social_post_id).maybeSingle();
     if (parentErr) {
-      // Cannot verify parent state — release the lock and let the next run
+      // Cannot verify parent state — release the lock so a later call can
       // re-claim rather than risk publishing a cancelled post.
       console.error(`[social-publish-worker] ${correlationId} parent read failed for ${t.id}: ${parentErr.message}`);
       await releaseTarget(db, t.id, workerId);
@@ -151,8 +151,8 @@ Deno.serve(async (req) => {
         : `http_${res.status}`;
       // Publisher always returns 200 for terminal outcomes. Any non-2xx (or a
       // 2xx without a recognized outcome field) means the row may still be
-      // locked in 'publishing'. Release the lock so the next run retries
-      // within the stale-lock window instead of waiting 5 minutes.
+      // locked in 'publishing'. Release the lock so a later call can retry
+      // without waiting for the 5-minute stale lock.
       if (!res.ok || outcome.startsWith("http_")) {
         await releaseTarget(db, t.id, workerId);
       }
@@ -161,7 +161,7 @@ Deno.serve(async (req) => {
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       console.error(`[social-publish-worker] ${correlationId} target=${t.id} error: ${msg}`);
-      // Release lock so the next run retries this target within the stale-lock window.
+      // Release the lock so a later call can retry this target.
       await releaseTarget(db, t.id, workerId);
       results.push({ target_id: t.id, status: "error" });
     }

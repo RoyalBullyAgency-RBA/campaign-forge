@@ -1,17 +1,10 @@
 import { expect, test, type ConsoleMessage, type Page } from "@playwright/test";
 
 /**
- * The load-bearing smoke test.
+ * Smoke test. The `pageerror` listener names the cause when the app fails to
+ * mount, for example when the Supabase env vars are missing at build time.
  *
- * Its real job is the `pageerror` assertion. Issue #2 shipped a build where
- * `createClient` threw at module scope because `.env` was gitignored, so Vite
- * inlined `VITE_SUPABASE_URL` as `undefined`. React never mounted and every
- * route rendered blank. A spec that only asserted on markup would have caught
- * that too -- but the error listener is what names the cause instead of just
- * reporting an empty page.
- *
- * Read-only by design: there is no staging database, so this
- * runs against live Lovable Cloud data and must not write to it.
+ * Runs against the live database, so it must not write.
  */
 function collectPageErrors(page: Page) {
   const errors: string[] = [];

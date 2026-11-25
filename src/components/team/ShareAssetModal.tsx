@@ -14,7 +14,7 @@ interface ShareAssetModalProps {
   resourceName: string;
   isOpen?: boolean;
   onClose?: () => void;
-  // Backwards-compat with previous signature used by list pages
+  // Alternative to isOpen/onClose; used by the list pages
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }

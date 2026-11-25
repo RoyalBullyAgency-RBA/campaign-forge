@@ -93,7 +93,7 @@ export async function decryptToken(
   return new TextDecoder().decode(plain);
 }
 
-// Test helper only. Not exported for production paths.
+// Debug helper: length of the cached key material.
 export function _debugKeyLen(): number {
   return cachedKeyMaterialLen;
 }

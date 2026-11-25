@@ -74,7 +74,8 @@ serve(async (req) => {
       version_number: campaign.current_version_number,
     }));
 
-    // Delete old queued/draft assets for this version to avoid duplicates
+    // Delete this version's queued/draft assets. Rows in any other status stay,
+    // so the insert below can duplicate them (#12).
     await supabase.from('campaign_assets')
       .delete()
       .eq('campaign_id', campaign_id)

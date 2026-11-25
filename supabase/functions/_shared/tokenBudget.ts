@@ -1,28 +1,15 @@
 /**
  * Output token budget for one structured asset generation.
  *
- * The budget used to be a flat 4096 for every asset type outside a short
- * long-form list. That silently truncated `ad_copy`. Its schema template is the
- * only one that grows with the campaign's channel count — `getSchemaTemplate`
- * emits five variations per channel — so a wide enough campaign asks for more
- * JSON than the model is allowed to finish. The response comes back cut off
- * mid-object and `JSON.parse` throws, which the queue then reports as
- * "AI service temporarily unavailable".
- *
- * Measured against the live gateway on 2026-09-16: at 7 channels a completed
- * response was 15,918 characters against a 6,140-character template — a fill
- * ratio of ~2.6x. Generation was green at 1, 6 and 7 channels and red at 9, 11
- * and 12, which is exactly where that ratio crosses 4096 tokens.
- *
- * The fix scales the budget with the template rather than raising the constant,
- * because a constant only moves the cliff: 8192 would fail again around 15
- * channels.
+ * Scales with the schema template because `ad_copy`'s grows with the campaign's
+ * channel count (`getSchemaTemplate` emits five variations per channel). Too
+ * small a budget cuts the response off mid-object and `JSON.parse` throws.
  */
 
-/** Floor for schema-driven assets — the historical default. */
+/** Floor for schema-driven assets. */
 export const MIN_BUDGET = 4096;
 
-/** Floor for long-form prose assets — the historical exception. */
+/** Floor for long-form prose assets. */
 export const LONG_FORM_BUDGET = 8192;
 
 /** Ceiling, so a pathological channel list cannot ask for an unbounded completion. */
@@ -52,8 +39,8 @@ const SAFETY_FACTOR = 1.5;
  * How many output tokens this asset should be allowed.
  *
  * Pass `schemaTemplate` wherever it is in scope — without it the result is the
- * type's floor, which is the old behaviour and stays correct for every asset
- * type whose template is fixed-size.
+ * type's floor, which is correct for every asset type whose template is
+ * fixed-size.
  */
 export function maxTokensForAsset(assetType: string, schemaTemplate?: string): number {
   const floor = LONG_FORM_TYPES.includes(assetType) ? LONG_FORM_BUDGET : MIN_BUDGET;

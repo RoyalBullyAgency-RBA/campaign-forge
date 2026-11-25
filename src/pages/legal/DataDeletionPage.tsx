@@ -29,8 +29,7 @@ function StatusLookup({ initialCode }: { initialCode: string | null }) {
     setLoading(true);
     setResult(null);
     try {
-      // Routed through the shared client so the project ref follows configuration
-      // rather than a literal. The function is GET-only and verify_jwt = false.
+      // The function is GET-only and verify_jwt = false.
       const { data, error: fnError } = await supabase.functions.invoke<DeletionStatus>(
         `meta-deletion-status?code=${encodeURIComponent(c)}`,
         { method: "GET" },

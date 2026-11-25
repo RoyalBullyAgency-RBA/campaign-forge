@@ -130,7 +130,7 @@ export function ImageOverlayEditor({
           });
         }
       } catch {
-        // table likely doesn't exist; ignore and use defaults
+        // brand kit lookup threw; use defaults
       }
     })();
     return () => {

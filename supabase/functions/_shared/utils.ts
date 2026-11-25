@@ -104,9 +104,8 @@ export const ASSET_TYPES = [
 const ALL_ASSET_TYPE_KEYS = new Set(ASSET_TYPES as readonly string[]);
 
 /**
- * Given a campaign's channel_mix array (now direct asset type keys),
+ * Given a campaign's channel_mix array (asset type keys like 'ad_copy', 'email_copy'),
  * return the filtered list of asset types to generate.
- * The channel_mix now contains direct asset type values like 'ad_copy', 'email_copy', etc.
  */
 export function getAssetTypesForChannels(channelMix: string[]): string[] {
   const assetSet = new Set<string>();

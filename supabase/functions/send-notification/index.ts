@@ -80,30 +80,6 @@ serve(async (req) => {
     // Throwing here forces the job to retry/dead-letter rather than
     // silently claiming the email was delivered.
     throw new Error(`Email provider "${provider}" detected but send is not implemented`);
-
-    // When implemented, on success:
-    // await supabase.from('email_notifications')
-    //   .update({ status: 'sent', updated_at: new Date().toISOString() })
-    //   .eq('id', notification_id);
-    //
-    // await writeLog(supabase, {
-    //   userId: user_id,
-    //   campaignId: payload.campaign_id ?? undefined,
-    //   jobId: job_id,
-    //   eventType: 'notification_sent',
-    //   message: `Email notification "${notification_type}" sent to ${recipient_email}`,
-    // });
-    //
-    // await logActivity(supabase, {
-    //   actorUserId: user_id,
-    //   entityType: 'notification',
-    //   entityId: notification_id,
-    //   action: 'notification_sent',
-    //   campaignId: payload.campaign_id ?? undefined,
-    //   metadata: { notification_type, recipient_email, subject },
-    // });
-    //
-    // return jsonResponse({ success: true, notification_id });
   } catch (err) {
     console.error(err);
 

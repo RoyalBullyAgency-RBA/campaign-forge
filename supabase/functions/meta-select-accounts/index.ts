@@ -44,7 +44,7 @@ Deno.serve(async (req) => {
   if (!conn) return json({ error: "Not found" }, 404);
   if (!(await canManageConnection(admin, userId, conn))) return json({ error: "Forbidden" }, 403);
 
-  // allow_team_admin_publishing is TEAM OWNER only per product spec.
+  // allow_team_admin_publishing is TEAM OWNER only.
   if (typeof body.allow_team_admin_publishing === "boolean" && conn.team_id) {
     const { data: team } = await admin.from("teams").select("owner_id").eq("id", conn.team_id).maybeSingle();
     if (!team || team.owner_id !== userId) return json({ error: "Only the team owner can change the admin-publishing flag" }, 403);

@@ -1,16 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
 /**
- * Port 8080 is Lovable's convention, so *every* Lovable-derived project on this
- * machine defaults to it -- and a sibling project's dev server left running will
- * answer on it. Playwright cannot tell the difference: with `reuseExistingServer`
- * it happily adopts whatever is already listening, and the suite then asserts
- * against a completely different application. That is not hypothetical; it
- * happened here, against `crm-frontend`.
- *
- * So: never reuse, and pass `--strictPort` so Vite refuses to quietly slide to
- * 8081 and leave `baseURL` pointing at the squatter. A busy port now fails the
- * run with a port-in-use error instead of producing confident wrong answers.
+ * Never reuse a running server: other Lovable projects also default to port 8080.
+ * `--strictPort` stops Vite moving to 8081, so a busy port fails the run.
  *
  * Set `E2E_PORT` to run alongside a dev server you want to keep.
  */
