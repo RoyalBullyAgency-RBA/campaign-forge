@@ -188,7 +188,7 @@ serve(async (req) => {
     files['manifest.json'] = encoder.encode(JSON.stringify(manifest, null, 2));
 
     const zipped = zipSync(files, { level: 6 });
-    const zipBlob = new Blob([zipped], { type: 'application/zip' });
+    const zipBlob = new Blob([new Uint8Array(zipped)], { type: 'application/zip' });
 
     const campaignSlug = sanitize(campaign.name).substring(0, 40);
     const zipPath = `${userId}/${campaignId}/${campaignSlug}_v${versionNumber}.zip`;
@@ -228,7 +228,7 @@ serve(async (req) => {
       }
     } catch { /* best effort */ }
 
-    return errorResponse(err.message ?? 'Internal error', 500);
+    return errorResponse(err instanceof Error ? err.message : 'Internal error', 500);
   }
 });
 

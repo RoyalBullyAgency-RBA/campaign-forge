@@ -110,6 +110,6 @@ serve(async (req) => {
     return jsonResponse({ message: 'Generation enqueued', job_id: job.id });
   } catch (err) {
     console.error(err);
-    return errorResponse(err.message ?? 'Internal error', 500);
+    return errorResponse(err instanceof Error ? err.message : 'Internal error', 500);
   }
 });

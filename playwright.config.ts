@@ -1,12 +1,12 @@
 import { defineConfig, devices } from "@playwright/test";
 
 /**
- * Never reuse a running server: other Lovable projects also default to port 8080.
- * `--strictPort` stops Vite moving to 8081, so a busy port fails the run.
+ * Never reuse a running server: it may belong to another checkout. `--strictPort`
+ * stops Vite moving to the next port, so a busy port fails the run.
  *
- * Set `E2E_PORT` to run alongside a dev server you want to keep.
+ * Set `E2E_PORT` to run two checkouts' tests at once.
  */
-const PORT = Number(process.env.E2E_PORT ?? 8080);
+const PORT = Number(process.env.E2E_PORT ?? 8390);
 const baseURL = `http://localhost:${PORT}`;
 
 export default defineConfig({

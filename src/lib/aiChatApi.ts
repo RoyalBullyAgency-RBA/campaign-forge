@@ -231,7 +231,7 @@ export async function uploadChatAttachment(
     throw new Error(`You can attach at most ${AI_CHAT_ATTACHMENTS_MAX} files to a chat`);
   }
 
-  const safeName = file.name.replace(/[^\w.\-]+/g, "_").slice(-120);
+  const safeName = file.name.replace(/[^\w.-]+/g, "_").slice(-120);
   const filePath = `${userId}/attachments/${conversationId}/${crypto.randomUUID()}-${safeName}`;
 
   const { error: uploadError } = await supabase.storage
