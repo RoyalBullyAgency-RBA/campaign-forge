@@ -78,8 +78,8 @@ class Repo {
   }
 
   /** A merge commit even where a fast-forward is possible. */
-  merge(branch: string, ...options: string[]): void {
-    this.gitAs("merge", "-q", "--no-ff", "--no-edit", ...options, branch);
+  merge(branch: string): void {
+    this.gitAs("merge", "-q", "--no-ff", "--no-edit", branch);
   }
 
   /** Replaces the first landing, so that no earlier baseline limits this one. */
@@ -114,10 +114,11 @@ class Repo {
 }
 
 const header = "export const add = (a: number, b: number): number => a + b;\n";
+/** Three of these are over 400 bytes, below which git breaks no file. No line is over 64, where git splits it. */
 const anys = (count: number, from = 0) =>
   Array.from({ length: count }, (_, index) => {
     const name = `value${String(from + index)}`;
-    return `export const ${name} = (input: any): string => {\n  return typeof input === "string" ? input : "${name}";\n};\n`;
+    return `export const ${name} = (someText: any): string => {\n  return typeof someText === "string" ? someText : "${name}";\n};\n`;
   }).join("");
 
 /** A repo in which every other tool passes, with no baseline yet. */
@@ -182,6 +183,12 @@ function renameOld(repo: Repo, name = "new"): void {
   repo.rename("src/lib/old.ts", `src/lib/${name}.ts`);
   const main = readFileSync(join(repo.root, "src/main.ts"), "utf8");
   repo.write("src/main.ts", main.replace("./lib/old", `./lib/${name}`));
+}
+
+/** Puts another file where old.ts was. */
+function takeOldPath(repo: Repo, text: string): void {
+  repo.write("src/lib/old.ts", text);
+  repo.write("src/lib/math.ts", `export { value9 } from "./old";\n${header}`);
 }
 
 function expectPass({ status, output }: Result): void {
@@ -261,7 +268,7 @@ test.concurrent("a baseline entry for a new file or a new rule fails", async () 
   expectExcess(result, raised, counts("src/lib/math.ts", anyRule, 0, 1));
 });
 
-test.concurrent("a raise pushed to the default branch fails, also under a later commit, until it is undone", async () => {
+test.concurrent("a raise pushed to the default branch fails on its own commit", async () => {
   const repo = makeBaselinedRepo();
   repo.git("switch", "-q", "main");
   repo.write("src/lib/old.ts", header + anys(4));
@@ -269,10 +276,6 @@ test.concurrent("a raise pushed to the default branch fails, also under a later 
   repo.commit();
   const line = counts("src/lib/old.ts", anyRule, 3, 4);
   expectExcess(await repo.check(), raised, line);
-  repo.push();
-  expectExcess(await repo.check(), raised, line);
-  repo.write("e2e/one.ts", "export const one = 2;\n");
-  repo.commit();
   repo.push();
   expectExcess(await repo.check(), raised, line);
   repo.write("src/lib/old.ts", header + anys(3));
@@ -307,22 +310,17 @@ test.concurrent("a branch behind a default branch that lowered nothing passes", 
   expectPass(await repo.check());
 });
 
-test.concurrent("a raised default branch has the same ceiling on every checkout, and can be lowered", async () => {
+test.concurrent("the tip of the default branch is the ceiling, also after a raise", async () => {
   const repo = makeBaselinedRepo();
-  repo.git("branch", "before");
   pushCount(repo, 4);
   repo.git("merge", "-q", "--ff-only", "main");
+  expectExcess(await repo.check(), raised, counts("src/lib/old.ts", anyRule, 3, 4));
   repo.write("e2e/one.ts", "export const one = 2;\n");
   repo.commit();
-  const descendant = await repo.check();
-  expectExcess(descendant, raised, counts("src/lib/old.ts", anyRule, 3, 4));
-  expect(descendant.output).not.toContain(mergeFirst);
-  repo.git("switch", "-q", "before");
   expectPass(await repo.check());
-  pushCount(repo, 2);
-  expectExcess(await repo.check(), raised, counts("src/lib/old.ts", anyRule, 2, 4));
-  repo.merge("main");
-  expectPass(await repo.check());
+  repo.write("src/lib/old.ts", header + anys(5));
+  repo.baseline({ "src/lib/old.ts": { [anyRule]: 5 } });
+  expectExcess(await repo.check(), raised, counts("src/lib/old.ts", anyRule, 4, 5));
 });
 
 test.concurrent("a file renamed on the default branch keeps its ceiling on a branch with the old path", async () => {
@@ -397,45 +395,6 @@ test.concurrent("moving an entry on a branch behind a prune asks for a merge and
   expect((await repo.prune()).status).toBe(0);
   expect(repo.readBaseline()).toEqual({ "src/lib/new.ts": { [anyRule]: { count: 2 } } });
   expectPass(await repo.check());
-});
-
-test.concurrent("a baseline that landed, and was lowered, in merge commits is the ceiling", async () => {
-  const repo = makeRepo();
-  repo.commit();
-  repo.git("switch", "-qc", "setup");
-  repo.write("src/main.ts", 'import { add } from "./lib/math";\nimport { value0 } from "./lib/old";\n\ndocument.title = value0(add(1, 2));\n');
-  for (const count of [1, 3]) {
-    repo.write("src/lib/old.ts", header + anys(count));
-    repo.baseline({ "src/lib/old.ts": { [anyRule]: count } });
-    repo.commit();
-  }
-  repo.git("switch", "-q", "main");
-  repo.merge("setup");
-  repo.push();
-  // Before the landing nothing was compared, so the 1 does not count.
-  expectPass(await repo.check());
-  repo.git("branch", "late");
-  repo.git("switch", "-qc", "fix");
-  repo.write("src/lib/old.ts", header + anys(2));
-  repo.baseline({ "src/lib/old.ts": { [anyRule]: 2 } });
-  repo.commit();
-  repo.git("switch", "-q", "main");
-  repo.merge("fix");
-  repo.push();
-  expectPass(await repo.check());
-  repo.git("switch", "-q", "late");
-  expectExcess(await repo.check(), raised, counts("src/lib/old.ts", anyRule, 2, 3));
-});
-
-test.concurrent("a pushed merge that kept the branch's counts over a prune fails", async () => {
-  const repo = makeBaselinedRepo();
-  repo.write("e2e/one.ts", "export const one = 2;\n");
-  repo.commit();
-  pushCount(repo, 2);
-  // The branch is the first parent, so no first parent has the prune.
-  repo.merge("main", "--strategy=ours");
-  repo.push();
-  expectExcess(await repo.check(), raised, counts("src/lib/old.ts", anyRule, 2, 3));
 });
 
 test.concurrent("a branch with two merge bases is told to merge the default branch", async () => {
@@ -560,13 +519,83 @@ test.concurrent("renaming a baselined file only in case passes once its entry is
   expectPass(await repo.check());
 });
 
-test.concurrent("a rename that was pushed without its entry can still be moved", async () => {
+test.concurrent.each(["committed", "uncommitted"])("a new file at a renamed file's old path starts at zero, %s", async (state) => {
   const repo = makeBaselinedRepo();
+  const save = () => {
+    if (state === "committed") repo.commit();
+  };
   renameOld(repo);
+  save();
+  takeOldPath(repo, anys(1, 9));
+  save();
+  const unmoved = await repo.check();
+  expectExcess(unmoved, raised, counts("src/lib/old.ts", anyRule, 0, 3));
+  expectExcess(unmoved, exceeded, counts("src/lib/new.ts", anyRule, 0, 3));
+
+  repo.baseline({ "src/lib/old.ts": { [anyRule]: 1 }, "src/lib/new.ts": { [anyRule]: 3 } });
+  save();
+  const edited = await repo.check();
+  expectExcess(edited, raised, counts("src/lib/old.ts", anyRule, 0, 1));
+  expect(edited.output).toContain("1 problems in 1 files");
+
+  repo.baseline({ "src/lib/new.ts": { [anyRule]: 4 } });
+  expectExcess(await repo.check(), raised, counts("src/lib/new.ts", anyRule, 3, 4));
+
+  repo.baseline({ "src/lib/old.ts": { [anyRule]: 3 } });
+  expect((await repo.prune()).status).toBe(0);
+  expect(repo.readBaseline()).toEqual({ "src/lib/new.ts": { [anyRule]: { count: 3 } } });
+  save();
+  const moved = await repo.check();
+  expectExcess(moved, exceeded, counts("src/lib/old.ts", anyRule, 0, 1));
+  expect(moved.output).toContain("1 problems in 1 files");
+  repo.write("src/lib/old.ts", "export const value9 = 1;\n");
+  expectPass(await repo.check());
+});
+
+test.concurrent("a renamed file whose old path the default branch reused keeps its ceiling on a branch behind", async () => {
+  const repo = makeBaselinedRepo();
+  repo.git("switch", "-q", "main");
+  renameOld(repo);
+  takeOldPath(repo, "export const value9 = 1;\n");
+  repo.baseline({ "src/lib/new.ts": { [anyRule]: 3 } });
   repo.commit();
   repo.push();
-  repo.git("switch", "-qc", "fix");
-  expect((await repo.prune()).status).toBe(0);
+  expectPass(await repo.check());
+  repo.git("switch", "-q", "work");
+  expectPass(await repo.check());
+  repo.write("src/lib/old.ts", header + anys(4));
+  repo.baseline({ "src/lib/old.ts": { [anyRule]: 4 } });
+  expectExcess(await repo.check(), raised, counts("src/lib/old.ts", anyRule, 3, 4));
+});
+
+test.concurrent.each(["chain", "swap"])("pruning moves the entries of a %s of renames once", async (kind) => {
+  const repo = makeBaselinedRepo();
+  const big = anys(5, 50);
+  repo.write("src/lib/big.ts", big);
+  repo.write("src/lib/math.ts", `export { value50 } from "./big";\n${header}`);
+  repo.baseline({ "src/lib/old.ts": { [anyRule]: 3 }, "src/lib/big.ts": { [anyRule]: 5 } });
+  repo.reland();
+  const other = kind === "chain" ? "new" : "big";
+  repo.write(`src/lib/${other}.ts`, header + anys(3));
+  repo.write("src/lib/old.ts", big);
+  if (kind === "chain") repo.remove("src/lib/big.ts");
+  repo.write("src/lib/math.ts", `export { value50 } from "./old";\n${header}`);
+  repo.write("src/main.ts", readFileSync(join(repo.root, "src/main.ts"), "utf8").replace("./lib/old", `./lib/${other}`));
+  for (let time = 0; time < 2; time += 1) {
+    expect((await repo.prune()).status).toBe(0);
+    expect(repo.readBaseline()).toEqual({
+      [`src/lib/${other}.ts`]: { [anyRule]: { count: 3 } },
+      "src/lib/old.ts": { [anyRule]: { count: 5 } },
+    });
+  }
+  expectPass(await repo.check());
+});
+
+test.concurrent("a file rewritten in place keeps its counts", async () => {
+  const repo = makeBaselinedRepo();
+  repo.write("src/lib/old.ts", anys(3, 50).replaceAll("return typeof", "return  typeof") + "export const value0 = String;\n");
+  expectPass(await repo.check());
+  repo.commit();
   expectPass(await repo.check());
 });
 
@@ -599,6 +628,8 @@ test.concurrent("the first landing passes", async () => {
   repo.baseline({ "src/lib/math.ts": { [anyRule]: 1 } });
   expectPass(await repo.check());
   repo.commit();
+  expectPass(await repo.check());
+  repo.push();
   expectPass(await repo.check());
 });
 

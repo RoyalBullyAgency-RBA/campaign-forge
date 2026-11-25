@@ -9,9 +9,9 @@ import {
   formatBaseline,
   isPresent,
   mergeFirst,
+  move,
   raisedCounts,
   readBaseline,
-  type Counts,
 } from "./baseline.ts";
 import { eslint } from "./eslint.ts";
 import { readIfPresent, root, writeDenoTypes } from "./process.ts";
@@ -21,16 +21,27 @@ if (process.argv.length > 2) throw new Error("pnpm strict:prune takes no argumen
 const baseline = readBaseline();
 const { limits, behind, renamed } = await compareWithDefaultBranch();
 
-const entries: Counts = new Map(baseline);
-for (const [file, rules] of baseline) {
-  const target = isPresent(file) ? undefined : renamed(file);
-  if (target === undefined || entries.has(target)) continue;
-  const moved = new Map(rules);
-  const raised = raisedCounts(new Map([[target, rules]]), limits);
-  if (raised.length > 0 && behind) throw new Error(mergeFirst);
-  for (const { rule } of raised) moved.delete(rule);
-  entries.delete(file);
-  if (moved.size > 0) entries.set(target, moved);
+// An entry that fits a path still in use may be that of the file now there.
+const queue = [...baseline.keys()].filter(
+  (file) => !isPresent(file) || raisedCounts(baseline, limits).some((excess) => excess.file === file),
+);
+const moves = new Map<string, string>();
+for (const file of queue) {
+  const target = renamed.get(file);
+  if (target === undefined || moves.has(file)) continue;
+  moves.set(file, target);
+  // The entry in the way moves on too.
+  if (baseline.has(target)) queue.push(target);
+}
+for (const [file, target] of moves) if (baseline.has(target) && !moves.has(target)) moves.delete(file);
+
+const entries = move(baseline, moves);
+const raised = raisedCounts(entries, limits);
+for (const [file, target] of moves) {
+  const excesses = raised.filter((excess) => excess.file === target);
+  if (excesses.length > 0 && behind) throw new Error(mergeFirst);
+  for (const { rule } of excesses) entries.get(target)?.delete(rule);
+  if (entries.get(target)?.size === 0) entries.delete(target);
   console.log(`${file} is now ${target}`);
 }
 

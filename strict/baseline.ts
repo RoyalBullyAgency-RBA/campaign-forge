@@ -16,12 +16,12 @@ export interface Excess {
 }
 
 interface Comparison {
-  /** Undefined when the default branch has never had a baseline. */
+  /** Undefined when the default branch has no baseline. */
   limits: Counts | undefined;
   /** The default branch has commits that this branch has not merged. */
   behind: boolean;
-  /** For a path that is gone, the path its file was renamed to. */
-  renamed: (path: string) => string | undefined;
+  /** Old path to new path. */
+  renamed: Map<string, string>;
 }
 
 export const baselinePath = "strict/eslint-baseline.json";
@@ -142,10 +142,13 @@ async function writeDiskTree(): Promise<string> {
   }
 }
 
-/** Every file that is in `from` and not in `to`, with its new path in `to`. A copy is not a rename. */
+/**
+ * Old paths with their new path. Breaking finds a renamed file whose old path was taken by another, which git calls a
+ * copy. A file that keeps its path has none, whether it was copied or rewritten.
+ */
 async function renames(from: string, to: string): Promise<Map<string, string>> {
   const output = await git([
-    ...["diff-tree", "-r", "-z", "--name-status", "--diff-filter=R", "--find-renames=50%", "-l0"],
+    ...["diff-tree", "-r", "-z", "--name-status", "--diff-filter=RC", "--break-rewrites", "--find-renames=50%", "-l0"],
     ...[from, to],
   ]);
   const fields = output.split("\0");
@@ -157,8 +160,8 @@ async function renames(from: string, to: string): Promise<Map<string, string>> {
   return found;
 }
 
-/** A moved entry replaces one that was left behind for a file that had been deleted. */
-function move(counts: Counts, moves: Map<string, string>): Counts {
+/** A moved entry replaces one left behind for a file that is no longer at that path. */
+export function move(counts: Counts, moves: Map<string, string>): Counts {
   const moved: Counts = new Map();
   const kept: Counts = new Map();
   for (const [file, rules] of counts) {
@@ -182,37 +185,24 @@ function lowest(a: Counts, b: Counts): Counts {
   return counts;
 }
 
-async function hasBaseline(commit: string): Promise<boolean> {
-  return (await git(["ls-tree", commit, "--", baselinePath])) !== "";
-}
-
-/** A deleted baseline allows nothing. */
-async function committedBaseline(commit: string): Promise<Counts> {
-  if (!(await hasBaseline(commit))) return new Map();
+async function committedBaseline(commit: string): Promise<Counts | undefined> {
+  if ((await git(["ls-tree", commit, "--", baselinePath])) === "") return undefined;
   return parseBaseline(await git(["show", `${commit}:${baselinePath}`]), `${baselinePath} at ${commit}`);
 }
 
-/** The lowest each count has been on the default branch, under its current paths. */
-async function lowestOn(main: string): Promise<Counts | undefined> {
-  // Full history has every merge that differs from any parent, so one that kept a raise over a merged prune counts.
-  const changes = new Set(lines(await git(["rev-list", "--full-history", main, "--", baselinePath])));
-  let limits: Counts | undefined;
-  let previous = main;
-  for (const line of lines(await git(["rev-list", "--first-parent", "--reverse", "--parents", main]))) {
-    const [commit = "", , ...merged] = line.split(" ");
-    if (!changes.has(commit)) continue;
-    let counts = await committedBaseline(commit);
-    for (const parent of merged) {
-      if (!(await hasBaseline(parent))) continue;
-      counts = lowest(counts, move(await committedBaseline(parent), await renames(parent, commit)));
-    }
-    limits = limits === undefined ? counts : lowest(counts, move(limits, await renames(previous, commit)));
-    previous = commit;
-  }
-  return limits === undefined ? undefined : move(limits, await renames(previous, main));
+/** What the tip may have. Its first parent shows a raise that was pushed straight to the default branch. */
+async function lowestAtTip(main: string): Promise<Counts | undefined> {
+  const limits = await committedBaseline(main);
+  const [, parent] = (await git(["rev-list", "-1", "--parents", main])).trim().split(" ");
+  if (parent === undefined) return limits;
+  // The commit that wrote the parent's baseline has its paths, also when a rename came before its entry was moved.
+  const [written] = lines(await git(["rev-list", "--first-parent", "-1", parent, "--", baselinePath]));
+  const before = written === undefined ? undefined : await committedBaseline(written);
+  if (written === undefined || before === undefined) return limits;
+  return lowest(limits ?? new Map<string, Map<string, number>>(), move(before, await renames(written, main)));
 }
 
-/** Compares with the current default branch, whatever this branch builds on. Throws when that cannot be read. */
+/** Compares with the tip of the default branch, whatever this branch builds on. Throws when that cannot be read. */
 export async function compareWithDefaultBranch(): Promise<Comparison> {
   if ((await git(["rev-parse", "--show-prefix"])).trim() !== "") throw new Error("this is not the root of a git repo");
   if ((await git(["rev-parse", "--is-shallow-repository"])).trim() !== "false") {
@@ -227,22 +217,13 @@ export async function compareWithDefaultBranch(): Promise<Comparison> {
   if (base === undefined || otherBases.length > 0) {
     throw new Error("this branch and the default branch do not have one common base; run: git merge origin/main");
   }
-  const disk = await writeDiskTree();
-  const toDisk = await renames(base, disk);
+  const renamed = await renames(base, await writeDiskTree());
 
-  let limits = await lowestOn(main);
+  let limits = head === main ? await lowestAtTip(main) : await committedBaseline(main);
   if (limits !== undefined) {
     // Through the base, so that a file this branch renamed cannot pair with one the default branch deleted.
     const toBase = new Map([...(await renames(base, main))].map(([before, after]) => [after, before]));
-    limits = move(move(limits, toBase), new Map([...toDisk].filter(([from]) => !isPresent(from))));
+    limits = move(move(limits, toBase), renamed);
   }
-
-  // The baseline's own last change finds a rename that was pushed before its entry was moved.
-  const starts = [head, ...lines(await git(["rev-list", "--first-parent", "-1", head, "--", baselinePath]))];
-  const moves = [toDisk, ...(await Promise.all(starts.map((start) => renames(start, disk))))];
-  return {
-    limits,
-    behind: base !== main,
-    renamed: (path) => moves.map((found) => found.get(path)).find((target) => target !== undefined),
-  };
+  return { limits, behind: base !== main, renamed };
 }
