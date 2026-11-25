@@ -2,7 +2,6 @@
 // last publish attempt's sanitized message for a target. Never returns tokens,
 // signed URLs, or full Meta response bodies. Not a generic Meta proxy.
 
-// deno-lint-ignore-file no-explicit-any
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 
 const corsHeaders = {
