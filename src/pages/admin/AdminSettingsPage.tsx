@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Loader2, Save, Settings, Bell, Shield } from "lucide-react";
+import { Loader2, Save, Settings, Shield } from "lucide-react";
 import { toast } from "sonner";
 import type { Json } from "@/integrations/supabase/types";
 import { APP_NAME, SUPPORT_EMAIL } from "@/lib/brand";
@@ -24,7 +24,6 @@ const DEFAULT_SETTINGS: Record<string, Json> = {
   app_name: APP_NAME as Json,
   maintenance_mode: false as Json,
   max_campaigns_per_user: 50 as Json,
-  notifications_enabled: true as Json,
   leonardo_style_id: "111dc692-d470-4eec-b791-3475abac4c46" as Json,
   support_email: SUPPORT_EMAIL as Json,
 };
@@ -56,7 +55,6 @@ export default function AdminSettingsPage() {
   const displayLeonardoStyleId = leonardoStyleId ?? (getSettingValue("leonardo_style_id") as string) ?? "";
   const displaySupportEmail = supportEmail ?? (getSettingValue("support_email") as string) ?? "";
   const maintenanceMode = (getSettingValue("maintenance_mode") as boolean) ?? false;
-  const notificationsEnabled = (getSettingValue("notifications_enabled") as boolean) ?? true;
 
   const upsertMutation = useMutation({
     mutationFn: async ({ key, value }: { key: string; value: Json }) => {
@@ -171,18 +169,6 @@ export default function AdminSettingsPage() {
               <Switch
                 checked={maintenanceMode}
                 onCheckedChange={() => toggleSetting("maintenance_mode", maintenanceMode)}
-              />
-            </div>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-foreground flex items-center gap-2">
-                  <Bell className="h-3.5 w-3.5" /> Email Notifications
-                </p>
-                <p className="text-xs text-muted-foreground">Enable or disable all email notifications system-wide.</p>
-              </div>
-              <Switch
-                checked={notificationsEnabled}
-                onCheckedChange={() => toggleSetting("notifications_enabled", notificationsEnabled)}
               />
             </div>
           </CardContent>

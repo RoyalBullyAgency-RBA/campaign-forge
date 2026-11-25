@@ -1,12 +1,11 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { useAuth, type NotificationPreferences } from "@/contexts/AuthContext";
+import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,20 +16,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Loader2, Upload, Camera, Bell, Mail, AlertTriangle, Trash2 } from "lucide-react";
+import { Loader2, Upload, Camera, Mail, AlertTriangle, Trash2 } from "lucide-react";
 import { MetaConnectionsSection } from "@/components/settings/MetaConnectionsSection";
 import { toast } from "sonner";
 import { APP_NAME } from "@/lib/brand";
-
-const DEFAULT_PREFS: NotificationPreferences = {
-  campaign_complete: true,
-  campaign_failed: true,
-  weekly_summary: false,
-  team_member_avatar: true,
-  team_member_campaign: true,
-  team_asset_shared: true,
-  team_invitation: true,
-};
 
 export default function SettingsPage() {
   const { profile, user, refreshProfile, signOut } = useAuth();
@@ -47,15 +36,6 @@ export default function SettingsPage() {
   const [showEmailForm, setShowEmailForm] = useState(false);
   const [newEmail, setNewEmail] = useState("");
   const [changingEmail, setChangingEmail] = useState(false);
-
-  const [prefs, setPrefs] = useState<NotificationPreferences>(
-    profile?.notification_preferences ?? DEFAULT_PREFS,
-  );
-  const [savingPref, setSavingPref] = useState<keyof NotificationPreferences | null>(null);
-
-  useEffect(() => {
-    if (profile?.notification_preferences) setPrefs(profile.notification_preferences);
-  }, [profile?.notification_preferences]);
 
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
@@ -165,25 +145,6 @@ export default function SettingsPage() {
       setShowEmailForm(false);
     }
     setChangingEmail(false);
-  };
-
-  const updatePreference = async (key: keyof NotificationPreferences, value: boolean) => {
-    if (!user) return;
-    const updated = { ...prefs, [key]: value };
-    setPrefs(updated);
-    setSavingPref(key);
-    const { error } = await supabase
-      .from("profiles")
-      .update({ notification_preferences: updated })
-      .eq("id", user.id);
-    if (error) {
-      toast.error("Failed to save preference");
-      setPrefs(prefs);
-    } else {
-      toast.success("Saved", { duration: 1500 });
-      await refreshProfile();
-    }
-    setSavingPref(null);
   };
 
   const handleDeleteAccount = async () => {
@@ -360,40 +321,6 @@ export default function SettingsPage() {
           >
             {changingPassword ? <Loader2 className="h-4 w-4 animate-spin" /> : "Update password"}
           </Button>
-        </div>
-
-        <div className="glass-panel rounded-xl p-6 space-y-4">
-          <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
-            <Bell className="h-5 w-5" /> Notification Preferences
-          </h2>
-          <p className="text-xs text-muted-foreground">
-            Choose which email notifications you'd like to receive.
-          </p>
-
-          {[
-            { key: "campaign_complete" as const, label: "Campaign Complete", desc: "Notify me when a campaign finishes generating" },
-            { key: "campaign_failed" as const, label: "Campaign Failed", desc: "Notify me when a campaign generation fails" },
-            { key: "weekly_summary" as const, label: "Weekly Summary", desc: "Receive a weekly summary of your campaigns" },
-            { key: "team_member_avatar" as const, label: "Team member creates an avatar", desc: "Get notified when a team member adds a new avatar" },
-            { key: "team_member_campaign" as const, label: "Team member completes a campaign", desc: "Get notified when a team member finishes generating a campaign" },
-            { key: "team_asset_shared" as const, label: "An asset is shared with me", desc: "Get notified when a team member shares an avatar or campaign with you" },
-            { key: "team_invitation" as const, label: "Team invitations", desc: "Get notified when you receive a team invitation" },
-          ].map((pref) => (
-            <div key={pref.key} className="flex items-start justify-between gap-4 py-2 border-t border-border first:border-t-0">
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-foreground">{pref.label}</p>
-                <p className="text-xs text-muted-foreground">{pref.desc}</p>
-              </div>
-              <div className="flex items-center gap-2">
-                {savingPref === pref.key && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />}
-                <Switch
-                  checked={prefs[pref.key]}
-                  onCheckedChange={(v) => updatePreference(pref.key, v)}
-                  disabled={savingPref === pref.key}
-                />
-              </div>
-            </div>
-          ))}
         </div>
 
         <MetaConnectionsSection />

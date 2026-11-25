@@ -5,23 +5,12 @@ import type { User, Session } from "@supabase/supabase-js";
 
 type Role = "admin" | "user";
 
-export interface NotificationPreferences {
-  campaign_complete: boolean;
-  campaign_failed: boolean;
-  weekly_summary: boolean;
-  team_member_avatar: boolean;
-  team_member_campaign: boolean;
-  team_asset_shared: boolean;
-  team_invitation: boolean;
-}
-
 interface Profile {
   id: string;
   email: string;
   full_name: string | null;
   role: Role;
   avatar_url: string | null;
-  notification_preferences: NotificationPreferences;
   active_team_id: string | null;
 }
 
@@ -114,27 +103,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const fetchProfile = async (userId: string) => {
     const { data, error } = await supabase
       .from("profiles")
-      .select("id, email, full_name, role, avatar_url, notification_preferences, active_team_id")
+      .select("id, email, full_name, role, avatar_url, active_team_id")
       .eq("id", userId)
       .single();
 
     if (!error && data) {
-      const defaults: NotificationPreferences = {
-        campaign_complete: true,
-        campaign_failed: true,
-        weekly_summary: false,
-        team_member_avatar: true,
-        team_member_campaign: true,
-        team_asset_shared: true,
-        team_invitation: true,
-      };
-      setProfile({
-        ...(data as any),
-        notification_preferences: {
-          ...defaults,
-          ...((data as any).notification_preferences ?? {}),
-        },
-      } as Profile);
+      setProfile(data as Profile);
       setActiveTeamId((data as any).active_team_id ?? null);
 
       await recomputeTeamFlags(userId, (data as any).active_team_id ?? null);
