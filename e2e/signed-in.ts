@@ -31,7 +31,10 @@ type FakeFunction = (name: string, body: unknown, status?: number) => Promise<vo
  * Edge functions spend AI credits, publish posts and send email, so none is ever
  * reached: a call fails the test unless `fakeFunction` answers it.
  */
-export const test = base.extend<{ signedInPage: Page; fakeFunction: FakeFunction }>({
+export const test = base.extend<{ signedInPage: Page; fakeFunction: FakeFunction; liveAccount: boolean }>({
+  /** Only playwright.signed-in.config.ts starts the app on the live database. */
+  liveAccount: [false, { option: true }],
+
   fakeFunction: async ({ context }, provide) => {
     const unanswered: string[] = [];
     const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
@@ -56,7 +59,8 @@ export const test = base.extend<{ signedInPage: Page; fakeFunction: FakeFunction
     expect(unanswered, "edge functions called without a fake").toEqual([]);
   },
 
-  signedInPage: async ({ page, fakeFunction: _blocksEdgeFunctions }, provide) => {
+  signedInPage: async ({ page, liveAccount, fakeFunction: _blocksEdgeFunctions }, provide) => {
+    if (!liveAccount) throw new Error("run this with --config playwright.signed-in.config.ts");
     await page.addInitScript(({ key, session }) => {
       if (localStorage.getItem(key) === null) localStorage.setItem(key, session);
     }, await signIn());
