@@ -14,6 +14,8 @@ interface Problem {
   column?: number | undefined;
   rule: string;
   message: string;
+  /** About the tool's own config, so it counts whichever paths are asked for. */
+  always?: boolean;
 }
 
 interface Output {
@@ -47,24 +49,36 @@ function run(command: string, args: string[]): Promise<Output> {
 
 const runPackage = (bin: string, args: string[]) => run(process.execPath, [join(root, "node_modules", bin), ...args]);
 
-/** Throws when the tool broke, so a tool that could not run never counts as clean. */
-function expectReport(output: Output, problems: Problem[]): Problem[] {
-  if (output.status !== 0 && problems.length === 0) {
-    throw new Error(`exit ${String(output.status)}\n${output.stdout}\n${output.stderr}`);
-  }
-  return problems;
+function failure({ status, stdout, stderr }: Output): Error {
+  return new Error(`exit ${String(status)}\n${stdout.slice(0, 2000)}\n${stderr}`);
+}
+
+/**
+ * Throws when the tool broke, so a tool that could not run never counts as clean.
+ * A status other than 0 is a report only if it is one the tool exits with when it finds problems.
+ */
+function expectReport(output: Output, problems: Problem[], foundStatuses: number[]): Problem[] {
+  const { status } = output;
+  if (status === 0 || (status !== null && foundStatuses.includes(status) && problems.length > 0)) return problems;
+  throw failure(output);
 }
 
 function parseJson(output: Output): unknown {
   try {
     return JSON.parse(output.stdout);
   } catch {
-    throw new Error(`exit ${String(output.status)}\n${output.stdout.slice(0, 2000)}\n${output.stderr}`);
+    throw failure(output);
   }
 }
 
 async function tsc(project: string): Promise<Problem[]> {
-  const output = await runPackage("typescript/bin/tsc", ["-p", `strict/tsconfig.${project}.json`, "--pretty", "false"]);
+  const args = ["-p", `strict/tsconfig.${project}.json`, "--pretty", "false"];
+  // After a syntax or config error anywhere, tsc checks no types in any file.
+  const [blocking, output] = await Promise.all([
+    runPackage("typescript/bin/tsc", [...args, "--noCheck"]),
+    runPackage("typescript/bin/tsc", args),
+  ]);
+  if (blocking.status !== 0) throw failure(blocking);
   const problems: Problem[] = [];
   for (const text of output.stdout.split(/\r?\n/)) {
     const [, file, line, column, rule, message] = /^(?:(.+)\((\d+),(\d+)\): )?error (TS\d+): (.*)$/.exec(text) ?? [];
@@ -78,7 +92,7 @@ async function tsc(project: string): Promise<Problem[]> {
       message,
     });
   }
-  return expectReport(output, problems);
+  return expectReport(output, problems, [1, 2]);
 }
 
 /** A file outside src that imports one from src must not report it a second time. */
@@ -107,7 +121,7 @@ async function denoCheck(): Promise<Problem[]> {
   if (found !== problems.length) {
     throw new Error(`deno found ${String(found)} errors, read ${String(problems.length)}\n${text}`);
   }
-  return expectReport(output, problems);
+  return expectReport(output, problems, [1]);
 }
 
 async function denoLint(): Promise<Problem[]> {
@@ -116,7 +130,7 @@ async function denoLint(): Promise<Problem[]> {
     diagnostics: { filename: string; range: { start: { line: number; col: number } }; message: string; code: string }[];
     errors: { file_path: string; message: string }[];
   };
-  return expectReport(output, [
+  const problems = [
     ...report.diagnostics.map(
       ({ filename, range, message, code }): Problem => ({
         files: [repoPath(fileURLToPath(filename))],
@@ -133,10 +147,12 @@ async function denoLint(): Promise<Problem[]> {
         message,
       }),
     ),
-  ]);
+  ];
+  return expectReport(output, problems, [1]);
 }
 
 async function eslint(paths: string[]): Promise<Problem[]> {
+  await denoTypes;
   const output = await runPackage("eslint/bin/eslint.js", [
     ...["--config", "strict/eslint.config.js", "--format", "json", "--max-warnings", "0"],
     ...["--no-warn-ignored", "--no-error-on-unmatched-pattern"],
@@ -159,6 +175,7 @@ async function eslint(paths: string[]): Promise<Problem[]> {
         }),
       ),
     ),
+    [1],
   );
 }
 
@@ -181,6 +198,7 @@ async function dependencyCruiser(tsConfig: string, paths: string[]): Promise<Pro
       rule: rule.name,
       message: [from, ...(cycle?.map(({ name }) => name) ?? [to])].join(" -> "),
     })),
+    [],
   );
 }
 
@@ -196,12 +214,17 @@ async function imports(): Promise<Problem[]> {
 
 async function knip(): Promise<Problem[]> {
   const output = await runPackage("knip/bin/knip.js", [
-    ...["--config", "strict/knip.config.js", "--reporter", "json", "--no-progress", "--treat-config-hints-as-errors"],
+    ...["--config", "strict/knip.config.js", "--no-progress"],
+    // Issues do not change the status, so any status but 0 is a failure.
+    ...["--reporter", "json", "--reporter", "./strict/knip-hints.js", "--no-exit-code"],
     ...["--include", "files,dependencies,unlisted,binaries,unresolved,exports,nsExports,types,nsTypes"],
     ...["--include", "enumMembers,namespaceMembers,duplicates"],
   ]);
-  const report = parseJson(output) as { issues: ({ file: string } & Record<string, unknown>)[] };
-  const problems: Problem[] = [];
+  const [issues = "", hints = ""] = output.stdout.split("\n");
+  const report = parseJson({ ...output, stdout: issues }) as { issues: ({ file: string } & Record<string, unknown>)[] };
+  const problems = (parseJson({ ...output, stdout: hints }) as string[]).map(
+    (message): Problem => ({ files: ["strict/knip.config.js"], rule: "config hint", message, always: true }),
+  );
   for (const { file, ...kinds } of report.issues) {
     for (const [rule, entries] of Object.entries(kinds)) {
       if (!Array.isArray(entries)) continue;
@@ -213,7 +236,7 @@ async function knip(): Promise<Problem[]> {
       }
     }
   }
-  return expectReport(output, problems);
+  return expectReport(output, problems, []);
 }
 
 async function repoFiles(paths: string[]): Promise<string[]> {
@@ -239,8 +262,10 @@ for (const path of paths) {
 }
 const wanted = paths.includes("") ? [] : paths;
 
-function isWanted({ files }: Problem): boolean {
-  if (generated.includes(files[0])) return false;
+/** A cycle through a generated file is also a problem of the others in it. */
+function isWanted({ files, always }: Problem): boolean {
+  if (always) return true;
+  if (files.every((file) => generated.includes(file))) return false;
   return wanted.length === 0 || files.some((file) => wanted.some((path) => file === path || file.startsWith(`${path}/`)));
 }
 
@@ -255,14 +280,14 @@ async function writeDenoTypes(): Promise<void> {
   writeFileSync(join(directory, "deno.d.ts"), types);
 }
 
-await writeDenoTypes();
-
+const denoTypes = writeDenoTypes();
 const checkedByDeno = denoCheck();
 
 /** deno check decides. This adds only what tsc alone sees, such as a URL import with no types. */
 async function tscFunctions(): Promise<Problem[]> {
   const key = ({ files, line, column, rule }: Problem) => [files[0], line, column, rule].join(":");
   const known = checkedByDeno.catch((): Problem[] => []);
+  await denoTypes;
   const problems = await tsc("functions");
   const knownKeys = new Set((await known).map(key));
   return problems.filter((problem) => !knownKeys.has(key(problem)));
