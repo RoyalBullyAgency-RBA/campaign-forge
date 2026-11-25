@@ -1,7 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import {
   corsHeaders, jsonResponse, errorResponse,
-  createServiceClient, nextRunAfter, writeLog, enqueueNotification, reconcileCampaignStatus, sanitizeUpstreamError,
+  createServiceClient, nextRunAfter, writeLog, reconcileCampaignStatus, sanitizeUpstreamError,
 } from '../_shared/utils.ts';
 import { assertInternalAuth } from '../_shared/internalAuth.ts';
 import { kickWorker } from '../_shared/kickWorker.ts';
@@ -65,7 +65,7 @@ serve(async (req) => {
 
           // Skip most job types if campaign already failed
           // Allow image generation to continue for completed campaigns
-          const skipOnFailed = !['email_notification', 'campaign_generate_images', 'campaign_regenerate_image'].includes(job.job_type);
+          const skipOnFailed = !['campaign_generate_images', 'campaign_regenerate_image'].includes(job.job_type);
           if (skipOnFailed && campaign.status === 'failed') {
             await supabase.from('automation_jobs').update({
               status: 'succeeded', locked_at: null, locked_by: null,
@@ -98,8 +98,6 @@ serve(async (req) => {
           targetFn = 'generate-campaign-asset';
         } else if (job.job_type === 'campaign_build_zip') {
           targetFn = 'build-campaign-zip';
-        } else if (job.job_type === 'email_notification') {
-          targetFn = 'send-notification';
         } else if (job.job_type === 'custom_asset_image') {
           targetFn = 'generate-custom-asset-images';
         } else if (job.job_type === 'ai_chat_image') {
@@ -151,7 +149,7 @@ serve(async (req) => {
             last_error: null,
           }).eq('id', job.id);
 
-          if (job.campaign_id && job.job_type !== 'email_notification') {
+          if (job.campaign_id) {
             await reconcileCampaignStatus(supabase, job.campaign_id);
           }
 
@@ -176,7 +174,7 @@ serve(async (req) => {
           run_after: isDeadLetter ? new Date().toISOString() : nextRunAfter(attempts),
         }).eq('id', job.id);
 
-        if (job.campaign_id && !isDeadLetter && job.job_type !== 'email_notification') {
+        if (job.campaign_id && !isDeadLetter) {
           await reconcileCampaignStatus(supabase, job.campaign_id);
         }
 
@@ -188,24 +186,9 @@ serve(async (req) => {
           metadata: { attempt: attempts, max: job.max_attempts },
         });
 
-        // If dead-lettered and it was a campaign job, mark campaign failed + notify
+        // If dead-lettered and it was a campaign job, mark campaign failed
         if (isDeadLetter && job.campaign_id) {
           await supabase.from('campaigns').update({ status: 'failed' }).eq('id', job.campaign_id);
-
-          // Fetch user email for failure notification
-          const { data: profile } = await supabase.from('profiles').select('email, full_name').eq('id', job.user_id).single();
-          const { data: campaign } = await supabase.from('campaigns').select('name').eq('id', job.campaign_id).single();
-          if (profile) {
-            await enqueueNotification(supabase, {
-              userId: job.user_id,
-              recipientEmail: profile.email,
-              notificationType: 'generation_failed',
-              campaignId: job.campaign_id,
-              campaignName: campaign?.name,
-              userName: profile.full_name ?? undefined,
-              errorMessage: errorMessage,
-            });
-          }
         }
 
         results.push({ jobId: job.id, status: isDeadLetter ? 'dead_letter' : 'retry', error: errorMessage });

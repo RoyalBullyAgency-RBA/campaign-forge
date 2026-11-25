@@ -58,7 +58,6 @@ const JOB_TYPES = [
   "campaign_generate_images",
   "campaign_build_zip",
   "custom_asset_image",
-  "email_notification",
 ];
 
 const STATUS_FILTERS = ["queued", "running", "succeeded", "failed", "dead_letter", "issues_only"];

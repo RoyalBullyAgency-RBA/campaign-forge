@@ -16,9 +16,6 @@ verify_jwt = false
 [functions.build-campaign-zip]
 verify_jwt = false
 
-[functions.send-notification]
-verify_jwt = false
-
 [functions.generate-campaign-images]
 verify_jwt = false
 

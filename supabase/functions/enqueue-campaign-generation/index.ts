@@ -2,7 +2,7 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import {
   corsHeaders, jsonResponse, errorResponse,
   createServiceClient, createUserClient,
-  ASSET_TITLES, writeLog, logActivity, enqueueNotification,
+  ASSET_TITLES, writeLog, logActivity,
   getAssetTypesForChannels,
 } from '../_shared/utils.ts';
 import { kickWorker } from '../_shared/kickWorker.ts';
@@ -110,19 +110,6 @@ serve(async (req) => {
       actorUserId: user.id, entityType: 'campaign', entityId: campaign_id,
       action: 'generation_started', campaignId: campaign_id,
     });
-
-    // Notify user
-    const { data: profile } = await supabase.from('profiles').select('email, full_name').eq('id', user.id).single();
-    if (profile) {
-      await enqueueNotification(supabase, {
-        userId: user.id,
-        recipientEmail: profile.email,
-        notificationType: 'generation_started',
-        campaignId: campaign_id,
-        campaignName: campaign.name,
-        userName: profile.full_name ?? undefined,
-      });
-    }
 
     kickWorker({ supabase, userId: user.id, campaignId: campaign_id, jobId: job.id });
 

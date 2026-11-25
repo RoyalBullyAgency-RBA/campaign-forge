@@ -2,7 +2,7 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { zipSync } from 'https://esm.sh/fflate@0.8.2';
 import {
   corsHeaders, jsonResponse, errorResponse,
-  createServiceClient, writeLog, logActivity, enqueueNotification,
+  createServiceClient, writeLog, logActivity,
 } from '../_shared/utils.ts';
 import { assertInternalAuth } from '../_shared/internalAuth.ts';
 
@@ -227,20 +227,6 @@ serve(async (req) => {
       action: 'export_ready', campaignId,
       metadata: { version: versionNumber, file_count: Object.keys(files).length, size_bytes: zipped.byteLength },
     });
-
-    // Notify user
-    const { data: profile } = await supabase.from('profiles').select('email, full_name').eq('id', userId).single();
-    const { data: campaignData } = await supabase.from('campaigns').select('name').eq('id', campaignId).single();
-    if (profile) {
-      await enqueueNotification(supabase, {
-        userId,
-        recipientEmail: profile.email,
-        notificationType: 'zip_ready',
-        campaignId,
-        campaignName: campaignData?.name,
-        userName: profile.full_name ?? undefined,
-      });
-    }
 
     return jsonResponse({ success: true, zip_path: zipPath, file_count: Object.keys(files).length, size_bytes: zipped.byteLength });
   } catch (err) {

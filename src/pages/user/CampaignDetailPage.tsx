@@ -209,8 +209,6 @@ export default function CampaignDetailPage() {
   });
 
   const meaningfulActiveJobs = activeJobs.filter((job: any) => {
-    if (job.job_type === "email_notification") return false;
-
     if (job.job_type === "campaign_generate_images" || job.job_type === "campaign_regenerate_image") {
       return true;
     }

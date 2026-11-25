@@ -51,7 +51,7 @@ type GenLog = {
 
 const JOB_TYPES = [
   "campaign_generate_full", "campaign_generate_asset", "campaign_regenerate_asset",
-  "campaign_regenerate_full", "campaign_build_zip", "email_notification",
+  "campaign_regenerate_full", "campaign_build_zip",
 ];
 const STATUS_FILTERS = ["queued", "running", "succeeded", "failed", "dead_letter"];
 

@@ -1,7 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import {
   corsHeaders, jsonResponse, errorResponse,
-  createServiceClient, ASSET_TYPES, writeLog, logActivity, enqueueNotification, reconcileCampaignStatus,
+  createServiceClient, ASSET_TYPES, writeLog, logActivity, reconcileCampaignStatus,
   getSchemaTemplate,
   fetchPrompts, interpolatePrompt, buildPromptVars, buildContextFromVars,
   buildFileContextSection, loadBrandKit,
@@ -451,19 +451,6 @@ Fill in ALL fields with high-quality content. Do not add or remove any keys.`;
         actorUserId: job.user_id, entityType: 'campaign', entityId: campaignId,
         action: isFullGeneration ? 'generation_completed' : 'asset_regenerated', campaignId,
       });
-
-      const { data: profile } = await supabase.from('profiles').select('email, full_name').eq('id', job.user_id).single();
-      const { data: campaignData } = await supabase.from('campaigns').select('name').eq('id', campaignId).single();
-      if (profile) {
-        await enqueueNotification(supabase, {
-          userId: job.user_id,
-          recipientEmail: profile.email,
-          notificationType: isFullGeneration ? 'generation_completed' : 'asset_regenerated',
-          campaignId,
-          campaignName: campaignData?.name,
-          userName: profile.full_name ?? undefined,
-        });
-      }
 
       await writeLog(supabase, {
         userId: job.user_id, campaignId, jobId: job_id,
