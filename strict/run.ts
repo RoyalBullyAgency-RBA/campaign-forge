@@ -13,6 +13,7 @@ import {
 } from "./baseline.ts";
 import { eslint } from "./eslint.ts";
 import { generated } from "./generated.js";
+import { loadedByTools } from "./loaded-by-tools.js";
 import { failure, parseJson, repoPath, root, run, runPackage, writeDenoTypes, type Output } from "./process.ts";
 
 if (process.argv.length > 2) {
@@ -170,15 +171,6 @@ async function imports(): Promise<Problem[]> {
   ]);
   return [...app, ...functions];
 }
-
-/** The tool each of these configures loads it by path and reads its default export, so nothing imports that. */
-const loadedByTools = [
-  "strict/dependency-cruiser.js",
-  "strict/eslint.config.js",
-  "strict/knip-hints.js",
-  "strict/knip.config.js",
-  "strict/vitest.config.ts",
-];
 
 async function knip(): Promise<Problem[]> {
   const output = await runPackage("knip/bin/knip.js", [
