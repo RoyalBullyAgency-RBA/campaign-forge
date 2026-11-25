@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
+import { routesOf } from "./app-routes";
 import type { FakeBackend } from "./fake/backend";
 import { asAccount, seedAsset, seedAvatar, seedCampaign, seedMeta, seedProduct, seedTeam, type SeedUser } from "./seed";
 import { expect, signIn, test } from "./test";
@@ -204,8 +205,43 @@ for (const path of [...Object.keys(signedIn), ...Object.keys(forAdmin)]) {
 }
 
 test("every route of the app is opened", () => {
-  const source = readFileSync("src/App.tsx", "utf8");
-  const routes = [...source.matchAll(/<Route\s+path="([^"]+)"/g)].map(([, path]) => path);
+  const routes = routesOf("src/App.tsx", readFileSync("src/App.tsx", "utf8"));
   const opened = [signedOut, signedIn, forAdmin].flatMap((group) => Object.keys(group));
   expect(opened.toSorted()).toEqual(routes.toSorted());
+});
+
+test.describe("the routes are read from the JSX", () => {
+  const read = (routes: string) => routesOf("App.tsx", `const app = <Routes>${routes}</Routes>;`);
+
+  test("however a path is written, and inside a layout route", () => {
+    expect(
+      read(`
+        <Route element={<ReportsPage />} path="/reports" />
+        <Route path={"/quoted"} element={<A />} />
+        <Route path={\`/template\`} element={<A />} />
+        <Route element={<Layout />}>
+          <Route path="/inside" element={<A />} />
+        </Route>
+        <Route path="/parent" element={<A />}>
+          <Route path="child" element={<A />} />
+        </Route>
+        <Route path="*" element={<A />} />
+      `),
+    ).toEqual(["/reports", "/quoted", "/template", "/inside", "/parent", "/parent/child", "*"]);
+  });
+
+  for (const [what, route, why] of [
+    ["a path that is not a string", "<Route path={reports} element={<A />} />", "its path is not a string"],
+    ["spread props", "<Route {...props} />", "it spreads its props"],
+    ["an index route", "<Route index element={<A />} />", "it is an index route"],
+    ["no path and nothing inside", "<Route element={<A />} />", "it has no path and no routes inside it"],
+  ]) {
+    test(`fail on ${what ?? ""}, naming the line`, () => {
+      expect(() => read(`\n${route ?? ""}`)).toThrow(`App.tsx:2:1: the route test cannot read ${route ?? ""}: ${why ?? ""}.`);
+    });
+  }
+
+  test("fail when there is no route at all", () => {
+    expect(() => routesOf("App.tsx", "export const app = <Routes />;")).toThrow("found no <Route path=...> at all");
+  });
 });

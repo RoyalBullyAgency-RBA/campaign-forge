@@ -411,12 +411,23 @@ function schedulePost({ db, body, caller }: Call): FakeResponse {
   if (destinations.length === 0) return error("At least one destination is required");
   if (image === undefined) return error("Selected image not found", 404);
   if (image.status !== "completed" || image.file_path === null) return error("Selected image is not ready");
-  const accounts = destinations.map(({ meta_account_id }) =>
-    db.find("meta_accounts", (row) => row.id === meta_account_id),
-  );
+  // As the real function: every check comes before the first write.
+  const accountIds = [...new Set(destinations.map(({ meta_account_id }) => meta_account_id))];
+  const accounts = db.rows("meta_accounts", (row) => accountIds.includes(row.id));
+  if (accounts.length !== accountIds.length) return error("One or more Meta accounts are not accessible", 403);
+  const ineligible = accounts.find((account) => !account.can_publish || !account.is_selected || account.status !== "active");
+  if (ineligible !== undefined) return error(`Account "${ineligible.account_name}" is not eligible for publishing`);
+  const connectionIds = [...new Set(accounts.map(({ connection_id }) => connection_id))];
+  if (connectionIds.length !== 1) return error("All destinations must share a single Meta connection");
+  const connection = db.find("meta_connections", { id: connectionIds[0] ?? "" });
+  if (connection === undefined) return error("Meta connection is not accessible", 403);
+  if (connection.status !== "active") return error("Meta connection is not active — reconnect required");
+  const team_id = text(body.team_id) ?? null;
+  if (connection.team_id !== team_id) return error("Team/individual context does not match the Meta connection");
+  if (accountIds.length !== destinations.length) return error("Duplicate destinations are not allowed");
   const post = db.insert("social_posts", {
     user_id: caller,
-    team_id: text(body.team_id) ?? null,
+    team_id,
     campaign_id: text(body.campaign_id) ?? null,
     campaign_asset_id: text(body.campaign_asset_id) ?? null,
     campaign_asset_image_id: image.id,
@@ -432,13 +443,13 @@ function schedulePost({ db, body, caller }: Call): FakeResponse {
     created_by: caller,
     updated_by: caller,
   });
-  for (const [index, account] of accounts.entries()) {
-    if (account === undefined) return error("One or more Meta accounts are not accessible", 403);
+  for (const account of accounts) {
+    const destination = destinations.find(({ meta_account_id }) => meta_account_id === account.id);
     db.insert("social_post_targets", {
       social_post_id: post.id,
       meta_account_id: account.id,
       platform: account.platform,
-      caption_override: text(destinations[index]?.caption_override) ?? null,
+      caption_override: text(destination?.caption_override) ?? null,
       idempotency_key: crypto.randomUUID(),
       next_attempt_at: scheduled_at,
     });

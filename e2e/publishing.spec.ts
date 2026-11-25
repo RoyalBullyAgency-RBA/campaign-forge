@@ -119,22 +119,72 @@ test.describe("scheduling", () => {
     await expect(app).toHaveURL(/[/]settings$/);
   });
 
-  test("a refusal is told, and nothing is posted", async ({ app, backend, consoleErrors, user }) => {
-    consoleErrors.push(failedRequest(400, "Bad Request"));
-    seedMeta(backend, user);
-    const { path } = seedCaptions(backend, user);
-    backend.fail("social-schedule-post", 400, "Meta connection is not active — reconnect required");
-    await app.goto(path);
-    await app.getByRole("button", { name: "Publish / Schedule" }).click();
-    const dialog = app.getByRole("dialog");
+  /** Opens the dialog and goes as far as confirming, publishing now to the one account. */
+  async function toConfirm(page: Page, path: string) {
+    await page.goto(path);
+    await page.getByRole("button", { name: "Publish / Schedule" }).click();
+    const dialog = page.getByRole("dialog");
     await dialog.getByRole("button", { name: "Continue" }).click();
     await dialog.getByRole("checkbox").click();
     await dialog.getByRole("button", { name: "Continue" }).click();
     await dialog.getByRole("button", { name: "Continue" }).click();
+    return dialog;
+  }
+
+  test("a post is published now, at the time it is confirmed", async ({ app, backend, user }) => {
+    const now = "2026-03-02T09:30:00.000Z";
+    await app.clock.setFixedTime(now);
+    const { account } = seedMeta(backend, user);
+    const { image, path } = seedCaptions(backend, user);
+    const dialog = await toConfirm(app, path);
+    await dialog.getByRole("button", { name: "Confirm & publish now" }).click();
+    await done(app, "Publish request queued");
+
+    expect(backend.callsTo("social-schedule-post")).toMatchObject([
+      { scheduled_at: now, destinations: [{ meta_account_id: account.id }] },
+    ]);
+    const [post] = backend.db.rows("social_posts");
+    expect(post).toMatchObject({ campaign_asset_image_id: image.id, status: "scheduled" });
+    expect(Date.parse(post?.scheduled_at ?? "")).toBe(Date.parse(now));
+    expect(backend.db.rows("social_post_targets")).toMatchObject([
+      { social_post_id: post?.id, meta_account_id: account.id, status: "scheduled" },
+    ]);
+    expect(Date.parse(backend.db.rows("social_post_targets")[0]?.next_attempt_at ?? "")).toBe(Date.parse(now));
+  });
+
+  test("a connection that must be reconnected is refused, and nothing is posted", async ({
+    app,
+    backend,
+    consoleErrors,
+    user,
+  }) => {
+    consoleErrors.push(failedRequest(400, "Bad Request"));
+    seedMeta(backend, user, { status: "reconnect_required" });
+    const { path } = seedCaptions(backend, user);
+    const dialog = await toConfirm(app, path);
     await dialog.getByRole("button", { name: "Confirm & publish now" }).click();
     await done(app, "Edge Function returned a non-2xx status code");
     await expect(dialog).toBeVisible();
     expect(backend.db.rows("social_posts")).toEqual([]);
+    expect(backend.db.rows("social_post_targets")).toEqual([]);
+  });
+
+  test("an account that is gone is refused, and nothing is posted", async ({
+    app,
+    backend,
+    consoleErrors,
+    user,
+  }) => {
+    consoleErrors.push(failedRequest(403, "Forbidden"));
+    const { account } = seedMeta(backend, user);
+    const { path } = seedCaptions(backend, user);
+    const dialog = await toConfirm(app, path);
+    backend.db.delete("meta_accounts", { id: account.id });
+    await dialog.getByRole("button", { name: "Confirm & publish now" }).click();
+    await done(app, "Edge Function returned a non-2xx status code");
+    await expect(dialog).toBeVisible();
+    expect(backend.db.rows("social_posts")).toEqual([]);
+    expect(backend.db.rows("social_post_targets")).toEqual([]);
   });
 });
 

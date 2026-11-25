@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { APP_PORT_VARIABLE, blockNetwork } from "./e2e/no-network";
 
 /**
  * Never reuse a running server: it may belong to another checkout. `strictPort`
@@ -8,6 +9,14 @@ import { defineConfig, devices } from "@playwright/test";
  */
 const PORT = Number(process.env.E2E_PORT ?? 8390);
 const baseURL = `http://localhost:${PORT}`;
+
+// Node reaches the app and nothing else: here, and in every process the run starts.
+blockNetwork(PORT);
+process.env[APP_PORT_VARIABLE] = String(PORT);
+const guard = JSON.stringify(new URL("e2e/no-network.ts", import.meta.url).href);
+if (!(process.env.NODE_OPTIONS ?? "").includes(guard)) {
+  process.env.NODE_OPTIONS = `${process.env.NODE_OPTIONS ?? ""} --import ${guard}`.trim();
+}
 
 export default defineConfig({
   testDir: "./e2e",
