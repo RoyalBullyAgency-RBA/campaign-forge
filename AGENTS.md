@@ -1,2 +1,3 @@
 - One live database serves dev, preview and tests. `supabase/migrations/` cannot rebuild it.
 - Edge functions go live only when Lovable's agent is asked to deploy them.
+- The strict checks baseline the ESLint problems that existed when they were added, per file and rule: anything above the baseline fails, new files start at zero, the check never writes it, and it may only be lowered with `--prune-suppressions`. Stefan's decision, 2026-11-26.
