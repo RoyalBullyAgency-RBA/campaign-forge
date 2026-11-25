@@ -25,7 +25,7 @@ async function bystander(attempt: (url: string) => Promise<void>): Promise<numbe
 }
 
 const message = (error: unknown): string =>
-  error instanceof Error ? `${error.message} ${message(error.cause)}` : String(error ?? "");
+  error instanceof Error ? `${error.message} ${message(error.cause)}` : "";
 
 test("the request fixture reaches no host", async ({ request }) => {
   await expect(request.get("https://192.0.2.1/rest/v1/campaigns")).rejects.toThrow(BLOCKED);
