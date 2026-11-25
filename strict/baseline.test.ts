@@ -609,6 +609,15 @@ test.concurrent("a rename plus one more any fails", async () => {
   expectExcess(await repo.check(), raised, counts("src/lib/new.ts", anyRule, 3, 4));
 });
 
+test.concurrent("moving a raised entry lowers it to the ceiling", async () => {
+  const repo = makeBaselinedRepo();
+  renameOld(repo);
+  repo.write("src/lib/new.ts", header + anys(4));
+  repo.baseline({ "src/lib/old.ts": { [anyRule]: 4, "no-eval": 1 } });
+  expect((await repo.prune()).status).toBe(0);
+  expect(repo.readBaseline()).toEqual({ "src/lib/new.ts": { [anyRule]: { count: 3 } } });
+});
+
 test.concurrent("a copy fails", async () => {
   const repo = makeBaselinedRepo();
   cpSync(join(repo.root, "src/lib/old.ts"), join(repo.root, "src/lib/copy.ts"));

@@ -40,7 +40,10 @@ const raised = raisedCounts(entries, limits);
 for (const [file, target] of moves) {
   const excesses = raised.filter((excess) => excess.file === target);
   if (excesses.length > 0 && behind) throw new Error(mergeFirst);
-  for (const { rule } of excesses) entries.get(target)?.delete(rule);
+  for (const { rule, allowed } of excesses) {
+    if (allowed > 0) entries.get(target)?.set(rule, allowed);
+    else entries.get(target)?.delete(rule);
+  }
   if (entries.get(target)?.size === 0) entries.delete(target);
   console.log(`${file} is now ${target}`);
 }
