@@ -31,7 +31,6 @@ export const MAX_INPUT_BYTES = 25 * 1024 * 1024;
 export const OUTPUT_MIME = "image/jpeg";
 export const DEFAULT_SIGNED_URL_TTL_SEC = 60 * 60; // 1h — enough for IG container processing.
 export const MAX_SIGNED_URL_TTL_SEC = 2 * 60 * 60; // Hard cap so callers can't accidentally over-expose.
-export const DEFAULT_RETENTION_DAYS = 30;
 
 export interface PreparedMedia {
   bucket: string;

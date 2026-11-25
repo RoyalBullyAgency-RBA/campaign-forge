@@ -51,20 +51,6 @@ export async function isActiveTeamAdmin(
   return !!data && data.status === "active" && data.role === "admin";
 }
 
-export async function isActiveTeamMember(
-  admin: SupabaseClient,
-  userId: string,
-  teamId: string,
-): Promise<boolean> {
-  const { data } = await admin
-    .from("team_members")
-    .select("status")
-    .eq("team_id", teamId)
-    .eq("user_id", userId)
-    .maybeSingle();
-  return !!data && data.status === "active";
-}
-
 // Who can start a NEW connection for a team: team owner only.
 // Individual (team_id null) connections require the calling user to own the connection.
 export async function canStartConnection(
@@ -74,17 +60,6 @@ export async function canStartConnection(
 ): Promise<boolean> {
   if (!teamId) return true;
   return await isTeamOwner(admin, userId, teamId);
-}
-
-// Read access: individual owner, any active member of the team, or admin role.
-export async function canReadConnection(
-  admin: SupabaseClient,
-  userId: string,
-  conn: ConnectionContext,
-): Promise<boolean> {
-  if (!conn.team_id) return conn.user_id === userId;
-  if (conn.user_id === userId) return true;
-  return await isActiveTeamMember(admin, userId, conn.team_id);
 }
 
 // Publish/select management: individual owner, team owner, or team admin when flag set.

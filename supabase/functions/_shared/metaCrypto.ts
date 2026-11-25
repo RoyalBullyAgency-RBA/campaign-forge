@@ -31,7 +31,6 @@ function toArrayBufferView(u8: Uint8Array): Uint8Array<ArrayBuffer> {
 }
 
 let cachedKey: CryptoKey | null = null;
-let cachedKeyMaterialLen = 0;
 
 async function getKey(rawKeyB64: string): Promise<CryptoKey> {
   if (cachedKey) return cachedKey;
@@ -41,7 +40,6 @@ async function getKey(rawKeyB64: string): Promise<CryptoKey> {
       `META_TOKEN_ENCRYPTION_KEY must be base64 of exactly 32 bytes (AES-256). Got ${raw.length} bytes.`,
     );
   }
-  cachedKeyMaterialLen = raw.length;
   cachedKey = await crypto.subtle.importKey(
     "raw",
     toArrayBufferView(raw),
@@ -91,9 +89,4 @@ export async function decryptToken(
     toArrayBufferView(cipher),
   );
   return new TextDecoder().decode(plain);
-}
-
-// Debug helper: length of the cached key material.
-export function _debugKeyLen(): number {
-  return cachedKeyMaterialLen;
 }

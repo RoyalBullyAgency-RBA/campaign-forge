@@ -54,13 +54,6 @@ export const IMAGE_LIMITS = {
   BUCKET: 'ai-chat-files',
 } as const;
 
-/** Asset types whose structured output carries image work. */
-export const IMAGE_BEARING_ASSET_TYPES = ['image_prompts', 'banner_graphics'] as const;
-
-export function isImageBearingAssetType(assetType: string | null | undefined): boolean {
-  return !!assetType && (IMAGE_BEARING_ASSET_TYPES as readonly string[]).includes(assetType);
-}
-
 function cleanPrompt(text: string): string {
   return text.replace(/\s+/g, ' ').trim().slice(0, IMAGE_LIMITS.PROMPT_MAX_CHARS);
 }
