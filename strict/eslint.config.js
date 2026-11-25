@@ -5,6 +5,7 @@ import { defineConfig } from "eslint/config";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 import { generated } from "./generated.js";
+import { noSpawn } from "./no-spawn.js";
 
 export default defineConfig(
   {
@@ -83,4 +84,5 @@ export default defineConfig(
     files: ["supabase/functions/**", "strict/types/**"],
     languageOptions: { parserOptions: { project: "./tsconfig.functions.json" } },
   },
+  noSpawn,
 );

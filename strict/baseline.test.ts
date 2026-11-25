@@ -91,7 +91,7 @@ function makeRepo(): Repo {
   const repo = new Repo(makeDirectory());
   for (const name of [
     ...["run.ts", "process.ts", "eslint.ts", "baseline.ts"],
-    ...["generated.js", "eslint.config.js", "dependency-cruiser.js", "deno.json"],
+    ...["generated.js", "no-spawn.js", "eslint.config.js", "dependency-cruiser.js", "deno.json"],
     ...["tsconfig.app.json", "tsconfig.base.json", "tsconfig.functions.json", "tsconfig.node.json"],
   ]) {
     cpSync(join(strict, name), join(repo.root, "strict", name));

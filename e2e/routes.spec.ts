@@ -211,7 +211,8 @@ test("every route of the app is opened", () => {
 });
 
 test.describe("the routes are read from the JSX", () => {
-  const read = (routes: string) => routesOf("App.tsx", `const app = <Routes>${routes}</Routes>;`);
+  const read = (routes: string, imports = `import { Route, Routes } from "react-router-dom";`) =>
+    routesOf("App.tsx", `${imports} const app = <Routes>${routes}</Routes>;`);
 
   test("however a path is written, and inside a layout route", () => {
     expect(
@@ -230,6 +231,22 @@ test.describe("the routes are read from the JSX", () => {
     ).toEqual(["/reports", "/quoted", "/template", "/inside", "/parent", "/parent/child", "*"]);
   });
 
+  test("under whatever name React Router's Route is imported", () => {
+    const routes = `
+      <Route path="/plain" element={<A />} />
+      <AppRoute path="/reports" element={<ReportsPage />} />
+      <Router.Route path="/namespaced" element={<A />} />
+    `;
+    const imports = `import { Route, Route as AppRoute } from "react-router-dom"; import * as Router from "react-router";`;
+    expect(read(routes, imports)).toEqual(["/plain", "/reports", "/namespaced"]);
+  });
+
+  test("only React Router's Route", () => {
+    const routes = `<Route path="/mine" element={<A />} /><AppRoute path="/reports" element={<A />} />`;
+    const imports = `import { Route } from "./mine"; import { Route as AppRoute } from "react-router-dom";`;
+    expect(read(routes, imports)).toEqual(["/reports"]);
+  });
+
   for (const [what, route, why] of [
     ["a path that is not a string", "<Route path={reports} element={<A />} />", "its path is not a string"],
     ["spread props", "<Route {...props} />", "it spreads its props"],
@@ -242,6 +259,9 @@ test.describe("the routes are read from the JSX", () => {
   }
 
   test("fail when there is no route at all", () => {
-    expect(() => routesOf("App.tsx", "export const app = <Routes />;")).toThrow("found no <Route path=...> at all");
+    expect(() => read("")).toThrow("found no <Route path=...> of react-router-dom at all");
+    expect(() => read(`<Route path="/a" element={<A />} />`, `import { Route } from "./mine";`)).toThrow(
+      "found no <Route path=...> of react-router-dom at all",
+    );
   });
 });

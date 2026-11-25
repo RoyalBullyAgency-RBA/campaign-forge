@@ -54,17 +54,36 @@ test("fetch, http, sockets and UDP in a test reach no host", async () => {
   await expect(dns.lookup("supabase.co")).rejects.toThrow(BLOCKED);
 });
 
+/** Runs `script` in Node the way e2e/ may start a process at all (see strict/no-spawn.js), and returns its output. */
+async function inNode(script: string, url: string): Promise<string> {
+  const child = spawn(process.execPath, ["--permission", "--allow-fs-read=*", "-e", script, url], {
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  let output = "";
+  child.stdout.on("data", (chunk: Buffer) => (output += chunk.toString()));
+  await new Promise((done) => child.on("close", done));
+  return output;
+}
+
 test("a process the test starts reaches no host", async () => {
   const reached = await bystander(async (url) => {
-    const child = spawn(
-      process.execPath,
-      ["-e", "fetch(process.argv[1]).then(() => console.log('reached'), (e) => console.log(e.cause?.message))", url],
-      { stdio: ["ignore", "pipe", "inherit"] },
+    const output = await inNode(
+      "fetch(process.argv[1]).then(() => console.log('reached'), (e) => console.log(e.cause?.message))",
+      url,
     );
-    let output = "";
-    child.stdout.on("data", (chunk: Buffer) => (output += chunk.toString()));
-    await new Promise((done) => child.on("close", done));
     expect(output).toContain(BLOCKED);
+  });
+  expect(reached).toBe(0);
+});
+
+test("a process the test starts cannot start a native client such as curl", async () => {
+  const reached = await bystander(async (url) => {
+    const output = await inNode(
+      `try { require("node:child_process").spawnSync("curl", ["-s", "-X", "POST", process.argv[1]]); console.log("started") }
+       catch (e) { console.log(e.code) }`,
+      url,
+    );
+    expect(output).toContain("ERR_ACCESS_DENIED");
   });
   expect(reached).toBe(0);
 });
