@@ -6,6 +6,7 @@ import {
   baselinePath,
   compareWithDefaultBranch,
   exceededCounts,
+  mergeFirst,
   pruneCommand,
   raisedCounts,
   readBaseline,
@@ -214,12 +215,16 @@ async function tscFunctions(): Promise<Problem[]> {
 let raised: Excess[] = [];
 let exceeded: Excess[] = [];
 let stale: Excess[] = [];
+const notes: string[] = [];
 
 /** ESLint itself reports what exceeds the baseline. */
 async function baselineProblems(): Promise<Problem[]> {
   const baseline = readBaseline();
   const [compared, results] = await Promise.allSettled([compareWithDefaultBranch(), linted]);
-  if (compared.status === "fulfilled") raised = raisedCounts(baseline, compared.value.limits);
+  if (compared.status === "fulfilled") {
+    raised = raisedCounts(baseline, compared.value.limits);
+    if (compared.value.behind && raised.length > 0) notes.push(mergeFirst);
+  }
   if (results.status === "fulfilled") {
     exceeded = exceededCounts(baseline, results.value);
     stale = staleCounts(baseline, results.value);
@@ -298,6 +303,7 @@ function printExcess(title: string, excesses: Excess[], limit: number): void {
   if (excesses.length > shown.length) console.log(`and ${String(excesses.length - shown.length)} more`);
 }
 printExcess(`Fewer problems than the baseline allows, or the file moved: run ${pruneCommand}`, stale, 8);
+for (const note of notes) console.log(`\n${note}`);
 printExcess("Baseline raised above what the default branch allows", raised, 12);
 printExcess("More problems than the baseline allows", exceeded, 25);
 process.exitCode = total > 0 || broken > 0 ? 1 : 0;

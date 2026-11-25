@@ -8,6 +8,7 @@ import {
   compareWithDefaultBranch,
   formatBaseline,
   isPresent,
+  mergeFirst,
   raisedCounts,
   readBaseline,
   type Counts,
@@ -18,14 +19,16 @@ import { readIfPresent, root, writeDenoTypes } from "./process.ts";
 if (process.argv.length > 2) throw new Error("pnpm strict:prune takes no arguments");
 
 const baseline = readBaseline();
-const { limits, renamed } = await compareWithDefaultBranch();
+const { limits, behind, renamed } = await compareWithDefaultBranch();
 
 const entries: Counts = new Map(baseline);
 for (const [file, rules] of baseline) {
   const target = isPresent(file) ? undefined : renamed(file);
   if (target === undefined || entries.has(target)) continue;
   const moved = new Map(rules);
-  for (const { rule } of raisedCounts(new Map([[target, rules]]), limits)) moved.delete(rule);
+  const raised = raisedCounts(new Map([[target, rules]]), limits);
+  if (raised.length > 0 && behind) throw new Error(mergeFirst);
+  for (const { rule } of raised) moved.delete(rule);
   entries.delete(file);
   if (moved.size > 0) entries.set(target, moved);
   console.log(`${file} is now ${target}`);
