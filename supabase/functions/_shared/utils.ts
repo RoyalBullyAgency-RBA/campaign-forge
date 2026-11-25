@@ -708,7 +708,7 @@ export async function buildFileContextSection(
 
 
 // Email notification templates
-const APP_URL = 'https://avartar-content.lovable.app';
+const APP_URL = 'https://campaign-master-craft.lovable.app';
 
 interface NotificationTemplate {
   subject: string;
@@ -725,8 +725,8 @@ function notificationTemplate(
   switch (type) {
     case 'welcome':
       return {
-        subject: 'Welcome to Campaign Asset Generator!',
-        body: `Hi ${name},\n\nWelcome to Campaign Asset Generator! Your account has been created successfully.\n\nGet started by creating your first avatar, product, and campaign.\n\n→ Go to Dashboard: ${APP_URL}/dashboard\n\nHappy generating!`,
+        subject: 'Welcome to Campaign Forge!',
+        body: `Hi ${name},\n\nWelcome to Campaign Forge! Your account has been created successfully.\n\nGet started by creating your first avatar, product, and campaign.\n\n→ Go to Dashboard: ${APP_URL}/dashboard\n\nHappy generating!`,
       };
     case 'generation_started':
       return {
