@@ -24,22 +24,42 @@ export function routesOf(file: string, source: string): string[] {
     return fail(route, "its path is not a string");
   }
 
-  // The names React Router's Route has here: `Route`, an alias of it, or `Router.Route` for a namespace.
+  // The names React Router's Route and Routes have here: the name, an alias of it, or `Router.Route` for a namespace.
   const route = new Set<string>();
+  const routes = new Set<string>();
   for (const statement of tree.statements) {
     if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) continue;
     if (!/^react-router(-dom)?$/.test(statement.moduleSpecifier.text)) continue;
     const bindings = statement.importClause?.namedBindings;
-    if (bindings !== undefined && ts.isNamespaceImport(bindings)) route.add(`${bindings.name.text}.Route`);
+    if (bindings !== undefined && ts.isNamespaceImport(bindings)) {
+      route.add(`${bindings.name.text}.Route`);
+      routes.add(`${bindings.name.text}.Routes`);
+    }
     if (bindings !== undefined && ts.isNamedImports(bindings)) {
       for (const { name, propertyName } of bindings.elements) {
         if ((propertyName ?? name).text === "Route") route.add(name.text);
+        if ((propertyName ?? name).text === "Routes") routes.add(name.text);
       }
     }
   }
 
+  const openingOf = (node: ts.Node) =>
+    ts.isJsxElement(node) ? node.openingElement : ts.isJsxSelfClosingElement(node) ? node : undefined;
+
+  /** Inside `Routes` or a `Route`, only a `Route` declares routes: anything else could hide some. */
+  function onlyRoutesIn(node: ts.JsxElement): void {
+    for (const child of node.children) {
+      if (ts.isJsxText(child) && child.text.trim() === "") continue;
+      if (ts.isJsxExpression(child) && child.expression === undefined) continue;
+      const opening = openingOf(child);
+      if (opening !== undefined && route.has(opening.tagName.getText())) continue;
+      fail(child, `it is inside <${node.openingElement.tagName.getText()}> but is not a <Route>`);
+    }
+  }
+
   function visit(node: ts.Node, parent: string): void {
-    const opening = ts.isJsxElement(node) ? node.openingElement : ts.isJsxSelfClosingElement(node) ? node : undefined;
+    const opening = openingOf(node);
+    if (ts.isJsxElement(node) && routes.has(node.openingElement.tagName.getText())) onlyRoutesIn(node);
     if (opening === undefined || !route.has(opening.tagName.getText())) {
       ts.forEachChild(node, (child) => {
         visit(child, parent);
@@ -53,6 +73,7 @@ export function routesOf(file: string, source: string): string[] {
       if (name === "index") return fail(opening, "it is an index route");
       if (name === "path") path = pathOf(opening, attribute);
     }
+    if (ts.isJsxElement(node)) onlyRoutesIn(node);
     const children = ts.isJsxElement(node) ? node.children : [];
     if (path === undefined && !children.some((child) => ts.isJsxElement(child) || ts.isJsxSelfClosingElement(child))) {
       return fail(opening, "it has no path and no routes inside it");

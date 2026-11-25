@@ -26,4 +26,4 @@ if (live !== undefined && live !== FAKE_URL && bundle.includes(new URL(live).hos
   throw new Error("the built app can reach the live Supabase project");
 }
 
-await preview({ logLevel: "error", build: { outDir }, preview: { host: "localhost", port, strictPort: true } });
+await preview({ logLevel: "error", build: { outDir }, preview: { host: "127.0.0.1", port, strictPort: true } });

@@ -1,4 +1,6 @@
 // What the fake does not know must fail the test, and say so.
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import type { Page } from "@playwright/test";
 import { loadEnv } from "vite";
 import { FAKE_URL } from "./fake/host";
@@ -165,6 +167,23 @@ test("without the fake no host is reached", async ({ app, consoleErrors }) => {
   consoleErrors.push("Failed to load resource: net::ERR_NAME_NOT_RESOLVED");
   expect(await ask(app, "/rest/v1/avatars")).toBeNull();
   expect(await ask(app, "https://example.com/")).toBeNull();
+});
+
+test("without the fake no other port of this machine is reached", async ({ app, baseURL }) => {
+  let connections = 0;
+  const other = createServer((_, response) => response.end("reached"));
+  other.on("connection", () => (connections += 1));
+  await new Promise<void>((done) => other.listen(0, "localhost", done));
+  try {
+    const { port } = other.address() as AddressInfo;
+    await app.context().unrouteAll({ behavior: "wait" });
+    expect((await app.goto(new URL("/robots.txt", baseURL).href))?.status()).toBe(200);
+    await expect(app.goto(`http://localhost:${String(port)}/`)).rejects.toThrow("net::ERR_NAME_NOT_RESOLVED");
+    expect(connections).toBe(0);
+  } finally {
+    other.closeAllConnections();
+    await new Promise((done) => other.close(done));
+  }
 });
 
 test("the app knows only the fake host", async ({ app }) => {

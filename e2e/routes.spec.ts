@@ -258,6 +258,24 @@ test.describe("the routes are read from the JSX", () => {
     });
   }
 
+  test("fail on a route element imported into <Routes>, naming the line", () => {
+    const imports = `import { Route, Routes } from "react-router-dom"; import { BillingRoutes } from "./billing";`;
+    expect(() => read(`<Route path="/a" element={<A />} />\n<BillingRoutes />`, imports)).toThrow(
+      "App.tsx:2:1: the route test cannot read <BillingRoutes />: it is inside <Routes> but is not a <Route>.",
+    );
+  });
+
+  for (const [what, routes, inside] of [
+    ["an expression inside <Routes>", `<Route path="/a" element={<A />} />\n{billingRoutes}`, "Routes"],
+    ["an element inside a <Route>", `<Route path="/a" element={<A />}>\n<BillingRoutes /></Route>`, "Route"],
+    ["text inside <Routes>", `<Route path="/a" element={<A />} />\nbilling`, "Routes"],
+  ]) {
+    test(`fail on ${what ?? ""}, naming the line`, () => {
+      expect(() => read(routes ?? "")).toThrow(/^App\.tsx:2:1: the route test cannot read /);
+      expect(() => read(routes ?? "")).toThrow(`: it is inside <${inside ?? ""}> but is not a <Route>.`);
+    });
+  }
+
   test("fail when there is no route at all", () => {
     expect(() => read("")).toThrow("found no <Route path=...> of react-router-dom at all");
     expect(() => read(`<Route path="/a" element={<A />} />`, `import { Route } from "./mine";`)).toThrow(

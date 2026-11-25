@@ -28,8 +28,10 @@ export default defineConfig({
       name: "chromium",
       use: {
         ...devices["Desktop Chrome"],
-        // Even what is not intercepted finds no host but this one.
-        launchOptions: { args: ["--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost"] },
+        // Even what is not intercepted finds no host, nor any port of this machine, but the app's.
+        launchOptions: {
+          args: [`--host-resolver-rules=MAP localhost:${String(PORT)} 127.0.0.1:${String(PORT)}, MAP * ~NOTFOUND`],
+        },
       },
     },
   ],
