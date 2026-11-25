@@ -314,7 +314,9 @@ test.concurrent("the tip of the default branch is the ceiling, also after a rais
   const repo = makeBaselinedRepo();
   pushCount(repo, 4);
   repo.git("merge", "-q", "--ff-only", "main");
-  expectExcess(await repo.check(), raised, counts("src/lib/old.ts", anyRule, 3, 4));
+  const tip = await repo.check();
+  expectExcess(tip, raised, counts("src/lib/old.ts", anyRule, 3, 4));
+  expect(tip.output).not.toContain(mergeFirst);
   repo.write("e2e/one.ts", "export const one = 2;\n");
   repo.commit();
   expectPass(await repo.check());
