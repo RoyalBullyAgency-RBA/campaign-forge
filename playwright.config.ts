@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 /**
- * Never reuse a running server: it may belong to another checkout. `--strictPort`
+ * Never reuse a running server: it may belong to another checkout. `strictPort`
  * stops Vite moving to the next port, so a busy port fails the run.
  *
  * Set `E2E_PORT` to run two checkouts' tests at once.
@@ -11,23 +11,30 @@ const baseURL = `http://localhost:${PORT}`;
 
 export default defineConfig({
   testDir: "./e2e",
+  // Those need the live test account: playwright.signed-in.config.ts.
+  testIgnore: "**/*signed-in.spec.ts",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
-  reporter: process.env.CI ? "github" : "list",
+  retries: 0,
+  reporter: [["list"], ["./e2e/causes-reporter.ts"]],
   use: {
     baseURL,
-    trace: "on-first-retry",
+    locale: "en-US",
+    timezoneId: "America/New_York",
+    serviceWorkers: "block",
   },
   projects: [
     {
       name: "chromium",
-      use: { ...devices["Desktop Chrome"] },
+      use: {
+        ...devices["Desktop Chrome"],
+        // Even what is not intercepted finds no host but this one.
+        launchOptions: { args: ["--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost"] },
+      },
     },
   ],
   webServer: {
-    command: `pnpm dev --port ${PORT} --strictPort`,
+    command: `node e2e/serve.ts ${PORT}`,
     url: baseURL,
     reuseExistingServer: false,
     timeout: 120_000,

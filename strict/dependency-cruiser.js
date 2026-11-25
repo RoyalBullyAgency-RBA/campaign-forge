@@ -47,7 +47,13 @@ export default {
       to: { path: "^(src|e2e|strict)/", pathNot: "^strict/types/" },
     },
     { name: "src-not-tooling", severity: "error", from: { path: "^src/" }, to: { path: "^(e2e|strict)/|^[^/]+[.](ts|js|mjs|cjs|json)$" } },
-    { name: "e2e-not-src", severity: "error", from: { path: "^e2e/" }, to: { path: "^(src|supabase)/" } },
+    {
+      name: "e2e-not-src",
+      comment: "Except the generated types, which the fake backend takes its tables from.",
+      severity: "error",
+      from: { path: "^e2e/" },
+      to: { path: "^(src|supabase)/", pathNot: "^src/integrations/supabase/types[.]ts$" },
+    },
     {
       name: "function-not-function",
       comment: "What two functions need belongs in _shared.",
