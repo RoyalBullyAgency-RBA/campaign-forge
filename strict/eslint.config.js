@@ -1,0 +1,86 @@
+import js from "@eslint/js";
+import reactHooks from "eslint-plugin-react-hooks";
+import reactRefresh from "eslint-plugin-react-refresh";
+import { defineConfig } from "eslint/config";
+import globals from "globals";
+import tseslint from "typescript-eslint";
+import { generated } from "./generated.js";
+
+export default defineConfig(
+  {
+    ignores: [
+      "dist/**",
+      "dist-ssr/**",
+      "coverage/**",
+      "playwright-report/**",
+      "test-results/**",
+      ".scratch/**",
+      ...generated,
+    ],
+  },
+  {
+    linterOptions: {
+      noInlineConfig: true,
+      reportUnusedDisableDirectives: "error",
+      reportUnusedInlineConfigs: "error",
+    },
+  },
+  js.configs.recommended,
+  tseslint.configs.strictTypeChecked,
+  tseslint.configs.stylisticTypeChecked,
+  {
+    files: ["**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
+    languageOptions: {
+      globals: globals.node,
+      parserOptions: { tsconfigRootDir: import.meta.dirname, project: "./tsconfig.node.json" },
+    },
+    rules: {
+      "@typescript-eslint/no-confusing-void-expression": "off",
+      "@typescript-eslint/array-type": "off",
+      "@typescript-eslint/prefer-optional-chain": "off",
+      "@typescript-eslint/consistent-type-definitions": "off",
+      "@typescript-eslint/prefer-regexp-exec": "off",
+      "@typescript-eslint/non-nullable-type-assertion-style": "off",
+      "@typescript-eslint/no-empty-function": "off",
+      "@typescript-eslint/prefer-string-starts-ends-with": "off",
+      "@typescript-eslint/prefer-includes": "off",
+      "@typescript-eslint/no-unnecessary-template-expression": "off",
+      "@typescript-eslint/no-unnecessary-type-conversion": "off",
+      // strictTypeChecked's options, with numbers allowed.
+      "@typescript-eslint/restrict-template-expressions": [
+        "error",
+        {
+          allowAny: false,
+          allowBoolean: false,
+          allowNever: false,
+          allowNullish: false,
+          allowNumber: true,
+          allowRegExp: false,
+        },
+      ],
+      "@typescript-eslint/ban-ts-comment": [
+        "error",
+        { "ts-check": false, "ts-expect-error": true, "ts-ignore": true, "ts-nocheck": true },
+      ],
+      // Comments that silence deno lint or knip, which cannot refuse them themselves.
+      "no-warning-comments": [
+        "error",
+        { terms: ["deno-lint-ignore", "@public", "@beta", "@alias"], location: "anywhere" },
+      ],
+    },
+  },
+  {
+    files: ["src/**"],
+    languageOptions: { globals: globals.browser, parserOptions: { project: "./tsconfig.app.json" } },
+    plugins: { "react-hooks": reactHooks, "react-refresh": reactRefresh },
+    rules: {
+      "react-hooks/rules-of-hooks": "error",
+      "react-hooks/exhaustive-deps": "error",
+      "react-refresh/only-export-components": "error",
+    },
+  },
+  {
+    files: ["supabase/functions/**", "strict/types/**"],
+    languageOptions: { parserOptions: { project: "./tsconfig.functions.json" } },
+  },
+);
