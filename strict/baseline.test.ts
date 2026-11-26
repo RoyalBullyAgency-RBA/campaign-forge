@@ -313,6 +313,20 @@ test.concurrent("fixing fails until pruned", async () => {
   expectLintPass(await repo.lint());
 });
 
+test.concurrent("a prune lowers counts only through ESLint's --prune-suppressions", async () => {
+  const repo = makeBaselinedRepo();
+  const wrapper = join(repo.root, "strict/eslint.ts");
+  const text = readFileSync(wrapper, "utf8");
+  expect(text).toContain('"--prune-suppressions"');
+  // ESLint run without the flag leaves the copy of what is allowed as it was.
+  writeFileSync(wrapper, text.replace('"--prune-suppressions"', '"--no-warn-ignored"'));
+  repo.write("src/lib/old.ts", header + anys(2));
+  const result = await repo.prune();
+  expect(result.status).toBe(1);
+  expect(result.output).toContain("--prune-suppressions wrote other counts than the check expects");
+  expect(repo.readBaseline()).toEqual({ "src/lib/old.ts": { [anyRule]: { count: 3 } } });
+});
+
 test.concurrent("a deleted file's entry is stale until pruned", async () => {
   const repo = makeBaselinedRepo();
   repo.remove("src/lib/old.ts");

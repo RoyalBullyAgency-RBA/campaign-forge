@@ -78,7 +78,7 @@ function entriesOf(value: unknown, source: string): [string, unknown][] {
   return Object.entries(value);
 }
 
-function parseBaseline(json: string, source: string): Counts {
+export function parseBaseline(json: string, source: string): Counts {
   const counts: Counts = new Map();
   for (const [file, rules] of entriesOf(JSON.parse(json), source)) {
     const perRule = new Map<string, number>();
@@ -158,7 +158,7 @@ function lowest(a: Counts, b: Counts): Counts {
   return counts;
 }
 
-function equal(a: Counts, b: Counts): boolean {
+export function equal(a: Counts, b: Counts): boolean {
   const size = (counts: Counts) => [...counts.values()].reduce((sum, rules) => sum + rules.size, 0);
   return size(a) === size(b) && [...a].every(([file, rules]) => [...rules].every(([rule, count]) => countOf(b, file, rule) === count));
 }
