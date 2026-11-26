@@ -327,3 +327,30 @@ test.concurrent("a tool that cannot run fails, and the prune then writes no base
   expect(pruned.output).toContain("deno check could not run");
   expect(repo.read(tool.baseline)).toBe(before);
 });
+
+test.concurrent("dependency-cruiser: a new edge function's URL import passes, an app import missing from package.json fails", async () => {
+  const repo = new Repo();
+  for (const name of ["tools.ts", "process.ts", "generated.js", "dependency-cruiser.preset.js"]) {
+    cpSync(join(strict, name), join(repo.root, "strict", name));
+  }
+  cpSync(join(dirname(strict), "tsconfig.app.json"), join(repo.root, "tsconfig.app.json"));
+  // Every URL import's types are mapped, or tsc fails it. The new function's URL is mapped as the others are.
+  const url = "https://esm.sh/@supabase/supabase-js@2";
+  const functions = JSON.parse(readFileSync(join(strict, "tsconfig.functions.preset.json"), "utf8")) as {
+    compilerOptions: { paths: Record<string, string[]> };
+  };
+  functions.compilerOptions.paths[url] = ["../node_modules/functions-supabase-js-2.57.4/dist/module/index.d.ts"];
+  repo.write("strict/tsconfig.functions.preset.json", JSON.stringify(functions));
+  repo.write("strict/imports.ts", 'import { imports } from "./tools.ts";\n\nconsole.log(JSON.stringify(await imports("strict/dependency-cruiser.preset.js")));\n');
+  repo.write("package.json", '{ "name": "fixture", "type": "module" }\n');
+  const edgeFunction = "supabase/functions/new-function/index.ts";
+  repo.write(edgeFunction, `import { createClient } from "${url}";\n\nDeno.serve(() => new Response(typeof createClient));\n`);
+  repo.write("src/main.ts", 'import { clsx } from "clsx";\n\ndocument.title = clsx("app");\n');
+  repo.write("e2e/example.ts", "export const example = 1;\n");
+  const { status, stdout, stderr } = spawnSync(process.execPath, ["strict/imports.ts"], { cwd: repo.root, encoding: "utf8" });
+  expect(stderr).toBe("");
+  expect(status).toBe(0);
+  const problems = (JSON.parse(stdout) as { files: string[]; rule: string }[]).map(({ files, rule }) => [files[0], rule]);
+  expect(problems.filter(([file]) => file === edgeFunction)).toEqual([]);
+  expect(problems.filter(([file]) => file === "src/main.ts")).toEqual([["src/main.ts", "no-non-package-json"]]);
+});
