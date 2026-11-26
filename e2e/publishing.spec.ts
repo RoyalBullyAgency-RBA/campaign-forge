@@ -87,8 +87,16 @@ test.describe("scheduling", () => {
     await dialog.getByLabel(/^Date & time/).fill("2099-07-01T10:00");
     await next.click();
     await expect(dialog.getByText("7/1/2099, 10:00:00 AM (America/New_York)")).toBeVisible();
+    // The bell also shows the "Post scheduled" notification the function inserts, so there are two toasts: #54.
+    await expect.poll(() => backend.realtime.isListening("notifications")).toBe(true);
     await dialog.getByRole("button", { name: "Confirm & schedule" }).click();
-    await done(app, "Post scheduled");
+    const scheduled = app
+      .locator("[data-sonner-toast]")
+      .filter({ has: app.getByText("Post scheduled", { exact: true }) });
+    await expect(scheduled).toHaveCount(2);
+    await expect(
+      scheduled.filter({ hasText: "Your post is scheduled for 7/1/2099, 10:00:00 AM (America/New_York)." }),
+    ).toHaveCount(1);
 
     expect(backend.callsTo("social-schedule-post")).toEqual([
       {
