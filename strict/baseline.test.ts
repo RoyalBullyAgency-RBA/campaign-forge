@@ -459,13 +459,65 @@ test.concurrent("a branch with two merge bases fails", async () => {
   expectLintPass(await repo.lint());
 });
 
-test.concurrent("renaming a baselined file passes once pruned, uncommitted", async () => {
+/** Runs `pnpm lint` and fails if it changed the baseline file. */
+async function lintKeepingBaseline(repo: Repo): Promise<Result> {
+  const before = readFileSync(join(repo.root, baselineFile), "utf8");
+  const result = await repo.lint();
+  expect(readFileSync(join(repo.root, baselineFile), "utf8")).toBe(before);
+  return result;
+}
+
+test.concurrent("renaming a baselined file passes without a prune, uncommitted, and the prune records the move", async () => {
   const repo = makeBaselinedRepo();
   renameOld(repo);
-  expectCounts(await repo.lint(), exceeded, counts("src/lib/new.ts", anyRule, 0, 3));
+  expectLintPass(await lintKeepingBaseline(repo));
+  expect(repo.readBaseline()).toEqual({ "src/lib/old.ts": { [anyRule]: { count: 3 } } });
   expect((await repo.prune()).status).toBe(0);
   expect(repo.readBaseline()).toEqual({ "src/lib/new.ts": { [anyRule]: { count: 3 } } });
   expectLintPass(await repo.lint());
+});
+
+test.concurrent("renaming a baselined file passes without a prune when committed, also once on the default branch", async () => {
+  const repo = makeBaselinedRepo();
+  renameOld(repo);
+  repo.commit();
+  expectLintPass(await lintKeepingBaseline(repo));
+  repo.git("switch", "-q", "main");
+  repo.merge("work");
+  expectLintPass(await lintKeepingBaseline(repo));
+  repo.push();
+  expectLintPass(await lintKeepingBaseline(repo));
+  // A branch off it, and its prune.
+  repo.git("switch", "-q", "work");
+  repo.merge("main");
+  repo.write("e2e/one.ts", "export const one = 2;\n");
+  expectLintPass(await lintKeepingBaseline(repo));
+  expect((await repo.prune()).status).toBe(0);
+  expect(repo.readBaseline()).toEqual({ "src/lib/new.ts": { [anyRule]: { count: 3 } } });
+  expectLintPass(await repo.lint());
+});
+
+test.concurrent("renaming a baselined file and adding one any fails without a prune, uncommitted and committed", async () => {
+  const repo = makeBaselinedRepo();
+  renameOld(repo);
+  repo.write("src/lib/new.ts", header + anys(4));
+  const line = counts("src/lib/new.ts", anyRule, 3, 4);
+  const uncommitted = await lintKeepingBaseline(repo);
+  expectCounts(uncommitted, exceeded, line);
+  expect(uncommitted.end).not.toContain(stale);
+  expect(uncommitted.end).not.toContain(raised);
+  repo.commit();
+  expectCounts(await lintKeepingBaseline(repo), exceeded, line);
+});
+
+test.concurrent("a renamed file's moved entry stays at what the default branch allows", async () => {
+  const repo = makeBaselinedRepo();
+  renameOld(repo);
+  repo.write("src/lib/new.ts", header + anys(4));
+  repo.baseline({ "src/lib/old.ts": { [anyRule]: 4 } });
+  const result = await lintKeepingBaseline(repo);
+  expectCounts(result, exceeded, counts("src/lib/new.ts", anyRule, 3, 4));
+  expect(result.end).not.toContain(raised);
 });
 
 test.concurrent("renaming a baselined file, edited a little, passes when committed before it is pruned", async () => {
@@ -528,7 +580,7 @@ test.concurrent("a file without an entry renamed over a baselined file gets no c
   expectCounts(await repo.lint(), exceeded, counts("src/lib/old.ts", anyRule, 0, 1));
 });
 
-test.concurrent("a baselined file renamed over another takes its own counts once pruned", async () => {
+test.concurrent("a baselined file renamed over another takes its own counts, before and after the prune", async () => {
   const repo = makeBaselinedRepo();
   pushFiles(
     repo,
@@ -538,6 +590,7 @@ test.concurrent("a baselined file renamed over another takes its own counts once
   repo.git("mv", "-f", "src/lib/old.ts", "src/lib/target.ts");
   const main = readFileSync(join(repo.root, "src/main.ts"), "utf8");
   repo.write("src/main.ts", main.replace("./lib/old", "./lib/target"));
+  expectLintPass(await lintKeepingBaseline(repo));
   expect((await repo.prune()).status).toBe(0);
   expect(repo.readBaseline()).toEqual({ "src/lib/target.ts": { [anyRule]: { count: 3 } } });
   expectLintPass(await repo.lint());
@@ -579,9 +632,10 @@ test.concurrent.each(["committed", "uncommitted"])("a new file at a renamed file
   expect((await repo.prune()).status).toBe(0);
   expect(repo.readBaseline()).toEqual({ "src/lib/new.ts": { [anyRule]: { count: 3 } } });
   expectCounts(await repo.lint(), exceeded, counts("src/lib/old.ts", anyRule, 0, 1));
+  // The entry at the old path is read as the renamed file's, as the prune reads it, so the new file still has none.
   repo.baseline({ "src/lib/new.ts": { [anyRule]: 3 }, "src/lib/old.ts": { [anyRule]: 1 } });
   save();
-  expectCounts(await repo.lint(), raised, counts("src/lib/old.ts", anyRule, 0, 1));
+  expectCounts(await repo.lint(), exceeded, counts("src/lib/old.ts", anyRule, 0, 1));
 });
 
 test.concurrent("the first landing passes", async () => {

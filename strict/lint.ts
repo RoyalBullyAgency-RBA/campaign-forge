@@ -1,14 +1,19 @@
 // ESLint on the whole repo with the baseline, compared with the default branch, as the check runs it.
+// A renamed file keeps its counts here without an edit to the baseline; pnpm strict:prune records the move.
 // Usage: pnpm lint
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
-  baselinePath,
   compareWithDefaultBranch,
   exceededCounts,
+  formatBaseline,
   neverAllowedCounts,
   printBaseline,
   raisedCounts,
   readBaseline,
   staleCounts,
+  withRenames,
 } from "./baseline.ts";
 import { eslint } from "./eslint.ts";
 import { writeDenoTypes } from "./process.ts";
@@ -19,12 +24,23 @@ if (process.argv.length > 2) {
 }
 
 const baseline = readBaseline();
-const [comparison, linted] = await Promise.allSettled([
-  compareWithDefaultBranch(),
-  writeDenoTypes().then(() => eslint(baselinePath)),
-]);
-if (linted.status === "rejected") throw linted.reason;
-const results = linted.value;
+const [comparison, denoTypes] = await Promise.allSettled([compareWithDefaultBranch(), writeDenoTypes()]);
+if (denoTypes.status === "rejected") throw denoTypes.reason;
+// Without the default branch nothing says where a file went, so ESLint gets the baseline as it is.
+const allowed = comparison.status === "fulfilled" ? withRenames(baseline, comparison.value) : baseline;
+
+/** ESLint gets a copy, so the check never writes the baseline. */
+async function lintWith(counts: typeof allowed) {
+  const directory = mkdtempSync(join(tmpdir(), "strict-"));
+  try {
+    const copy = join(directory, "baseline.json");
+    writeFileSync(copy, formatBaseline(counts));
+    return await eslint(copy);
+  } finally {
+    rmSync(directory, { recursive: true });
+  }
+}
+const results = await lintWith(allowed);
 
 let problems = 0;
 for (const { file, messages } of results) {
@@ -36,8 +52,8 @@ for (const { file, messages } of results) {
 }
 
 const neverAllowed = neverAllowedCounts(baseline);
-const stale = staleCounts(baseline, results);
-const exceeded = exceededCounts(baseline, results);
+const stale = staleCounts(allowed, results);
+const exceeded = exceededCounts(allowed, results);
 console.log(`\nESLint: ${String(problems)} problems the baseline does not cover`);
 if (comparison.status === "rejected") {
   printBaseline({ neverAllowed, stale, raised: [], exceeded });
@@ -45,7 +61,7 @@ if (comparison.status === "rejected") {
   process.exitCode = 1;
 } else {
   const { limits, behind } = comparison.value;
-  const raised = raisedCounts(baseline, limits);
+  const raised = raisedCounts(allowed, limits);
   printBaseline({ neverAllowed, stale, raised, exceeded }, behind);
   const failed = problems > 0 || neverAllowed.length > 0 || stale.length > 0 || raised.length > 0;
   process.exitCode = failed ? 1 : 0;

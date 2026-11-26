@@ -22,6 +22,8 @@ interface Comparison {
   behind: boolean;
   /** Old path to new path, from the merge base to the files on disk. */
   renamed: Map<string, string>;
+  /** Old path to new path, since the merge base or since HEAD's baseline was written, to the files on disk. */
+  unrecorded: Map<string, string>;
 }
 
 export const baselinePath = "strict/eslint-baseline.json";
@@ -211,6 +213,43 @@ export function move(counts: Counts, moves: Map<string, string>): Counts {
   return new Map([...kept, ...moved]);
 }
 
+/**
+ * The baseline entries that move with renamed files: those whose path is gone or holds more than it may, and the
+ * entries in their way. The same moves for the check and for the prune.
+ */
+export function renameMoves(baseline: Counts, limits: Counts | undefined, renamed: Map<string, string>): Map<string, string> {
+  // An entry at a path still in use, within what it may have, is that of the file now there.
+  const raisedFiles = new Set(raisedCounts(baseline, limits).map(({ file }) => file));
+  const queue = [...baseline.keys()].filter((file) => !isPresent(file) || raisedFiles.has(file));
+  const moves = new Map<string, string>();
+  for (const file of queue) {
+    const target = renamed.get(file);
+    if (target === undefined || moves.has(file)) continue;
+    moves.set(file, target);
+    // The entry in the way moves on too.
+    if (baseline.has(target)) queue.push(target);
+  }
+  return moves;
+}
+
+/** What the check allows: the baseline with renamed files' entries moved, each no higher than the default branch allows. */
+export function withRenames(baseline: Counts, { limits, unrecorded }: Comparison): Counts {
+  const moves = renameMoves(baseline, limits, unrecorded);
+  const entries = move(baseline, moves);
+  if (limits === undefined) return entries;
+  for (const file of moves.values()) {
+    const rules = new Map(entries.get(file));
+    for (const [rule, count] of rules) {
+      const allowed = limits.get(file)?.get(rule) ?? 0;
+      if (allowed === 0) rules.delete(rule);
+      else rules.set(rule, Math.min(count, allowed));
+    }
+    if (rules.size > 0) entries.set(file, rules);
+    else entries.delete(file);
+  }
+  return entries;
+}
+
 function lowest(a: Counts, b: Counts): Counts {
   const counts: Counts = new Map();
   for (const [file, rules] of a) {
@@ -229,9 +268,22 @@ async function committedBaseline(commit: string): Promise<Counts | undefined> {
   return parseBaseline(await git(["show", `${commit}:${baselinePath}`]), `${baselinePath} at ${commit}`);
 }
 
+/** The last commit that changed the baseline as `commit` has it. */
+async function writtenAt(commit: string): Promise<string | undefined> {
+  return lines(await git(["rev-list", "-1", commit, "--", baselinePath]))[0];
+}
+
+/** The baseline at `commit`, at the paths it has there: a file renamed after the baseline was written takes its entry. */
+async function recordedAt(commit: string): Promise<Counts | undefined> {
+  const counts = await committedBaseline(commit);
+  const written = await writtenAt(commit);
+  if (counts === undefined || written === undefined) return counts;
+  return move(counts, await renames(written, commit));
+}
+
 /** What the tip may have. Its first parent shows a raise that was pushed straight to the default branch. */
 async function lowestAtTip(main: string): Promise<Counts | undefined> {
-  const limits = await committedBaseline(main);
+  const limits = await recordedAt(main);
   const [, parent] = (await git(["rev-list", "-1", "--parents", main])).trim().split(" ");
   if (parent === undefined) return limits;
   // The commit that wrote the parent's baseline has its paths, also when a rename came before its entry was moved.
@@ -256,13 +308,16 @@ export async function compareWithDefaultBranch(): Promise<Comparison> {
   if (base === undefined || otherBases.length > 0) {
     throw new Error("this branch and the default branch do not have one common base; run: git merge origin/main");
   }
-  const renamed = await renames(base, await writeDiskTree());
+  const disk = await writeDiskTree();
+  const renamed = await renames(base, disk);
+  // Also those since HEAD's baseline was written, which can be before the base: a rename that landed unpruned.
+  const unrecorded = new Map([...renamed, ...(await renames((await writtenAt(head)) ?? head, disk))]);
 
-  let limits = head === main ? await lowestAtTip(main) : await committedBaseline(main);
+  let limits = head === main ? await lowestAtTip(main) : await recordedAt(main);
   if (limits !== undefined) {
     // Through the base, so that a file this branch renamed cannot pair with one the default branch deleted.
     const toBase = new Map([...(await renames(base, main))].map(([before, after]) => [after, before]));
     limits = move(move(limits, toBase), renamed);
   }
-  return { limits, behind: base !== main, renamed };
+  return { limits, behind: base !== main, renamed, unrecorded };
 }

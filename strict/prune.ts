@@ -8,11 +8,11 @@ import {
   baselinePath,
   compareWithDefaultBranch,
   formatBaseline,
-  isPresent,
   mergeFirst,
   move,
   raisedCounts,
   readBaseline,
+  renameMoves,
 } from "./baseline.ts";
 import { eslint } from "./eslint.ts";
 import { readIfPresent, root, writeDenoTypes } from "./process.ts";
@@ -23,19 +23,9 @@ if (process.argv.length > 2) {
 }
 
 const baseline = readBaseline();
-const { limits, behind, renamed } = await compareWithDefaultBranch();
+const { limits, behind, unrecorded } = await compareWithDefaultBranch();
 
-// An entry at a path still in use, within what it may have, is that of the file now there.
-const raisedFiles = new Set(raisedCounts(baseline, limits).map(({ file }) => file));
-const queue = [...baseline.keys()].filter((file) => !isPresent(file) || raisedFiles.has(file));
-const moves = new Map<string, string>();
-for (const file of queue) {
-  const target = renamed.get(file);
-  if (target === undefined || moves.has(file)) continue;
-  moves.set(file, target);
-  // The entry in the way moves on too.
-  if (baseline.has(target)) queue.push(target);
-}
+const moves = renameMoves(baseline, limits, unrecorded);
 for (const [file, target] of moves) console.log(`${file} is now ${target}`);
 
 const entries = move(baseline, moves);
