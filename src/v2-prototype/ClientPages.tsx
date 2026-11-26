@@ -34,7 +34,7 @@ import {
 import { PeopleSection } from "./People";
 import { canManage, useStore } from "./store";
 import { ClientBadge } from "./Shell";
-import { Badge, Card, Hint, PageHeader, Panel, PhotoEditor, PhotoTile, Section, SettingRow, StatusTags, Tag, Tip, UnsureMark, ValueBox, isHex, needsLabel, normHex, shortDate, timeAgo } from "./ui";
+import { Badge, Card, Hint, PageHeader, Panel, PhotoEditor, PhotoTile, Section, SettingRow, StatusTags, Tag, Tip, UnsureHover, UnsureMark, ValueBox, isHex, needsLabel, normHex, shortDate, timeAgo } from "./ui";
 
 export function useCurrentClient() {
   const { clientId } = useParams();
@@ -273,10 +273,12 @@ function ValueView({ def, entries }: { def: FieldDef<string>; entries: Entry[] }
       <ul className="flex flex-wrap gap-2">
         {entries.map((x) => (
           <li key={x.id} className="min-w-0 max-w-full">
-            <ValueBox unsure={!!x.unsure} className="w-auto">
-              <span className="min-w-0 truncate">{x.value}</span>
-              {x.unsure && <UnsureMark unsure={x.unsure} />}
-            </ValueBox>
+            <UnsureHover unsure={x.unsure} className="max-w-full">
+              <ValueBox unsure={!!x.unsure} className="w-auto">
+                <span className="min-w-0 truncate">{x.value}</span>
+                {x.unsure && <UnsureMark />}
+              </ValueBox>
+            </UnsureHover>
           </li>
         ))}
       </ul>
@@ -285,6 +287,7 @@ function ValueView({ def, entries }: { def: FieldDef<string>; entries: Entry[] }
     <ul className="space-y-2">
       {entries.map((x) => (
         <li key={x.id}>
+          <UnsureHover unsure={x.unsure}>
           <ValueBox unsure={!!x.unsure}>
             {def.kind === "color" && <span className="h-5 w-5 shrink-0 rounded border" style={{ background: isHex(x.value) ? normHex(x.value) : "transparent" }} aria-hidden />}
             {def.kind === "file" && <FileSwatch entry={x} small />}
@@ -293,9 +296,10 @@ function ValueView({ def, entries }: { def: FieldDef<string>; entries: Entry[] }
             </span>
             <span className="ml-auto flex shrink-0 items-center gap-1.5">
               {x.label && <Badge>{x.label}</Badge>}
-              {x.unsure && <UnsureMark unsure={x.unsure} />}
+              {x.unsure && <UnsureMark />}
             </span>
           </ValueBox>
+          </UnsureHover>
         </li>
       ))}
     </ul>

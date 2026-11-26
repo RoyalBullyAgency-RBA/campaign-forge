@@ -240,7 +240,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <header className="flex h-[4.5rem] w-full shrink-0 items-center gap-3 border-b px-4 md:px-8">
           <Switcher />
         </header>
-        <main className={cn("w-full max-w-[90rem] flex-1 px-4 pt-6 md:px-8", still ? "flex min-h-0 flex-col" : "pb-24")}>{children}</main>
+        <main className={cn("w-full flex-1 px-4 pt-6 md:px-8", still ? "flex min-h-0 flex-col" : "max-w-[90rem] pb-24")}>{children}</main>
       </div>
       <PrototypeBar />
     </div>

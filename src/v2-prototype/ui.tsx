@@ -316,27 +316,35 @@ export function Tip({ label, children, side = "top" }: { label: ReactNode; child
   );
 }
 
-// A fact marked "not sure": a small amber "i" at the end of its box. Hover or focus it for the note and where it came from.
-export function UnsureMark({ unsure }: { unsure: Unsure }) {
+function UnsureNote({ unsure }: { unsure: Unsure }) {
   return (
-    <Tip
-      label={
-        <span className="block">
-          <span className="block text-xs font-medium text-warning">Not sure</span>
-          <span className="mt-1 block font-medium">{unsure.note || "No note added."}</span>
-          <span className="mt-1 block text-muted-foreground">
-            Source: <span className="text-foreground">{unsure.source || "not given"}</span>
-          </span>
-        </span>
-      }
-    >
-      <button
-        type="button"
-        className="-mr-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-warning outline-none hover:bg-warning/10 focus-visible:ring-2 focus-visible:ring-ring"
+    <span className="block">
+      <span className="block text-xs font-medium text-warning">Not sure</span>
+      <span className="mt-1 block font-medium">{unsure.note || "No note added."}</span>
+      <span className="mt-1 block text-muted-foreground">
+        Source: <span className="text-foreground">{unsure.source || "not given"}</span>
+      </span>
+    </span>
+  );
+}
+
+// The amber "i" at the end of a not-sure box. It's only a marker; hovering anywhere on the box shows the note.
+export function UnsureMark() {
+  return <Info className="h-4 w-4 shrink-0 text-warning" aria-hidden />;
+}
+
+// Wraps a value's box: when the fact is marked not sure, hovering or focusing the whole box shows the note and source.
+export function UnsureHover({ unsure, children, className }: { unsure?: Unsure; children: ReactNode; className?: string }) {
+  if (!unsure) return <>{children}</>;
+  return (
+    <Tip label={<UnsureNote unsure={unsure} />}>
+      <div
+        tabIndex={0}
+        className={cn("cursor-default rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring", className)}
         aria-label={`Not sure: ${unsure.note || "no note"}. Source: ${unsure.source || "not given"}`}
       >
-        <Info className="h-4 w-4" aria-hidden />
-      </button>
+        {children}
+      </div>
     </Tip>
   );
 }
