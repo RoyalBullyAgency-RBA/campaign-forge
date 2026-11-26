@@ -9,7 +9,6 @@
 // Internal-only. Safe to invoke on a schedule (e.g. daily) or manually by an
 // operator with INTERNAL_FUNCTION_SECRET.
 
-// deno-lint-ignore-file no-explicit-any
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { assertInternalAuth } from "../_shared/internalAuth.ts";
 import { PREPARED_BUCKET } from "../_shared/prepareMetaImage.ts";

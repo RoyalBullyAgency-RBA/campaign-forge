@@ -13,7 +13,6 @@
 // Returns a sanitized batch summary. No tokens, signed URLs, captions or raw
 // Meta responses are ever included in the response body or console logs.
 
-// deno-lint-ignore-file no-explicit-any
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { assertInternalAuth, getInternalCallToken } from "../_shared/internalAuth.ts";
 

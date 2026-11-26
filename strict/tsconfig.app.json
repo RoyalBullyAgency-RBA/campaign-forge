@@ -1,0 +1,4 @@
+{
+  "extends": ["../tsconfig.app.json", "./tsconfig.base.json"],
+  "include": ["../src"]
+}

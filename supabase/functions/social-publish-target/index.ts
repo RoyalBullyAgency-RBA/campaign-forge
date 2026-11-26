@@ -15,7 +15,6 @@
 // caption from the caller — every value is loaded from authorized DB rows.
 
 
-// deno-lint-ignore-file no-explicit-any
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { assertInternalAuth } from "../_shared/internalAuth.ts";
 import { getMetaConfig, graphUrl } from "../_shared/metaConfig.ts";

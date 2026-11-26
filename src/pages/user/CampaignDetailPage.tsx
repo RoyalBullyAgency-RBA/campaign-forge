@@ -59,7 +59,6 @@ export default function CampaignDetailPage() {
     if ((location.state as any)?.promptGenerate) {
       window.history.replaceState({}, document.title);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const { data: campaign, isLoading, isError, refetch } = useQuery({
