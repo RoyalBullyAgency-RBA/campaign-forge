@@ -332,6 +332,9 @@ test.describe("campaign page", () => {
     expect(input).toMatchObject({ input_type: "brand_guidelines", mime_type: "text/plain", size_bytes: 7 });
     expect(backend.storage.get("campaign-inputs", input.file_path)?.body.toString()).toBe("Be warm");
 
+    // Once the toast has slid in, it covers the delete button, and a click that waits on it
+    // hovers it, which keeps it there. A user waits for it to go.
+    await expect(toast(app, "File uploaded")).toBeHidden();
     await panel.getByRole("button").last().click();
     await done(app, "Input deleted");
     expect(backend.db.rows("campaign_inputs")).toEqual([]);
