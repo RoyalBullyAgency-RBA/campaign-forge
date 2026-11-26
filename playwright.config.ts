@@ -16,8 +16,8 @@ const baseURL = `http://localhost:${String(PORT)}`;
 
 export default defineConfig({
   testDir: "./e2e",
-  // Those need the live test account: playwright.signed-in.config.ts.
-  testIgnore: "**/*signed-in.spec.ts",
+  // Those need the live test account: playwright.signed-in.config.ts. The isolation tests run on Vitest.
+  testIgnore: ["**/*signed-in.spec.ts", "e2e/isolation/**"],
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0,
