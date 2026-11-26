@@ -10,11 +10,15 @@ import { createRequire } from "node:module";
 import { connect } from "node:net";
 import { chromium } from "@playwright/test";
 import { loadEnv } from "vite";
+import { appPort } from "../port.ts";
 import { ALLOWED_PORTS, BROWSER_ENDPOINT, LIVE_URL } from "./names.ts";
 
-const port = Number(process.env.E2E_PORT ?? 8390);
-if (!Number.isInteger(port) || port < 1 || port > 65_535) {
-  console.error(`E2E_PORT must be a port number from 1 to 65535, not ${JSON.stringify(process.env.E2E_PORT)}.`);
+// `E2E_PORT`, or a free port of this machine, so two checkouts can run their tests at once.
+let port: number;
+try {
+  port = appPort();
+} catch (error) {
+  console.error(error instanceof Error ? error.message : error);
   process.exit(1);
 }
 const args = process.argv.slice(2);

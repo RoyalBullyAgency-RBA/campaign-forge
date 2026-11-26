@@ -1,7 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
+import { appPort } from "./e2e/port.ts";
 
 /** For what is shown on the live test account. Never part of the check. The port is as strict as the other's. */
-const PORT = Number(process.env.E2E_PORT ?? 8390);
+const PORT = appPort();
 const baseURL = `http://localhost:${String(PORT)}`;
 
 export default defineConfig<{ liveAccount: boolean }>({
