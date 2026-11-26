@@ -196,14 +196,17 @@ async function renames(from: string, to: string): Promise<Map<string, string>> {
   return found;
 }
 
-/** A moved entry replaces one left behind for a file that is no longer at that path. */
+/**
+ * A renamed file takes its entry, or none, to its new path. The entry left there belonged to the file it replaced.
+ */
 export function move(counts: Counts, moves: Map<string, string>): Counts {
+  const targets = new Set(moves.values());
   const moved: Counts = new Map();
   const kept: Counts = new Map();
   for (const [file, rules] of counts) {
     const target = moves.get(file);
-    if (target === undefined) kept.set(file, rules);
-    else moved.set(target, rules);
+    if (target !== undefined) moved.set(target, rules);
+    else if (!targets.has(file)) kept.set(file, rules);
   }
   return new Map([...kept, ...moved]);
 }

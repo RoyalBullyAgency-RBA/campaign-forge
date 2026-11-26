@@ -36,7 +36,6 @@ for (const file of queue) {
   // The entry in the way moves on too.
   if (baseline.has(target)) queue.push(target);
 }
-for (const [file, target] of moves) if (baseline.has(target) && !moves.has(target)) moves.delete(file);
 for (const [file, target] of moves) console.log(`${file} is now ${target}`);
 
 const entries = move(baseline, moves);

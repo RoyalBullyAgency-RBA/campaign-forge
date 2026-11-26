@@ -506,6 +506,45 @@ test.concurrent("a renamed file with one more any fails, and pruning keeps it at
   expectCounts(await repo.lint(), raised, counts("src/lib/new.ts", anyRule, 3, 4));
 });
 
+/** Resets the work branch to a default branch with these files and baseline. */
+function pushFiles(repo: Repo, files: Record<string, string>, entries: Record<string, Record<string, number>>): void {
+  repo.git("switch", "-q", "main");
+  for (const [path, text] of Object.entries(files)) repo.write(path, text);
+  repo.baseline(entries);
+  repo.commit();
+  repo.push();
+  repo.git("switch", "-qC", "work");
+}
+
+test.concurrent("a file without an entry renamed over a baselined file gets no counts", async () => {
+  const repo = makeBaselinedRepo();
+  const clean = (header + anys(3)).replaceAll(": any)", ": unknown)");
+  pushFiles(repo, { "src/lib/old.ts": header + anys(1), "src/lib/clean.ts": clean }, { "src/lib/old.ts": { [anyRule]: 1 } });
+  repo.git("mv", "-f", "src/lib/clean.ts", "src/lib/old.ts");
+  repo.write("src/lib/old.ts", clean + anys(1, 9));
+  expectCounts(await repo.lint(), raised, counts("src/lib/old.ts", anyRule, 0, 1));
+  expect((await repo.prune()).status).toBe(0);
+  expect(repo.readBaseline()).toEqual({});
+  expectCounts(await repo.lint(), exceeded, counts("src/lib/old.ts", anyRule, 0, 1));
+});
+
+test.concurrent("a baselined file renamed over another takes its own counts once pruned", async () => {
+  const repo = makeBaselinedRepo();
+  pushFiles(
+    repo,
+    { "src/lib/target.ts": anys(1, 9) + header },
+    { "src/lib/old.ts": { [anyRule]: 3 }, "src/lib/target.ts": { [anyRule]: 1 } },
+  );
+  repo.git("mv", "-f", "src/lib/old.ts", "src/lib/target.ts");
+  const main = readFileSync(join(repo.root, "src/main.ts"), "utf8");
+  repo.write("src/main.ts", main.replace("./lib/old", "./lib/target"));
+  expect((await repo.prune()).status).toBe(0);
+  expect(repo.readBaseline()).toEqual({ "src/lib/target.ts": { [anyRule]: { count: 3 } } });
+  expectLintPass(await repo.lint());
+  repo.commit();
+  expectLintPass(await repo.lint());
+});
+
 test.concurrent("a copy gets no counts", async () => {
   const repo = makeBaselinedRepo();
   cpSync(join(repo.root, "src/lib/old.ts"), join(repo.root, "src/lib/copy.ts"));
