@@ -1,5 +1,5 @@
 // ESLint on the whole repo with the baseline, compared with the default branch, as the check runs it.
-// Usage: pnpm lint
+// Usage: bun run lint
 import {
   baselinePath,
   compareWithDefaultBranch,
@@ -14,7 +14,7 @@ import { eslint } from "./eslint.ts";
 import { writeDenoTypes } from "./process.ts";
 
 if (process.argv.length > 2) {
-  console.error("pnpm lint takes no arguments: it always checks the whole repo");
+  console.error("bun run lint takes no arguments: it always checks the whole repo");
   process.exit(2);
 }
 

@@ -1,4 +1,4 @@
-// Runs the real `pnpm strict`, `pnpm lint` and `pnpm strict:prune` scripts in temporary git repos.
+// Runs the real `bun run strict`, `bun run lint` and `bun run strict:prune` scripts in temporary git repos.
 import { execFile, spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -102,7 +102,7 @@ class Repo {
     return this.run("strict/run.ts", args, env);
   }
 
-  /** `pnpm lint`, which the one check runs. */
+  /** `bun run lint`, which the one check runs. */
   lint(args: string[] = [], env: NodeJS.ProcessEnv = {}): Promise<Result> {
     return this.run("strict/lint.ts", args, env);
   }
@@ -213,7 +213,7 @@ function expectNoComparison({ status, end }: Result, reason: string): void {
 
 const exceeded = "More problems than the baseline allows";
 const neverAllowed = "Never allowed in the baseline";
-const stale = "Fewer problems than the baseline allows: run pnpm strict:prune";
+const stale = "Fewer problems than the baseline allows: run bun run strict:prune";
 const raised = "Baseline raised above what the default branch allows";
 const mergeFirst = "run git merge origin/main first";
 const counts = (file: string, rule: string, allowed: number, actual: number) =>
@@ -345,13 +345,13 @@ test.concurrent("without deno every other tool still runs", async () => {
   expect(output).toContain("tsc src  TS2322");
 });
 
-test.concurrent("pnpm lint passes on an unchanged repo, whatever the other tools find", async () => {
+test.concurrent("bun run lint passes on an unchanged repo, whatever the other tools find", async () => {
   const repo = makeBaselinedRepo();
   repo.write("src/lib/math.ts", header.replace("a + b", "String(a + b)"));
   expectLintPass(await repo.lint());
 });
 
-test.concurrent("pnpm lint and pnpm strict:prune take no arguments", () => {
+test.concurrent("bun run lint and bun run strict:prune take no arguments", () => {
   const repo = makeBaselinedRepo();
   for (const script of ["lint.ts", "prune.ts"]) {
     const { status } = spawnSync(process.execPath, [join("strict", script), "src"], { cwd: repo.root });
@@ -359,7 +359,7 @@ test.concurrent("pnpm lint and pnpm strict:prune take no arguments", () => {
   }
 });
 
-test.concurrent("pnpm lint fails on a new any in a baselined file and ends with its counts", async () => {
+test.concurrent("bun run lint fails on a new any in a baselined file and ends with its counts", async () => {
   const repo = makeBaselinedRepo();
   repo.write("src/lib/old.ts", header + anys(4));
   const result = await repo.lint();
@@ -367,7 +367,7 @@ test.concurrent("pnpm lint fails on a new any in a baselined file and ends with 
   expect(result.end.endsWith(`${exceeded}\n${counts("src/lib/old.ts", anyRule, 3, 4)}`)).toBe(true);
 });
 
-test.concurrent("pnpm lint fails on a new any in a new file", async () => {
+test.concurrent("bun run lint fails on a new any in a new file", async () => {
   const repo = makeBaselinedRepo();
   repo.write("src/lib/math.ts", `export { value9 } from "./fresh";\n${header}`);
   repo.write("src/lib/fresh.ts", anys(1, 9));
@@ -377,7 +377,7 @@ test.concurrent("pnpm lint fails on a new any in a new file", async () => {
   expect(result.end.split(exceeded)[1]).toContain(counts("src/lib/fresh.ts", anyRule, 0, 1));
 });
 
-test.concurrent("pnpm lint fails on an inline suppression, a never-allowed entry and a stale one", async () => {
+test.concurrent("bun run lint fails on an inline suppression, a never-allowed entry and a stale one", async () => {
   const repo = makeBaselinedRepo();
   repo.write("src/lib/old.ts", `${header}// eslint-disable-next-line\n${anys(2)}`);
   repo.baseline({ "src/lib/old.ts": { [anyRule]: 3 }, "src/lib/math.ts": { [suppressionRule]: 1 } });
@@ -388,7 +388,7 @@ test.concurrent("pnpm lint fails on an inline suppression, a never-allowed entry
   expect(result.end.split(stale)[1]).toContain(counts("src/lib/old.ts", anyRule, 3, 2));
 });
 
-// The comparison with the default branch, which `pnpm lint` runs.
+// The comparison with the default branch, which `bun run lint` runs.
 
 test.concurrent("a raised baseline on a branch fails, uncommitted and committed", async () => {
   const repo = makeBaselinedRepo();

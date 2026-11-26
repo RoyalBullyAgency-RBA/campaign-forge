@@ -21,7 +21,7 @@ jobs:
     timeout-minutes: 30
     env:
       NODE_VERSION: 24.19.0
-      PNPM_VERSION: 11.22.0
+      BUN_VERSION: 1.4.5
       DENO_VERSION: 2.9.7
     defaults:
       run:
@@ -34,14 +34,18 @@ jobs:
       # GitHub's runners install the pinned tools and cache their stores. The PC already has them,
       # keeps its own stores, and must match the pins.
       - if: runner.environment == 'github-hosted'
-        uses: pnpm/action-setup@v6
+        uses: oven-sh/setup-bun@v2
         with:
-          version: ${{ env.PNPM_VERSION }}
+          bun-version: ${{ env.BUN_VERSION }}
       - if: runner.environment == 'github-hosted'
         uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: pnpm
+      - if: runner.environment == 'github-hosted'
+        uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
       - if: runner.environment == 'github-hosted'
         uses: denoland/setup-deno@v2
         with:
@@ -51,22 +55,22 @@ jobs:
       - if: runner.environment == 'self-hosted'
         name: The PC's tools match the pins
         run: |
-          have="node $(node --version) / pnpm $(pnpm --version) / $(deno --version | head -1 | cut -d' ' -f1-2)"
-          want="node v$NODE_VERSION / pnpm $PNPM_VERSION / deno $DENO_VERSION"
+          have="node $(node --version) / bun $(bun --version) / $(deno --version | head -1 | cut -d' ' -f1-2)"
+          want="node v$NODE_VERSION / bun $BUN_VERSION / deno $DENO_VERSION"
           [ "$have" = "$want" ] || { echo "This PC has $have; the check pins $want."; exit 1; }
       - if: runner.environment == 'github-hosted'
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
       # A pass of the strict tools' own tests, kept for exactly these inputs, so the check skips them
       # when nothing they read changed. Saved only when the job passes.
       - if: runner.environment == 'github-hosted'
         uses: actions/cache@v6
         with:
           path: ~/.cache/campaign-forge/strict-tests
-          key: strict-tests-${{ runner.os }}-${{ hashFiles('strict/**', '!strict/eslint-baseline.json', 'package.json', 'pnpm-lock.yaml', 'tsconfig.app.json', 'tsconfig.node.json') }}
+          key: strict-tests-${{ runner.os }}-${{ hashFiles('strict/**', '!strict/eslint-baseline.json', 'package.json', 'bun.lock', 'tsconfig.app.json', 'tsconfig.node.json') }}
       # On Linux, Chromium's system libraries need root, which the check does not have.
-      - run: pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium
+      - run: bun install --frozen-lockfile && bunx playwright install --with-deps chromium
       - name: Check
         run: bash -c "$(node -p 'require("./.orchestrator.json").check')"
