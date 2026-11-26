@@ -1,5 +1,8 @@
-import type { Found } from "./baseline.ts";
-import { failure, parseJson, repoPath, runPackage } from "./process.ts";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { formatBaseline, type Counts, type Found } from "./baseline.ts";
+import { failure, parseJson, readIfPresent, repoPath, runPackage } from "./process.ts";
 
 interface Message {
   ruleId: string | null;
@@ -44,6 +47,22 @@ export async function eslint(baseline: string, { prune = false } = {}): Promise<
       unreadable: messages.some(({ fatal }) => fatal === true),
     };
   });
+}
+
+/**
+ * ESLint with these counts as its baseline, in a copy, so that it never writes the committed one. With `prune`, also
+ * what ESLint's prune left of the counts, as it writes them.
+ */
+export async function eslintWith(counts: Counts, { prune = false } = {}) {
+  const directory = mkdtempSync(join(tmpdir(), "strict-"));
+  try {
+    const copy = join(directory, "baseline.json");
+    writeFileSync(copy, formatBaseline(counts));
+    const results = await eslint(copy, { prune });
+    return { results, pruned: prune ? (JSON.parse(readIfPresent(copy) ?? "") as Record<string, unknown>) : {} };
+  } finally {
+    rmSync(directory, { recursive: true });
+  }
 }
 
 /** The counts per file and rule, as the baseline compares them. */

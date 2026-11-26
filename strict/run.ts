@@ -3,7 +3,6 @@
 import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
-  baselinePath,
   exceededCounts,
   neverAllowedCounts,
   printBaseline,
@@ -11,7 +10,7 @@ import {
   staleCounts,
   type Excess,
 } from "./baseline.ts";
-import { eslint, found } from "./eslint.ts";
+import { eslintWith, found } from "./eslint.ts";
 import { generated } from "./generated.js";
 import { failure, parseJson, repoPath, root, run, runPackage, writeDenoTypes, type Output } from "./process.ts";
 
@@ -122,7 +121,8 @@ async function denoLint(): Promise<Problem[]> {
 }
 
 const denoTypes = writeDenoTypes();
-const linted = denoTypes.then(() => eslint(baselinePath));
+// A copy without the names of renamed files, which ESLint would read as rules.
+const linted = denoTypes.then(async () => (await eslintWith(readBaseline())).results);
 
 async function eslintProblems(): Promise<Problem[]> {
   return (await linted).flatMap(({ file, messages }) =>
