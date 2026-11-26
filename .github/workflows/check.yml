@@ -19,6 +19,10 @@ jobs:
     # ubuntu-24.04. The PC is faster and spends none of the org's free minutes (Code/tools/ci-runner).
     runs-on: ${{ vars.CI_RUNNER || 'pc' }}
     timeout-minutes: 30
+    env:
+      NODE_VERSION: 24.19.0
+      PNPM_VERSION: 11.22.0
+      DENO_VERSION: 2.9.7
     defaults:
       run:
         shell: bash
@@ -27,19 +31,29 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: pnpm/action-setup@v6
+      # GitHub's runners install the pinned tools and cache their stores. The PC already has them,
+      # keeps its own stores, and must match the pins.
+      - if: runner.environment == 'github-hosted'
+        uses: pnpm/action-setup@v6
         with:
-          version: 11.22.0
-      # The PC keeps its own stores between runs, so only GitHub's runners use the caches.
-      - uses: actions/setup-node@v7
+          version: ${{ env.PNPM_VERSION }}
+      - if: runner.environment == 'github-hosted'
+        uses: actions/setup-node@v7
         with:
-          node-version: 24.19.0
-          cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
-      - uses: denoland/setup-deno@v2
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - if: runner.environment == 'github-hosted'
+        uses: denoland/setup-deno@v2
         with:
-          deno-version: 2.9.7
-          cache: ${{ runner.environment == 'github-hosted' }}
+          deno-version: ${{ env.DENO_VERSION }}
+          cache: true
           cache-hash: ${{ hashFiles('supabase/functions/**') }}
+      - if: runner.environment == 'self-hosted'
+        name: The PC's tools match the pins
+        run: |
+          have="node $(node --version) / pnpm $(pnpm --version) / $(deno --version | head -1 | cut -d' ' -f1-2)"
+          want="node v$NODE_VERSION / pnpm $PNPM_VERSION / deno $DENO_VERSION"
+          [ "$have" = "$want" ] || { echo "This PC has $have; the check pins $want."; exit 1; }
       - if: runner.environment == 'github-hosted'
         uses: actions/cache@v6
         with:
