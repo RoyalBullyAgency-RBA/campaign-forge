@@ -47,12 +47,11 @@ export function blockNetwork(ports: readonly number[]): void {
   /** Looks up `localhost` with the system's resolver, never the caller's, and accepts only loopback answers. */
   const loopbackLookup = (hostname: string, options: dns.LookupOptions, callback: (...answer: unknown[]) => void) => {
     lookup(hostname, { ...options, all: true }, (error, addresses) => {
-      if (error) return void callback(error);
-      const outside = addresses.find(({ address }) => !isLoopback(address));
-      if (outside !== undefined || addresses.length === 0) {
-        return void callback(blocked(`${hostname} at ${outside?.address ?? "no address"}`, ports));
-      }
-      if (options.all === true) callback(null, addresses);
+      const outside = error ? undefined : addresses.find(({ address }) => !isLoopback(address));
+      if (error) callback(error);
+      else if (outside !== undefined || addresses.length === 0) {
+        callback(blocked(`${hostname} at ${outside?.address ?? "no address"}`, ports));
+      } else if (options.all === true) callback(null, addresses);
       else callback(null, addresses[0]?.address, addresses[0]?.family);
     });
   };
