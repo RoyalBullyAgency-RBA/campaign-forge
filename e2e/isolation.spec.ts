@@ -172,7 +172,12 @@ function reaches({ port, udpPort }: { port: number; udpPort: number }): Record<s
     "a request context of its own": async () => (await requests.newContext()).get(url),
     // Not the one the run starts, which finds no host but the app.
     "a browser of its own": async () => {
-      const browser = await chromium.launch();
+      // With no browser installed, as when only listing the tests, Playwright stops before it starts one.
+      // Then it starts Node in the browser's place, which the guard must refuse just the same.
+      const browser = await chromium.launch().catch((error: unknown) => {
+        if (!String(error).includes("Executable doesn't exist")) throw error;
+        return chromium.launch({ executablePath: process.execPath });
+      });
       try {
         await (await browser.newPage()).goto(url);
       } finally {

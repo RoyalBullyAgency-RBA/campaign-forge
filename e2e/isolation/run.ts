@@ -87,8 +87,34 @@ function untilServed(server: ChildProcess): Promise<void> {
   });
 }
 
+/** Starts the Playwright runner under the guard, allowed to reach only these ports. */
+function runner(extra: string[], ports: number[], env: NodeJS.ProcessEnv = {}): ChildProcess {
+  const cli = createRequire(import.meta.url).resolve("@playwright/test/cli");
+  return start([cli, "test", ...args, ...extra], {
+    NODE_OPTIONS: [...fs, "--allow-child-process", `--import=${guard}`].join(" "),
+    [ALLOWED_PORTS]: ports.join(","),
+    [LIVE_URL]: loadEnv("production", process.cwd(), "VITE_").VITE_SUPABASE_URL ?? "",
+    E2E_PORT: String(port),
+    ...env,
+  });
+}
+
 let code = 1;
 try {
+  if (args.includes("--list")) {
+    // Listing loads the test files, so it runs under the guard, but it runs no test: no app, no browser.
+    code = await exited(runner([], []));
+  } else {
+    code = await runTests();
+  }
+} catch (error) {
+  console.error(error);
+} finally {
+  for (const child of children) child.kill();
+}
+process.exit(code);
+
+async function runTests(): Promise<number> {
   await ensureFree();
   // Vite's bundler is a native addon, which the permission model refuses unless it is allowed. Vite also
   // starts a program on Windows, and goes on without it: the guard refuses it as if it were not there.
@@ -112,21 +138,8 @@ try {
     const ui = args.includes("--ui") && !args.some((arg) => arg.startsWith("--ui-port") || arg.startsWith("--ui-host"));
     // The UI is served, not opened in a browser of Playwright's own: the runner may start no browser.
     const extra = ui ? ["--ui-host=127.0.0.1", "--ui-port=0"] : [];
-    const cli = createRequire(import.meta.url).resolve("@playwright/test/cli");
-    const runner = start([cli, "test", ...args, ...extra], {
-      NODE_OPTIONS: [...fs, "--allow-child-process", `--import=${guard}`].join(" "),
-      [ALLOWED_PORTS]: [port, new URL(endpoint).port].join(","),
-      [BROWSER_ENDPOINT]: endpoint,
-      [LIVE_URL]: loadEnv("production", process.cwd(), "VITE_").VITE_SUPABASE_URL ?? "",
-      E2E_PORT: String(port),
-    });
-    code = await exited(runner);
+    return await exited(runner(extra, [port, Number(new URL(endpoint).port)], { [BROWSER_ENDPOINT]: endpoint }));
   } finally {
     await browser.close();
   }
-} catch (error) {
-  console.error(error);
-} finally {
-  for (const child of children) child.kill();
 }
-process.exit(code);

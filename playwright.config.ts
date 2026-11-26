@@ -8,7 +8,9 @@ import { BROWSER_ENDPOINT, isolated } from "./e2e/isolation/names.ts";
  * Set `E2E_PORT` to run two checkouts' tests at once: a busy port fails the run.
  */
 const wsEndpoint = process.env[BROWSER_ENDPOINT];
-if (!isolated() || wsEndpoint === undefined) {
+// `--list` runs no test, so the wrapper starts no browser for it.
+const listing = process.argv.includes("--list");
+if (!isolated() || (wsEndpoint === undefined && !listing)) {
   throw new Error("Run the fake browser tests with `pnpm test:e2e [file]` or `pnpm test:e2e:ui`.");
 }
 const PORT = Number(process.env.E2E_PORT ?? 8390);
@@ -29,5 +31,5 @@ export default defineConfig({
     serviceWorkers: "block",
   },
   // The browser finds no host, nor any port of this machine, but the app's: e2e/isolation/run.ts.
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], connectOptions: { wsEndpoint } } }],
+  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], connectOptions: { wsEndpoint: wsEndpoint ?? "" } } }],
 });
