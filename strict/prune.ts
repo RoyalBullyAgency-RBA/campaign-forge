@@ -23,7 +23,7 @@ if (process.argv.length > 2) {
 }
 
 const baseline = readBaseline();
-const { limits, behind, unrecorded } = await compareWithDefaultBranch();
+const { limits, behind, unrecorded } = await compareWithDefaultBranch(baseline);
 
 const moves = renameMoves(baseline, limits, unrecorded);
 for (const [file, target] of moves) console.log(`${file} is now ${target}`);

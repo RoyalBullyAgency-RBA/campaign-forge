@@ -24,10 +24,11 @@ if (process.argv.length > 2) {
 }
 
 const baseline = readBaseline();
-const [comparison, denoTypes] = await Promise.allSettled([compareWithDefaultBranch(), writeDenoTypes()]);
+const [comparison, denoTypes] = await Promise.allSettled([compareWithDefaultBranch(baseline), writeDenoTypes()]);
 if (denoTypes.status === "rejected") throw denoTypes.reason;
 // Without the default branch nothing says where a file went, so ESLint gets the baseline as it is.
-const allowed = comparison.status === "fulfilled" ? withRenames(baseline, comparison.value) : baseline;
+const { moved, allowed } =
+  comparison.status === "fulfilled" ? withRenames(baseline, comparison.value) : { moved: baseline, allowed: baseline };
 
 /** ESLint gets a copy, so the check never writes the baseline. */
 async function lintWith(counts: typeof allowed) {
@@ -61,7 +62,8 @@ if (comparison.status === "rejected") {
   process.exitCode = 1;
 } else {
   const { limits, behind } = comparison.value;
-  const raised = raisedCounts(allowed, limits);
+  // Before the cap, so that a rename cannot hide a raise.
+  const raised = raisedCounts(moved, limits);
   printBaseline({ neverAllowed, stale, raised, exceeded }, behind);
   const failed = problems > 0 || neverAllowed.length > 0 || stale.length > 0 || raised.length > 0;
   process.exitCode = failed ? 1 : 0;
