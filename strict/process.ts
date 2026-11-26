@@ -16,9 +16,9 @@ export function repoPath(path: string): string {
   return relative(root, resolve(root, path)).replaceAll("\\", "/");
 }
 
-export function run(command: string, args: string[]): Promise<Output> {
+export function run(command: string, args: string[], env: NodeJS.ProcessEnv = process.env): Promise<Output> {
   return new Promise((done, fail) => {
-    const child = spawn(command, args, { cwd: root, env: { ...process.env, NO_COLOR: "1" } });
+    const child = spawn(command, args, { cwd: root, env: { ...env, NO_COLOR: "1" } });
     let stdout = "";
     let stderr = "";
     child.stdout.setEncoding("utf8").on("data", (chunk: string) => (stdout += chunk));
