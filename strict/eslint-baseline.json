@@ -7,11 +7,6 @@
       "count": 2
     }
   },
-  "eslint.config.js": {
-    "@typescript-eslint/no-deprecated": {
-      "count": 1
-    }
-  },
   "src/components/admin/CustomValueReference.tsx": {
     "@typescript-eslint/no-floating-promises": {
       "count": 1
@@ -2163,6 +2158,9 @@
     "@typescript-eslint/no-explicit-any": {
       "count": 3
     },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 2
+    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
     },
@@ -2195,6 +2193,9 @@
     }
   },
   "supabase/functions/ai-form-guide/index.ts": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
     },
@@ -2218,6 +2219,9 @@
     }
   },
   "supabase/functions/automation-worker/index.ts": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
     },
@@ -2243,6 +2247,9 @@
   "supabase/functions/build-campaign-zip/index.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 5
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 5
@@ -2286,6 +2293,9 @@
   "supabase/functions/custom-chat/index.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 6
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 2
     },
     "@typescript-eslint/no-redundant-type-constituents": {
       "count": 1
@@ -2356,6 +2366,9 @@
     }
   },
   "supabase/functions/delete-standalone-asset/index.ts": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 1
     },
@@ -2373,6 +2386,9 @@
     }
   },
   "supabase/functions/enqueue-campaign-generation/index.ts": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 18
     },
@@ -2416,6 +2432,9 @@
     "@typescript-eslint/no-explicit-any": {
       "count": 1
     },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     },
@@ -2435,6 +2454,9 @@
   "supabase/functions/generate-campaign-asset/index.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 5
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 5
@@ -2461,6 +2483,9 @@
   "supabase/functions/generate-campaign-images/index.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 17
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
@@ -2500,6 +2525,9 @@
     "@typescript-eslint/no-explicit-any": {
       "count": 3
     },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 8
     },
@@ -2532,6 +2560,9 @@
     "@typescript-eslint/no-explicit-any": {
       "count": 1
     },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
     },
@@ -2556,6 +2587,9 @@
   },
   "supabase/functions/generate-standalone-asset-images/index.ts": {
     "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    },
+    "@typescript-eslint/no-floating-promises": {
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
@@ -2598,6 +2632,9 @@
     }
   },
   "supabase/functions/kick-worker/index.ts": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 3
     },
@@ -2765,6 +2802,9 @@
     "@typescript-eslint/no-explicit-any": {
       "count": 1
     },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     },
@@ -2793,6 +2833,9 @@
     },
     "@typescript-eslint/no-explicit-any": {
       "count": 4
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1

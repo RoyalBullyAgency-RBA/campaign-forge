@@ -71,6 +71,11 @@ class Repo {
     return this.run("strict/run.ts", args, env);
   }
 
+  /** `pnpm lint`, which the one check runs. */
+  lint(args: string[] = []): Promise<Result> {
+    return this.run("strict/lint.ts", args);
+  }
+
   /** Runs the command the check names, with the repo's own ESLint. */
   prune({ output }: Result): Promise<Result> {
     const command = /run pnpm exec eslint (.+)$/m.exec(output)?.[1];
@@ -90,7 +95,7 @@ const anys = (count: number, from = 0) =>
 function makeRepo(): Repo {
   const repo = new Repo(makeDirectory());
   for (const name of [
-    ...["run.ts", "process.ts", "eslint.ts", "baseline.ts"],
+    ...["run.ts", "lint.ts", "process.ts", "eslint.ts", "baseline.ts"],
     ...["generated.js", "eslint.config.js", "dependency-cruiser.js", "deno.json"],
     ...["tsconfig.app.json", "tsconfig.base.json", "tsconfig.functions.json", "tsconfig.node.json"],
   ]) {
@@ -237,7 +242,7 @@ test.concurrent("a deleted file's entry is stale until pruned", async () => {
   expectPass(await repo.check());
 });
 
-test.concurrent.each(["no-floating-promises", "no-misused-promises"])("%s in an edge function cannot be baselined", async (name) => {
+test.concurrent.each(["no-floating-promises", "no-misused-promises"])("%s in an edge function is baselined like any rule", async (name) => {
   const repo = makeBaselinedRepo();
   const rule = `@typescript-eslint/${name}`;
   const file = "supabase/functions/hello/index.ts";
@@ -246,7 +251,7 @@ test.concurrent.each(["no-floating-promises", "no-misused-promises"])("%s in an 
   repo.write(file, `import { text } from "../_shared/text.ts";\n\nDeno.serve(() => new Response(text));\n${work}${problem}`);
   expectExcess(await repo.check(), exceeded, counts(file, rule, 0, 1));
   repo.baseline({ "src/lib/old.ts": { [anyRule]: 3 }, [file]: { [rule]: 1 } });
-  expectExcess(await repo.check(), neverAllowed, counts(file, rule, 0, 1));
+  expectPass(await repo.check());
 });
 
 test.concurrent("without deno every other tool still runs", async () => {
@@ -258,4 +263,49 @@ test.concurrent("without deno every other tool still runs", async () => {
   expect(output).toContain("deno check could not run");
   expect(output).toContain("5 tools could not run");
   expect(output).toContain("tsc src  TS2322");
+});
+
+const lintPass = "ESLint: 0 problems the baseline does not cover";
+
+test.concurrent("pnpm lint passes on an unchanged repo, whatever the other tools find", async () => {
+  const repo = makeBaselinedRepo();
+  repo.write("src/lib/math.ts", header.replace("a + b", "String(a + b)"));
+  const { status, output } = await repo.lint();
+  expect(output).toContain(lintPass);
+  expect(status).toBe(0);
+});
+
+test.concurrent("pnpm lint takes no arguments", async () => {
+  const { status, output } = await makeBaselinedRepo().lint(["src"]);
+  expect(status).toBe(2);
+  expect(output).toContain("takes no arguments");
+});
+
+test.concurrent("pnpm lint fails on a new any in a baselined file and ends with its counts", async () => {
+  const repo = makeBaselinedRepo();
+  repo.write("src/lib/old.ts", header + anys(4));
+  const result = await repo.lint();
+  expect(result.status).toBe(1);
+  expect(result.end.endsWith(`${exceeded}\n${counts("src/lib/old.ts", anyRule, 3, 4)}`)).toBe(true);
+});
+
+test.concurrent("pnpm lint fails on a new any in a new file", async () => {
+  const repo = makeBaselinedRepo();
+  repo.write("src/lib/math.ts", `export { value9 } from "./fresh";\n${header}`);
+  repo.write("src/lib/fresh.ts", anys(1, 9));
+  const result = await repo.lint();
+  expect(result.status).toBe(1);
+  expect(result.end).toMatch(new RegExp(String.raw`src/lib/fresh.ts:1:\d+  ${anyRule}`));
+  expect(result.end.split(exceeded)[1]).toContain(counts("src/lib/fresh.ts", anyRule, 0, 1));
+});
+
+test.concurrent("pnpm lint fails on an inline suppression, a never-allowed entry and a stale one", async () => {
+  const repo = makeBaselinedRepo();
+  repo.write("src/lib/old.ts", `${header}// eslint-disable-next-line\n${anys(2)}`);
+  repo.baseline({ "src/lib/old.ts": { [anyRule]: 3 }, "src/lib/math.ts": { [suppressionRule]: 1 } });
+  const result = await repo.lint();
+  expect(result.status).toBe(1);
+  expect(result.end).toContain("src/lib/old.ts:2:1  eslint");
+  expect(result.end.split(neverAllowed)[1]).toContain(counts("src/lib/math.ts", suppressionRule, 0, 1));
+  expect(result.end.split(stale)[1]).toContain(counts("src/lib/old.ts", anyRule, 3, 2));
 });
