@@ -33,6 +33,12 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      # A pass of the strict tools' own tests, kept for exactly these inputs, so the check skips them
+      # when nothing they read changed. Saved only when the job passes.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/campaign-forge/strict-tests
+          key: strict-tests-${{ runner.os }}-${{ hashFiles('strict/**', '!strict/eslint-baseline.json', 'package.json', 'pnpm-lock.yaml', 'tsconfig.app.json', 'tsconfig.node.json') }}
       # Chromium's system libraries need root, which the check does not have.
       - run: pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium
       - name: Check
