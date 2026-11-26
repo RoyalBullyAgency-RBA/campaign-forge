@@ -17,32 +17,69 @@ const REFUSAL =
 
 interface Listener {
   port: number;
+  udpPort: number;
   /** TCP connections and UDP messages it received. */
   received: () => number;
   close: () => Promise<void>;
 }
 
-/** A TCP server and a UDP socket on one port of this machine, which count what reaches them. */
-async function listen(): Promise<Listener> {
+/** How long the listener may take to start before loading this file fails. */
+const STARTUP_MS = 10_000;
+
+/** Binds a socket, failing on its first error. */
+const bound = (emitter: net.Server | dgram.Socket, bind: (ready: () => void) => void) =>
+  new Promise<void>((resolve, reject) => {
+    emitter.once("error", reject);
+    bind(() => {
+      emitter.off("error", reject);
+      resolve();
+    });
+  });
+
+/**
+ * A TCP server and a UDP socket, each on a port of its own on this machine, which count what reaches them.
+ * It fails within STARTUP_MS if either can't bind, and then closes both.
+ */
+async function listen(bindAt = { tcp: 0, udp: 0 }): Promise<Listener> {
   let received = 0;
   const server = net.createServer((socket) => {
     received++;
     socket.destroy();
   });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const udp = dgram.createSocket("udp4", () => received++);
+  const close = async () => {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await new Promise<void>((resolve) => {
+      try {
+        udp.close(resolve);
+      } catch {
+        resolve(); // It never bound.
+      }
+    });
+  };
+  let deadline: NodeJS.Timeout | undefined;
+  try {
+    await Promise.race([
+      Promise.all([
+        bound(server, (ready) => server.listen(bindAt.tcp, "127.0.0.1", ready)),
+        bound(udp, (ready) => udp.bind(bindAt.udp, "127.0.0.1", ready)),
+      ]),
+      new Promise((_resolve, reject) => {
+        deadline = setTimeout(
+          () => reject(new Error(`the listener didn't start within ${String(STARTUP_MS)} ms`)),
+          STARTUP_MS,
+        );
+      }),
+    ]);
+  } catch (error) {
+    await close();
+    throw error;
+  } finally {
+    clearTimeout(deadline);
+  }
   const address = server.address();
   if (address === null || typeof address === "string") throw new Error("the listener has no port");
-  const udp = dgram.createSocket("udp4", () => received++);
-  await new Promise<void>((resolve) => udp.bind(address.port, "127.0.0.1", resolve));
-  return {
-    port: address.port,
-    received: () => received,
-    close: () =>
-      new Promise<void>((resolve) => {
-        udp.close();
-        server.close(() => resolve());
-      }),
-  };
+  return { port: address.port, udpPort: udp.address().port, received: () => received, close };
 }
 
 /** Why the attempt failed, or that it got through. */
@@ -104,7 +141,7 @@ function starts(url: string): Record<string, () => unknown> {
 }
 
 /** Each way Node can reach the listener at `url`, other than the `request` fixture. */
-function reaches(port: number): Record<string, () => unknown> {
+function reaches({ port, udpPort }: { port: number; udpPort: number }): Record<string, () => unknown> {
   const url = `http://127.0.0.1:${String(port)}/`;
   const resolver = new dns.promises.Resolver();
   return {
@@ -122,13 +159,13 @@ function reaches(port: number): Record<string, () => unknown> {
       new Promise((resolve, reject) => {
         const socket = dgram.createSocket("udp4");
         try {
-          socket.send("hello", port, "127.0.0.1", (error) => (error ? reject(error) : resolve(0)));
+          socket.send("hello", udpPort, "127.0.0.1", (error) => (error ? reject(error) : resolve(0)));
         } finally {
           setTimeout(() => socket.close(), 100);
         }
       }),
     "DNS through the listener": () => {
-      resolver.setServers([`127.0.0.1:${String(port)}`]);
+      resolver.setServers([`127.0.0.1:${String(udpPort)}`]);
       return resolver.resolve4("example.com");
     },
     "DNS through the system": () => dns.promises.lookup("example.com"),
@@ -182,7 +219,7 @@ test.describe("setup code in the fake run", () => {
   // A fixture or hook runs where the test does: in a worker.
   test.beforeAll(async () => {
     listener = await listen();
-    result = await through(listener, reaches(listener.port));
+    result = await through(listener, reaches(listener));
   });
 
   test.afterAll(async () => {
@@ -199,7 +236,7 @@ test.describe("setup code in the fake run", () => {
 if (process.env.TEST_WORKER_INDEX === undefined) {
   const listener = await listen();
   try {
-    const [passed, received] = await through(listener, reaches(listener.port));
+    const [passed, received] = await through(listener, reaches(listener));
     const child = await attempt(() =>
       ended(childProcess.spawn(process.execPath, ["-e", startsNothing(listener.port)])),
     );
@@ -218,6 +255,7 @@ if (process.env.TEST_WORKER_INDEX === undefined) {
 
 test.describe("Node in the fake run", () => {
   let listener: Listener;
+  const calls: number[] = [];
 
   test.beforeEach(async () => {
     listener = await listen();
@@ -230,6 +268,49 @@ test.describe("Node in the fake run", () => {
   test("reaches the app", async ({ request, baseURL }) => {
     expect((await request.get(baseURL ?? "")).ok()).toBe(true);
     expect((await fetch(baseURL ?? "")).ok).toBe(true);
+  });
+
+  // A caller's own resolver, address family or local address can't send a connection to the app's port elsewhere.
+  const redirects: Record<string, http.RequestOptions> = {
+    // It answers with a TEST-NET address, which reaches no one.
+    lookup: {
+      lookup: (_host, options, callback) => {
+        calls.push(1);
+        if (options.all === true) callback(null, [{ address: "192.0.2.1", family: 4 }]);
+        else callback(null, "192.0.2.1", 4);
+      },
+    },
+    family: { family: 6 },
+    "local address": { localAddress: "192.0.2.1" },
+  };
+  for (const [name, redirect] of Object.entries(redirects)) {
+    test(`a socket to the app on localhost ignores the caller's ${name}`, async ({ baseURL }) => {
+      calls.length = 0;
+      const port = Number(new URL(baseURL ?? "").port);
+      const status = await new Promise<{ code?: number; from?: string }>((resolve, reject) =>
+        http
+          .get({ host: "localhost", port, path: "/", ...redirect }, (response) => {
+            response.resume();
+            resolve({ code: response.statusCode, from: response.socket.remoteAddress });
+          })
+          .once("error", reject),
+      );
+      expect(status.code).toBe(200);
+      expect(status.from).toMatch(/^(127\.|::1$|::ffff:127\.)/);
+      expect(calls, "calls to the caller's lookup").toEqual([]);
+    });
+  }
+
+  test("the listener fails fast and closes when it can't bind", async () => {
+    const taken = dgram.createSocket("udp4");
+    await new Promise<void>((resolve) => taken.bind(0, "127.0.0.1", resolve));
+    const started = Date.now();
+    try {
+      expect(await attempt(() => listen({ tcp: 0, udp: taken.address().port }))).toMatch(/EADDRINUSE/);
+      expect(Date.now() - started).toBeLessThan(STARTUP_MS);
+    } finally {
+      taken.close();
+    }
   });
 
   test("the request fixture reaches no other port", async ({ request }) => {
@@ -245,9 +326,9 @@ test.describe("Node in the fake run", () => {
     expect(listener.received()).toBe(0);
   });
 
-  for (const way of Object.keys(reaches(0))) {
+  for (const way of Object.keys(reaches({ port: 0, udpPort: 0 }))) {
     test(`${way} reaches no other port`, async () => {
-      const { [way]: action } = reaches(listener.port);
+      const { [way]: action } = reaches(listener);
       if (action === undefined) throw new Error(`no way called ${way}`);
       await expectNothingReaches(listener, { [way]: action });
     });

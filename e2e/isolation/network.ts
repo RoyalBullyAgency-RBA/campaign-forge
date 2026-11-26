@@ -7,10 +7,22 @@ export const BLOCKED = "the fake run blocks Node from reaching";
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 
+/** Connection options that only tune the socket. The rest, such as `lookup`, `family` or `localAddress`, can redirect it. */
+const TUNING = ["noDelay", "keepAlive", "keepAliveInitialDelay", "autoSelectFamily", "autoSelectFamilyAttemptTimeout"];
+
+const isLoopback = (address: string) => /^127\./.test(address) || address === "::1";
+
 interface Target {
   host?: unknown;
   port?: unknown;
   path?: unknown;
+}
+
+/** The callback `socket.connect(...)` was given, however it was called. */
+function callbackOf(args: unknown[]): unknown {
+  const [head] = args;
+  const all: unknown[] = Array.isArray(head) ? head : args;
+  return all.find((arg) => typeof arg === "function");
 }
 
 /** Where `socket.connect(...)` goes, however it was called. `net.connect` passes its arguments as one array. */
@@ -31,14 +43,31 @@ function blocked(where: string, ports: readonly number[]): Error {
 }
 
 export function blockNetwork(ports: readonly number[]): void {
+  const lookup = dns.lookup.bind(dns);
+  /** Looks up `localhost` with the system's resolver, never the caller's, and accepts only loopback answers. */
+  const loopbackLookup = (hostname: string, options: dns.LookupOptions, callback: (...answer: unknown[]) => void) => {
+    lookup(hostname, { ...options, all: true }, (error, addresses) => {
+      if (error) return void callback(error);
+      const outside = addresses.find(({ address }) => !isLoopback(address));
+      if (outside !== undefined || addresses.length === 0) {
+        return void callback(blocked(`${hostname} at ${outside?.address ?? "no address"}`, ports));
+      }
+      if (options.all === true) callback(null, addresses);
+      else callback(null, addresses[0]?.address, addresses[0]?.family);
+    });
+  };
   const connect = Reflect.get(net.Socket.prototype, "connect") as (this: net.Socket, ...args: unknown[]) => net.Socket;
   net.Socket.prototype.connect = function (this: net.Socket, ...args: unknown[]): net.Socket {
-    const { host: given, port, path } = targetOf(args);
+    const target = targetOf(args);
+    const { host: given, port, path } = target;
     const host = given ?? "localhost";
     // As Node decides: a path that is set is a pipe or Unix socket.
     const pipe = typeof path === "string" && path !== "";
     if (!pipe && typeof host === "string" && LOOPBACK.has(host) && ports.includes(Number(port))) {
-      return connect.apply(this, args);
+      // Only the port, a loopback host and the socket's tuning go on: nothing the caller gave can send it elsewhere.
+      const kept = Object.fromEntries(TUNING.filter((key) => key in target).map((key) => [key, Reflect.get(target, key)]));
+      const trusted = { ...kept, port: Number(port), host: host === "[::1]" ? "::1" : host, lookup: loopbackLookup };
+      return connect.call(this, trusted, callbackOf(args));
     }
     // A pipe or Unix socket is refused too: a Windows pipe can name another machine.
     const error = blocked(
