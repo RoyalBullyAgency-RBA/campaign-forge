@@ -1,6 +1,5 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
-import App from "./App.tsx";
 import "./index.css";
 
 class ErrorBoundary extends React.Component<
@@ -28,8 +27,17 @@ class ErrorBoundary extends React.Component<
   }
 }
 
-createRoot(document.getElementById("root")!).render(
-  <ErrorBoundary>
-    <App />
-  </ErrorBoundary>
-);
+const root = createRoot(document.getElementById("root")!);
+
+// PROTOTYPE, throwaway: /v2 loads the v2 mock (fake data, no backend) instead of the real app.
+if (window.location.pathname.startsWith("/v2")) {
+  void import("./v2-prototype/PrototypeApp").then(({ PrototypeApp }) => root.render(<PrototypeApp />));
+} else {
+  void import("./App.tsx").then(({ default: App }) =>
+    root.render(
+      <ErrorBoundary>
+        <App />
+      </ErrorBoundary>
+    )
+  );
+}
