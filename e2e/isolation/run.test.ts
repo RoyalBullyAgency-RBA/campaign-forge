@@ -12,10 +12,11 @@ interface Run {
   output: string;
 }
 
-function run(port: string, args = ["e2e/isolation/run.ts", "e2e/smoke.spec.ts"], env: NodeJS.ProcessEnv = {}) {
+function run(port: string, args = ["e2e/isolation/run.ts", "e2e/smoke.spec.ts"], env: Record<string, string | undefined> = {}) {
   return new Promise<Run>((resolve) => {
     // A variable set to undefined is left out.
-    const vars = Object.entries({ ...process.env, E2E_PORT: port, ...env }).filter(([, value]) => value !== undefined);
+    const all: Record<string, string | undefined> = { ...process.env, E2E_PORT: port, ...env };
+    const vars = Object.entries(all).filter(([, value]) => value !== undefined);
     const child = spawn(process.execPath, args, { env: Object.fromEntries(vars) });
     let output = "";
     child.stdout.on("data", (chunk: Buffer) => (output += chunk.toString()));
