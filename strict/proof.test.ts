@@ -1,10 +1,10 @@
 // Publishes to a bare repo in a temporary directory.
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, expect, test } from "vitest";
-import { markdown, publishProof, webBase, type Proof } from "./proof-branch.ts";
+import { markdown, publishProof, runDirectory, screenshotsIn, webBase, type Proof } from "./proof-branch.ts";
 
 const created: string[] = [];
 
@@ -99,4 +99,21 @@ test("the Markdown links each screenshot at its commit on GitHub", () => {
       "![sign in](https://github.com/o/r/blob/f00d/20261126-1200-abc1234/sign%20in.png?raw=true)",
     ].join("\n"),
   );
+});
+
+test("two runs started in the same second at the same commit each collect only their own screenshots", () => {
+  const now = new Date("2026-11-26T12:00:00.000Z");
+  const results = makeDirectory();
+  const runs = [runDirectory("abc1234", now), runDirectory("abc1234", now)];
+  expect(runs[0]).toMatch(/^20261126-120000-abc1234-[0-9a-f]{8}$/);
+  expect(runs[1]).not.toBe(runs[0]);
+  const outputs = runs.map((run, index) => {
+    const output = join(results, run);
+    mkdirSync(join(output, `spec-${String(index)}-chromium`), { recursive: true });
+    writeFileSync(join(output, `spec-${String(index)}-chromium`, `run-${String(index)}.png`), "png");
+    return output;
+  });
+  for (const [index, output] of outputs.entries()) {
+    expect(screenshotsIn(output).map(({ name }) => name)).toEqual([`run-${String(index)}.png`]);
+  }
 });

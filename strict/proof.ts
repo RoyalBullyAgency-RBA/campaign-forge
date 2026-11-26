@@ -7,9 +7,9 @@
 // other spec runs against the fake backend. Nothing is published unless the spec passes.
 // PROOF_REMOTE names another remote, URL or path to push to than origin.
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync } from "node:fs";
-import { basename, join, resolve } from "node:path";
-import { markdown, publishProof, webBase, type Screenshot } from "./proof-branch.ts";
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { markdown, publishProof, runDirectory, screenshotsIn, webBase } from "./proof-branch.ts";
 import { repoPath, root } from "./process.ts";
 
 const [spec, ...rest] = process.argv.slice(2);
@@ -27,8 +27,7 @@ function git(args: string[]): string {
 }
 
 const head = git(["rev-parse", "--short", "HEAD"]);
-const stamp = new Date().toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
-const directory = `${stamp}-${head}`;
+const directory = runDirectory(head);
 const output = join(root, "test-results", "proof", directory);
 
 const playwright = join(root, "node_modules", "@playwright", "test", "cli.js");
@@ -41,12 +40,7 @@ if (run.status !== 0) {
   process.exit(run.status ?? 1);
 }
 
-const screenshots: Screenshot[] = existsSync(output)
-  ? readdirSync(output, { recursive: true, encoding: "utf8" })
-      .filter((path) => path.endsWith(".png"))
-      .sort()
-      .map((path) => ({ name: basename(path), path: join(output, path) }))
-  : [];
+const screenshots = screenshotsIn(output);
 const names = screenshots.map(({ name }) => name);
 const repeated = names.filter((name, index) => names.indexOf(name) !== index);
 if (screenshots.length === 0) {

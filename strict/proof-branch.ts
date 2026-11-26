@@ -1,9 +1,10 @@
 // Commits screenshots to the orphan branch `proof` of a remote, without touching
 // the checkout, its index or any other branch, and never force-pushing.
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 export const proofBranch = "proof";
 const attempts = 3;
@@ -24,6 +25,24 @@ export interface Proof {
   directory: string;
   screenshots: Screenshot[];
   message: string;
+}
+
+/**
+ * A directory name of this run's own, for its Playwright output and in the branch. The random
+ * suffix keeps two runs started in the same second at the same commit apart.
+ */
+export function runDirectory(head: string, now: Date = new Date()): string {
+  const stamp = now.toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
+  return `${stamp}-${head}-${randomBytes(4).toString("hex")}`;
+}
+
+/** Every PNG under `output`, in name order. */
+export function screenshotsIn(output: string): Screenshot[] {
+  if (!existsSync(output)) return [];
+  return readdirSync(output, { recursive: true, encoding: "utf8" })
+    .filter((path) => path.endsWith(".png"))
+    .sort()
+    .map((path) => ({ name: basename(path), path: join(output, path) }));
 }
 
 function git(cwd: string, args: string[], env: NodeJS.ProcessEnv = process.env): string {
