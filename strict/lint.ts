@@ -1,6 +1,15 @@
-// ESLint on the whole repo with the baseline, as the check runs it.
+// ESLint on the whole repo with the baseline, compared with the default branch, as the check runs it.
 // Usage: pnpm lint
-import { baselinePath, exceededCounts, neverAllowedCounts, printBaseline, readBaseline, staleCounts } from "./baseline.ts";
+import {
+  baselinePath,
+  compareWithDefaultBranch,
+  exceededCounts,
+  neverAllowedCounts,
+  printBaseline,
+  raisedCounts,
+  readBaseline,
+  staleCounts,
+} from "./baseline.ts";
 import { eslint } from "./eslint.ts";
 import { writeDenoTypes } from "./process.ts";
 
@@ -10,8 +19,12 @@ if (process.argv.length > 2) {
 }
 
 const baseline = readBaseline();
-await writeDenoTypes();
-const results = await eslint(baselinePath);
+const [comparison, linted] = await Promise.allSettled([
+  compareWithDefaultBranch(),
+  writeDenoTypes().then(() => eslint(baselinePath)),
+]);
+if (linted.status === "rejected") throw linted.reason;
+const results = linted.value;
 
 let problems = 0;
 for (const { file, messages } of results) {
@@ -26,5 +39,14 @@ const neverAllowed = neverAllowedCounts(baseline);
 const stale = staleCounts(baseline, results);
 const exceeded = exceededCounts(baseline, results);
 console.log(`\nESLint: ${String(problems)} problems the baseline does not cover`);
-printBaseline(neverAllowed, stale, exceeded);
-process.exitCode = problems > 0 || neverAllowed.length > 0 || stale.length > 0 ? 1 : 0;
+if (comparison.status === "rejected") {
+  printBaseline({ neverAllowed, stale, raised: [], exceeded });
+  console.log(`\nThe baseline could not be compared with the default branch: ${String(comparison.reason)}`);
+  process.exitCode = 1;
+} else {
+  const { limits, behind } = comparison.value;
+  const raised = raisedCounts(baseline, limits);
+  printBaseline({ neverAllowed, stale, raised, exceeded }, behind);
+  const failed = problems > 0 || neverAllowed.length > 0 || stale.length > 0 || raised.length > 0;
+  process.exitCode = failed ? 1 : 0;
+}

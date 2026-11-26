@@ -257,5 +257,5 @@ for (const [file, counts] of [...perFile].sort(([a], [b]) => a.localeCompare(b))
 console.log(`\nPer tool\n${summary.join("\n")}`);
 console.log(`\n${String(total)} problems in ${String(perFile.size)} files, ${String(broken)} tools could not run`);
 
-printBaseline(neverAllowed, stale, exceeded);
+printBaseline({ neverAllowed, stale, raised: [], exceeded });
 process.exitCode = total > 0 || broken > 0 ? 1 : 0;

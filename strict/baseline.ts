@@ -1,9 +1,12 @@
 // The baseline holds the ESLint problems that may stay, as counts per file and rule.
+// It is compared with the default branch here, so that no commit can raise a count.
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { FileResult } from "./eslint.ts";
-import { readIfPresent, root } from "./process.ts";
+import { failure, readIfPresent, root, run } from "./process.ts";
 
-type Counts = Map<string, Map<string, number>>;
+export type Counts = Map<string, Map<string, number>>;
 
 export interface Excess {
   file: string;
@@ -12,9 +15,19 @@ export interface Excess {
   actual: number;
 }
 
+interface Comparison {
+  /** Undefined when the default branch has no baseline: the first landing. */
+  limits: Counts | undefined;
+  /** The default branch has commits that this branch has not merged. */
+  behind: boolean;
+  /** Old path to new path, from the merge base to the files on disk. */
+  renamed: Map<string, string>;
+}
+
 export const baselinePath = "strict/eslint-baseline.json";
-/** ESLint only ever lowers the counts with this. */
-export const pruneCommand = `pnpm exec eslint --config strict/eslint.config.js --suppressions-location ${baselinePath} --prune-suppressions .`;
+export const pruneCommand = "pnpm strict:prune";
+export const mergeFirst = "this branch is behind the default branch: run git merge origin/main first";
+const defaultBranch = "refs/remotes/origin/main";
 
 /** Inline suppressions are never allowed. */
 function isNeverAllowed(rule: string): boolean {
@@ -48,12 +61,30 @@ export function readBaseline(): Counts {
   return parseBaseline(json, baselinePath);
 }
 
+export function formatBaseline(counts: Counts): string {
+  const files = [...counts].map(([file, rules]): [string, unknown] => [
+    file,
+    Object.fromEntries([...rules].map(([rule, count]) => [rule, { count }])),
+  ]);
+  return `${JSON.stringify(Object.fromEntries(files), null, 2)}\n`;
+}
+
 /** Entries for what the baseline may not hold at all. */
 export function neverAllowedCounts(baseline: Counts): Excess[] {
   return [...baseline].flatMap(([file, rules]) =>
     [...rules]
       .filter(([rule]) => isNeverAllowed(rule))
       .map(([rule, actual]) => ({ file, rule, allowed: 0, actual })),
+  );
+}
+
+/** Where the baseline has more than the default branch allows. On the first landing nothing is. */
+export function raisedCounts(baseline: Counts, limits: Counts | undefined): Excess[] {
+  if (limits === undefined) return [];
+  return [...baseline].flatMap(([file, rules]) =>
+    [...rules]
+      .map(([rule, actual]) => ({ file, rule, allowed: limits.get(file)?.get(rule) ?? 0, actual }))
+      .filter(({ allowed, actual }) => actual > allowed),
   );
 }
 
@@ -93,9 +124,145 @@ ${title}`);
   if (excesses.length > shown.length) console.log(`and ${String(excesses.length - shown.length)} more`);
 }
 
-/** Prints the three lists, the counts that exceed the baseline last. */
-export function printBaseline(neverAllowed: Excess[], stale: Excess[], exceeded: Excess[]): void {
+/** Prints the lists in at most 60 lines, the counts that exceed the baseline last. */
+export function printBaseline(
+  { neverAllowed, stale, raised, exceeded }: Record<"neverAllowed" | "stale" | "raised" | "exceeded", Excess[]>,
+  behind = false,
+): void {
   printExcess(`Fewer problems than the baseline allows: run ${pruneCommand}`, stale, 8);
-  printExcess("Never allowed in the baseline", neverAllowed, 12);
+  printExcess("Never allowed in the baseline", neverAllowed, 5);
+  printExcess(`Baseline raised above what the default branch allows${behind ? `; ${mergeFirst}` : ""}`, raised, 10);
   printExcess("More problems than the baseline allows", exceeded, 25);
+}
+
+/** False for a path that differs only in case, which Windows and macOS would open. */
+export function isPresent(path: string): boolean {
+  try {
+    return realpathSync.native(join(root, path)) === join(realpathSync.native(root), path);
+  } catch {
+    return false;
+  }
+}
+
+/** Without the GIT_ variables, which can point git at another repo. */
+async function git(args: string[], index?: string): Promise<string> {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^git_/i.test(name)));
+  if (index !== undefined) env.GIT_INDEX_FILE = index;
+  const output = await run("git", args, env);
+  if (output.status !== 0) throw new Error(`git ${args.join(" ")}: ${failure(output).message}`);
+  return output.stdout;
+}
+
+const lines = (text: string) => text.split("\n").filter((line) => line !== "");
+
+/**
+ * The files on disk as a git tree, committed or not. It starts from HEAD's tree, so that a tracked file that matches
+ * .gitignore stays in it. Untracked ignored files are left out.
+ */
+async function writeDiskTree(): Promise<string> {
+  const directory = mkdtempSync(join(tmpdir(), "strict-"));
+  const index = join(directory, "index");
+  const gone = join(directory, "gone");
+  try {
+    await git(["read-tree", "HEAD"], index);
+    // Where only the case changed, git would keep the old path on Windows and macOS.
+    const paths = (await git(["ls-files", "-z"], index)).split("\0").filter((path) => path !== "" && !isPresent(path));
+    if (paths.length > 0) {
+      writeFileSync(gone, paths.join("\0"));
+      await git(["--literal-pathspecs", "rm", "-q", "--cached", `--pathspec-from-file=${gone}`, "--pathspec-file-nul"], index);
+    }
+    await git(["add", "--all"], index);
+    return (await git(["write-tree"], index)).trim();
+  } finally {
+    rmSync(directory, { recursive: true });
+  }
+}
+
+/**
+ * Old paths with their new path. Breaking finds a renamed file whose old path was taken by another, which git calls a
+ * copy. A file that keeps its path has none, whether it was copied or rewritten.
+ */
+async function renames(from: string, to: string): Promise<Map<string, string>> {
+  const output = await git([
+    ...["diff-tree", "-r", "-z", "--name-status", "--diff-filter=RC", "--break-rewrites", "--find-renames=50%", "-l0"],
+    ...[from, to],
+  ]);
+  const fields = output.split("\0");
+  const found = new Map<string, string>();
+  for (let index = 0; index + 2 < fields.length; index += 3) {
+    const [, before, after] = fields.slice(index, index + 3);
+    if (before !== undefined && after !== undefined) found.set(before, after);
+  }
+  return found;
+}
+
+/**
+ * A renamed file takes its entry, or none, to its new path. The entry left there belonged to the file it replaced.
+ */
+export function move(counts: Counts, moves: Map<string, string>): Counts {
+  const targets = new Set(moves.values());
+  const moved: Counts = new Map();
+  const kept: Counts = new Map();
+  for (const [file, rules] of counts) {
+    const target = moves.get(file);
+    if (target !== undefined) moved.set(target, rules);
+    else if (!targets.has(file)) kept.set(file, rules);
+  }
+  return new Map([...kept, ...moved]);
+}
+
+function lowest(a: Counts, b: Counts): Counts {
+  const counts: Counts = new Map();
+  for (const [file, rules] of a) {
+    const perRule = new Map<string, number>();
+    for (const [rule, count] of rules) {
+      const other = b.get(file)?.get(rule);
+      if (other !== undefined) perRule.set(rule, Math.min(count, other));
+    }
+    counts.set(file, perRule);
+  }
+  return counts;
+}
+
+async function committedBaseline(commit: string): Promise<Counts | undefined> {
+  if ((await git(["ls-tree", commit, "--", baselinePath])) === "") return undefined;
+  return parseBaseline(await git(["show", `${commit}:${baselinePath}`]), `${baselinePath} at ${commit}`);
+}
+
+/** What the tip may have. Its first parent shows a raise that was pushed straight to the default branch. */
+async function lowestAtTip(main: string): Promise<Counts | undefined> {
+  const limits = await committedBaseline(main);
+  const [, parent] = (await git(["rev-list", "-1", "--parents", main])).trim().split(" ");
+  if (parent === undefined) return limits;
+  // The commit that wrote the parent's baseline has its paths, also when a rename came before its entry was moved.
+  const [written] = lines(await git(["rev-list", "--first-parent", "-1", parent, "--", baselinePath]));
+  const before = written === undefined ? undefined : await committedBaseline(written);
+  if (written === undefined || before === undefined) return limits;
+  return lowest(limits ?? new Map<string, Map<string, number>>(), move(before, await renames(written, main)));
+}
+
+/** Compares with the local tip of the default branch, whatever this branch builds on. Throws when that cannot be read. */
+export async function compareWithDefaultBranch(): Promise<Comparison> {
+  if ((await git(["rev-parse", "--show-prefix"])).trim() !== "") throw new Error("this is not the root of a git repo");
+  if ((await git(["rev-parse", "--is-shallow-repository"])).trim() !== "false") {
+    throw new Error("this clone is shallow, so the default branch cannot be read; run: git fetch --unshallow");
+  }
+  if (lines(await git(["for-each-ref", "--format=%(refname)", defaultBranch])).length === 0) {
+    throw new Error(`${defaultBranch} is missing; run: git fetch origin +main:${defaultBranch}`);
+  }
+  const head = (await git(["rev-parse", "HEAD"])).trim();
+  const main = (await git(["rev-parse", defaultBranch])).trim();
+  const [base, ...otherBases] = lines(await git(["merge-base", "--all", head, main]));
+  if (base === undefined || otherBases.length > 0) {
+    throw new Error("this branch and the default branch do not have one common base; run: git merge origin/main");
+  }
+  const renamed = await renames(base, await writeDiskTree());
+
+  let limits = head === main ? await lowestAtTip(main) : await committedBaseline(main);
+  if (limits !== undefined) {
+    // Through the base, so that a file this branch renamed cannot pair with one the default branch deleted.
+    const toBase = new Map([...(await renames(base, main))].map(([before, after]) => [after, before]));
+    limits = move(move(limits, toBase), renamed);
+  }
+  return { limits, behind: base !== main, renamed };
 }

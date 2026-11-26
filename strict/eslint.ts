@@ -19,11 +19,12 @@ export interface FileResult {
   unreadable: boolean;
 }
 
-/** `baseline` is a file in the format of ESLint's bulk suppressions. It is only read. */
-export async function eslint(baseline: string): Promise<FileResult[]> {
+/** `baseline` is a file in the format of ESLint's bulk suppressions. With `prune`, ESLint rewrites that file. */
+export async function eslint(baseline: string, { prune = false } = {}): Promise<FileResult[]> {
   const output = await runPackage("eslint/bin/eslint.js", [
     ...["--config", "strict/eslint.config.js", "--format", "json", "--max-warnings", "0", "--no-warn-ignored"],
     ...["--suppressions-location", baseline, "--pass-on-unpruned-suppressions"],
+    ...(prune ? ["--prune-suppressions"] : []),
     ".",
   ]);
   const report = parseJson(output) as { filePath: string; messages: Message[]; suppressedMessages: Message[] }[];
