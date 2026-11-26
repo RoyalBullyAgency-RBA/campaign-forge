@@ -1,13 +1,18 @@
 import { defineConfig, devices } from "@playwright/test";
+import { BROWSER_ENDPOINT, isolated } from "./e2e/isolation/names.ts";
 
 /**
- * Never reuse a running server: it may belong to another checkout. `strictPort`
- * stops Vite moving to the next port, so a busy port fails the run.
+ * e2e/isolation/run.ts starts the app and the browser, and this run under a guard that lets Node reach
+ * only them. A run started any other way would not be guarded, so it stops here.
  *
- * Set `E2E_PORT` to run two checkouts' tests at once.
+ * Set `E2E_PORT` to run two checkouts' tests at once: a busy port fails the run.
  */
+const wsEndpoint = process.env[BROWSER_ENDPOINT];
+if (!isolated() || wsEndpoint === undefined) {
+  throw new Error("Run the fake browser tests with `pnpm test:e2e [file]` or `pnpm test:e2e:ui`.");
+}
 const PORT = Number(process.env.E2E_PORT ?? 8390);
-const baseURL = `http://localhost:${PORT}`;
+const baseURL = `http://localhost:${String(PORT)}`;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -23,22 +28,6 @@ export default defineConfig({
     timezoneId: "America/New_York",
     serviceWorkers: "block",
   },
-  projects: [
-    {
-      name: "chromium",
-      use: {
-        ...devices["Desktop Chrome"],
-        // Even what is not intercepted finds no host, nor any port of this machine, but the app's.
-        launchOptions: {
-          args: [`--host-resolver-rules=MAP localhost:${String(PORT)} 127.0.0.1:${String(PORT)}, MAP * ~NOTFOUND`],
-        },
-      },
-    },
-  ],
-  webServer: {
-    command: `node e2e/serve.ts ${PORT}`,
-    url: baseURL,
-    reuseExistingServer: false,
-    timeout: 120_000,
-  },
+  // The browser finds no host, nor any port of this machine, but the app's: e2e/isolation/run.ts.
+  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], connectOptions: { wsEndpoint } } }],
 });
