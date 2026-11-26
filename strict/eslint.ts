@@ -1,3 +1,4 @@
+import type { Found } from "./baseline.ts";
 import { failure, parseJson, repoPath, runPackage } from "./process.ts";
 
 interface Message {
@@ -43,4 +44,12 @@ export async function eslint(baseline: string, { prune = false } = {}): Promise<
       unreadable: messages.some(({ fatal }) => fatal === true),
     };
   });
+}
+
+/** The counts per file and rule, as the baseline compares them. */
+export function found(results: FileResult[]): Found {
+  return {
+    actual: new Map(results.map(({ file, counts }) => [file, counts])),
+    unreadable: new Set(results.filter(({ unreadable }) => unreadable).map(({ file }) => file)),
+  };
 }

@@ -12,7 +12,7 @@ const wsEndpoint = process.env[BROWSER_ENDPOINT];
 // `--list` runs no test, so the wrapper starts no browser for it.
 const listing = process.argv.includes("--list");
 if (!isolated() || (wsEndpoint === undefined && !listing)) {
-  throw new Error("Run the fake browser tests with `pnpm test:e2e [file]` or `pnpm test:e2e:ui`.");
+  throw new Error("Run the fake browser tests with `bun run test:e2e [file]` or `bun run test:e2e:ui`.");
 }
 const PORT = appPort();
 const baseURL = `http://localhost:${String(PORT)}`;

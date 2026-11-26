@@ -1,5 +1,5 @@
 // Runs the fake browser tests, so that what runs in Node can reach the app and nothing else.
-// `pnpm test:e2e [playwright test arguments]`, and `pnpm test:e2e:ui`.
+// `bun run test:e2e [playwright test arguments]`, and `bun run test:e2e:ui`.
 //
 // The test code runs in Playwright's processes, all under Node's permission model with
 // e2e/isolation/preload.ts loaded first: no process they start can be anything but Node, under the same

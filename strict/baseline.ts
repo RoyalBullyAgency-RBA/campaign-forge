@@ -1,11 +1,24 @@
-// The baseline holds the ESLint problems that may stay, as counts per file and rule.
-// It is compared with the default branch here, so that no commit can raise a count.
+// The baseline holds the problems that may stay, as counts per file and rule. No commit can raise a count above what
+// the default branch allows.
+//
+// The rule: the committed baseline is never interpreted to decide which file an entry belongs to. What each file may
+// have follows git only. The committed baseline is either the default branch's, untouched, and then only the limits
+// count; or it must equal exactly what `bun run strict:prune` writes, and then it is only compared with that.
+//
+// The limits come by induction along the default branch's first-parent history. The first commit with a baseline
+// allows what it has. A later commit allows what its first parent allowed, moved with git's renames between the two
+// (`move`), and where it changed the baseline, no more than that baseline has (`read`). So the limits never rise, and
+// a raise pushed straight to the default branch changes nothing. The check is one more step (`step`), from the default
+// branch's tip to the files on disk. So a rename passes without an edit to the baseline, and `bun run strict:prune`
+// records it at today's paths.
+//
+// The counts are per file and rule for any tool, and `step` is the same for each.
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { FileResult } from "./eslint.ts";
 import { failure, readIfPresent, root, run } from "./process.ts";
 
+/** File, then rule, then count. */
 export type Counts = Map<string, Map<string, number>>;
 
 export interface Excess {
@@ -15,19 +28,45 @@ export interface Excess {
   actual: number;
 }
 
-interface Comparison {
-  /** Undefined when the default branch has no baseline: the first landing. */
+/** What a tool found, and the files it could not read, whose counts mean nothing. */
+export interface Found {
+  actual: Counts;
+  unreadable: Set<string>;
+}
+
+/** One baseline compared with the default branch: what `step` needs besides the committed counts and what was found. */
+export interface Comparison {
+  /** What the default branch's tip allows, moved to the paths on disk. Undefined when it has no baseline yet. */
   limits: Counts | undefined;
+  /** The default branch's committed baseline. */
+  main: Counts | undefined;
+  /** Old path to new path, from the merge base to the files on disk. */
+  moves: Map<string, string>;
+  /** The paths on disk. */
+  present: Set<string>;
   /** The default branch has commits that this branch has not merged. */
   behind: boolean;
-  /** Old path to new path, from the merge base to the files on disk. */
-  renamed: Map<string, string>;
+}
+
+export interface Step {
+  /** What the tool is given: the limits, or on the first landing the committed counts. */
+  allowed: Counts;
+  /** What `bun run strict:prune` writes. */
+  pruned: Counts;
+  /** The committed baseline is the default branch's. */
+  unchanged: boolean;
+  exceeded: Excess[];
+  stale: Excess[];
+  raised: Excess[];
+  /** Below what was found and what is allowed. */
+  low: Excess[];
 }
 
 export const baselinePath = "strict/eslint-baseline.json";
-export const pruneCommand = "pnpm strict:prune";
+export const pruneCommand = "bun run strict:prune";
 export const mergeFirst = "this branch is behind the default branch: run git merge origin/main first";
 const defaultBranch = "refs/remotes/origin/main";
+const none: Counts = new Map();
 
 /** Inline suppressions are never allowed. */
 function isNeverAllowed(rule: string): boolean {
@@ -39,7 +78,7 @@ function entriesOf(value: unknown, source: string): [string, unknown][] {
   return Object.entries(value);
 }
 
-function parseBaseline(json: string, source: string): Counts {
+export function parseBaseline(json: string, source: string): Counts {
   const counts: Counts = new Map();
   for (const [file, rules] of entriesOf(JSON.parse(json), source)) {
     const perRule = new Map<string, number>();
@@ -61,13 +100,18 @@ export function readBaseline(): Counts {
   return parseBaseline(json, baselinePath);
 }
 
+const byName = <T>([a]: [string, T], [b]: [string, T]) => (a < b ? -1 : a > b ? 1 : 0);
+
+/** Sorted, as ESLint writes its suppressions. */
 export function formatBaseline(counts: Counts): string {
-  const files = [...counts].map(([file, rules]): [string, unknown] => [
+  const files = [...counts].sort(byName).map(([file, rules]): [string, unknown] => [
     file,
-    Object.fromEntries([...rules].map(([rule, count]) => [rule, { count }])),
+    Object.fromEntries([...rules].sort(byName).map(([rule, count]) => [rule, { count }])),
   ]);
-  return `${JSON.stringify(Object.fromEntries(files), null, 2)}\n`;
+  return JSON.stringify(Object.fromEntries(files), null, 2);
 }
+
+const countOf = (counts: Counts, file: string, rule: string) => counts.get(file)?.get(rule) ?? 0;
 
 /** Entries for what the baseline may not hold at all. */
 export function neverAllowedCounts(baseline: Counts): Excess[] {
@@ -78,38 +122,141 @@ export function neverAllowedCounts(baseline: Counts): Excess[] {
   );
 }
 
-/** Where the baseline has more than the default branch allows. On the first landing nothing is. */
-export function raisedCounts(baseline: Counts, limits: Counts | undefined): Excess[] {
-  if (limits === undefined) return [];
-  return [...baseline].flatMap(([file, rules]) =>
+/** Where more is found than is allowed. */
+export function exceededCounts(allowed: Counts, { actual }: Found): Excess[] {
+  return [...actual].flatMap(([file, rules]) =>
     [...rules]
-      .map(([rule, actual]) => ({ file, rule, allowed: limits.get(file)?.get(rule) ?? 0, actual }))
-      .filter(({ allowed, actual }) => actual > allowed),
+      .map(([rule, count]) => ({ file, rule, allowed: countOf(allowed, file, rule), actual: count }))
+      .filter((excess) => excess.actual > excess.allowed),
   );
 }
 
-/** Where ESLint finds more than the baseline has. */
-export function exceededCounts(baseline: Counts, results: FileResult[]): Excess[] {
-  return results.flatMap(({ file, counts }) =>
-    [...counts]
-      .map(([rule, actual]) => ({ file, rule, allowed: baseline.get(file)?.get(rule) ?? 0, actual }))
-      .filter(({ allowed, actual }) => actual > allowed),
-  );
-}
-
-/** Where the baseline has more than ESLint finds. */
-export function staleCounts(baseline: Counts, results: FileResult[]): Excess[] {
-  const byFile = new Map(results.map((result) => [result.file, result]));
+/** Where the baseline has more than is found. */
+export function staleCounts(baseline: Counts, { actual, unreadable }: Found): Excess[] {
   const stale: Excess[] = [];
   for (const [file, rules] of baseline) {
-    const result = byFile.get(file);
-    if (result?.unreadable) continue;
+    if (unreadable.has(file)) continue;
     for (const [rule, allowed] of rules) {
-      const actual = result?.counts.get(rule) ?? 0;
-      if (actual < allowed) stale.push({ file, rule, allowed, actual });
+      const count = countOf(actual, file, rule);
+      if (count < allowed) stale.push({ file, rule, allowed, actual: count });
     }
   }
   return stale;
+}
+
+/** The lower count of each file and rule that both have. */
+function lowest(a: Counts, b: Counts): Counts {
+  const counts: Counts = new Map();
+  for (const [file, rules] of a) {
+    const perRule = new Map<string, number>();
+    for (const [rule, count] of rules) {
+      const other = b.get(file)?.get(rule);
+      if (other !== undefined) perRule.set(rule, Math.min(count, other));
+    }
+    if (perRule.size > 0) counts.set(file, perRule);
+  }
+  return counts;
+}
+
+export function equal(a: Counts, b: Counts): boolean {
+  const size = (counts: Counts) => [...counts.values()].reduce((sum, rules) => sum + rules.size, 0);
+  return size(a) === size(b) && [...a].every(([file, rules]) => [...rules].every(([rule, count]) => countOf(b, file, rule) === count));
+}
+
+/**
+ * A renamed file takes its limits, or none, to its new path. A file renamed over another drops the other's, and a new
+ * file at a path another file left has none.
+ */
+export function move(counts: Counts, moves: Map<string, string>): Counts {
+  const targets = new Set(moves.values());
+  const moved: Counts = new Map();
+  const kept: Counts = new Map();
+  for (const [file, rules] of counts) {
+    const target = moves.get(file);
+    if (target !== undefined) moved.set(target, rules);
+    else if (!targets.has(file)) kept.set(file, rules);
+  }
+  return new Map([...kept, ...moved]);
+}
+
+/**
+ * A committed baseline at the paths after `moves`: its entry at each path that is there, or, where it has none, the
+ * entry at the path the file there was renamed from, if that path is gone. `unused` has the entries it took for no path.
+ * Its result only lowers limits or is compared with what a prune writes, so it never decides what a file may have.
+ */
+export function read(committed: Counts, moves: Map<string, string>, present: Set<string>): { counts: Counts; unused: Counts } {
+  const counts: Counts = new Map();
+  const used = new Set<string>();
+  for (const [file, rules] of committed) {
+    if (!present.has(file)) continue;
+    counts.set(file, rules);
+    used.add(file);
+  }
+  for (const [before, after] of moves) {
+    const rules = committed.get(before);
+    if (rules === undefined || present.has(before) || !present.has(after) || committed.has(after)) continue;
+    counts.set(after, rules);
+    used.add(before);
+  }
+  return { counts, unused: new Map([...committed].filter(([file]) => !used.has(file))) };
+}
+
+/** Per file found and rule: what was found, no more than is allowed. A file that could not be read keeps what it has. */
+function prunedCounts(allowed: Counts, { actual, unreadable }: Found): Counts {
+  const pruned: Counts = new Map();
+  for (const [file, rules] of actual) {
+    const perRule = new Map<string, number>();
+    if (unreadable.has(file)) {
+      for (const [rule, count] of allowed.get(file) ?? []) perRule.set(rule, count);
+    } else {
+      for (const [rule, count] of rules) {
+        const lower = Math.min(count, countOf(allowed, file, rule));
+        if (lower > 0) perRule.set(rule, lower);
+      }
+    }
+    if (perRule.size > 0) pruned.set(file, perRule);
+  }
+  return pruned;
+}
+
+/** What a tool is given. On the first landing nothing on the default branch limits the committed counts. */
+export function allowedCounts({ limits }: Comparison, committed: Counts): Counts {
+  return limits ?? committed;
+}
+
+/**
+ * The check's step, for any tool that counts problems per file and rule. With the default branch's baseline, untouched,
+ * the counts must equal what is allowed. Otherwise the committed baseline must equal what a prune writes.
+ */
+export function step(comparison: Comparison, committed: Counts, found: Found): Step {
+  const { limits, main, moves, present } = comparison;
+  const allowed = allowedCounts(comparison, committed);
+  const pruned = prunedCounts(allowed, found);
+  const exceeded = exceededCounts(allowed, found);
+  const unchanged = limits === undefined || (main !== undefined && equal(committed, main));
+  if (unchanged) return { allowed, pruned, unchanged, exceeded, stale: staleCounts(allowed, found), raised: [], low: [] };
+
+  const stale: Excess[] = [];
+  const raised: Excess[] = [];
+  const low: Excess[] = [];
+  const { counts, unused } = read(committed, moves, present);
+  const pairs = new Set([...counts, ...pruned].flatMap(([file, rules]) => [...rules.keys()].map((rule) => `${file}\0${rule}`)));
+  for (const pair of pairs) {
+    const [file = "", rule = ""] = pair.split("\0");
+    const [has, writes, may] = [countOf(counts, file, rule), countOf(pruned, file, rule), countOf(allowed, file, rule)];
+    const actual = countOf(found.actual, file, rule);
+    if (has > may) raised.push({ file, rule, allowed: may, actual: has });
+    else if (has > writes) stale.push({ file, rule, allowed: has, actual });
+    else if (has < writes) low.push({ file, rule, allowed: has, actual });
+  }
+  for (const [file, rules] of unused) {
+    for (const [rule, has] of rules) {
+      const may = countOf(allowed, file, rule);
+      if (has > may) raised.push({ file, rule, allowed: may, actual: has });
+      else stale.push({ file, rule, allowed: has, actual: 0 });
+    }
+  }
+  return { allowed, pruned, unchanged, exceeded, stale, raised, low };
 }
 
 /** Last, and short, so that the end of the output always has the counts. */
@@ -126,12 +273,13 @@ ${title}`);
 
 /** Prints the lists in at most 60 lines, the counts that exceed the baseline last. */
 export function printBaseline(
-  { neverAllowed, stale, raised, exceeded }: Record<"neverAllowed" | "stale" | "raised" | "exceeded", Excess[]>,
+  { neverAllowed, stale, raised, exceeded, low = [] }: Record<"neverAllowed" | "stale" | "raised" | "exceeded", Excess[]> & { low?: Excess[] },
   behind = false,
 ): void {
   printExcess(`Fewer problems than the baseline allows: run ${pruneCommand}`, stale, 8);
+  printExcess(`Baseline below the problems found, within what the default branch allows: run ${pruneCommand}`, low, 5);
   printExcess("Never allowed in the baseline", neverAllowed, 5);
-  printExcess(`Baseline raised above what the default branch allows${behind ? `; ${mergeFirst}` : ""}`, raised, 10);
+  printExcess(`Baseline raised above what the default branch allows: ${behind ? mergeFirst : `run ${pruneCommand}`}`, raised, 10);
   printExcess("More problems than the baseline allows", exceeded, 25);
 }
 
@@ -178,15 +326,16 @@ async function writeDiskTree(): Promise<string> {
   }
 }
 
-/**
- * Old paths with their new path. Breaking finds a renamed file whose old path was taken by another, which git calls a
- * copy. A file that keeps its path has none, whether it was copied or rewritten.
- */
+async function paths(tree: string): Promise<Set<string>> {
+  return new Set((await git(["ls-tree", "-r", "-z", "--name-only", tree])).split("\0").filter((path) => path !== ""));
+}
+
+/** Breaking finds a renamed file whose old path was taken by another, which git calls a copy. */
+const findRenames = ["--break-rewrites", "--find-renames=50%", "-l0"];
+
+/** Old paths with their new path. A file that keeps its path has none, whether it was copied or rewritten. */
 async function renames(from: string, to: string): Promise<Map<string, string>> {
-  const output = await git([
-    ...["diff-tree", "-r", "-z", "--name-status", "--diff-filter=RC", "--break-rewrites", "--find-renames=50%", "-l0"],
-    ...[from, to],
-  ]);
+  const output = await git(["diff-tree", "-r", "-z", "--name-status", "--diff-filter=RC", ...findRenames, from, to]);
   const fields = output.split("\0");
   const found = new Map<string, string>();
   for (let index = 0; index + 2 < fields.length; index += 3) {
@@ -196,53 +345,60 @@ async function renames(from: string, to: string): Promise<Map<string, string>> {
   return found;
 }
 
-/**
- * A renamed file takes its entry, or none, to its new path. The entry left there belonged to the file it replaced.
- */
-export function move(counts: Counts, moves: Map<string, string>): Counts {
-  const targets = new Set(moves.values());
-  const moved: Counts = new Map();
-  const kept: Counts = new Map();
-  for (const [file, rules] of counts) {
-    const target = moves.get(file);
-    if (target !== undefined) moved.set(target, rules);
-    else if (!targets.has(file)) kept.set(file, rules);
-  }
-  return new Map([...kept, ...moved]);
-}
-
-function lowest(a: Counts, b: Counts): Counts {
-  const counts: Counts = new Map();
-  for (const [file, rules] of a) {
-    const perRule = new Map<string, number>();
-    for (const [rule, count] of rules) {
-      const other = b.get(file)?.get(rule);
-      if (other !== undefined) perRule.set(rule, Math.min(count, other));
+/** The renames in one entry of `git log -z --name-status`, as `renames` finds them, and whether it changed `file`. */
+function parseChanges(fields: string[], file: string): { moves: Map<string, string>; changed: boolean } {
+  const moves = new Map<string, string>();
+  let changed = false;
+  for (let index = 0; index < fields.length; ) {
+    const status = (fields[index] ?? "").trim();
+    if (status === "") {
+      index += 1;
+      continue;
     }
-    counts.set(file, perRule);
+    const paired = status.startsWith("R") || status.startsWith("C");
+    const [before = "", after = before] = fields.slice(index + 1, index + (paired ? 3 : 2));
+    if (paired) moves.set(before, after);
+    if (before === file || after === file) changed = true;
+    index += paired ? 3 : 2;
   }
-  return counts;
+  return { moves, changed };
 }
 
-async function committedBaseline(commit: string): Promise<Counts | undefined> {
-  if ((await git(["ls-tree", commit, "--", baselinePath])) === "") return undefined;
-  return parseBaseline(await git(["show", `${commit}:${baselinePath}`]), `${baselinePath} at ${commit}`);
+async function committedBaseline(commit: string, file: string): Promise<Counts | undefined> {
+  if ((await git(["ls-tree", commit, "--", file])) === "") return undefined;
+  return parseBaseline(await git(["show", `${commit}:${file}`]), `${file} at ${commit}`);
 }
 
-/** What the tip may have. Its first parent shows a raise that was pushed straight to the default branch. */
-async function lowestAtTip(main: string): Promise<Counts | undefined> {
-  const limits = await committedBaseline(main);
-  const [, parent] = (await git(["rev-list", "-1", "--parents", main])).trim().split(" ");
-  if (parent === undefined) return limits;
-  // The commit that wrote the parent's baseline has its paths, also when a rename came before its entry was moved.
-  const [written] = lines(await git(["rev-list", "--first-parent", "-1", parent, "--", baselinePath]));
-  const before = written === undefined ? undefined : await committedBaseline(written);
-  if (written === undefined || before === undefined) return limits;
-  return lowest(limits ?? new Map<string, Map<string, number>>(), move(before, await renames(written, main)));
+/**
+ * The induction along the first-parent history up to `tip`, at its paths. One git log finds every step's renames, and
+ * the baseline is read only where it changed. Undefined when no commit up to `tip` has a baseline.
+ */
+async function limitsAt(tip: string, file: string): Promise<Counts | undefined> {
+  const [first] = lines(await git(["rev-list", "--first-parent", "--reverse", tip, "--", file]));
+  if (first === undefined) return undefined;
+  const at = await committedBaseline(first, file);
+  if (at === undefined) return undefined;
+  let [before, limits]: [Counts, Counts] = [at, at];
+  const log = await git([
+    ...["log", "--first-parent", "--diff-merges=first-parent", "--reverse", "-z", "--format=%x01%H", "--name-status"],
+    ...[...findRenames, `${first}..${tip}`],
+  ]);
+  for (const entry of log.split("\u0001").slice(1)) {
+    const [commit = "", ...fields] = entry.split("\0");
+    const { moves, changed } = parseChanges(fields, file);
+    const moved = move(limits, moves);
+    const committed: Counts = changed ? ((await committedBaseline(commit, file)) ?? none) : before;
+    limits = equal(committed, before) ? moved : lowest(moved, read(committed, moves, await paths(commit)).counts);
+    before = committed;
+  }
+  return limits;
 }
 
-/** Compares with the local tip of the default branch, whatever this branch builds on. Throws when that cannot be read. */
-export async function compareWithDefaultBranch(): Promise<Comparison> {
+/**
+ * Compares `file`, a baseline, with the local tip of the default branch, whatever this branch builds on: what that tip
+ * allows, moved through the merge base to the files on disk. Throws when the default branch cannot be read.
+ */
+export async function compareWithDefaultBranch(file = baselinePath): Promise<Comparison> {
   if ((await git(["rev-parse", "--show-prefix"])).trim() !== "") throw new Error("this is not the root of a git repo");
   if ((await git(["rev-parse", "--is-shallow-repository"])).trim() !== "false") {
     throw new Error("this clone is shallow, so the default branch cannot be read; run: git fetch --unshallow");
@@ -256,13 +412,19 @@ export async function compareWithDefaultBranch(): Promise<Comparison> {
   if (base === undefined || otherBases.length > 0) {
     throw new Error("this branch and the default branch do not have one common base; run: git merge origin/main");
   }
-  const renamed = await renames(base, await writeDiskTree());
-
-  let limits = head === main ? await lowestAtTip(main) : await committedBaseline(main);
-  if (limits !== undefined) {
+  const behind = base !== main;
+  const disk = await writeDiskTree();
+  const [moves, present, atMain, committed] = await Promise.all([
+    renames(base, disk),
+    paths(disk),
+    limitsAt(main, file),
+    committedBaseline(main, file),
+  ]);
+  let limits: Counts | undefined;
+  if (atMain !== undefined) {
     // Through the base, so that a file this branch renamed cannot pair with one the default branch deleted.
-    const toBase = new Map([...(await renames(base, main))].map(([before, after]) => [after, before]));
-    limits = move(move(limits, toBase), renamed);
+    const toBase = new Map([...(behind ? await renames(base, main) : [])].map(([before, after]): [string, string] => [after, before]));
+    limits = move(move(atMain, toBase), moves);
   }
-  return { limits, behind: base !== main, renamed };
+  return { limits, main: committed, moves, present, behind };
 }

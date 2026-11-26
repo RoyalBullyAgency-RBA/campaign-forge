@@ -57,7 +57,7 @@ const ipv6 = await held("::1").then(
   () => false,
 );
 
-describe("pnpm test:e2e", () => {
+describe("bun run test:e2e", () => {
   for (const host of ["127.0.0.1", ...(ipv6 ? ["::1"] : [])]) {
     it(`fails before any test when a server listens on ${host} at the port`, async () => {
       const old = await held(host);
@@ -108,7 +108,7 @@ describe("pnpm test:e2e", () => {
       it(name, async () => {
         const result = await run(String(await freePort()), [cli, ...args], { ...env, E2E_BROWSER_WS: undefined });
         expect(result.code).toBe(1);
-        expect(result.output).toContain("Run the fake browser tests with `pnpm test:e2e [file]`");
+        expect(result.output).toContain("Run the fake browser tests with `bun run test:e2e [file]`");
         expect(result.output).not.toContain("Running");
       });
     }

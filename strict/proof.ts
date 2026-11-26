@@ -1,9 +1,9 @@
 // Runs one Playwright spec, commits the screenshots it saved to the orphan branch
 // `proof`, pushes it, and prints Markdown for a PR that shows them.
-// Usage: pnpm proof <spec>
+// Usage: bun run proof <spec>
 //
 // A spec saves a screenshot with `page.screenshot({ path: test.info().outputPath("name.png") })`.
-// A `*signed-in.spec.ts` runs on the live test account, as `pnpm test:signed-in` does; any
+// A `*signed-in.spec.ts` runs on the live test account, as `bun run test:signed-in` does; any
 // other spec runs against the fake backend. Nothing is published unless the spec passes.
 // PROOF_REMOTE names another remote, URL or path to push to than origin.
 import { spawnSync } from "node:child_process";
@@ -14,7 +14,7 @@ import { repoPath, root } from "./process.ts";
 
 const [spec, ...rest] = process.argv.slice(2);
 if (spec === undefined || rest.length > 0 || !existsSync(resolve(root, spec))) {
-  console.error("Usage: pnpm proof <spec>, one Playwright spec that saves its screenshots in test.info().outputPath()");
+  console.error("Usage: bun run proof <spec>, one Playwright spec that saves its screenshots in test.info().outputPath()");
   process.exit(2);
 }
 const file = repoPath(spec);

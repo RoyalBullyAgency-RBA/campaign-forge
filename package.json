@@ -9,7 +9,7 @@
     "build:dev": "vite build --mode development",
     "lint": "node strict/lint.ts",
     "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.node.json --noEmit && deno check --no-lock supabase/functions",
-    "check": "pnpm typecheck && pnpm lint && pnpm build && pnpm test --allowOnly=false && pnpm test:strict:once && pnpm test:functions && pnpm test:e2e:browser && pnpm test:isolation && pnpm test:e2e --forbid-only",
+    "check": "bun run typecheck && bun run lint && bun run build && bun run test --allowOnly=false && bun run test:strict:once && bun run test:functions && bun run test:e2e:browser && bun run test:isolation && bun run test:e2e --forbid-only",
     "strict": "node strict/run.ts",
     "strict:prune": "node strict/prune.ts",
     "proof": "node strict/proof.ts",
