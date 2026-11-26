@@ -8,10 +8,20 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same branch replaces a run still going; main keeps every run.
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   check:
-    runs-on: ubuntu-24.04
+    # Stefan's PC (label `pc`) unless the CI_RUNNER variable names a GitHub runner, such as
+    # ubuntu-24.04. The PC is faster and spends none of the org's free minutes (Code/tools/ci-runner).
+    runs-on: ${{ vars.CI_RUNNER || 'pc' }}
     timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
     steps:
       # The baseline is compared with origin/main, which needs its full history.
       - uses: actions/checkout@v7
@@ -20,26 +30,29 @@ jobs:
       - uses: pnpm/action-setup@v6
         with:
           version: 11.22.0
+      # The PC keeps its own stores between runs, so only GitHub's runners use the caches.
       - uses: actions/setup-node@v7
         with:
           node-version: 24.19.0
-          cache: pnpm
+          cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
       - uses: denoland/setup-deno@v2
         with:
           deno-version: 2.9.7
-          cache: true
+          cache: ${{ runner.environment == 'github-hosted' }}
           cache-hash: ${{ hashFiles('supabase/functions/**') }}
-      - uses: actions/cache@v6
+      - if: runner.environment == 'github-hosted'
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       # A pass of the strict tools' own tests, kept for exactly these inputs, so the check skips them
       # when nothing they read changed. Saved only when the job passes.
-      - uses: actions/cache@v6
+      - if: runner.environment == 'github-hosted'
+        uses: actions/cache@v6
         with:
           path: ~/.cache/campaign-forge/strict-tests
           key: strict-tests-${{ runner.os }}-${{ hashFiles('strict/**', '!strict/eslint-baseline.json', 'package.json', 'pnpm-lock.yaml', 'tsconfig.app.json', 'tsconfig.node.json') }}
-      # Chromium's system libraries need root, which the check does not have.
+      # On Linux, Chromium's system libraries need root, which the check does not have.
       - run: pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium
       - name: Check
         run: bash -c "$(node -p 'require("./.orchestrator.json").check')"
