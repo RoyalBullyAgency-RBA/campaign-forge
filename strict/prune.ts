@@ -5,12 +5,11 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  allowedCounts,
   baselinePath,
   compareWithDefaultBranch,
   formatBaseline,
-  isPresent,
   mergeFirst,
-  move,
   raisedCounts,
   readBaseline,
 } from "./baseline.ts";
@@ -23,30 +22,11 @@ if (process.argv.length > 2) {
 }
 
 const baseline = readBaseline();
-const { limits, behind, renamed } = await compareWithDefaultBranch();
-
-// An entry at a path still in use, within what it may have, is that of the file now there.
-const raisedFiles = new Set(raisedCounts(baseline, limits).map(({ file }) => file));
-const queue = [...baseline.keys()].filter((file) => !isPresent(file) || raisedFiles.has(file));
-const moves = new Map<string, string>();
-for (const file of queue) {
-  const target = renamed.get(file);
-  if (target === undefined || moves.has(file)) continue;
-  moves.set(file, target);
-  // The entry in the way moves on too.
-  if (baseline.has(target)) queue.push(target);
-}
-for (const [file, target] of moves) console.log(`${file} is now ${target}`);
-
-const entries = move(baseline, moves);
-const raised = raisedCounts(entries, limits);
-if (raised.length > 0 && behind) throw new Error(mergeFirst);
-for (const { file, rule, allowed } of raised) {
-  const rules = entries.get(file);
-  if (allowed > 0) rules?.set(rule, allowed);
-  else rules?.delete(rule);
-  if (rules?.size === 0) entries.delete(file);
-}
+const { ceiling, committed, unrecorded, behind } = await compareWithDefaultBranch(baseline);
+for (const [file, target] of unrecorded) console.log(`${file} is now ${target}`);
+if (raisedCounts(committed, ceiling).length > 0 && behind) throw new Error(mergeFirst);
+// At the files' paths, and never above what the default branch allows.
+const entries = allowedCounts(ceiling, committed);
 
 await writeDenoTypes();
 const directory = mkdtempSync(join(tmpdir(), "strict-"));

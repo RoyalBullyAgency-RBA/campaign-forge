@@ -1,11 +1,17 @@
 // The baseline holds the ESLint problems that may stay, as counts per file and rule.
 // It is compared with the default branch here, so that no commit can raise a count.
+//
+// What a commit on the default branch allows is found by induction along its first-parent history: the first commit
+// with a baseline allows what that baseline has, and every later commit allows what its first parent allowed, moved
+// with the renames between the two, and no more than its own baseline has. The check is one more step of the same
+// induction, to the files on disk. So a rename needs no edit of the baseline, before or after it lands, and no count
+// can rise, on a branch or on the default branch itself.
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { FileResult } from "./eslint.ts";
 import { failure, readIfPresent, root, run } from "./process.ts";
 
+/** File, then rule, then count. */
 export type Counts = Map<string, Map<string, number>>;
 
 export interface Excess {
@@ -15,13 +21,21 @@ export interface Excess {
   actual: number;
 }
 
-interface Comparison {
-  /** Undefined when the default branch has no baseline: the first landing. */
-  limits: Counts | undefined;
+/** What a tool found, and the files it could not read, whose counts mean nothing. */
+export interface Found {
+  actual: Counts;
+  unreadable: Set<string>;
+}
+
+export interface Comparison {
+  /** What the default branch allows at the paths on disk. Undefined when it has no baseline: the first landing. */
+  ceiling: Counts | undefined;
+  /** The committed baseline, each entry at the path of the file it belongs to. */
+  committed: Counts;
+  /** Old path to new path, for entries whose file was renamed since the baseline recorded it. */
+  unrecorded: Map<string, string>;
   /** The default branch has commits that this branch has not merged. */
   behind: boolean;
-  /** Old path to new path, from the merge base to the files on disk. */
-  renamed: Map<string, string>;
 }
 
 export const baselinePath = "strict/eslint-baseline.json";
@@ -88,28 +102,59 @@ export function raisedCounts(baseline: Counts, limits: Counts | undefined): Exce
   );
 }
 
-/** Where ESLint finds more than the baseline has. */
-export function exceededCounts(baseline: Counts, results: FileResult[]): Excess[] {
-  return results.flatMap(({ file, counts }) =>
-    [...counts]
-      .map(([rule, actual]) => ({ file, rule, allowed: baseline.get(file)?.get(rule) ?? 0, actual }))
-      .filter(({ allowed, actual }) => actual > allowed),
+/** Where more is found than is allowed. */
+export function exceededCounts(allowed: Counts, { actual }: Found): Excess[] {
+  return [...actual].flatMap(([file, rules]) =>
+    [...rules]
+      .map(([rule, count]) => ({ file, rule, allowed: allowed.get(file)?.get(rule) ?? 0, actual: count }))
+      .filter((excess) => excess.actual > excess.allowed),
   );
 }
 
-/** Where the baseline has more than ESLint finds. */
-export function staleCounts(baseline: Counts, results: FileResult[]): Excess[] {
-  const byFile = new Map(results.map((result) => [result.file, result]));
+/** Where the baseline has more than is found. */
+export function staleCounts(baseline: Counts, { actual, unreadable }: Found): Excess[] {
   const stale: Excess[] = [];
   for (const [file, rules] of baseline) {
-    const result = byFile.get(file);
-    if (result?.unreadable) continue;
+    if (unreadable.has(file)) continue;
     for (const [rule, allowed] of rules) {
-      const actual = result?.counts.get(rule) ?? 0;
-      if (actual < allowed) stale.push({ file, rule, allowed, actual });
+      const count = actual.get(file)?.get(rule) ?? 0;
+      if (count < allowed) stale.push({ file, rule, allowed, actual: count });
     }
   }
   return stale;
+}
+
+/** The lower count of each file and rule that both have. */
+function lowest(a: Counts, b: Counts): Counts {
+  const counts: Counts = new Map();
+  for (const [file, rules] of a) {
+    const perRule = new Map<string, number>();
+    for (const [rule, count] of rules) {
+      const other = b.get(file)?.get(rule);
+      if (other !== undefined) perRule.set(rule, Math.min(count, other));
+    }
+    if (perRule.size > 0) counts.set(file, perRule);
+  }
+  return counts;
+}
+
+/** What a tool may report: the committed counts, no higher than the default branch allows. */
+export function allowedCounts(ceiling: Counts | undefined, committed: Counts): Counts {
+  return ceiling === undefined ? committed : lowest(ceiling, committed);
+}
+
+/**
+ * The last step of the induction, for any tool that counts problems per file and rule. `ceiling` is what the default
+ * branch allows at the paths on disk, `committed` the committed counts at those paths, and `found` what the tool found.
+ */
+export function step(ceiling: Counts | undefined, committed: Counts, found: Found) {
+  const allowed = allowedCounts(ceiling, committed);
+  return {
+    allowed,
+    raised: raisedCounts(committed, ceiling),
+    stale: staleCounts(committed, found),
+    exceeded: exceededCounts(allowed, found),
+  };
 }
 
 /** Last, and short, so that the end of the output always has the counts. */
@@ -211,17 +256,59 @@ export function move(counts: Counts, moves: Map<string, string>): Counts {
   return new Map([...kept, ...moved]);
 }
 
-function lowest(a: Counts, b: Counts): Counts {
-  const counts: Counts = new Map();
-  for (const [file, rules] of a) {
-    const perRule = new Map<string, number>();
-    for (const [rule, count] of rules) {
-      const other = b.get(file)?.get(rule);
-      if (other !== undefined) perRule.set(rule, Math.min(count, other));
-    }
-    counts.set(file, perRule);
+/** A committed baseline read at the paths after some renames, and the path each of its entries belongs to then. */
+interface Reading {
+  counts: Counts;
+  /** Undefined for an entry that belongs to no file. */
+  paths: Map<string, string | undefined>;
+}
+
+/**
+ * Reads a committed baseline whose entries may sit at the paths before `moves` or after them. `earlier` has, for each
+ * entry of the baseline before the moves, the path its file had then. An entry that is new here is at its own path.
+ *
+ * An entry goes along when its file is renamed, unless an entry new here is already at the new path: that one was
+ * written for the file now there. An entry left at a path another file was renamed to belonged to the file that was
+ * replaced, so it belongs to none once the renamed file's entry arrives. An added file at a renamed file's old path is
+ * held at zero by the moved limits, so an entry left there can only be the renamed file's in any state that passes.
+ */
+function read(committed: Counts, moves: Map<string, string>, earlier = new Map<string, string | undefined>()): Reading {
+  const from = new Map<string, string>();
+  const paths = new Map<string, string | undefined>();
+  for (const key of committed.keys()) {
+    const path = earlier.has(key) ? earlier.get(key) : key;
+    if (path === undefined) paths.set(key, undefined);
+    else from.set(key, path);
   }
-  return counts;
+  const isNew = (key: string) => !earlier.has(key);
+  const moving = new Set([...from].filter(([, path]) => moves.has(path)).map(([key]) => key));
+  const at = (key: string): string => {
+    const path = from.get(key) ?? key;
+    return (moving.has(key) ? moves.get(path) : undefined) ?? path;
+  };
+  for (let changed = true; changed; ) {
+    changed = false;
+    const taken = new Set([...from.keys()].filter((key) => !moving.has(key) && isNew(key)).map(at));
+    for (const key of moving) {
+      if (!taken.has(at(key))) continue;
+      moving.delete(key);
+      changed = true;
+    }
+  }
+  const byPath = new Map<string, string[]>();
+  for (const key of from.keys()) byPath.set(at(key), [...(byPath.get(at(key)) ?? []), key]);
+  const counts: Counts = new Map();
+  for (const [path, keys] of byPath) {
+    const arrived = keys.filter((key) => moving.has(key));
+    const owners = arrived.length > 0 ? arrived : keys;
+    for (const key of keys) paths.set(key, owners.includes(key) ? path : undefined);
+    // Two entries for one file, which only an edit by hand makes, give the lower counts.
+    const rules = owners
+      .map((key): Counts => new Map([[path, committed.get(key) ?? new Map<string, number>()]]))
+      .reduce((a, b) => lowest(a, b));
+    for (const [file, perRule] of rules) counts.set(file, perRule);
+  }
+  return { counts, paths };
 }
 
 async function committedBaseline(commit: string): Promise<Counts | undefined> {
@@ -229,20 +316,73 @@ async function committedBaseline(commit: string): Promise<Counts | undefined> {
   return parseBaseline(await git(["show", `${commit}:${baselinePath}`]), `${baselinePath} at ${commit}`);
 }
 
-/** What the tip may have. Its first parent shows a raise that was pushed straight to the default branch. */
-async function lowestAtTip(main: string): Promise<Counts | undefined> {
-  const limits = await committedBaseline(main);
-  const [, parent] = (await git(["rev-list", "-1", "--parents", main])).trim().split(" ");
-  if (parent === undefined) return limits;
-  // The commit that wrote the parent's baseline has its paths, also when a rename came before its entry was moved.
-  const [written] = lines(await git(["rev-list", "--first-parent", "-1", parent, "--", baselinePath]));
-  const before = written === undefined ? undefined : await committedBaseline(written);
-  if (written === undefined || before === undefined) return limits;
-  return lowest(limits ?? new Map<string, Map<string, number>>(), move(before, await renames(written, main)));
+/** What a commit on the default branch allows, at its paths, and the path each entry of its baseline belongs to. */
+type Limits = Reading;
+
+/** The renames in one entry of `git log -z --name-status`, and whether it changed the baseline. */
+function parseChanges(fields: string[]): { moves: Map<string, string>; changed: boolean } {
+  const moves = new Map<string, string>();
+  let changed = false;
+  for (let index = 0; index < fields.length; ) {
+    const status = (fields[index] ?? "").trim();
+    if (status === "") {
+      index += 1;
+      continue;
+    }
+    const paired = status.startsWith("R") || status.startsWith("C");
+    const [before = "", after = before] = fields.slice(index + 1, index + (paired ? 3 : 2));
+    if (paired) moves.set(before, after);
+    if (before === baselinePath || after === baselinePath) changed = true;
+    index += paired ? 3 : 2;
+  }
+  return { moves, changed };
 }
 
-/** Compares with the local tip of the default branch, whatever this branch builds on. Throws when that cannot be read. */
-export async function compareWithDefaultBranch(): Promise<Comparison> {
+/**
+ * The induction along the first-parent history up to `tip`. One git log finds every step's renames as `renames` does,
+ * and the baseline is read only where it changed. Undefined when no commit up to `tip` has a baseline.
+ */
+async function limitsAt(tip: string): Promise<Limits | undefined> {
+  const log = await git([
+    ...["log", "--first-parent", "--diff-merges=first-parent", "--reverse", "-z", "--format=%x01%H", "--name-status"],
+    ...["--break-rewrites", "--find-renames=50%", "-l0", tip],
+  ]);
+  let limits: Limits | undefined;
+  let committed: Counts | undefined;
+  for (const entry of log.split("\u0001").slice(1)) {
+    const [commit = "", ...fields] = entry.split("\0");
+    const { moves, changed } = parseChanges(fields);
+    if (changed) committed = await committedBaseline(commit);
+    if (limits === undefined) {
+      if (committed !== undefined) limits = { counts: committed, paths: new Map([...committed.keys()].map((key) => [key, key])) };
+      continue;
+    }
+    // Nothing moved and the baseline is the same, so the limits are too.
+    if (!changed && moves.size === 0) continue;
+    const reading = read(committed ?? new Map<string, Map<string, number>>(), moves, limits.paths);
+    limits = { counts: lowest(move(limits.counts, moves), reading.counts), paths: reading.paths };
+  }
+  return limits;
+}
+
+/** The paths at the end of `moves` back at their start. A path that another file took belongs to no file there. */
+function back(paths: Map<string, string | undefined>, moves: Map<string, string>): Map<string, string | undefined> {
+  const before = new Map([...moves].map(([from, to]): [string, string] => [to, from]));
+  const left = new Set(moves.keys());
+  return new Map(
+    [...paths].map(([key, path]): [string, string | undefined] => {
+      if (path === undefined) return [key, undefined];
+      return [key, before.get(path) ?? (left.has(path) ? undefined : path)];
+    }),
+  );
+}
+
+/**
+ * Compares the baseline with the local tip of the default branch, whatever this branch builds on: one more step of the
+ * induction, from that tip to the files on disk. On the tip itself a raise it made shows too, since what the tip allows
+ * is no more than its first parent allowed. Throws when the default branch cannot be read.
+ */
+export async function compareWithDefaultBranch(baseline: Counts): Promise<Comparison> {
   if ((await git(["rev-parse", "--show-prefix"])).trim() !== "") throw new Error("this is not the root of a git repo");
   if ((await git(["rev-parse", "--is-shallow-repository"])).trim() !== "false") {
     throw new Error("this clone is shallow, so the default branch cannot be read; run: git fetch --unshallow");
@@ -256,13 +396,15 @@ export async function compareWithDefaultBranch(): Promise<Comparison> {
   if (base === undefined || otherBases.length > 0) {
     throw new Error("this branch and the default branch do not have one common base; run: git merge origin/main");
   }
-  const renamed = await renames(base, await writeDiskTree());
-
-  let limits = head === main ? await lowestAtTip(main) : await committedBaseline(main);
-  if (limits !== undefined) {
-    // Through the base, so that a file this branch renamed cannot pair with one the default branch deleted.
-    const toBase = new Map([...(await renames(base, main))].map(([before, after]) => [after, before]));
-    limits = move(move(limits, toBase), renamed);
-  }
-  return { limits, behind: base !== main, renamed };
+  const behind = base !== main;
+  const limits = await limitsAt(main);
+  if (limits === undefined) return { ceiling: undefined, committed: baseline, unrecorded: new Map(), behind };
+  // Through the base, so that a file this branch renamed cannot pair with one the default branch deleted.
+  const toRef = behind ? await renames(base, main) : new Map<string, string>();
+  const toBase = new Map([...toRef].map(([before, after]): [string, string] => [after, before]));
+  const moves = await renames(base, await writeDiskTree());
+  const reading = read(baseline, moves, back(limits.paths, toRef));
+  const unrecorded = new Map<string, string>();
+  for (const [key, path] of reading.paths) if (path !== undefined && path !== key) unrecorded.set(key, path);
+  return { ceiling: move(move(limits.counts, toBase), moves), committed: reading.counts, unrecorded, behind };
 }
