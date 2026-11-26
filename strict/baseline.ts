@@ -3,7 +3,8 @@
 //
 // Each entry belongs to one file, which keeps its entry's name when it is renamed. The name is the entry's "$id", or
 // its key when it has none. pnpm strict:prune writes each entry at its file's path, with "$id" wherever the two differ,
-// so what it writes names every file the same way wherever it is read.
+// so what it writes names every file the same way wherever it is read. Which file an entry belongs to is decided in
+// one place, `resolve`.
 //
 // What a commit on the default branch allows is found by induction along its first-parent history: the first commit
 // with a baseline allows what that baseline has, and every later commit allows each file what its first parent allowed
@@ -301,62 +302,76 @@ function back(limits: Limits, moves: Map<string, string>): Limits {
   );
 }
 
-interface Claim {
-  name: string;
-  /** Claimed by path, not by name. */
-  byPath: boolean;
+/** The file an entry belongs to: one that `limits` names, or one at `path` that is new to the baseline. */
+type Owner = { name: string } | { path: string };
+
+/**
+ * Which file each entry belongs to, if any. This is the one place that decides it.
+ * - An entry with a "$id" belongs to the file of that name.
+ * - An entry without one has up to two candidates: the file its key names, which another file may have replaced, and
+ *   the file at its key's path, which may be new to the baseline and is then allowed nothing.
+ * - Entries with one candidate take it before entries with two. An entry with two takes a file that is on disk before
+ *   a replaced one, and the one its key names before the one at its path.
+ * - Entries with a "$id" go first, and no file belongs to two entries: an entry whose files are taken has none.
+ */
+function resolve(entries: Entry[], limits: Limits, present: Set<string>): (Owner | undefined)[] {
+  const at = new Map<string, string>();
+  for (const [name, { path }] of limits) if (path !== undefined) at.set(path, name);
+  const owners: (Owner | undefined)[] = entries.map(() => undefined);
+  const taken = new Set<string>();
+  const free = (owner: Owner) => !("name" in owner) || !taken.has(owner.name);
+  const take = (index: number, owner: Owner | undefined) => {
+    if (owner === undefined || !free(owner)) return;
+    if ("name" in owner) taken.add(owner.name);
+    owners[index] = owner;
+  };
+  entries.forEach(({ id }, index) => {
+    if (id !== undefined && limits.has(id)) take(index, { name: id });
+  });
+  const candidates = entries.map(({ key, id }): Owner[] => {
+    if (id !== undefined) return [];
+    const found: Owner[] = limits.has(key) ? [{ name: key }] : [];
+    const there = at.get(key);
+    if (there === undefined && present.has(key)) found.push({ path: key });
+    if (there !== undefined && there !== key) found.push({ name: there });
+    return found.filter(free);
+  });
+  candidates.forEach((own, index) => {
+    if (own.length === 1) take(index, own[0]);
+  });
+  const onDisk = (owner: Owner) => !("name" in owner) || limits.get(owner.name)?.path !== undefined;
+  candidates.forEach((own, index) => {
+    if (own.length < 2) return;
+    const left = own.filter(free);
+    take(index, left.find(onDisk) ?? left[0]);
+  });
+  return owners;
+}
+
+/** What a file's entry allows it: its limit, at its path, or nothing at the path of a file new to the baseline. */
+function limitOf(owner: Owner | undefined, limits: Limits) {
+  return owner !== undefined && "name" in owner ? limits.get(owner.name) : undefined;
 }
 
 /**
- * The name in `limits` of the file each entry belongs to, or none for an entry new here. An entry with a "$id" belongs
- * to the file of that name. An entry without one may belong to the file its key names, or to the file now at its key's
- * path, which is how a hand edit names a renamed file. Where another entry is the only one that can belong to a file,
- * that file is not this entry's. An entry with a "$id" outranks one that names a file by path, which outranks one that
- * names it by name. Where both stay, the entry belongs to the file it names, whose rename it may not have recorded.
+ * What a commit allows, from what its first parent allowed at this commit's paths and its own baseline. Each file is
+ * named as the entry it belongs to names it, and a file that no entry belongs to allows nothing from here on.
  */
-function resolve(entries: Entry[], limits: Limits): (string | undefined)[] {
-  const at = new Map<string, string>();
-  for (const [name, { path }] of limits) if (path !== undefined) at.set(path, name);
-  const claims = entries.map(({ key, id }): Claim[] => {
-    if (id !== undefined) return limits.has(id) ? [{ name: id, byPath: false }] : [];
-    const found: Claim[] = [];
-    const named = limits.get(key);
-    // A replaced file's entry is the replaced file's only where the file that replaced it has an entry too.
-    if (named !== undefined && (named.path !== undefined || at.has(key))) found.push({ name: key, byPath: false });
-    const there = at.get(key);
-    if (there !== undefined && there !== key) found.push({ name: there, byPath: true });
-    return found;
-  });
-  const rank = (index: number): number => {
-    const [only, ...more] = claims[index] ?? [];
-    if (only === undefined || more.length > 0) return 0;
-    if (entries[index]?.id !== undefined) return 3;
-    return only.byPath ? 2 : 1;
-  };
-  const taken = new Set<string>();
-  return entries.map((_, index) => {
-    const own = rank(index);
-    const left = (claims[index] ?? []).filter(
-      ({ name }) => !claims.some((other, j) => j !== index && other.length === 1 && other[0]?.name === name && rank(j) > own),
-    );
-    const name = (left.find(({ byPath }) => !byPath) ?? left[0])?.name;
-    if (name === undefined || taken.has(name)) return undefined;
-    taken.add(name);
-    return name;
-  });
-}
-
-/** What a commit allows, from what its first parent allowed at this commit's paths and its own baseline. */
-function reread(entries: Entry[], limits: Limits): Limits {
-  const names = resolve(entries, limits);
+function reread(entries: Entry[], limits: Limits, present: Set<string>): Limits {
+  const owners = resolve(entries, limits, present);
   const next: Limits = new Map();
   entries.forEach((entry, index) => {
-    const limit = limits.get(names[index] ?? "");
+    const limit = limitOf(owners[index], limits);
     const name = entry.id ?? entry.key;
     if (limit === undefined || next.has(name)) return;
     next.set(name, { path: limit.path, rules: lowestRules(limit.rules, entry.rules) });
   });
   return next;
+}
+
+/** The paths of the files in a tree. */
+async function pathsIn(tree: string): Promise<Set<string>> {
+  return new Set((await git(["ls-tree", "-r", "-z", "--name-only", tree])).split("\0").filter((path) => path !== ""));
 }
 
 async function committedBaseline(commit: string): Promise<Entry[] | undefined> {
@@ -406,7 +421,7 @@ async function limitsAt(tip: string): Promise<Limits | undefined> {
       continue;
     }
     if (moves.size > 0) limits = move(limits, moves);
-    if (changed) limits = reread(entries ?? [], limits);
+    if (changed) limits = reread(entries ?? [], limits, await pathsIn(commit));
   }
   return limits;
 }
@@ -435,7 +450,8 @@ export async function compareWithDefaultBranch(entries: Entry[]): Promise<Compar
   if (atMain === undefined) return { ...uncompared(entries), behind };
   // Through the base, so that a file this branch renamed cannot pair with one the default branch deleted.
   const toMain = behind ? await renames(base, main) : new Map<string, string>();
-  const limits = move(back(atMain, toMain), await renames(base, await writeDiskTree()));
+  const disk = await writeDiskTree();
+  const limits = move(back(atMain, toMain), await renames(base, disk));
   const ceiling: Counts = new Map();
   for (const { path, rules } of limits.values()) if (path !== undefined) ceiling.set(path, rules);
   const comparison: Comparison = {
@@ -447,10 +463,10 @@ export async function compareWithDefaultBranch(entries: Entry[]): Promise<Compar
     replaced: [],
     behind,
   };
-  const names = resolve(entries, limits);
+  const owners = resolve(entries, limits, await pathsIn(disk));
   entries.forEach(({ key, id, rules }, index) => {
-    const name = names[index];
-    const limit = name === undefined ? undefined : limits.get(name);
+    const limit = limitOf(owners[index], limits);
+    // A file new to the baseline is at the entry's key, and so is an entry that belongs to no file.
     const path = limit === undefined ? key : limit.path;
     comparison.raised.push(...above(path ?? key, rules, limit?.rules));
     if (path === undefined) {
@@ -460,7 +476,7 @@ export async function compareWithDefaultBranch(entries: Entry[]): Promise<Compar
     if (path !== key) comparison.unrecorded.set(key, path);
     const before = comparison.committed.get(path);
     comparison.committed.set(path, before === undefined ? rules : lowestRules(before, rules));
-    if (!comparison.names.has(path)) comparison.names.set(path, name ?? id ?? key);
+    if (!comparison.names.has(path)) comparison.names.set(path, id ?? key);
   });
   return comparison;
 }

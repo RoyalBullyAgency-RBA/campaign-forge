@@ -882,3 +882,51 @@ test.concurrent("two baselined files that swap paths pass, before and after the 
   repo.write(other, header + anys(4));
   expectCounts(await lintKeepingBaseline(repo), exceeded, counts(other, anyRule, 3, 4));
 });
+
+/** Renames old.ts over other.ts, which the default branch allows five `any`s, and points main.ts at it. */
+function renameOldOverOther(repo: Repo): void {
+  repo.git("mv", "-f", "src/lib/old.ts", other);
+  const main = readFileSync(join(repo.root, "src/main.ts"), "utf8");
+  repo.write("src/main.ts", main.replace("./lib/old", "./lib/other"));
+}
+
+test.concurrent("a replaced file's entry stays its own when the file that replaced it is renamed again, everywhere", async () => {
+  const repo = makeOtherRepo();
+  renameOldOverOther(repo);
+  // Whichever order the entries are in, the raise is checked against what the replaced file was allowed.
+  repo.baseline({ [other]: { [anyRule]: 99 }, "src/lib/old.ts": { [anyRule]: 3 } });
+  expectCounts(await lintKeepingBaseline(repo), raised, counts(other, anyRule, 5, 99));
+  repo.baseline({ "src/lib/old.ts": { [anyRule]: 3 }, [other]: { [anyRule]: 5 } });
+  repo.commit();
+  await everywhere(repo, expectLintPass);
+  repo.rename(other, "src/lib/new.ts");
+  const main = readFileSync(join(repo.root, "src/main.ts"), "utf8");
+  repo.write("src/main.ts", main.replace("./lib/other", "./lib/new"));
+  repo.commit();
+  await everywhere(repo, (result) => {
+    expectLintPass(result);
+    expect(result.output).toContain(moved);
+    expect(result.output).toContain("which allow nothing");
+  });
+  repo.baseline({ "src/lib/old.ts": { [anyRule]: 3 }, [other]: { [anyRule]: 6 } });
+  expectCounts(await lintKeepingBaseline(repo), raised, counts(other, anyRule, 5, 6));
+  repo.baseline({ "src/lib/old.ts": { [anyRule]: 3 }, [other]: { [anyRule]: 5 } });
+  expect((await repo.prune()).status).toBe(0);
+  expect(repo.readBaseline()).toEqual({ "src/lib/new.ts": { $id: "src/lib/old.ts", [anyRule]: { count: 3 } } });
+  repo.commit();
+  await everywhere(repo, expectLintPass);
+});
+
+test.concurrent("a rename over a baselined file recorded by hand at the surviving file's path passes, everywhere", async () => {
+  const repo = makeOtherRepo();
+  renameOldOverOther(repo);
+  // Read as the surviving file's entry, which the default branch allows three.
+  repo.baseline({ [other]: { [anyRule]: 5 } });
+  expectCounts(await lintKeepingBaseline(repo), raised, counts(other, anyRule, 3, 5));
+  repo.baseline({ [other]: { [anyRule]: 3 } });
+  expectLintPass(await lintKeepingBaseline(repo));
+  repo.commit();
+  await everywhere(repo, expectLintPass);
+  repo.write(other, header + anys(4));
+  expectCounts(await lintKeepingBaseline(repo), exceeded, counts(other, anyRule, 3, 4));
+});
