@@ -1,7 +1,7 @@
 // PROTOTYPE, throwaway. Small shared pieces for the v2 mock.
 import { useRef, type ReactNode } from "react";
 import { NavLink } from "react-router-dom";
-import { Check, CircleAlert, Image as ImageIcon, ImagePlus, X } from "lucide-react";
+import { Check, CircleAlert, Image as ImageIcon, ImagePlus, TriangleAlert, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { newId, type Photo, type Unsure } from "./data";
@@ -215,26 +215,61 @@ export function SettingRow({
   );
 }
 
-// Status in a section list: a check when done, "needed" when a required part is empty, "Optional" otherwise,
-// and an amber count of facts to check.
-export function StatusHint({ needed, toCheck, optional }: { needed?: number; toCheck?: number; optional?: boolean }) {
+// A status tag: the same shape everywhere (client header, profile section list). Amber for "needs" and "not sure".
+export function Tag({ children, tone = "neutral", icon: Icon }: { children: ReactNode; tone?: "neutral" | "warning"; icon?: typeof Check }) {
   return (
-    <span className="flex items-center gap-2 text-xs font-normal">
-      {!!toCheck && (
-        <span className="flex items-center gap-0.5 font-medium text-warning" title={`${toCheck} to check`}>
-          <CircleAlert className="h-3.5 w-3.5" aria-hidden />
-          <span className="tabular-nums">{toCheck}</span>
-          <span className="sr-only">to check</span>
-        </span>
+    <span
+      className={cn(
+        "inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-2 text-xs font-medium",
+        tone === "warning" ? "border-warning/40 bg-warning/10 text-warning" : "bg-muted/60 text-muted-foreground",
       )}
+    >
+      {Icon && <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+      {children}
+    </span>
+  );
+}
+
+// "Needs a phone", "Needs a name", or both, short enough for a tag.
+export function needsLabel(missing: string[]) {
+  if (missing.length > 1) return "Needs name and phone";
+  return missing[0] === "phone" ? "Needs a phone" : "Needs a name";
+}
+
+// Status tags for a section or a client: done, optional or what's missing, then how many entries are marked not sure.
+export function StatusTags({ missing, unsure, optional }: { missing?: string[]; unsure?: number; optional?: boolean }) {
+  return (
+    <span className="flex flex-wrap items-center gap-1.5">
       {optional ? (
-        <span className="text-muted-foreground">Optional</span>
-      ) : needed === 0 ? (
-        <Check className="h-4 w-4 text-muted-foreground" aria-label="Done" />
+        <Tag>Optional</Tag>
+      ) : missing && missing.length > 0 ? (
+        <Tag tone="warning" icon={TriangleAlert}>
+          {needsLabel(missing)}
+        </Tag>
       ) : (
-        <span className="text-foreground">{needed} needed</span>
+        <Tag icon={Check}>Done</Tag>
+      )}
+      {!!unsure && (
+        <Tag tone="warning" icon={CircleAlert}>
+          {unsure} not sure
+        </Tag>
       )}
     </span>
+  );
+}
+
+// A read-only value in a contained field, the same height as an input, so it doesn't float in the row.
+export function ValueBox({ children, empty, className }: { children: ReactNode; empty?: boolean; className?: string }) {
+  return (
+    <div
+      className={cn(
+        "flex min-h-9 w-full min-w-0 items-center gap-2 rounded-md border px-3 py-1.5 text-sm",
+        empty ? "border-dashed text-muted-foreground" : "bg-muted/40",
+        className,
+      )}
+    >
+      {children}
+    </div>
   );
 }
 

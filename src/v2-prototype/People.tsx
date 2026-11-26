@@ -26,7 +26,7 @@ import { cn } from "@/lib/utils";
 import { KIND_LABEL, LIBRARY_MATCH, kindOf, newId, type Client, type ElVoice, type Person, type VoiceKind } from "./data";
 import { EditButton, useEditLock } from "./ClientPages";
 import { useStore } from "./store";
-import { Badge, Card, Hint, PhotoEditor, PhotoTile, Section, SettingRow, speak } from "./ui";
+import { Badge, Card, Hint, PhotoEditor, PhotoTile, Section, SettingRow, ValueBox, speak } from "./ui";
 
 const introLine = (p: Person, c: Client) => {
   const said = p.soundsLike.trim() || p.name;
@@ -97,13 +97,13 @@ function PersonCard({ c, p, isNew, onDone }: { c: Client; p: Person; isNew: bool
     >
       <SettingRow label="Photos">
         {p.photos.length === 0 ? (
-          <Hint>No photos. Fine for someone who's only a voice.</Hint>
+          <ValueBox empty>No photos. Fine for someone who's only a voice.</ValueBox>
         ) : (
-          <div className="flex flex-wrap gap-2">
+          <ValueBox className="flex-wrap p-1.5">
             {p.photos.map((ph) => (
               <PhotoTile key={ph.id} name={ph.name} previewUrl={ph.previewUrl} size="sm" />
             ))}
-          </div>
+          </ValueBox>
         )}
       </SettingRow>
       <SettingRow label="Voice">
@@ -111,14 +111,15 @@ function PersonCard({ c, p, isNew, onDone }: { c: Client; p: Person; isNew: bool
       </SettingRow>
       <SettingRow label="Pronunciation">
         {p.soundsLike ? (
-          <div className="flex flex-wrap items-center gap-3">
-            <span>
-              Sounds like <span className="font-medium">{p.soundsLike}</span>
-            </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <ValueBox className="w-auto min-w-0 flex-1">
+              <span className="text-muted-foreground">Sounds like</span>
+              <span className="font-medium">{p.soundsLike}</span>
+            </ValueBox>
             <HearIt c={c} p={p} />
           </div>
         ) : (
-          <Hint>Not set. Add a sounds-like spelling if the name is easy to say wrong.</Hint>
+          <ValueBox empty>Not set. Add a sounds-like spelling if the name is easy to say wrong.</ValueBox>
         )}
       </SettingRow>
     </Card>
@@ -232,16 +233,22 @@ function VoiceRow({ c, p }: { c: Client; p: Person }) {
   const [open, setOpen] = useState(false);
   const v = voices.find((x) => x.voice_id === p.voiceId);
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+    <div className="flex flex-wrap items-center gap-2">
       {v ? (
         <>
-          <AudioLines className="h-4 w-4 text-muted-foreground" aria-hidden />
-          <span className="font-medium">{v.name}</span>
-          <KindBadge kind={kindOf(v.category)} />
+          <ValueBox className="w-auto min-w-[16rem] flex-1">
+            <AudioLines className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+            <span className="min-w-0 truncate font-medium">{v.name}</span>
+            <span className="ml-auto">
+              <KindBadge kind={kindOf(v.category)} />
+            </span>
+          </ValueBox>
           <PlayPreview v={v} compact />
         </>
       ) : (
-        <span className="text-muted-foreground">No voice chosen</span>
+        <ValueBox empty className="w-auto min-w-0 flex-1">
+          No voice chosen
+        </ValueBox>
       )}
       <Button type="button" variant={v ? "ghost" : "outline"} size="sm" onClick={() => setOpen(true)}>
         {v ? "Change voice" : "Choose voice"}

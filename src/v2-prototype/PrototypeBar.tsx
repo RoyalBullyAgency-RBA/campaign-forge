@@ -38,7 +38,7 @@ export function PrototypeBar() {
       <div
         role="region"
         aria-label="Prototype controls"
-        className="fixed inset-x-0 bottom-0 z-40 flex h-12 items-center gap-3 overflow-x-auto border-t bg-[hsl(var(--rail))] px-4 text-sm"
+        className="fixed inset-x-0 bottom-0 z-40 flex h-12 items-center gap-3 overflow-x-auto border-t bg-sidebar px-4 text-sm"
       >
         <span className="flex shrink-0 items-center gap-1.5 font-medium">
           <FlaskConical className="h-4 w-4" aria-hidden /> Prototype with made-up data. Nothing is saved.

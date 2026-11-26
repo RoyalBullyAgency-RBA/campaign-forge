@@ -1,7 +1,7 @@
 // PROTOTYPE, throwaway. Campaign Forge v2 mock: agency pages and client pages, with fake data and no backend.
 // It is loaded instead of the real app for any /v2 path (see src/main.tsx), so Supabase never loads here.
 import { type ReactNode } from "react";
-import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { ShieldOff } from "lucide-react";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -13,12 +13,8 @@ import { StoreProvider, useStore } from "./store";
 import "./prototype.css";
 
 // The v2 tokens are scoped to html.cf2; set it before the first render so nothing flashes in the old theme.
-// Light or dark follows the system; keep Tailwind's "dark" class in step for any dark: variants.
-document.documentElement.classList.add("cf2");
-const scheme = window.matchMedia("(prefers-color-scheme: dark)");
-const syncDark = () => document.documentElement.classList.toggle("dark", scheme.matches);
-syncDark();
-scheme.addEventListener("change", syncDark);
+// Dark only, like the app; the "dark" class keeps any dark: variants in step.
+document.documentElement.classList.add("cf2", "dark");
 
 function NotStaff() {
   return (
@@ -53,6 +49,13 @@ function PerClient({ children }: { children: ReactNode }) {
   );
 }
 
+// Old links to /profile/:section land on the one-page profile, scrolled to that section.
+function ProfileSectionLink() {
+  const { clientId, section } = useParams();
+  const { search } = useLocation();
+  return <Navigate to={`/v2/clients/${clientId ?? ""}/profile${search}#${section ?? "business"}`} replace />;
+}
+
 export function PrototypeApp() {
   return (
     <StoreProvider>
@@ -66,9 +69,9 @@ export function PrototypeApp() {
               <Route path="/v2/clients" element={<Shell><ClientsPage /></Shell>} />
               <Route path="/v2/settings" element={<Shell><SettingsPage /></Shell>} />
               <Route path="/v2/settings/:tab" element={<Shell><SettingsPage /></Shell>} />
-              <Route path="/v2/clients/:clientId" element={<Navigate to="profile/business" replace />} />
-              <Route path="/v2/clients/:clientId/profile" element={<Navigate to="business" replace />} />
-              <Route path="/v2/clients/:clientId/profile/:section" element={<PerClient><ProfilePage /></PerClient>} />
+              <Route path="/v2/clients/:clientId" element={<Navigate to="profile" replace />} />
+              <Route path="/v2/clients/:clientId/profile" element={<PerClient><ProfilePage /></PerClient>} />
+              <Route path="/v2/clients/:clientId/profile/:section" element={<ProfileSectionLink />} />
               <Route path="/v2/clients/:clientId/settings" element={<PerClient><ClientSettingsPage /></PerClient>} />
               <Route path="*" element={<Navigate to="/v2/dashboard" replace />} />
             </Routes>

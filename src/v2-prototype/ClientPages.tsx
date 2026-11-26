@@ -1,7 +1,7 @@
 // PROTOTYPE, throwaway. A client's pages: the page header, Profile (Business, Brand, People, Reference objects) and Settings.
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Check, CircleAlert, FileImage, Pencil, Plus, Trash2, X } from "lucide-react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Check, CircleAlert, FileImage, Pencil, Plus, Trash2, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -34,7 +34,7 @@ import {
 import { PeopleSection } from "./People";
 import { canManage, useStore } from "./store";
 import { ClientBadge } from "./Shell";
-import { Badge, Card, Hint, PageHeader, Panel, PhotoEditor, PhotoTile, Section, SectionLayout, SettingRow, StatusHint, UnsureMark, isHex, normHex, shortDate, timeAgo } from "./ui";
+import { Badge, Card, Hint, PageHeader, Panel, PhotoEditor, PhotoTile, Section, SettingRow, StatusTags, Tag, UnsureMark, ValueBox, isHex, needsLabel, normHex, shortDate, timeAgo } from "./ui";
 
 export function useCurrentClient() {
   const { clientId } = useParams();
@@ -59,23 +59,33 @@ export function EditButton({ id, label = "Edit" }: { id: string; label?: string 
 
 // ---- Header: a plain page header ----
 
-function readyLabel(missing: string[]) {
-  if (missing.length === 0) return "Ready";
-  return `Needs ${missing.map((m) => (m === "phone" ? "a phone" : "a name in content")).join(" and ")}`;
+function businessUnsure(c: Client) {
+  return Object.values(c.business).flat().filter((x) => x.unsure).length;
 }
 
 export function ClientHeader({ c }: { c: Client }) {
   const missing = missingForReady(c);
+  const unsure = toCheckCount(c);
   return (
     <PageHeader
       leading={<ClientBadge c={c} size="lg" />}
       title={
         <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
           <span className="break-words">{c.name}</span>
-          <Badge>
-            {missing.length === 0 && <Check className="h-3 w-3" aria-hidden />}
-            {readyLabel(missing)}
-          </Badge>
+          <span className="flex flex-wrap items-center gap-1.5">
+            {missing.length === 0 ? (
+              <Tag icon={Check}>Ready</Tag>
+            ) : (
+              <Tag tone="warning" icon={TriangleAlert}>
+                {needsLabel(missing)}
+              </Tag>
+            )}
+            {unsure > 0 && (
+              <Tag tone="warning" icon={CircleAlert}>
+                {unsure} not sure
+              </Tag>
+            )}
+          </span>
         </span>
       }
       description={
@@ -86,7 +96,7 @@ export function ClientHeader({ c }: { c: Client }) {
       actions={
         missing.length > 0 && (
           <Button asChild variant="outline" size="sm" title={`${missingSentence(missing)} before it's ready.`}>
-            <Link to={`/v2/clients/${c.id}/profile/business?edit=1`}>Add in Business</Link>
+            <Link to={`/v2/clients/${c.id}/profile?edit=1#business`}>Add in Business</Link>
           </Button>
         )
       }
@@ -94,44 +104,124 @@ export function ClientHeader({ c }: { c: Client }) {
   );
 }
 
-// ---- Profile ----
+// ---- Profile: every section on one scrolling page, with a sticky section list that follows the scroll ----
+
+const isSection = (v: string): v is SectionKey => SECTIONS.some((s) => s.key === v);
+// A section counts as "in view" once its top passes this line, measured from the top of the window.
+const SPY_LINE = 120;
+
+// Keep the address in step with the section in view, without a router navigation.
+function setHash(key: SectionKey) {
+  const { pathname, search, hash } = window.location;
+  if (hash !== `#${key}`) window.history.replaceState(window.history.state, "", `${pathname}${search}#${key}`);
+}
 
 export function ProfilePage() {
   const c = useCurrentClient();
-  const { section } = useParams();
-  const [params, setParams] = useSearchParams();
-  const editParam = params.get("edit") === "1";
-  const [editing, setEditing] = useState<string | null>(editParam && section === "business" ? "business" : null);
-  // Leaving a section drops its unsaved edit, like closing the card. "?edit=1" opens Business for editing.
-  const seen = useRef({ section, editParam });
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [editing, setEditing] = useState<string | null>(null);
+  const [active, setActive] = useState<SectionKey>("business");
+  // While a click's smooth scroll runs, the clicked item stays highlighted instead of flickering through the ones passed.
+  const lockUntil = useRef(0);
+
+  const scrollTo = useCallback((key: SectionKey, behavior: ScrollBehavior) => {
+    lockUntil.current = Date.now() + (behavior === "smooth" ? 900 : 100);
+    setActive(key);
+    setHash(key);
+    // The first section sits under the client header, so it scrolls to the very top and keeps the header in view.
+    if (key === SECTIONS[0].key) window.scrollTo({ top: 0, behavior });
+    else document.getElementById(key)?.scrollIntoView({ behavior, block: "start" });
+  }, []);
+
+  // On arrival (and on links like "Add in Business"): scroll to the hash, and "?edit=1" opens Business for editing.
+  const { hash, search, pathname } = location;
   useEffect(() => {
-    if (seen.current.section !== section || (editParam && !seen.current.editParam)) setEditing(editParam && section === "business" ? "business" : null);
-    seen.current = { section, editParam };
-    if (editParam) setParams({}, { replace: true });
-  }, [section, editParam, setParams]);
+    if (new URLSearchParams(search).get("edit") === "1") {
+      setEditing("business");
+      navigate({ pathname, hash: "business" }, { replace: true });
+      return;
+    }
+    const key = hash.slice(1);
+    if (isSection(key)) requestAnimationFrame(() => scrollTo(key, "auto"));
+  }, [location.key, hash, search, pathname, navigate, scrollTo]);
+
+  // Scrollspy: the last section whose top has passed the line is the one in view.
+  useEffect(() => {
+    const onScroll = () => {
+      if (Date.now() < lockUntil.current) return;
+      let current: SectionKey = SECTIONS[0].key;
+      for (const s of SECTIONS) {
+        const el = document.getElementById(s.key);
+        if (el && el.getBoundingClientRect().top <= SPY_LINE) current = s.key;
+      }
+      setHash(current);
+      setActive(current);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
   if (!c) return <Navigate to="/v2/clients" replace />;
-  if (!SECTIONS.some((s) => s.key === section)) return <Navigate to={`/v2/clients/${c.id}/profile/business`} replace />;
 
   const missing = missingForReady(c);
-  const businessCheck = [...Object.values(c.business)].flat().filter((x) => x.unsure).length;
-  const brandCheck = toCheckCount(c) - businessCheck;
-  const items = SECTIONS.map((s) => ({
-    key: s.key,
-    label: s.title,
-    to: `/v2/clients/${c.id}/profile/${s.key}`,
-    hint: <StatusHint optional={s.optional} needed={s.key === "business" ? missing.length : 0} toCheck={s.key === "business" ? businessCheck : s.key === "brand" ? brandCheck : 0} />,
-  }));
+  const bizUnsure = businessUnsure(c);
+  const tags: Record<SectionKey, ReactNode> = {
+    business: <StatusTags missing={missing} unsure={bizUnsure} />,
+    brand: <StatusTags optional unsure={toCheckCount(c) - bizUnsure} />,
+    people: <StatusTags optional />,
+    objects: <StatusTags optional />,
+  };
 
   return (
     <EditCtx.Provider value={{ editing, start: setEditing, stop: () => setEditing(null) }}>
       <ClientHeader c={c} />
-      <SectionLayout items={items}>
-        {section === "business" && <BusinessCard c={c} />}
-        {section === "brand" && <BrandCard c={c} />}
-        {section === "people" && <PeopleSection c={c} />}
-        {section === "objects" && <ObjectsSection c={c} />}
-      </SectionLayout>
+      <div className="grid gap-6 lg:grid-cols-[18rem_minmax(0,1fr)] xl:gap-8">
+        <nav aria-label="Profile sections" className="flex gap-1 overflow-x-auto lg:sticky lg:top-6 lg:flex-col lg:self-start lg:overflow-visible">
+          {SECTIONS.map((s) => (
+            <a
+              key={s.key}
+              href={`#${s.key}`}
+              aria-current={active === s.key ? "location" : undefined}
+              onClick={(e) => {
+                e.preventDefault();
+                scrollTo(s.key, "smooth");
+              }}
+              className={cn(
+                "flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg px-2.5 py-2 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                active === s.key ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+              )}
+            >
+              <span>{s.title}</span>
+              {tags[s.key]}
+            </a>
+          ))}
+        </nav>
+        <div className="min-w-0 max-w-[56rem] space-y-12">
+          <ProfileBlock id="business">
+            <BusinessCard c={c} />
+          </ProfileBlock>
+          <ProfileBlock id="brand">
+            <BrandCard c={c} />
+          </ProfileBlock>
+          <ProfileBlock id="people">
+            <PeopleSection c={c} />
+          </ProfileBlock>
+          {/* Tall enough that the last section can scroll to the top, clear of the prototype bar. */}
+          <ProfileBlock id="objects" className="min-h-[calc(100vh-5rem)]">
+            <ObjectsSection c={c} />
+          </ProfileBlock>
+        </div>
+      </div>
     </EditCtx.Provider>
+  );
+}
+
+function ProfileBlock({ id, className, children }: { id: SectionKey; className?: string; children: ReactNode }) {
+  return (
+    <div id={id} className={cn("scroll-mt-6", className)}>
+      {children}
+    </div>
   );
 }
 
@@ -145,24 +235,30 @@ function FieldRow({ def, children }: { def: FieldDef<string>; children: ReactNod
   );
 }
 
-function FileSwatch({ entry }: { entry: Entry }) {
+function FileSwatch({ entry, small }: { entry: Entry; small?: boolean }) {
+  const size = small ? "h-6 w-6" : "h-10 w-10";
   return entry.previewUrl ? (
-    <img src={entry.previewUrl} alt="" className="h-10 w-10 rounded-md border bg-muted object-contain" />
+    <img src={entry.previewUrl} alt="" className={cn(size, "shrink-0 rounded border bg-muted object-contain")} />
   ) : (
-    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border bg-muted">
-      <FileImage className="h-4 w-4 text-muted-foreground" aria-hidden />
+    <span className={cn(size, "flex shrink-0 items-center justify-center rounded border bg-muted")}>
+      <FileImage className={small ? "h-3.5 w-3.5 text-muted-foreground" : "h-4 w-4 text-muted-foreground"} aria-hidden />
     </span>
   );
 }
 
 function ValueView({ def, entries }: { def: FieldDef<string>; entries: Entry[] }) {
-  if (entries.length === 0) return def.required ? <p className="font-medium">Needed. Not added yet.</p> : <p className="text-muted-foreground">Not added</p>;
+  if (entries.length === 0)
+    return (
+      <ValueBox empty className={cn(def.required && "border-warning/50 text-warning")}>
+        {def.required ? "Needed. Not added yet." : "Not added"}
+      </ValueBox>
+    );
   const chips = def.key === "services" || def.key === "cities" || def.key === "offers";
   if (chips)
     return (
-      <ul className="flex flex-wrap gap-1.5">
+      <ul className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-md border bg-muted/40 p-1.5">
         {entries.map((x) => (
-          <li key={x.id} className="inline-flex h-6 items-center gap-1 rounded-md border bg-muted/50 px-2 text-[0.8125rem]">
+          <li key={x.id} className="inline-flex h-6 items-center gap-1 rounded border bg-background px-2 text-[0.8125rem]">
             {x.value}
             {x.unsure && <UnsureMark unsure={x.unsure} />}
           </li>
@@ -172,14 +268,18 @@ function ValueView({ def, entries }: { def: FieldDef<string>; entries: Entry[] }
   return (
     <ul className="space-y-2">
       {entries.map((x) => (
-        <li key={x.id} className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-          {def.kind === "color" && <span className="h-6 w-6 shrink-0 rounded-md border" style={{ background: isHex(x.value) ? normHex(x.value) : "transparent" }} aria-hidden />}
-          {def.kind === "file" && <FileSwatch entry={x} />}
-          <span className={cn(def.kind === "color" && "tabular-nums", def.key === "nameInContent" && "font-medium")}>
-            {def.kind === "color" && isHex(x.value) ? normHex(x.value) : x.value}
-          </span>
-          {x.label && <span className="text-muted-foreground">{x.label}</span>}
-          {x.unsure && <UnsureMark unsure={x.unsure} />}
+        <li key={x.id}>
+          <ValueBox className={cn(x.unsure && "border-warning/40")}>
+            {def.kind === "color" && <span className="h-5 w-5 shrink-0 rounded border" style={{ background: isHex(x.value) ? normHex(x.value) : "transparent" }} aria-hidden />}
+            {def.kind === "file" && <FileSwatch entry={x} small />}
+            <span className={cn("min-w-0 truncate", def.kind === "color" && "tabular-nums", def.key === "nameInContent" && "font-medium")}>
+              {def.kind === "color" && isHex(x.value) ? normHex(x.value) : x.value}
+            </span>
+            <span className="ml-auto flex shrink-0 items-center gap-1.5">
+              {x.unsure && <UnsureMark unsure={x.unsure} />}
+              {x.label && <Badge>{x.label}</Badge>}
+            </span>
+          </ValueBox>
         </li>
       ))}
     </ul>

@@ -77,7 +77,7 @@ export const BUSINESS_FIELDS: FieldDef<BusinessKey>[] = [
   {
     key: "nameInContent",
     label: "Name in content",
-    description: "The business name exactly as it should be spelled, with the same capitals and punctuation.",
+    description: "Spelled exactly as content should write it.",
     required: true,
     single: true,
     placeholder: "Riverside Roofing",
@@ -86,7 +86,7 @@ export const BUSINESS_FIELDS: FieldDef<BusinessKey>[] = [
   {
     key: "phones",
     label: "Phones",
-    description: "At least one. Label each one with where it's listed if that helps.",
+    description: "At least one. Label where each is listed.",
     required: true,
     placeholder: "(555) 010-0000",
     labelPlaceholder: "Google, truck wrap…",
@@ -100,8 +100,8 @@ export const BUSINESS_FIELDS: FieldDef<BusinessKey>[] = [
 ];
 
 export const BRAND_FIELDS: FieldDef<BrandKey>[] = [
-  { key: "logos", label: "Logos", description: "Logo files. Label them so the team can tell them apart.", kind: "file", labelPlaceholder: "Dark, light, square…", addLabel: "Add logo" },
-  { key: "colors", label: "Colors", description: "Brand colors. Content uses them only when you choose to.", kind: "color", placeholder: "#1E3A8A", labelPlaceholder: "Main, accent…", addLabel: "Add color" },
+  { key: "logos", label: "Logos", description: "Label each so the team can tell them apart.", kind: "file", labelPlaceholder: "Dark, light, square…", addLabel: "Add logo" },
+  { key: "colors", label: "Colors", description: "Content uses them only when you choose to.", kind: "color", placeholder: "#1E3A8A", labelPlaceholder: "Main, accent…", addLabel: "Add color" },
   { key: "tagline", label: "Tagline", description: "The line the business uses about itself.", single: true, placeholder: "Roofs done right, the first time.", addLabel: "Add tagline" },
 ];
 

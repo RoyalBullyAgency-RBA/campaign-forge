@@ -1,4 +1,4 @@
-// PROTOTYPE, throwaway. App frame: left rail with navigation, a top bar with the Agency/client switcher.
+// PROTOTYPE, throwaway. App frame: sidebar with the logo and navigation, a top bar with the Agency/client switcher.
 import { useState, type ReactNode } from "react";
 import { Link, NavLink, useNavigate, useParams } from "react-router-dom";
 import { Building2, ChevronsUpDown, IdCard, LayoutGrid, Plus, Search, Settings, Users } from "lucide-react";
@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Wordmark } from "@/components/shared/Wordmark";
 import { cn } from "@/lib/utils";
 import { missingForReady, type Client } from "./data";
 import { PrototypeBar } from "./PrototypeBar";
@@ -19,24 +20,24 @@ function RailLink({ to, icon: Icon, children }: { to: string; icon: typeof Setti
       to={to}
       className={({ isActive }) =>
         cn(
-          "flex h-8 items-center gap-2 rounded-md px-2 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-          isActive ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+          "flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+          isActive ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
         )
       }
     >
-      <Icon className="h-4 w-4" aria-hidden />
+      <Icon className="h-4 w-4 shrink-0" aria-hidden />
       {children}
     </NavLink>
   );
 }
 
 // A plain neutral monogram. Never the client's brand color.
-export function ClientBadge({ c, size = "sm" }: { c: Client; size?: "sm" | "lg" }) {
+export function ClientBadge({ c, size = "sm" }: { c: Client; size?: "sm" | "md" | "lg" }) {
   return (
     <span
       className={cn(
         "inline-flex shrink-0 items-center justify-center rounded-md border bg-muted font-medium text-muted-foreground",
-        size === "lg" ? "h-10 w-10 text-sm" : "h-6 w-6 text-xs",
+        size === "lg" ? "h-10 w-10 text-sm" : size === "md" ? "h-8 w-8 text-xs font-semibold text-foreground" : "h-6 w-6 text-xs",
       )}
       aria-hidden
     >
@@ -45,10 +46,13 @@ export function ClientBadge({ c, size = "sm" }: { c: Client; size?: "sm" | "lg" 
   );
 }
 
-function AgencyMark() {
+function AgencyMark({ size = "sm" }: { size?: "sm" | "md" }) {
   return (
-    <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border bg-muted text-muted-foreground" aria-hidden>
-      <Building2 className="h-3.5 w-3.5" />
+    <span
+      className={cn("inline-flex shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground", size === "md" ? "h-8 w-8" : "h-6 w-6")}
+      aria-hidden
+    >
+      <Building2 className={size === "md" ? "h-4 w-4" : "h-3.5 w-3.5"} />
     </span>
   );
 }
@@ -73,15 +77,16 @@ function Switcher() {
     <>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <button className="flex h-9 min-w-[15rem] items-center gap-2 rounded-md border bg-background px-2 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
-            {current ? (
-              <ClientBadge c={current} />
-            ) : (
-              <AgencyMark />
-            )}
-            <span className="min-w-0 flex-1 truncate text-sm font-medium">{current ? current.name : "Agency"}</span>
-            <span className="text-xs text-muted-foreground">{current ? "Client" : "All clients"}</span>
-            <ChevronsUpDown className="h-4 w-4 text-muted-foreground" aria-hidden />
+          <button
+            aria-label={`Switch (now ${current ? current.name : "Agency"})`}
+            className="flex min-w-[14rem] max-w-full items-center gap-2.5 rounded-lg border bg-card py-1.5 pl-1.5 pr-3 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-accent"
+          >
+            {current ? <ClientBadge c={current} size="md" /> : <AgencyMark size="md" />}
+            <span className="min-w-0 flex-1 leading-tight">
+              <span className="block truncate text-sm font-semibold">{current ? current.name : "Agency"}</span>
+              <span className="block truncate text-xs text-muted-foreground">{current ? "Client" : "All clients and settings"}</span>
+            </span>
+            <ChevronsUpDown className="ml-1 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
           </button>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-80 p-0">
@@ -105,7 +110,7 @@ function Switcher() {
             {shown.map((c) => (
               <button
                 key={c.id}
-                onClick={() => go(`/v2/clients/${c.id}/profile/business`)}
+                onClick={() => go(`/v2/clients/${c.id}/profile`)}
                 className={cn("flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none", c.id === clientId && "font-medium")}
               >
                 <ClientBadge c={c} />
@@ -146,7 +151,7 @@ export function NewClientDialog({ open, onOpenChange }: { open: boolean; onOpenC
     const id = createClient(name.trim());
     setName("");
     onOpenChange(false);
-    navigate(`/v2/clients/${id}/profile/business`);
+    navigate(`/v2/clients/${id}/profile#business`);
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -186,14 +191,15 @@ export function Shell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen">
-      <aside className="sticky top-0 hidden h-[calc(100vh-3rem)] w-56 shrink-0 flex-col border-r bg-[hsl(var(--rail))] px-2 md:flex">
-        <Link to="/v2/dashboard" className="flex h-14 items-center px-2 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          Campaign Forge
+      <aside className="sticky top-0 hidden h-[calc(100vh-3rem)] w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex">
+        <Link to="/v2/dashboard" className="flex h-[4.5rem] shrink-0 items-center gap-2 px-5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring">
+          <Wordmark size="sm" />
+          <span className="rounded bg-secondary px-1.5 py-0.5 text-[0.625rem] font-semibold uppercase tracking-wide text-muted-foreground">v2</span>
         </Link>
-        <nav className="flex flex-col gap-0.5 pt-2" aria-label="Main">
+        <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 pt-1" aria-label="Main">
           {current ? (
             <>
-              <p className="truncate px-2 pb-1 text-xs font-medium text-muted-foreground">{current.name}</p>
+              <p className="truncate px-2.5 pb-1 text-xs font-medium text-muted-foreground">{current.name}</p>
               <RailLink to={`/v2/clients/${current.id}/profile`} icon={IdCard}>
                 Profile
               </RailLink>
@@ -216,9 +222,12 @@ export function Shell({ children }: { children: ReactNode }) {
           )}
         </nav>
         {me && (
-          <Link to="/v2/settings/account" className="mb-2 mt-auto flex items-center gap-2 rounded-md px-2 py-1.5 outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring">
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded-full border bg-muted text-xs font-medium text-muted-foreground">{initials(me.name)}</span>
-            <span className="min-w-0">
+          <Link
+            to="/v2/settings/account"
+            className="flex shrink-0 items-center gap-3 border-t border-sidebar-border p-4 outline-none hover:bg-sidebar-accent/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring"
+          >
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">{initials(me.name)}</span>
+            <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium">{me.name}</span>
               <span className="block truncate text-xs text-muted-foreground">{viewAs === "Not staff" ? me.role : viewAs}</span>
             </span>
@@ -226,7 +235,7 @@ export function Shell({ children }: { children: ReactNode }) {
         )}
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 w-full items-center gap-3 border-b px-4 md:px-8">
+        <header className="flex h-[4.5rem] w-full shrink-0 items-center gap-3 border-b px-4 md:px-8">
           <Switcher />
         </header>
         <main className="w-full max-w-[90rem] flex-1 px-4 pb-24 pt-6 md:px-8">{children}</main>
