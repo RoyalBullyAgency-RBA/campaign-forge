@@ -1,0 +1,92 @@
+@import url("https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..800&display=swap");
+
+/* PROTOTYPE, throwaway. Campaign Forge v2 look, scoped to html.cf2 (set by PrototypeApp) so the old app's theme is untouched.
+   Palette: concrete base, white work surfaces, green-black ink, chalk-line blue for actions,
+   marking-paint orange only for "check this", and a plain green for done. */
+html.cf2 {
+  --background: 90 9% 93%;
+  --foreground: 150 14% 11%;
+  --card: 0 0% 100%;
+  --card-foreground: 150 14% 11%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 150 14% 11%;
+  --primary: 222 70% 46%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 100 10% 90%;
+  --secondary-foreground: 150 14% 14%;
+  --muted: 100 10% 92%;
+  --muted-foreground: 147 6% 34%;
+  --accent: 100 10% 90%;
+  --accent-foreground: 150 14% 11%;
+  --destructive: 4 76% 40%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 110 7% 82%;
+  --input: 110 7% 76%;
+  --ring: 222 70% 46%;
+  --radius: 0.5rem;
+  --warning: 21 88% 40%;
+  --success: 142 44% 33%;
+  --rail: 100 9% 88%;
+  --warning-foreground: 0 0% 100%;
+  --success-foreground: 0 0% 100%;
+
+  font-size: 16px;
+  color-scheme: light;
+}
+
+/* Text grows with the screen, so a 2560px monitor at 100% scaling doesn't get laptop-sized text. */
+@media (min-width: 1680px) {
+  html.cf2 {
+    font-size: 17px;
+  }
+}
+@media (min-width: 2200px) {
+  html.cf2 {
+    font-size: 18px;
+  }
+}
+
+html.cf2 body {
+  font-family: "Archivo", system-ui, sans-serif;
+  font-stretch: 100%;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+
+/* Wide lettering for names, like a truck door or yard sign. */
+.cf2-wide {
+  font-stretch: 118%;
+  letter-spacing: -0.005em;
+}
+.cf2-narrow {
+  font-stretch: 88%;
+}
+
+.cf2-tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Photo tiles without a real image: a quiet hatched placeholder. */
+.cf2-hatch {
+  background-color: hsl(100 10% 92%);
+  background-image: repeating-linear-gradient(135deg, hsl(110 7% 84%) 0 1px, transparent 1px 9px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.cf2 *,
+  html.cf2 *::before,
+  html.cf2 *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* Inputs sit on white cards, so give them a white field rather than the concrete page color. */
+html.cf2 input.bg-background,
+html.cf2 textarea.bg-background,
+html.cf2 button.bg-background {
+  background-color: hsl(var(--card));
+}
+html.cf2 [role="alertdialog"] {
+  background-color: hsl(var(--card));
+}

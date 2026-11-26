@@ -1,5 +1,5 @@
-// PROTOTYPE, throwaway. Campaign Forge v2 mock: every client, person and key here is made up.
-// Nothing is saved or sent anywhere; reloading the page resets it.
+// PROTOTYPE, throwaway. Campaign Forge v2 mock: every client, person, voice and number here is made up.
+// Nothing is saved or sent anywhere; reloading the page resets it. Phones use 555-01xx, domains use .example.
 
 export type Unsure = { note: string; source: string };
 
@@ -12,257 +12,261 @@ export type Entry = {
   previewUrl?: string;
 };
 
-export type FieldKind = "text" | "color" | "file" | "audio";
+export type Photo = { id: string; name: string; previewUrl?: string };
 
-export type FieldDef = {
-  key: string;
-  label: string;
-  single?: boolean;
-  kind?: FieldKind;
-  placeholder?: string;
-  labelHint?: string;
+// How the app names a voice's origin. Mapped from ElevenLabs GET /v2/voices `category`:
+// cloned -> Cloned, premade -> Default, generated -> Designed, professional (shared from the Voice Library) -> From library.
+export type VoiceKind = "cloned" | "default" | "designed" | "library";
+export type ElCategory = "cloned" | "premade" | "generated" | "professional";
+
+export const KIND_LABEL: Record<VoiceKind, string> = {
+  cloned: "Cloned",
+  default: "Default",
+  designed: "Designed",
+  library: "From library",
 };
 
-export type CategoryDef = {
-  key: CategoryKey;
-  title: string;
-  blurb: string;
-  fields: FieldDef[];
+export function kindOf(category: ElCategory): VoiceKind {
+  return category === "cloned" ? "cloned" : category === "premade" ? "default" : category === "generated" ? "designed" : "library";
+}
+
+// Shaped like one item of ElevenLabs GET /v2/voices. `needs_verification` is the mock's note of an
+// add-voice response that came back with requires_verification.
+export type ElVoice = {
+  voice_id: string;
+  name: string;
+  category: ElCategory;
+  labels: { accent?: string; gender?: string; age?: string };
+  description: string | null;
+  preview_url: string | null;
+  needs_verification?: boolean;
 };
-
-export type CategoryKey = "legal" | "public" | "private" | "brand" | "photos";
-
-export const CATEGORIES: CategoryDef[] = [
-  {
-    key: "legal",
-    title: "Legal",
-    blurb: "Who the business is on paper.",
-    fields: [
-      { key: "legalName", label: "Legal name", single: true, placeholder: "Riverside Roofing LLC" },
-      { key: "owner", label: "Owner", placeholder: "Full name" },
-      { key: "addresses", label: "Addresses", placeholder: "Street, city, state", labelHint: "Mailing, office…" },
-    ],
-  },
-  {
-    key: "public",
-    title: "Public",
-    blurb: "How the business is marketed. Safe to show in content.",
-    fields: [
-      { key: "stageName", label: "Stage name", single: true, placeholder: "Name used in marketing" },
-      { key: "phones", label: "Phones", placeholder: "(555) 010-0000", labelHint: "Where it's shown: Google, Facebook…" },
-      { key: "emails", label: "Emails", placeholder: "hello@example.com" },
-      { key: "websites", label: "Websites", placeholder: "example.com" },
-      { key: "services", label: "Services", placeholder: "Roof repair" },
-      { key: "locations", label: "Locations", placeholder: "City or service area" },
-      { key: "offers", label: "Offers", placeholder: "Free inspection" },
-    ],
-  },
-  {
-    key: "private",
-    title: "Private contact",
-    blurb: "The owner's own details. Never shown in content.",
-    fields: [
-      { key: "phones", label: "Own phones", placeholder: "(555) 010-0000" },
-      { key: "emails", label: "Own emails", placeholder: "owner@example.com" },
-    ],
-  },
-  {
-    key: "brand",
-    title: "Brand",
-    blurb: "Logos, colors and taglines.",
-    fields: [
-      { key: "logos", label: "Logos", kind: "file", placeholder: "logo.png", labelHint: "Light, dark, square…" },
-      { key: "colors", label: "Colors", kind: "color", placeholder: "#1E40AF", labelHint: "Primary, accent…" },
-      { key: "taglines", label: "Taglines", placeholder: "Short line used in content" },
-    ],
-  },
-  {
-    key: "photos",
-    title: "Photos by type",
-    blurb: "Real photos of the business, sorted by what they show.",
-    fields: [
-      { key: "owner", label: "Owner", kind: "file", placeholder: "owner.jpg" },
-      { key: "team", label: "Team", kind: "file", placeholder: "crew.jpg" },
-      { key: "jobs", label: "Jobs", kind: "file", placeholder: "job-site.jpg" },
-      { key: "objects", label: "Objects", kind: "file", placeholder: "truck.jpg", labelHint: "Truck, roof cricket…" },
-    ],
-  },
-];
 
 export type Person = {
   id: string;
   name: string;
-  role: string;
-  sayIt: string;
+  // Only for how to introduce them: "Dale, owner of Riverside Roofing".
+  title: string;
+  photos: Photo[];
+  voiceId: string | null;
+  // Plain respelling. Real app: a pronunciation-dictionary alias rule.
+  soundsLike: string;
+  // Optional IPA. Real app: a phoneme rule.
   ipa: string;
-  photos: Entry[];
-  recordings: Entry[];
-  unsure?: Unsure;
 };
+
+export type RefObject = { id: string; name: string; photos: Photo[] };
+
+export type FieldDef<K extends string> = {
+  key: K;
+  label: string;
+  description: string;
+  required?: boolean;
+  single?: boolean;
+  kind?: "text" | "color" | "file";
+  placeholder?: string;
+  // Shown when an entry can carry a label (phones, logos, colors).
+  labelPlaceholder?: string;
+  addLabel: string;
+};
+
+export type BusinessKey = "nameInContent" | "phones" | "emails" | "websites" | "services" | "cities" | "offers";
+export type BrandKey = "logos" | "colors" | "tagline";
+
+export const BUSINESS_FIELDS: FieldDef<BusinessKey>[] = [
+  {
+    key: "nameInContent",
+    label: "Name in content",
+    description: "The business name exactly as it should be spelled, with the same capitals and punctuation.",
+    required: true,
+    single: true,
+    placeholder: "Riverside Roofing",
+    addLabel: "Add name",
+  },
+  {
+    key: "phones",
+    label: "Phones",
+    description: "At least one. Label each one with where it's listed if that helps.",
+    required: true,
+    placeholder: "(555) 010-0000",
+    labelPlaceholder: "Google, truck wrap…",
+    addLabel: "Add phone",
+  },
+  { key: "emails", label: "Email", description: "A public address for the business.", placeholder: "hello@business.example", addLabel: "Add email" },
+  { key: "websites", label: "Website", description: "The business's own site.", placeholder: "business.example", addLabel: "Add website" },
+  { key: "services", label: "Services", description: "What the business does, one per line.", placeholder: "Roof repair", addLabel: "Add service" },
+  { key: "cities", label: "Cities served", description: "Towns and areas they work in.", placeholder: "Springfield", addLabel: "Add city" },
+  { key: "offers", label: "Offers", description: "Current deals, like a free inspection.", placeholder: "Free roof inspection", addLabel: "Add offer" },
+];
+
+export const BRAND_FIELDS: FieldDef<BrandKey>[] = [
+  { key: "logos", label: "Logos", description: "Logo files. Label them so the team can tell them apart.", kind: "file", labelPlaceholder: "Dark, light, square…", addLabel: "Add logo" },
+  { key: "colors", label: "Colors", description: "Brand colors. Content uses them only when you choose to.", kind: "color", placeholder: "#1E3A8A", labelPlaceholder: "Main, accent…", addLabel: "Add color" },
+  { key: "tagline", label: "Tagline", description: "The line the business uses about itself.", single: true, placeholder: "Roofs done right, the first time.", addLabel: "Add tagline" },
+];
 
 export type Client = {
   id: string;
+  // Internal name, for staff. Content uses business.nameInContent.
   name: string;
   createdAt: string;
-  facts: Record<CategoryKey, Record<string, Entry[]>>;
+  updatedAt: string;
+  updatedBy: string;
+  business: Record<BusinessKey, Entry[]>;
+  brand: Record<BrandKey, Entry[]>;
   people: Person[];
-  // Client settings: ElevenLabs voice ID per person id.
-  voiceIds: Record<string, string>;
+  objects: RefObject[];
 };
 
 export type Role = "Owner" | "Admin" | "Member";
-
-export type Member = { id: string; name: string; email: string; role: Role; you?: boolean };
+export type Member = { id: string; name: string; email: string; role: Role; joinedAt: string; you?: boolean };
 export type Invite = { id: string; role: Role; link: string; createdAt: string };
-export type ApiKeyName = "Leonardo" | "ElevenLabs" | "Claude";
-export type ApiKeyState = { set: boolean; updatedAt?: string };
 
 let counter = 0;
 export const newId = (prefix = "id") => `${prefix}-${Date.now().toString(36)}-${(counter++).toString(36)}`;
 
 const e = (value: string, extra: Partial<Entry> = {}): Entry => ({ id: newId("e"), value, ...extra });
+const ph = (name: string): Photo => ({ id: newId("ph"), name });
+const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+export const localDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const daysAgo = (days: number) => localDate(new Date(Date.now() - days * 86_400_000));
 
-export function emptyFacts(): Client["facts"] {
-  const facts = {} as Client["facts"];
-  for (const c of CATEGORIES) {
-    facts[c.key] = {};
-    for (const f of c.fields) facts[c.key][f.key] = [];
-  }
-  return facts;
+export function emptyBusiness(): Client["business"] {
+  return { nameInContent: [], phones: [], emails: [], websites: [], services: [], cities: [], offers: [] };
+}
+export function emptyBrand(): Client["brand"] {
+  return { logos: [], colors: [], tagline: [] };
 }
 
-function client(id: string, name: string, createdAt: string, fill: (f: Client["facts"]) => void, people: Person[] = [], voiceIds: Record<string, string> = {}): Client {
-  const facts = emptyFacts();
-  fill(facts);
-  return { id, name, createdAt, facts, people, voiceIds };
-}
+// ---- Mock ElevenLabs account ----
+
+const preview = (id: string) => `https://storage.example/voices/${id}/preview.mp3`;
+
+export const EL_VOICES: ElVoice[] = [
+  { voice_id: "r7Qd2VwLk9Tz4HcN1pXa", name: "Dale Whitaker (Riverside Roofing)", category: "cloned", labels: { accent: "American", gender: "male", age: "middle aged" }, description: "Cloned from a phone recording", preview_url: preview("r7Qd2VwLk9Tz4HcN1pXa") },
+  { voice_id: "m2Vb8YcQ0sLe5JtR7wKu", name: "Marco Ruiz (Ruiz HVAC)", category: "cloned", labels: { accent: "American", gender: "male", age: "young" }, description: null, preview_url: preview("m2Vb8YcQ0sLe5JtR7wKu") },
+  { voice_id: "h5Nn1PzA7gXr3DkW9qEs", name: "Harlan", category: "premade", labels: { accent: "American", gender: "male", age: "middle aged" }, description: "Warm and steady", preview_url: preview("h5Nn1PzA7gXr3DkW9qEs") },
+  { voice_id: "b9Ty4KmE2uQo6LcV0rFa", name: "Bea", category: "premade", labels: { accent: "American", gender: "female", age: "young" }, description: "Bright and upbeat", preview_url: preview("b9Ty4KmE2uQo6LcV0rFa") },
+  { voice_id: "o3Wc7RjH5nZs1MyB8tLd", name: "Otto", category: "premade", labels: { accent: "British", gender: "male", age: "old" }, description: "Deep, slow narrator", preview_url: preview("o3Wc7RjH5nZs1MyB8tLd") },
+  { voice_id: "g6Pe0XvS4kDa9NhJ2mQi", name: "Gruff contractor", category: "generated", labels: { gender: "male", age: "middle aged" }, description: "Designed from a text description", preview_url: preview("g6Pe0XvS4kDa9NhJ2mQi") },
+  { voice_id: "s1Lu8FqB3wTn7GzK5cYo", name: "Southern storyteller", category: "professional", labels: { accent: "Southern US", gender: "male", age: "old" }, description: "Added from the Voice Library", preview_url: preview("s1Lu8FqB3wTn7GzK5cYo") },
+];
+
+// A protected Voice Library voice the clone outcome "matches a library voice" points to.
+export const LIBRARY_MATCH: ElVoice = {
+  voice_id: "L4bR9wQx2Zt7KmPa0sVe",
+  name: "Ridge",
+  category: "professional",
+  labels: { accent: "American", gender: "male", age: "middle aged" },
+  description: "Protected voice in the Voice Library",
+  preview_url: preview("L4bR9wQx2Zt7KmPa0sVe"),
+};
+
+// Shaped like the fields of GET /v1/user/subscription the app reads.
+export type ElSubscription = { tier: string; voice_slots_used: number; voice_limit: number; can_use_instant_voice_cloning: boolean };
+
+export const EL_SUBSCRIPTION: ElSubscription = { tier: "Creator", voice_slots_used: 12, voice_limit: 30, can_use_instant_voice_cloning: true };
+
+// ---- Seed data ----
 
 const dale: Person = {
   id: "p-dale",
   name: "Dale Whitaker",
-  role: "Owner",
-  sayIt: "DAYL WIT-ay-ker",
-  ipa: "/deɪl ˈwɪt.eɪ.kɚ/",
-  photos: [e("dale-headshot.jpg"), e("dale-on-roof.jpg")],
-  recordings: [e("dale-voice-sample-90s.mp3", { label: "For cloning later" })],
-};
-const marisol: Person = {
-  id: "p-marisol",
-  name: "Marisol Vega",
-  role: "Office manager",
-  sayIt: "mah-ree-SOLE VAY-gah",
+  title: "Owner",
+  photos: [ph("dale-headshot.jpg"), ph("dale-on-roof.jpg"), ph("dale-with-truck.jpg")],
+  voiceId: "r7Qd2VwLk9Tz4HcN1pXa",
+  soundsLike: "Dayl WIT-ay-ker",
   ipa: "",
-  photos: [],
-  recordings: [],
-  unsure: { note: "Might have left the company in October", source: "Facebook post, Oct 2" },
 };
-const ken: Person = {
-  id: "p-ken",
-  name: "Ken Oduya",
-  role: "Owner",
-  sayIt: "ken oh-DOO-yah",
-  ipa: "",
-  photos: [e("ken-truck.jpg")],
-  recordings: [],
-};
+const marisol: Person = { id: "p-marisol", name: "Marisol Vega", title: "Office manager", photos: [ph("marisol-front-desk.jpg")], voiceId: null, soundsLike: "", ipa: "" };
 
-export const SEED_CLIENTS: Client[] = [
-  client(
-    "riverside-roofing",
-    "Riverside Roofing",
-    "2026-11-20",
-    (f) => {
-      f.legal.legalName = [
-        e("Riverside Roofing & Gutters LLC", {
-          unsure: { note: "State registry says LLC, invoices say Inc.", source: "State business search" },
-        }),
-      ];
-      f.legal.owner = [e("Dale Whitaker")];
-      f.legal.addresses = [e("100 Example Ave, Springfield", { label: "Office" })];
-      f.public.stageName = [e("Riverside Roofing")];
-      f.public.phones = [
-        e("(555) 010-2231", { label: "Google" }),
-        e("(555) 010-4410", { label: "Facebook", unsure: { note: "Old number on two posts", source: "Facebook page" } }),
-      ];
-      f.public.emails = [e("hello@riverside-roofing.example")];
-      f.public.websites = [e("riverside-roofing.example")];
-      f.public.services = [e("Roof repair"), e("Full replacement"), e("Gutters"), e("Storm damage inspections")];
-      f.public.locations = [
-        e("Springfield"),
-        e("Shelbyville", { unsure: { note: "Website lists it, Google profile doesn't", source: "Website footer" } }),
-      ];
-      f.public.offers = [e("Free roof inspection")];
-      f.private.phones = [e("(555) 010-9987", { label: "Dale's cell" })];
-      f.brand.logos = [e("riverside-logo-dark.png", { label: "Dark" }), e("riverside-logo-light.png", { label: "Light" })];
-      f.brand.colors = [e("#1E3A8A", { label: "Primary" }), e("#F59E0B", { label: "Accent" })];
-      f.brand.taglines = [e("Roofs done right, the first time.")];
-      f.photos.owner = [e("dale-headshot.jpg")];
-      f.photos.jobs = [e("job-maple-st.jpg"), e("job-oak-ridge.jpg"), e("job-storm-cleanup.jpg")];
-      f.photos.objects = [e("truck-side.jpg", { label: "Truck" }), e("roof-cricket.jpg", { label: "Roof cricket" })];
-    },
-    [dale, marisol],
-    { "p-dale": "pNInz6obpgDQGcFmaJgB" },
-  ),
-  client(
-    "summit-pest-control",
-    "Summit Pest Control",
-    "2026-11-22",
-    (f) => {
-      f.legal.owner = [e("Ken Oduya")];
-      f.public.stageName = [e("Summit Pest")];
-      f.public.phones = [e("(555) 010-7720", { label: "Website" })];
-      f.public.services = [e("Termites"), e("Rodents")];
-      f.public.locations = [e("North County")];
-      f.brand.logos = [e("summit-logo.png")];
-      f.photos.owner = [e("ken-truck.jpg")];
-    },
-    [ken],
-  ),
-  client("lakeview-plumbing", "Lakeview Plumbing", "2026-11-26", () => {}),
-];
-
-export const SEED_MEMBERS: Member[] = [
-  { id: "m-you", name: "Stefan", email: "stefan@agency.example", role: "Owner", you: true },
-  { id: "m-test", name: "Test Account", email: "test@agency.example", role: "Admin" },
-  { id: "m-jordan", name: "Jordan Reyes", email: "jordan@agency.example", role: "Member" },
-];
-
-export const SEED_KEYS: Record<ApiKeyName, ApiKeyState> = {
-  Leonardo: { set: true, updatedAt: "2026-11-21" },
-  ElevenLabs: { set: true, updatedAt: "2026-11-21" },
-  Claude: { set: false },
-};
-
-// Completeness: a field counts as filled once it has one entry. People count as one field.
-export function completeness(c: Client) {
-  const missing: { category: string; field: string }[] = [];
-  let filled = 0;
-  let total = 0;
-  const perCategory: { key: string; title: string; filled: number; total: number }[] = [];
-  for (const cat of CATEGORIES) {
-    let cf = 0;
-    for (const f of cat.fields) {
-      total++;
-      if (c.facts[cat.key][f.key].length > 0) {
-        filled++;
-        cf++;
-      } else missing.push({ category: cat.title, field: f.label });
-    }
-    perCategory.push({ key: cat.key, title: cat.title, filled: cf, total: cat.fields.length });
-  }
-  total++;
-  if (c.people.length > 0) filled++;
-  else missing.push({ category: "People", field: "At least one person" });
-  perCategory.push({ key: "people", title: "People", filled: c.people.length > 0 ? 1 : 0, total: 1 });
-  return { filled, total, pct: Math.round((filled / total) * 100), missing, perCategory };
+function client(c: Omit<Client, "business" | "brand"> & { business?: Partial<Client["business"]>; brand?: Partial<Client["brand"]> }): Client {
+  return { ...c, business: { ...emptyBusiness(), ...c.business }, brand: { ...emptyBrand(), ...c.brand } };
 }
 
-export function unsureFacts(c: Client) {
-  const out: { where: string; value: string; unsure: Unsure }[] = [];
-  for (const cat of CATEGORIES)
-    for (const f of cat.fields)
-      for (const en of c.facts[cat.key][f.key])
-        if (en.unsure) out.push({ where: `${cat.title} · ${f.label}`, value: en.value, unsure: en.unsure });
-  for (const p of c.people) if (p.unsure) out.push({ where: "People", value: p.name, unsure: p.unsure });
-  return out;
+export function seedClients(): Client[] {
+  return [
+    client({
+      id: "riverside-roofing",
+      name: "Riverside Roofing",
+      createdAt: daysAgo(7),
+      updatedAt: ago(140),
+      updatedBy: "Jordan Reyes",
+      business: {
+        nameInContent: [e("Riverside Roofing")],
+        phones: [
+          e("(555) 010-2231", { label: "Google" }),
+          e("(555) 010-4410", { label: "Facebook", unsure: { note: "Only two old posts list this number. It may be retired.", source: "Facebook page, posts from 2024" } }),
+        ],
+        emails: [e("hello@riverside-roofing.example")],
+        websites: [e("riverside-roofing.example")],
+        services: [e("Roof repair"), e("Full replacement"), e("Gutters"), e("Storm damage inspections")],
+        cities: [e("Springfield"), e("Shelbyville", { unsure: { note: "The website lists it, the Google profile doesn't.", source: "Website footer" } }), e("Ogdenville")],
+        offers: [e("Free roof inspection")],
+      },
+      brand: {
+        logos: [e("riverside-logo-dark.png", { label: "Dark" }), e("riverside-logo-light.png", { label: "Light" })],
+        colors: [e("#1E3A8A", { label: "Main" }), e("#F59E0B", { label: "Accent" })],
+        tagline: [e("Roofs done right, the first time.")],
+      },
+      people: [dale, marisol],
+      objects: [
+        { id: "o-cricket", name: "Roof cricket", photos: [ph("cricket-front.jpg"), ph("cricket-side.jpg"), ph("cricket-top.jpg")] },
+        { id: "o-truck", name: "Company truck", photos: [ph("truck-side.jpg"), ph("truck-rear.jpg")] },
+      ],
+    }),
+    client({
+      id: "summit-pest-control",
+      name: "Summit Pest Control",
+      createdAt: daysAgo(5),
+      updatedAt: ago(60 * 26),
+      updatedBy: "Stefan",
+      business: {
+        nameInContent: [e("Summit Pest Control")],
+        websites: [e("summitpest.example")],
+        services: [e("Termites"), e("Rodents"), e("Mosquito treatment")],
+        cities: [e("Capital City")],
+      },
+      brand: { colors: [e("#14532D", { label: "Main" })] },
+      people: [],
+      objects: [],
+    }),
+    client({ id: "lakeview-plumbing", name: "Lakeview Plumbing", createdAt: daysAgo(0), updatedAt: ago(35), updatedBy: "Stefan", people: [], objects: [] }),
+  ];
 }
+
+export function seedMembers(): Member[] {
+  return [
+    { id: "m-you", name: "Stefan", email: "stefan@agency.example", role: "Owner", joinedAt: "2026-11-01", you: true },
+    { id: "m-priya", name: "Priya Nair", email: "priya@agency.example", role: "Admin", joinedAt: "2026-11-12" },
+    { id: "m-jordan", name: "Jordan Reyes", email: "jordan@agency.example", role: "Member", joinedAt: "2026-11-19" },
+  ];
+}
+
+// ---- Ready: only the name in content and one phone. Everything else is optional. ----
+
+export function missingForReady(c: Client): string[] {
+  const m: string[] = [];
+  if (!c.business.nameInContent[0]?.value.trim()) m.push("name in content");
+  if (!c.business.phones.some((p) => p.value.trim())) m.push("phone");
+  return m;
+}
+
+export function toCheckCount(c: Client) {
+  const all = [...Object.values(c.business), ...Object.values(c.brand)].flat();
+  return all.filter((x) => x.unsure).length;
+}
+
+// "name in content and phone" -> "Needs the name in content and a phone"
+export function missingSentence(missing: string[]) {
+  const words = missing.map((m) => (m === "phone" ? "a phone number" : "the name in content"));
+  return `Needs ${words.join(" and ")}`;
+}
+
+export type SectionKey = "business" | "brand" | "people" | "objects";
+export const SECTIONS: { key: SectionKey; title: string; optional: boolean }[] = [
+  { key: "business", title: "Business", optional: false },
+  { key: "brand", title: "Brand", optional: true },
+  { key: "people", title: "People", optional: true },
+  { key: "objects", title: "Reference objects", optional: true },
+];

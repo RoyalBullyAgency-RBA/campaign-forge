@@ -1,33 +1,33 @@
-// PROTOTYPE, throwaway. Floating bar: who you're viewing as, a reset, and what the real app would have done.
+// PROTOTYPE, throwaway. A strip along the bottom: who you're viewing as, what the real app would have done, and Reset.
+// It takes its own 3rem of the screen (pages pad their bottom past it), so it never sits on top of a Save button.
 import { useState } from "react";
 import { FlaskConical, RotateCcw, ScrollText, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useStore, type ViewAs } from "./store";
 
 const VIEWS: ViewAs[] = ["Owner", "Admin", "Member", "Not staff"];
 
 export function PrototypeBar() {
-  const { viewAs, setViewAs, reset, log } = useStore();
+  const { viewAs, setViewAs, reset, logLines: log } = useStore();
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex flex-col items-center gap-2 px-4">
+    <>
       {open && (
-        <div className="pointer-events-auto w-full max-w-2xl rounded-xl border border-border bg-card shadow-2xl">
-          <div className="flex items-center justify-between border-b border-border px-4 py-2">
-            <p className="text-sm font-medium">What the real app would have done</p>
-            <button onClick={() => setOpen(false)} aria-label="Close" className="text-muted-foreground hover:text-foreground">
+        <div className="fixed bottom-14 right-4 z-40 w-[min(40rem,calc(100vw-2rem))] rounded-lg border border-dashed border-foreground/40 bg-card shadow-xl">
+          <div className="flex items-center justify-between border-b px-4 py-2.5">
+            <p className="text-sm font-semibold">What the real app would have done</p>
+            <button onClick={() => setOpen(false)} aria-label="Close log" className="rounded p-1 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
               <X className="h-4 w-4" />
             </button>
           </div>
-          <div className="max-h-64 overflow-y-auto p-2 font-mono text-xs">
+          <div className="max-h-72 overflow-y-auto p-2 text-sm">
             {log.length === 0 ? (
-              <p className="px-2 py-3 text-muted-foreground">Nothing yet. Create, edit or delete something.</p>
+              <p className="px-2 py-3 text-muted-foreground">Nothing yet. Create, edit or delete something and it shows up here.</p>
             ) : (
               log.map((l) => (
-                <p key={l.id} className="flex gap-3 rounded px-2 py-1 hover:bg-accent">
-                  <span className="shrink-0 text-muted-foreground">{l.at}</span>
+                <p key={l.id} className="flex gap-3 rounded px-2 py-1.5 hover:bg-muted">
+                  <span className="cf2-tnum w-24 shrink-0 text-muted-foreground">{l.at}</span>
                   <span>{l.text}</span>
                 </p>
               ))
@@ -35,33 +35,41 @@ export function PrototypeBar() {
           </div>
         </div>
       )}
-      <div className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-full border border-warning/40 bg-card/95 px-3 py-1.5 shadow-xl backdrop-blur">
-        <span className="flex items-center gap-1.5 text-xs font-semibold text-warning">
-          <FlaskConical className="h-3.5 w-3.5" /> Prototype · fake data · nothing is saved
+      <div
+        role="region"
+        aria-label="Prototype controls"
+        className="fixed inset-x-0 bottom-0 z-40 flex h-12 items-center gap-3 overflow-x-auto border-t border-dashed border-foreground/40 bg-[hsl(var(--rail))] px-4 text-sm"
+      >
+        <span className="flex shrink-0 items-center gap-1.5 font-semibold">
+          <FlaskConical className="h-4 w-4" aria-hidden /> Prototype with made-up data. Nothing is saved.
         </span>
-        <span className="mx-1 h-4 w-px bg-border" />
-        <span className="text-xs text-muted-foreground">View as</span>
-        <div className="flex rounded-full bg-secondary p-0.5">
+        <span className="ml-auto shrink-0 text-muted-foreground">View as</span>
+        <div className="flex shrink-0 rounded-md border bg-card p-0.5" role="group" aria-label="View as">
           {VIEWS.map((v) => (
             <button
               key={v}
               onClick={() => setViewAs(v)}
+              aria-pressed={viewAs === v}
               className={cn(
-                "rounded-full px-2.5 py-0.5 text-xs font-medium",
-                viewAs === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+                "rounded px-2.5 py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                viewAs === v ? "bg-foreground font-medium text-background" : "text-muted-foreground hover:text-foreground",
               )}
             >
               {v}
             </button>
           ))}
         </div>
-        <Button size="sm" variant="ghost" className="h-7 rounded-full px-2.5 text-xs" onClick={() => setOpen((o) => !o)}>
-          <ScrollText className="mr-1 h-3.5 w-3.5" /> Log{log.length ? ` (${log.length})` : ""}
-        </Button>
-        <Button size="sm" variant="ghost" className="h-7 rounded-full px-2.5 text-xs" onClick={reset}>
-          <RotateCcw className="mr-1 h-3.5 w-3.5" /> Reset
-        </Button>
+        <button
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          className="flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 outline-none hover:bg-card focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <ScrollText className="h-4 w-4" aria-hidden /> Log{log.length ? ` (${log.length})` : ""}
+        </button>
+        <button onClick={reset} className="flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 outline-none hover:bg-card focus-visible:ring-2 focus-visible:ring-ring">
+          <RotateCcw className="h-4 w-4" aria-hidden /> Reset
+        </button>
       </div>
-    </div>
+    </>
   );
 }

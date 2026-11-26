@@ -1,99 +1,129 @@
-// PROTOTYPE, throwaway. v2 layout: header switcher (Global or one client) and a sidebar that follows it.
+// PROTOTYPE, throwaway. App frame: left rail with navigation, a top bar with the Agency/client switcher.
 import { useState, type ReactNode } from "react";
-import { NavLink, useNavigate, useParams } from "react-router-dom";
-import {
-  Building2, Check, ChevronsUpDown, ClipboardList, FileText, Globe, LayoutDashboard, Plus, Settings,
-} from "lucide-react";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Link, NavLink, useNavigate, useParams } from "react-router-dom";
+import { Building2, ChevronsUpDown, IdCard, LayoutGrid, Plus, Search, Settings, Users } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Wordmark } from "@/components/shared/Wordmark";
+import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { useStore } from "./store";
-import { NewClientDialog } from "./NewClientDialog";
+import { missingForReady, type Client } from "./data";
 import { PrototypeBar } from "./PrototypeBar";
+import { useStore } from "./store";
+import { inkOn, initials, mainColor } from "./ui";
 
-export function initials(name: string) {
-  const w = name.replace(/[^A-Za-z0-9 ]/g, " ").split(" ").filter(Boolean);
-  return ((w[0]?.[0] ?? "?") + (w[1]?.[0] ?? "")).toUpperCase();
+function RailLink({ to, icon: Icon, children }: { to: string; icon: typeof Settings; children: ReactNode }) {
+  return (
+    <NavLink
+      to={to}
+      className={({ isActive }) =>
+        cn(
+          "flex items-center gap-2.5 rounded-md px-3 py-2 text-[0.9375rem] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+          isActive ? "bg-card font-semibold text-foreground shadow-[0_0_0_1px_hsl(var(--border))]" : "text-muted-foreground hover:bg-card/60 hover:text-foreground",
+        )
+      }
+    >
+      <Icon className="h-4 w-4" aria-hidden />
+      {children}
+    </NavLink>
+  );
 }
 
-export function ClientBadge({ name, global, size = "md" }: { name: string; global?: boolean; size?: "sm" | "md" }) {
+export function ClientBadge({ c, size = 28 }: { c: Client; size?: number }) {
+  const color = mainColor(c) ?? "#18201C";
   return (
     <span
+      className="cf2-wide inline-flex shrink-0 items-center justify-center rounded-[5px] text-xs font-bold"
+      style={{ width: size, height: size, background: color, color: inkOn(color) }}
       aria-hidden
-      className={cn(
-        "flex shrink-0 items-center justify-center rounded-md font-semibold",
-        size === "md" ? "h-8 w-8 text-xs" : "h-6 w-6 text-[10px]",
-        global ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground",
-      )}
     >
-      {global ? <Globe className={size === "md" ? "h-4 w-4" : "h-3 w-3"} /> : initials(name)}
+      {initials(c.name)}
     </span>
   );
 }
 
-function Switcher({ clientId }: { clientId?: string }) {
+function Switcher() {
   const { clients } = useStore();
-  const navigate = useNavigate();
+  const { clientId } = useParams();
+  const current = clients.find((c) => c.id === clientId);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [creating, setCreating] = useState(false);
-  const current = clientId ? clients.find((c) => c.id === clientId) : undefined;
-  const label = current ? current.name : "Global";
-  const match = (s: string) => s.toLowerCase().includes(q.trim().toLowerCase());
-  const shown = clients.filter((c) => match(c.name));
-  const show = (next: boolean) => {
-    setOpen(next);
-    if (!next) setQ("");
-  };
-  const go = (id?: string) => {
-    show(false);
-    navigate(id ? `/v2/clients/${id}/overview` : "/v2/dashboard");
+  const navigate = useNavigate();
+  const shown = clients.filter((c) => c.name.toLowerCase().includes(q.toLowerCase()));
+
+  const go = (to: string) => {
+    setOpen(false);
+    setQ("");
+    navigate(to);
   };
 
   return (
     <>
-      <Popover open={open} onOpenChange={show}>
-        <PopoverTrigger
-          aria-label={`Switch (now ${label})`}
-          className="flex min-w-0 max-w-full items-center gap-2.5 rounded-lg border border-border bg-card py-1.5 pl-1.5 pr-3 text-left hover:bg-accent data-[state=open]:bg-accent"
-        >
-          <ClientBadge name={label} global={!current} />
-          <span className="min-w-0 leading-tight">
-            <span className="block truncate text-sm font-semibold">{label}</span>
-            <span className="block text-xs text-muted-foreground">{current ? "Client" : "All clients and settings"}</span>
-          </span>
-          <ChevronsUpDown className="ml-1 h-4 w-4 shrink-0 text-muted-foreground" />
-        </PopoverTrigger>
-        <PopoverContent align="start" className="w-72 p-0">
-          <div className="border-b border-border p-2">
-            <Input autoFocus placeholder="Type a client's name…" value={q} onChange={(e) => setQ(e.target.value)} className="h-8" />
-          </div>
-          <div className="max-h-[60vh] overflow-y-auto p-1">
-            {match("Global") && (
-              <SwitchItem onClick={() => go()} active={!current}>
-                <ClientBadge name="Global" global size="sm" />
-                <span className="flex-1">Global</span>
-              </SwitchItem>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <button className="flex min-w-[15rem] items-center gap-2.5 rounded-md border bg-card px-2.5 py-1.5 text-left outline-none hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring">
+            {current ? (
+              <ClientBadge c={current} />
+            ) : (
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-[5px] bg-foreground text-background">
+                <Building2 className="h-4 w-4" aria-hidden />
+              </span>
             )}
-            {shown.length > 0 && <p className="px-2 pb-1 pt-2 text-xs font-medium text-muted-foreground">Clients</p>}
-            {shown.map((c) => (
-              <SwitchItem key={c.id} onClick={() => go(c.id)} active={c.id === clientId}>
-                <ClientBadge name={c.name} size="sm" />
-                <span className="min-w-0 flex-1 truncate">{c.name}</span>
-              </SwitchItem>
-            ))}
-            {shown.length === 0 && !match("Global") && <p className="px-2 py-3 text-sm text-muted-foreground">No client by that name.</p>}
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold">{current ? current.name : "Agency"}</span>
+              <span className="block text-xs text-muted-foreground">{current ? "Client" : "All clients and settings"}</span>
+            </span>
+            <ChevronsUpDown className="h-4 w-4 text-muted-foreground" aria-hidden />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-80 p-0">
+          <div className="flex items-center gap-2 border-b px-3">
+            <Search className="h-4 w-4 text-muted-foreground" aria-hidden />
+            <input
+              autoFocus
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Find a client"
+              className="h-10 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+            />
           </div>
-          <div className="border-t border-border p-1">
+          <div className="max-h-80 overflow-auto p-1">
+            {!q && (
+              <button onClick={() => go("/v2/dashboard")} className="flex w-full items-center gap-2.5 rounded px-2 py-2 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none">
+                <span className="inline-flex h-7 w-7 items-center justify-center rounded-[5px] bg-foreground text-background">
+                  <Building2 className="h-4 w-4" aria-hidden />
+                </span>
+                Agency
+              </button>
+            )}
+            {shown.map((c) => (
+              <button
+                key={c.id}
+                onClick={() => go(`/v2/clients/${c.id}/profile/business`)}
+                className={cn("flex w-full items-center gap-2.5 rounded px-2 py-2 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none", c.id === clientId && "font-semibold")}
+              >
+                <ClientBadge c={c} />
+                <span className="flex-1 truncate">{c.name}</span>
+                {missingForReady(c).length === 0 ? (
+                  <span className="text-xs text-success">Ready</span>
+                ) : (
+                  <span className="text-xs text-muted-foreground">Not ready</span>
+                )}
+              </button>
+            ))}
+            {shown.length === 0 && <p className="px-2 py-3 text-sm text-muted-foreground">No client called "{q}".</p>}
+          </div>
+          <div className="border-t p-1">
             <button
               onClick={() => {
-                show(false);
+                setOpen(false);
                 setCreating(true);
               }}
-              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+              className="flex w-full items-center gap-2 rounded px-2 py-2 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
             >
-              <Plus className="h-4 w-4" /> New client
+              <Plus className="h-4 w-4" aria-hidden /> New client
             </button>
           </div>
         </PopoverContent>
@@ -103,95 +133,100 @@ function Switcher({ clientId }: { clientId?: string }) {
   );
 }
 
-function SwitchItem({ children, active, onClick }: { children: ReactNode; active: boolean; onClick: () => void }) {
+export function NewClientDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
+  const { createClient } = useStore();
+  const [name, setName] = useState("");
+  const navigate = useNavigate();
+  const submit = () => {
+    if (!name.trim()) return;
+    const id = createClient(name.trim());
+    setName("");
+    onOpenChange(false);
+    navigate(`/v2/clients/${id}/profile/business`);
+  };
   return (
-    <button
-      onClick={onClick}
-      className={cn("flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent", active && "font-medium")}
-    >
-      {children}
-      {active && <Check className="h-4 w-4 shrink-0" aria-label="Open now" />}
-    </button>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md bg-card">
+        <DialogHeader>
+          <DialogTitle>New client</DialogTitle>
+          <DialogDescription>Only a name is needed now. You add the rest on the client's profile.</DialogDescription>
+        </DialogHeader>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
+          }}
+          className="space-y-2"
+        >
+          <Label htmlFor="new-client-name">Client name</Label>
+          <Input id="new-client-name" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Lakeview Plumbing" />
+        </form>
+        <DialogFooter>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button onClick={submit} disabled={!name.trim()}>
+            Create client
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
-function SideLink({ to, icon: Icon, label }: { to: string; icon: typeof LayoutDashboard; label: string }) {
-  return (
-    <NavLink
-      to={to}
-      className={({ isActive }) =>
-        cn(
-          "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors",
-          isActive ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
-        )
-      }
-    >
-      <Icon className="h-4 w-4 shrink-0" />
-      {label}
-    </NavLink>
-  );
-}
-
-export function Shell({ title, subtitle, actions, children }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; children: ReactNode }) {
+export function Shell({ children }: { children: ReactNode }) {
   const { clientId } = useParams();
-  const { clients, members } = useStore();
-  const client = clientId ? clients.find((c) => c.id === clientId) : undefined;
-  const you = members.find((m) => m.you);
-
-  const links = client
-    ? [
-        { to: `/v2/clients/${client.id}/overview`, icon: ClipboardList, label: "Overview" },
-        { to: `/v2/clients/${client.id}/details`, icon: FileText, label: "Details" },
-        { to: `/v2/clients/${client.id}/settings`, icon: Settings, label: "Settings" },
-      ]
-    : [
-        { to: "/v2/dashboard", icon: LayoutDashboard, label: "Dashboard" },
-        { to: "/v2/clients", icon: Building2, label: "Clients" },
-        { to: "/v2/settings", icon: Settings, label: "Settings" },
-      ];
+  const { clients, members, viewAs } = useStore();
+  const current = clients.find((c) => c.id === clientId);
+  const me = members.find((m) => m.you);
 
   return (
-    <div className="flex h-screen bg-background text-foreground">
-      <nav className="hidden w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex">
-        <div className="flex items-center gap-2 px-5 py-5">
-          <Wordmark size="sm" />
-          <span className="rounded bg-secondary px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">v2</span>
-        </div>
-        <div className="flex-1 space-y-0.5 overflow-y-auto px-3">
-          {client && <p className="px-2.5 pb-1 text-xs font-medium text-muted-foreground">{client.name}</p>}
-          {links.map((l) => (
-            <SideLink key={l.to} {...l} />
-          ))}
-        </div>
-        <div className="flex items-center gap-3 border-t border-sidebar-border p-4">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
-            {you?.name.slice(0, 1) ?? "?"}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium">{you?.name}</p>
-            <p className="truncate text-xs text-muted-foreground">{you?.email}</p>
-          </div>
-        </div>
-      </nav>
-
-      <section className="flex min-w-0 flex-1 flex-col">
-        <header className="border-b border-border bg-card/40 px-4 py-4 md:px-8">
-          <Switcher clientId={client?.id} />
-          <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
-            <div className="min-w-0">
-              <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
-              {subtitle && <div className="text-sm text-muted-foreground">{subtitle}</div>}
-            </div>
-            {actions}
-          </div>
-          <div className="mt-4 flex gap-1 overflow-x-auto md:hidden">
-            {links.map((l) => (
-              <SideLink key={l.to} {...l} />
-            ))}
-          </div>
+    <div className="flex min-h-screen">
+      <aside className="sticky top-0 hidden h-[calc(100vh-3rem)] w-60 shrink-0 flex-col border-r bg-[hsl(var(--rail))] px-3 py-4 md:flex">
+        <Link to="/v2/dashboard" className="cf2-wide px-3 pb-6 text-lg font-extrabold leading-none tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          Campaign Forge
+        </Link>
+        <nav className="flex flex-col gap-0.5" aria-label="Main">
+          {current ? (
+            <>
+              <p className="truncate px-3 pb-1.5 text-xs text-muted-foreground">{current.name}</p>
+              <RailLink to={`/v2/clients/${current.id}/profile`} icon={IdCard}>
+                Profile
+              </RailLink>
+              <RailLink to={`/v2/clients/${current.id}/settings`} icon={Settings}>
+                Settings
+              </RailLink>
+            </>
+          ) : (
+            <>
+              <RailLink to="/v2/dashboard" icon={LayoutGrid}>
+                Dashboard
+              </RailLink>
+              <RailLink to="/v2/clients" icon={Users}>
+                Clients
+              </RailLink>
+              <RailLink to="/v2/settings" icon={Settings}>
+                Settings
+              </RailLink>
+            </>
+          )}
+        </nav>
+        {me && (
+          <Link to="/v2/settings/account" className="mt-auto flex items-center gap-2.5 rounded-md px-3 py-2 outline-none hover:bg-card/60 focus-visible:ring-2 focus-visible:ring-ring">
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-foreground text-xs font-semibold text-background">{initials(me.name)}</span>
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-medium">{me.name}</span>
+              <span className="block truncate text-xs text-muted-foreground">{viewAs === "Not staff" ? me.role : viewAs}</span>
+            </span>
+          </Link>
+        )}
+      </aside>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex w-full max-w-[96rem] items-center gap-3 px-5 pt-5 md:px-10">
+          <Switcher />
         </header>
-        <div className="flex-1 overflow-y-auto px-4 pb-28 pt-8 md:px-8">{children}</div>
-      </section>
+        <main className="w-full max-w-[96rem] flex-1 px-5 pb-28 pt-6 md:px-10">{children}</main>
+      </div>
       <PrototypeBar />
     </div>
   );

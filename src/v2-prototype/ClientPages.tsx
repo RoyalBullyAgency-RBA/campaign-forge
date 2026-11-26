@@ -1,446 +1,606 @@
-// PROTOTYPE, throwaway. Client pages: Overview (filled vs missing), Details (facts by category), Settings (voice IDs, delete).
-import { useState, type ReactNode } from "react";
-import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
-import { AlertTriangle, CheckCircle2, Circle, Lock, Mic, Pencil, Plus, Trash2, UserRound, X } from "lucide-react";
+// PROTOTYPE, throwaway. A client's pages: the nameplate header, Profile (Business, Brand, People, Reference objects) and Settings.
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Check, CircleAlert, FileImage, Pencil, Plus, Trash2, X } from "lucide-react";
+import { toast } from "sonner";
 import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { CATEGORIES, completeness, newId, unsureFacts, type CategoryDef, type Client, type Entry, type Person } from "./data";
-import { EntriesEditor, EntriesView, UnsureNote } from "./entries";
-import { Meter } from "./GlobalPages";
-import { Shell } from "./Shell";
-import { useStore } from "./store";
+import {
+  BRAND_FIELDS,
+  BUSINESS_FIELDS,
+  SECTIONS,
+  missingForReady,
+  missingSentence,
+  newId,
+  toCheckCount,
+  type Client,
+  type Entry,
+  type FieldDef,
+  type RefObject,
+  type SectionKey,
+} from "./data";
+import { PeopleSection } from "./People";
+import { canManage, useStore } from "./store";
+import { Hint, PageHeader, Panel, PhotoEditor, PhotoTile, SectionLayout, StatusHint, UnsureMark, inkOn, isHex, mainColor, normHex, shortDate, timeAgo } from "./ui";
 
-function useClient(): Client | undefined {
+export function useCurrentClient() {
   const { clientId } = useParams();
   return useStore().clients.find((c) => c.id === clientId);
 }
 
-function Gone() {
-  return <Navigate to="/v2/clients" replace />;
-}
+// ---- One card in edit mode at a time, across the whole profile ----
 
-export function OverviewPage() {
-  const c = useClient();
-  if (!c) return <Gone />;
-  const comp = completeness(c);
-  const unsure = unsureFacts(c);
-  const voices = c.people.filter((p) => c.voiceIds[p.id]).length;
+type EditLock = { editing: string | null; start: (id: string) => void; stop: () => void };
+const EditCtx = createContext<EditLock>({ editing: null, start: () => undefined, stop: () => undefined });
+export const useEditLock = () => useContext(EditCtx);
 
+export function EditButton({ id, label = "Edit" }: { id: string; label?: string }) {
+  const { editing, start } = useEditLock();
+  const blocked = editing !== null && editing !== id;
   return (
-    <Shell title={c.name} subtitle="What's filled and what's missing">
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
-          <div className="rounded-xl border border-border bg-card p-5">
-            <div className="flex items-end justify-between">
-              <div>
-                <p className="text-xs font-medium text-muted-foreground">Details filled</p>
-                <p className="mt-1 text-3xl font-semibold tabular-nums">{comp.pct}%</p>
-              </div>
-              <p className="text-sm text-muted-foreground">
-                {comp.filled} of {comp.total} fields
-              </p>
-            </div>
-            <Meter pct={comp.pct} className="mt-3 h-2" />
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              {comp.perCategory.map((cat) => (
-                <Link
-                  key={cat.key}
-                  to={`/v2/clients/${c.id}/details#${cat.key}`}
-                  className="flex items-center gap-3 rounded-lg border border-border bg-background px-3 py-2.5 hover:bg-accent/50"
-                >
-                  {cat.filled === cat.total ? (
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
-                  ) : (
-                    <Circle className={cn("h-4 w-4 shrink-0", cat.filled ? "text-warning" : "text-muted-foreground")} />
-                  )}
-                  <span className="flex-1 text-sm">{cat.title}</span>
-                  <span className="text-xs tabular-nums text-muted-foreground">
-                    {cat.filled}/{cat.total}
-                  </span>
-                </Link>
-              ))}
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-border bg-card p-5">
-            <h2 className="text-sm font-semibold">Missing</h2>
-            {comp.missing.length === 0 ? (
-              <p className="mt-2 text-sm text-muted-foreground">Nothing missing.</p>
-            ) : (
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {comp.missing.map((m) => (
-                  <span key={m.category + m.field} className="rounded-md bg-secondary px-2 py-1 text-xs text-secondary-foreground">
-                    <span className="text-muted-foreground">{m.category} · </span>
-                    {m.field}
-                  </span>
-                ))}
-              </div>
-            )}
-            <Button asChild size="sm" className="mt-4">
-              <Link to={`/v2/clients/${c.id}/details`}>Fill in details</Link>
-            </Button>
-          </div>
-        </div>
-
-        <div className="space-y-6">
-          <div className="rounded-xl border border-border bg-card p-5">
-            <h2 className="flex items-center gap-2 text-sm font-semibold">
-              <AlertTriangle className="h-4 w-4 text-warning" /> Not sure ({unsure.length})
-            </h2>
-            {unsure.length === 0 ? (
-              <p className="mt-2 text-sm text-muted-foreground">Every fact is confirmed.</p>
-            ) : (
-              <ul className="mt-3 space-y-3">
-                {unsure.map((u, i) => (
-                  <li key={i} className="text-sm">
-                    <p className="text-xs text-muted-foreground">{u.where}</p>
-                    <p>{u.value}</p>
-                    <UnsureNote entry={u} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-          <div className="rounded-xl border border-border bg-card p-5">
-            <h2 className="text-sm font-semibold">People</h2>
-            {c.people.length === 0 ? (
-              <p className="mt-2 text-sm text-muted-foreground">No one added yet.</p>
-            ) : (
-              <ul className="mt-3 space-y-2">
-                {c.people.map((p) => (
-                  <li key={p.id} className="flex items-center gap-2 text-sm">
-                    <UserRound className="h-4 w-4 text-muted-foreground" />
-                    <span className="flex-1">
-                      {p.name} <span className="text-muted-foreground">· {p.role}</span>
-                    </span>
-                    {c.voiceIds[p.id] ? <Mic className="h-3.5 w-3.5 text-success" aria-label="Has a voice ID" /> : null}
-                  </li>
-                ))}
-              </ul>
-            )}
-            <p className="mt-3 text-xs text-muted-foreground">
-              {voices} of {c.people.length} with an ElevenLabs voice ID ·{" "}
-              <Link to={`/v2/clients/${c.id}/settings`} className="underline-offset-4 hover:underline">
-                Settings
-              </Link>
-            </p>
-          </div>
-        </div>
-      </div>
-    </Shell>
+    <Button variant="outline" size="sm" onClick={() => start(id)} disabled={blocked} title={blocked ? "Save or cancel the card you're editing first" : undefined}>
+      <Pencil aria-hidden /> {label}
+    </Button>
   );
 }
 
-function Card({ id, title, blurb, badge, editing, locked, onEdit, children, footer }: {
-  id: string; title: string; blurb: string; badge?: ReactNode; editing: boolean; locked: boolean; onEdit: () => void; children: ReactNode; footer?: ReactNode;
-}) {
-  return (
-    <section id={id} className={cn("scroll-mt-6 rounded-xl border bg-card", editing ? "border-primary/40 ring-1 ring-primary/20" : "border-border")}>
-      <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
-        <div>
-          <h2 className="flex items-center gap-2 text-sm font-semibold">
-            {title} {badge}
-          </h2>
-          <p className="text-xs text-muted-foreground">{blurb}</p>
-        </div>
-        {!editing && (
-          <Button size="sm" variant="ghost" onClick={onEdit} disabled={locked} title={locked ? "Save or cancel the category you're editing first" : undefined}>
-            <Pencil className="mr-1.5 h-3.5 w-3.5" /> Edit
-          </Button>
-        )}
-      </div>
-      <div className="px-5 py-4">{children}</div>
-      {footer}
-    </section>
-  );
-}
+// ---- Header: the nameplate ----
 
-function EditFooter({ onCancel, onSave }: { onCancel: () => void; onSave: () => void }) {
+function Nameplate({ c }: { c: Client }) {
+  const color = mainColor(c) ?? "#18201C";
+  const ink = inkOn(color);
+  const name = c.business.nameInContent[0]?.value.trim();
+  const phone = c.business.phones.find((p) => p.value.trim())?.value;
   return (
-    <div className="flex justify-end gap-2 border-t border-border px-5 py-3">
-      <Button size="sm" variant="ghost" onClick={onCancel}>
-        Cancel
-      </Button>
-      <Button size="sm" onClick={onSave}>
-        Save
-      </Button>
+    <div className="relative overflow-hidden rounded-[12px] px-7 py-6 md:px-9 md:py-7" style={{ background: color, color: ink }}>
+      <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-3">
+        <div className="min-w-0">
+          <h1 className={cn("cf2-wide break-words text-[2rem] font-extrabold leading-[1.05] md:text-[2.5rem]", !name && "opacity-60")}>{name || c.name}</h1>
+          {!name && <p className="mt-2 text-sm opacity-80">This is the internal name. The name in content isn't set yet.</p>}
+        </div>
+        <p className={cn("cf2-wide cf2-tnum shrink-0 text-xl font-semibold md:text-2xl", !phone && "text-base font-normal opacity-70")}>{phone ?? "No phone yet"}</p>
+      </div>
     </div>
   );
 }
 
-const clean = (list: Entry[]) => list.filter((e) => e.value.trim()).map((e) => ({ ...e, value: e.value.trim() }));
-
-function CategoryCard({ c, def, editing, locked, onEdit, onDone }: { c: Client; def: CategoryDef; editing: boolean; locked: boolean; onEdit: () => void; onDone: () => void }) {
-  const { saveCategory } = useStore();
-  const [draft, setDraft] = useState<Record<string, Entry[]>>({});
-  const values = c.facts[def.key];
-  const priv = def.key === "private";
-
+export function ClientHeader({ c }: { c: Client }) {
+  const missing = missingForReady(c);
   return (
-    <Card
-      id={def.key}
-      title={def.title}
-      blurb={def.blurb}
-      badge={priv ? <span className="flex items-center gap-1 rounded bg-secondary px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"><Lock className="h-3 w-3" /> Never shown in content</span> : undefined}
-      editing={editing}
-      locked={locked}
-      onEdit={() => {
-        setDraft(structuredClone(values));
-        onEdit();
-      }}
-      footer={
-        editing ? (
-          <EditFooter
-            onCancel={onDone}
-            onSave={() => {
-              const next = Object.fromEntries(Object.entries(draft).map(([k, v]) => [k, clean(v)]));
-              saveCategory(c.id, def.key, def.title, next);
-              onDone();
-            }}
-          />
-        ) : undefined
-      }
-    >
-      <dl className="space-y-4">
-        {def.fields.map((f) => (
-          <div key={f.key} className="grid gap-1.5 sm:grid-cols-[9rem_1fr] sm:gap-4">
-            <dt className="pt-0.5 text-xs font-medium text-muted-foreground">
-              {f.label}
-              {!f.single && <span className="block text-[10px] font-normal opacity-70">one or more</span>}
-            </dt>
-            <dd>
-              {editing ? (
-                <EntriesEditor field={f} entries={draft[f.key] ?? []} onChange={(next) => setDraft((d) => ({ ...d, [f.key]: next }))} />
-              ) : (
-                <EntriesView field={f} entries={values[f.key]} private={priv} />
-              )}
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </Card>
-  );
-}
-
-const blankPerson = (): Person => ({ id: newId("p"), name: "", role: "", sayIt: "", ipa: "", photos: [], recordings: [] });
-
-function PeopleCard({ c, editing, locked, onEdit, onDone }: { c: Client; editing: boolean; locked: boolean; onEdit: () => void; onDone: () => void }) {
-  const { savePeople } = useStore();
-  const [draft, setDraft] = useState<Person[]>([]);
-  const set = (id: string, patch: Partial<Person>) => setDraft((d) => d.map((p) => (p.id === id ? { ...p, ...patch } : p)));
-
-  return (
-    <Card
-      id="people"
-      title="People"
-      blurb="Owner, staff and anyone who appears in content, with how to say their names."
-      editing={editing}
-      locked={locked}
-      onEdit={() => {
-        setDraft(structuredClone(c.people));
-        onEdit();
-      }}
-      footer={
-        editing ? (
-          <EditFooter
-            onCancel={onDone}
-            onSave={() => {
-              savePeople(
-                c.id,
-                draft.filter((p) => p.name.trim()).map((p) => ({ ...p, name: p.name.trim(), photos: clean(p.photos), recordings: clean(p.recordings) })),
-              );
-              onDone();
-            }}
-          />
-        ) : undefined
-      }
-    >
-      {!editing ? (
-        c.people.length === 0 ? (
-          <p className="text-sm italic text-muted-foreground/70">Missing</p>
-        ) : (
-          <div className="grid gap-3 md:grid-cols-2">
-            {c.people.map((p) => (
-              <div key={p.id} className={cn("rounded-lg border bg-background p-3", p.unsure ? "border-warning/50" : "border-border")}>
-                <p className="text-sm font-medium">
-                  {p.name} <span className="font-normal text-muted-foreground">· {p.role || "no role"}</span>
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Say it: <span className="text-foreground">{p.sayIt || "–"}</span>
-                  {p.ipa && <span className="ml-2 font-mono">{p.ipa}</span>}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {p.photos.length} photos · {p.recordings.length} voice recordings
-                </p>
-                <UnsureNote entry={p} />
-              </div>
-            ))}
-          </div>
-        )
-      ) : (
-        <div className="space-y-4">
-          {draft.map((p) => (
-            <div key={p.id} className="space-y-3 rounded-lg border border-border bg-background p-3">
-              <div className="flex justify-end">
-                <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => setDraft((d) => d.filter((x) => x.id !== p.id))} aria-label="Remove person">
-                  <X className="h-4 w-4" />
-                </Button>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Name"><Input value={p.name} onChange={(e) => set(p.id, { name: e.target.value })} /></Field>
-                <Field label="Role"><Input value={p.role} onChange={(e) => set(p.id, { role: e.target.value })} placeholder="Owner, technician…" /></Field>
-                <Field label="How to say it"><Input value={p.sayIt} onChange={(e) => set(p.id, { sayIt: e.target.value })} placeholder="DAYL WIT-ay-ker" /></Field>
-                <Field label="IPA (optional)"><Input value={p.ipa} onChange={(e) => set(p.id, { ipa: e.target.value })} className="font-mono" placeholder="/deɪl/" /></Field>
-              </div>
-              <Field label="Photos">
-                <EntriesEditor field={{ key: "photos", label: "Photos", kind: "file", placeholder: "photo.jpg" }} entries={p.photos} onChange={(photos) => set(p.id, { photos })} />
-              </Field>
-              <Field label="Voice recordings">
-                <EntriesEditor field={{ key: "recordings", label: "Recordings", kind: "audio", placeholder: "voice.mp3" }} entries={p.recordings} onChange={(recordings) => set(p.id, { recordings })} />
-              </Field>
-              <div>
-                <Button size="sm" variant={p.unsure ? "secondary" : "ghost"} className={cn("h-8", p.unsure && "text-warning")} onClick={() => set(p.id, { unsure: p.unsure ? undefined : { note: "", source: "" } })}>
-                  <AlertTriangle className="mr-1 h-3.5 w-3.5" /> Not sure about this person
-                </Button>
-                {p.unsure && (
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    <Input value={p.unsure.note} onChange={(e) => set(p.id, { unsure: { ...p.unsure!, note: e.target.value } })} placeholder="Why not sure?" className="h-8 flex-[2] text-xs" />
-                    <Input value={p.unsure.source} onChange={(e) => set(p.id, { unsure: { ...p.unsure!, source: e.target.value } })} placeholder="Source" className="h-8 flex-1 text-xs" />
-                  </div>
-                )}
-              </div>
-            </div>
-          ))}
-          <Button size="sm" variant="outline" onClick={() => setDraft((d) => [...d, blankPerson()])}>
-            <Plus className="mr-1 h-3.5 w-3.5" /> Add person
-          </Button>
-        </div>
-      )}
-    </Card>
-  );
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="space-y-1.5">
-      <Label className="text-xs text-muted-foreground">{label}</Label>
-      {children}
-    </div>
-  );
-}
-
-export function DetailsPage() {
-  const c = useClient();
-  const [editing, setEditing] = useState<string | null>(null);
-  if (!c) return <Gone />;
-  const comp = completeness(c);
-
-  return (
-    <Shell title={c.name} subtitle={`Facts about the business only · ${comp.pct}% filled · edit one category at a time`}>
-      <div className="max-w-4xl space-y-5">
-        {CATEGORIES.map((def) => (
-          <CategoryCard
-            key={def.key}
-            c={c}
-            def={def}
-            editing={editing === def.key}
-            locked={editing !== null && editing !== def.key}
-            onEdit={() => setEditing(def.key)}
-            onDone={() => setEditing(null)}
-          />
-        ))}
-        <PeopleCard c={c} editing={editing === "people"} locked={editing !== null && editing !== "people"} onEdit={() => setEditing("people")} onDone={() => setEditing(null)} />
-      </div>
-    </Shell>
-  );
-}
-
-export function ClientSettingsPage() {
-  const c = useClient();
-  const { setVoiceId, renameClient, deleteClient } = useStore();
-  const navigate = useNavigate();
-  const [name, setName] = useState(c?.name ?? "");
-  const [voices, setVoices] = useState<Record<string, string>>(c?.voiceIds ?? {});
-  const [confirming, setConfirming] = useState(false);
-  if (!c) return <Gone />;
-
-  return (
-    <Shell title={c.name} subtitle="How this client connects to tools">
-      <div className="max-w-2xl space-y-5">
-        <section className="rounded-xl border border-border bg-card p-5">
-          <h2 className="text-sm font-semibold">ElevenLabs voices</h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            The voice itself stays in ElevenLabs. Paste each person's voice ID; their recordings are kept in Details in case you need to clone again.
+    <div className="mb-8">
+      <Nameplate c={c} />
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-8 gap-y-2 px-1">
+        {missing.length === 0 ? (
+          <p className="flex items-center gap-1.5 font-medium text-success">
+            <Check className="h-4 w-4" aria-hidden /> Ready for content
           </p>
-          {c.people.length === 0 ? (
-            <p className="mt-4 text-sm text-muted-foreground">
-              Add people in{" "}
-              <Link to={`/v2/clients/${c.id}/details#people`} className="underline underline-offset-4">
-                Details
-              </Link>{" "}
-              first.
-            </p>
-          ) : (
-            <div className="mt-4 space-y-3">
-              {c.people.map((p) => (
-                <div key={p.id} className="flex flex-wrap items-center gap-2">
-                  <span className="w-40 truncate text-sm">
-                    {p.name} <span className="text-muted-foreground">· {p.role}</span>
-                  </span>
-                  <Input value={voices[p.id] ?? ""} onChange={(e) => setVoices((v) => ({ ...v, [p.id]: e.target.value }))} placeholder="Voice ID" className="h-9 flex-1 font-mono text-xs" />
-                  <Button size="sm" variant="secondary" disabled={(voices[p.id] ?? "") === (c.voiceIds[p.id] ?? "")} onClick={() => setVoiceId(c.id, p.id, (voices[p.id] ?? "").trim())}>
-                    Save
-                  </Button>
-                </div>
-              ))}
+        ) : (
+          <p className="flex flex-wrap items-center gap-x-2">
+            <span className="font-medium">{missingSentence(missing)} before it's ready.</span>
+            <Link to={`/v2/clients/${c.id}/profile/business?edit=1`} className="text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+              Add in Business
+            </Link>
+          </p>
+        )}
+        <p className="flex flex-wrap gap-x-5 text-sm text-muted-foreground">
+          <span>Added {shortDate(c.createdAt)}</span>
+          <span>
+            Last edited {timeAgo(c.updatedAt)} by {c.updatedBy}
+          </span>
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// ---- Profile ----
+
+export function ProfilePage() {
+  const c = useCurrentClient();
+  const { section } = useParams();
+  const [params, setParams] = useSearchParams();
+  const editParam = params.get("edit") === "1";
+  const [editing, setEditing] = useState<string | null>(editParam && section === "business" ? "business" : null);
+  // Leaving a section drops its unsaved edit, like closing the card. "?edit=1" opens Business for editing.
+  const seen = useRef({ section, editParam });
+  useEffect(() => {
+    if (seen.current.section !== section || (editParam && !seen.current.editParam)) setEditing(editParam && section === "business" ? "business" : null);
+    seen.current = { section, editParam };
+    if (editParam) setParams({}, { replace: true });
+  }, [section, editParam, setParams]);
+  if (!c) return <Navigate to="/v2/clients" replace />;
+  if (!SECTIONS.some((s) => s.key === section)) return <Navigate to={`/v2/clients/${c.id}/profile/business`} replace />;
+
+  const missing = missingForReady(c);
+  const businessCheck = [...Object.values(c.business)].flat().filter((x) => x.unsure).length;
+  const brandCheck = toCheckCount(c) - businessCheck;
+  const items = SECTIONS.map((s) => ({
+    key: s.key,
+    label: s.title,
+    to: `/v2/clients/${c.id}/profile/${s.key}`,
+    hint: <StatusHint optional={s.optional} needed={s.key === "business" ? missing.length : 0} toCheck={s.key === "business" ? businessCheck : s.key === "brand" ? brandCheck : 0} />,
+  }));
+
+  return (
+    <EditCtx.Provider value={{ editing, start: setEditing, stop: () => setEditing(null) }}>
+      <ClientHeader c={c} />
+      <SectionLayout items={items}>
+        {section === "business" && <BusinessCard c={c} />}
+        {section === "brand" && <BrandCard c={c} />}
+        {section === "people" && <PeopleSection c={c} />}
+        {section === "objects" && <ObjectsSection c={c} />}
+      </SectionLayout>
+    </EditCtx.Provider>
+  );
+}
+
+// ---- Field values: read view and edit rows ----
+
+function FieldRow({ def, children }: { def: FieldDef<string>; children: ReactNode }) {
+  return (
+    <div className="grid gap-x-8 gap-y-2 py-4 first:pt-0 last:pb-0 md:grid-cols-[13rem_minmax(0,1fr)]">
+      <div>
+        <p className="font-medium">
+          {def.label}
+          {def.required ? null : <span className="ml-1.5 text-sm font-normal text-muted-foreground">optional</span>}
+        </p>
+        <p className="mt-0.5 text-sm text-muted-foreground">{def.description}</p>
+      </div>
+      <div className="min-w-0">{children}</div>
+    </div>
+  );
+}
+
+function FileSwatch({ entry }: { entry: Entry }) {
+  return entry.previewUrl ? (
+    <img src={entry.previewUrl} alt="" className="h-12 w-12 rounded border bg-white object-contain" />
+  ) : (
+    <span className="cf2-hatch flex h-12 w-12 items-center justify-center rounded border">
+      <FileImage className="h-5 w-5 text-muted-foreground" aria-hidden />
+    </span>
+  );
+}
+
+function ValueView({ def, entries }: { def: FieldDef<string>; entries: Entry[] }) {
+  if (entries.length === 0) return def.required ? <p className="font-medium">Needed. Not added yet.</p> : <p className="text-muted-foreground">Not added</p>;
+  const chips = def.key === "services" || def.key === "cities" || def.key === "offers";
+  if (chips)
+    return (
+      <ul className="flex flex-wrap gap-2">
+        {entries.map((x) => (
+          <li key={x.id} className="inline-flex items-center gap-1 rounded-md border bg-muted/50 px-2.5 py-1">
+            {x.value}
+            {x.unsure && <UnsureMark unsure={x.unsure} />}
+          </li>
+        ))}
+      </ul>
+    );
+  return (
+    <ul className="space-y-2.5">
+      {entries.map((x) => (
+        <li key={x.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {def.kind === "color" && <span className="h-9 w-9 shrink-0 rounded-md border" style={{ background: isHex(x.value) ? normHex(x.value) : "transparent" }} aria-hidden />}
+          {def.kind === "file" && <FileSwatch entry={x} />}
+          <span className={cn(def.kind === "color" && "cf2-tnum font-medium", def.key === "nameInContent" && "cf2-wide text-lg font-semibold", def.key === "phones" && "cf2-tnum")}>
+            {def.kind === "color" && isHex(x.value) ? normHex(x.value) : x.value}
+          </span>
+          {x.label && <span className="text-muted-foreground">{x.label}</span>}
+          {x.unsure && <UnsureMark unsure={x.unsure} />}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function EntryEditor({ def, entries, onChange }: { def: FieldDef<string>; entries: Entry[]; onChange: (e: Entry[]) => void }) {
+  const fileInput = useRef<HTMLInputElement>(null);
+  const shown = def.single && entries.length === 0 ? [{ id: `${def.key}-new`, value: "" }] : entries;
+  const update = (id: string, patch: Partial<Entry>) => {
+    const base = def.single && entries.length === 0 ? shown : entries;
+    onChange(base.map((x) => (x.id === id ? { ...x, ...patch } : x)));
+  };
+  const add = () => onChange([...entries, { id: newId("e"), value: "" }]);
+  return (
+    <div className="space-y-2.5">
+      {shown.map((x, i) => (
+        <div key={x.id} className={cn("rounded-md", x.unsure && "border-l-[3px] border-warning bg-warning/[0.04] py-2 pl-3 pr-2")}>
+          <div className="flex flex-wrap items-center gap-2">
+            {def.kind === "color" && <span className="h-10 w-10 shrink-0 rounded-md border" style={{ background: isHex(x.value) ? normHex(x.value) : "transparent" }} aria-hidden />}
+            {def.kind === "file" ? (
+              <span className="flex min-w-0 flex-1 items-center gap-2.5">
+                <FileSwatch entry={x} />
+                <span className="truncate">{x.value}</span>
+              </span>
+            ) : (
+              <Input
+                value={x.value}
+                onChange={(e) => update(x.id, { value: e.target.value })}
+                placeholder={def.placeholder}
+                aria-label={def.single ? def.label : `${def.label} ${i + 1}`}
+                className={cn("min-w-[12rem] flex-1", def.kind === "color" && "cf2-tnum max-w-[9rem] uppercase", def.key === "nameInContent" && "cf2-wide font-semibold")}
+              />
+            )}
+            {def.labelPlaceholder && (
+              <Input value={x.label ?? ""} onChange={(e) => update(x.id, { label: e.target.value })} placeholder={def.labelPlaceholder} aria-label={`Label for ${x.value || def.label}`} className="w-44" />
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              size={x.unsure ? "sm" : "icon"}
+              aria-pressed={!!x.unsure}
+              aria-label={x.unsure ? "Not sure. Click to clear" : "Mark not sure"}
+              title={x.unsure ? "Clear not sure" : "Mark not sure"}
+              className={cn(x.unsure ? "text-warning hover:text-warning" : "h-9 w-9 text-muted-foreground")}
+              onClick={() => update(x.id, { unsure: x.unsure ? undefined : { note: "", source: "" } })}
+            >
+              <CircleAlert aria-hidden /> {x.unsure && "Not sure"}
+            </Button>
+            {!def.single && (
+              <Button type="button" variant="ghost" size="icon" className="h-9 w-9 text-muted-foreground hover:text-destructive" aria-label={`Remove ${x.value || "entry"}`} onClick={() => onChange(entries.filter((y) => y.id !== x.id))}>
+                <X aria-hidden />
+              </Button>
+            )}
+          </div>
+          {x.unsure && (
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              <Input value={x.unsure.note} onChange={(e) => update(x.id, { unsure: { ...x.unsure!, note: e.target.value } })} placeholder="What's uncertain" aria-label="Not sure: note" />
+              <Input value={x.unsure.source} onChange={(e) => update(x.id, { unsure: { ...x.unsure!, source: e.target.value } })} placeholder="Where it came from" aria-label="Not sure: source" />
             </div>
           )}
-        </section>
+        </div>
+      ))}
+      {!def.single &&
+        (def.kind === "file" ? (
+          <>
+            <Button type="button" variant="outline" size="sm" onClick={() => fileInput.current?.click()}>
+              <Plus aria-hidden /> {def.addLabel}
+            </Button>
+            <input
+              ref={fileInput}
+              type="file"
+              accept="image/*,.svg,.pdf"
+              multiple
+              className="sr-only"
+              aria-label={def.addLabel}
+              onChange={(ev) => {
+                const files = Array.from(ev.target.files ?? []);
+                onChange([...entries, ...files.map((f) => ({ id: newId("e"), value: f.name, previewUrl: f.type.startsWith("image/") ? URL.createObjectURL(f) : undefined }))]);
+                ev.target.value = "";
+              }}
+            />
+          </>
+        ) : (
+          <Button type="button" variant="outline" size="sm" onClick={add}>
+            <Plus aria-hidden /> {def.addLabel}
+          </Button>
+        ))}
+    </div>
+  );
+}
 
-        <section className="rounded-xl border border-border bg-card p-5">
-          <h2 className="text-sm font-semibold">Name</h2>
-          <div className="mt-3 flex gap-2">
-            <Input value={name} onChange={(e) => setName(e.target.value)} />
-            <Button size="sm" variant="secondary" className="h-10" disabled={!name.trim() || name.trim() === c.name} onClick={() => renameClient(c.id, name.trim())}>
-              Rename
+const clean = <K extends string>(r: Record<K, Entry[]>): Record<K, Entry[]> =>
+  Object.fromEntries(Object.entries(r).map(([k, v]) => [k, (v as Entry[]).filter((x) => x.value.trim())])) as Record<K, Entry[]>;
+
+function FieldsCard<K extends string>({
+  id,
+  title,
+  description,
+  defs,
+  values,
+  onSave,
+}: {
+  id: string;
+  title: string;
+  description: string;
+  defs: FieldDef<K>[];
+  values: Record<K, Entry[]>;
+  onSave: (v: Record<K, Entry[]>) => void;
+}) {
+  const { editing } = useEditLock();
+  if (editing === id) return <FieldsEditor title={title} description={description} defs={defs} values={values} onSave={onSave} />;
+  return (
+    <Panel title={title} description={description} actions={<EditButton id={id} />}>
+      <div className="divide-y">
+        {defs.map((d) => (
+          <FieldRow key={d.key} def={d}>
+            <ValueView def={d} entries={values[d.key]} />
+          </FieldRow>
+        ))}
+      </div>
+    </Panel>
+  );
+}
+
+// Mounted only while editing, so the draft always starts from what's saved.
+function FieldsEditor<K extends string>({
+  title,
+  description,
+  defs,
+  values,
+  onSave,
+}: {
+  title: string;
+  description: string;
+  defs: FieldDef<K>[];
+  values: Record<K, Entry[]>;
+  onSave: (v: Record<K, Entry[]>) => void;
+}) {
+  const { stop } = useEditLock();
+  const [draft, setDraft] = useState(() => structuredClone(values));
+  return (
+    <Panel
+      title={title}
+      description={description}
+      editing
+      footer={
+        <>
+          <Button variant="ghost" onClick={stop}>
+            Cancel
+          </Button>
+          <Button
+            onClick={() => {
+              onSave(clean(draft));
+              stop();
+              toast.success(`${title} saved`);
+            }}
+          >
+            Save {title.toLowerCase()}
+          </Button>
+        </>
+      }
+    >
+      <div className="divide-y">
+        {defs.map((d) => (
+          <FieldRow key={d.key} def={d}>
+            <EntryEditor def={d} entries={draft[d.key]} onChange={(v) => setDraft({ ...draft, [d.key]: v })} />
+          </FieldRow>
+        ))}
+      </div>
+    </Panel>
+  );
+}
+
+function BusinessCard({ c }: { c: Client }) {
+  const { saveBusiness } = useStore();
+  return (
+    <FieldsCard
+      id="business"
+      title="Business"
+      description="Only the name in content and one phone are required. The rest is there when it helps."
+      defs={BUSINESS_FIELDS}
+      values={c.business}
+      onSave={(v) => saveBusiness(c.id, v)}
+    />
+  );
+}
+
+function BrandCard({ c }: { c: Client }) {
+  const { saveBrand } = useStore();
+  return <FieldsCard id="brand" title="Brand" description="Files and colors the team can reach for. Nothing here is required." defs={BRAND_FIELDS} values={c.brand} onSave={(v) => saveBrand(c.id, v)} />;
+}
+
+// ---- Reference objects ----
+
+function ObjectsSection({ c }: { c: Client }) {
+  const { editing, start } = useEditLock();
+  const [fresh, setFresh] = useState<RefObject | null>(null);
+  const objects = fresh ? [...c.objects, fresh] : c.objects;
+  return (
+    <div className="space-y-4">
+      <Panel
+        title="Reference objects"
+        description="Things AI gets wrong without a photo, like a roof cricket. Add a few photos of the same thing from different angles."
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={editing !== null}
+            onClick={() => {
+              const o = { id: newId("o"), name: "", photos: [] };
+              setFresh(o);
+              start(o.id);
+            }}
+          >
+            <Plus aria-hidden /> Add object
+          </Button>
+        }
+      >
+        {objects.length === 0 ? (
+          <Hint>No reference objects. This is optional.</Hint>
+        ) : (
+          <div className="-my-1 divide-y">
+            {objects.map((o) => (
+              <ObjectRow key={o.id} c={c} o={o} isNew={o.id === fresh?.id} onDone={() => setFresh(null)} />
+            ))}
+          </div>
+        )}
+      </Panel>
+    </div>
+  );
+}
+
+function ObjectRow({ c, o, isNew, onDone }: { c: Client; o: RefObject; isNew: boolean; onDone: () => void }) {
+  const { editing } = useEditLock();
+  if (editing === o.id) return <ObjectEditor c={c} o={o} isNew={isNew} onDone={onDone} />;
+  return (
+    <div className="flex flex-wrap items-start gap-x-6 gap-y-3 py-4">
+      <div className="w-48 shrink-0">
+        <p className="font-semibold">{o.name}</p>
+        <p className="text-sm text-muted-foreground">
+          {o.photos.length} photo{o.photos.length === 1 ? "" : "s"}
+        </p>
+      </div>
+      <div className="flex min-w-0 flex-1 flex-wrap gap-2">
+        {o.photos.length === 0 ? <Hint>No photos yet.</Hint> : o.photos.map((p) => <PhotoTile key={p.id} name={p.name} previewUrl={p.previewUrl} size="sm" />)}
+      </div>
+      <EditButton id={o.id} />
+    </div>
+  );
+}
+
+function ObjectEditor({ c, o, isNew, onDone }: { c: Client; o: RefObject; isNew: boolean; onDone: () => void }) {
+  const { stop } = useEditLock();
+  const { saveObject, removeObject, log } = useStore();
+  const [draft, setDraft] = useState(() => structuredClone(o));
+  const [confirm, setConfirm] = useState(false);
+
+  const cancel = () => {
+    stop();
+    if (isNew) onDone();
+  };
+
+  return (
+      <div className="-mx-3 my-1 rounded-md border border-primary/50 px-3 py-4 shadow-[0_0_0_3px_hsl(var(--primary)/0.12)]">
+        <div className="grid max-w-sm gap-1.5">
+          <Label htmlFor={`obj-${o.id}`}>Name</Label>
+          <Input id={`obj-${o.id}`} autoFocus value={draft.name} placeholder="Roof cricket" onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+        </div>
+        <p className="mb-2 mt-4 font-medium">Photos</p>
+        <PhotoEditor photos={draft.photos} onChange={(photos) => setDraft({ ...draft, photos })} label={`Add photos of ${draft.name || "this object"}`} />
+        <div className="mt-5 flex flex-wrap items-center gap-2">
+          {!isNew && (
+            <Button variant="ghost" className="mr-auto text-destructive hover:text-destructive" onClick={() => setConfirm(true)}>
+              <Trash2 aria-hidden /> Delete object
+            </Button>
+          )}
+          <Button variant="ghost" className={cn(isNew && "ml-auto")} onClick={cancel}>
+            Cancel
+          </Button>
+          <Button
+            disabled={!draft.name.trim()}
+            onClick={() => {
+              saveObject(c.id, { ...draft, name: draft.name.trim() });
+              log(`Would save reference object "${draft.name.trim()}" with ${draft.photos.length} photo${draft.photos.length === 1 ? "" : "s"}.`);
+              stop();
+              onDone();
+            }}
+          >
+            {isNew ? "Add object" : "Save object"}
+          </Button>
+        </div>
+        <AlertDialog open={confirm} onOpenChange={setConfirm}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete {o.name}?</AlertDialogTitle>
+              <AlertDialogDescription>This removes the object and its {o.photos.length} photos from this client.</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Keep it</AlertDialogCancel>
+              <AlertDialogAction
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                onClick={() => {
+                  removeObject(c.id, o.id);
+                  stop();
+                }}
+              >
+                Delete object
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </div>
+    );
+}
+
+// ---- Client Settings ----
+
+export function ClientSettingsPage() {
+  const c = useCurrentClient();
+  const { renameClient, deleteClient, viewAs } = useStore();
+  const [name, setName] = useState(c?.name ?? "");
+  const [confirm, setConfirm] = useState(false);
+  const navigate = useNavigate();
+  if (!c) return <Navigate to="/v2/clients" replace />;
+  const linkedVoices = new Set(c.people.map((p) => p.voiceId).filter(Boolean)).size;
+  const photoCount = c.people.reduce((a, p) => a + p.photos.length, 0) + c.objects.reduce((a, o) => a + o.photos.length, 0);
+  const allowed = canManage(viewAs);
+
+  return (
+    <>
+      <ClientHeader c={c} />
+      <PageHeader title="Client settings" />
+      <div className="max-w-[54rem] space-y-6">
+        <Panel
+          title="Internal name"
+          description="What the team calls this client in Campaign Forge. Content uses the name in content from Business."
+          footer={
+            <Button
+              disabled={!name.trim() || name.trim() === c.name}
+              onClick={() => {
+                renameClient(c.id, name.trim());
+                toast.success("Client renamed");
+              }}
+            >
+              Rename client
+            </Button>
+          }
+        >
+          <div className="grid max-w-md gap-1.5">
+            <Label htmlFor="client-name">Internal name</Label>
+            <Input id="client-name" value={name} onChange={(e) => setName(e.target.value)} />
+          </div>
+        </Panel>
+        <Panel title="Delete client" description="Removes this client from Campaign Forge for everyone on the team.">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <Hint className="max-w-[52ch]">{allowed ? "You can't undo this." : "Only an owner or admin can delete a client."}</Hint>
+            <Button variant="destructive" disabled={!allowed} onClick={() => setConfirm(true)}>
+              Delete client
             </Button>
           </div>
-        </section>
-
-        <section className="rounded-xl border border-destructive/40 bg-card p-5">
-          <h2 className="text-sm font-semibold text-destructive">Delete client</h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">Removes every fact, person, photo and recording for {c.name}.</p>
-          <Button size="sm" variant="destructive" className="mt-3" onClick={() => setConfirming(true)}>
-            <Trash2 className="mr-1.5 h-4 w-4" /> Delete {c.name}
-          </Button>
-        </section>
+        </Panel>
       </div>
-
-      <AlertDialog open={confirming} onOpenChange={setConfirming}>
+      <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete {c.name}?</AlertDialogTitle>
-            <AlertDialogDescription>This removes all of its details, people, photos and recordings. It can't be undone.</AlertDialogDescription>
+            <AlertDialogDescription asChild>
+              <div className="space-y-3 text-sm text-muted-foreground">
+                <p>This removes from Campaign Forge:</p>
+                <ul className="list-disc space-y-1 pl-5 text-foreground">
+                  <li>business details and brand, including logo files</li>
+                  <li>
+                    {c.people.length} {c.people.length === 1 ? "person" : "people"} and {c.objects.length} reference object{c.objects.length === 1 ? "" : "s"}
+                  </li>
+                  <li>
+                    {photoCount} photo{photoCount === 1 ? "" : "s"}
+                  </li>
+                </ul>
+                <p>
+                  {linkedVoices > 0
+                    ? `The ${linkedVoices} ElevenLabs voice${linkedVoices === 1 ? "" : "s"} linked here stay${linkedVoices === 1 ? "s" : ""} in the ElevenLabs account.`
+                    : "ElevenLabs voices stay in the ElevenLabs account."}{" "}
+                  You can't undo this.
+                </p>
+              </div>
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogCancel>Keep client</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() => {
                 deleteClient(c.id);
+                toast.success(`${c.name} deleted`);
                 navigate("/v2/clients");
               }}
             >
-              Delete
+              Delete {c.name}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </Shell>
+    </>
   );
 }
