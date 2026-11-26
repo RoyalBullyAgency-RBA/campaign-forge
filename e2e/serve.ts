@@ -27,3 +27,5 @@ if (live !== undefined && live !== FAKE_URL && bundle.includes(new URL(live).hos
 }
 
 await preview({ logLevel: "error", build: { outDir }, preview: { host: "127.0.0.1", port, strictPort: true } });
+// e2e/isolation/run.ts waits for this, not for the port: another server on it would answer too.
+process.send?.("served");
