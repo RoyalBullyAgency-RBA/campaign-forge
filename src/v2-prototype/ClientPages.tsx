@@ -208,7 +208,7 @@ export function ProfilePage() {
               }}
               className={cn(
                 "flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg px-2.5 py-2 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-                active === s.key ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                active === s.key ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-accent/30 hover:text-foreground",
               )}
             >
               <span>{s.title}</span>
