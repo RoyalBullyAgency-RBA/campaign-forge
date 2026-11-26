@@ -6,7 +6,7 @@ import {
   baselinePath,
   exceededCounts,
   neverAllowedCounts,
-  pruneCommand,
+  printBaseline,
   readBaseline,
   staleCounts,
   type Excess,
@@ -257,17 +257,5 @@ for (const [file, counts] of [...perFile].sort(([a], [b]) => a.localeCompare(b))
 console.log(`\nPer tool\n${summary.join("\n")}`);
 console.log(`\n${String(total)} problems in ${String(perFile.size)} files, ${String(broken)} tools could not run`);
 
-/** Last, and short, so that the end of the output always has the counts. */
-function printExcess(title: string, excesses: Excess[], limit: number): void {
-  if (excesses.length === 0) return;
-  const shown = excesses.slice(0, limit);
-  console.log(`\n${title}`);
-  for (const { file, rule, allowed, actual } of shown) {
-    console.log(`${file}  ${rule}  allowed ${String(allowed)}  actual ${String(actual)}`);
-  }
-  if (excesses.length > shown.length) console.log(`and ${String(excesses.length - shown.length)} more`);
-}
-printExcess(`Fewer problems than the baseline allows: run ${pruneCommand}`, stale, 8);
-printExcess("Never allowed in the baseline", neverAllowed, 12);
-printExcess("More problems than the baseline allows", exceeded, 25);
+printBaseline(neverAllowed, stale, exceeded);
 process.exitCode = total > 0 || broken > 0 ? 1 : 0;

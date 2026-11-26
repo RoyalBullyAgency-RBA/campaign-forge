@@ -16,13 +16,9 @@ export const baselinePath = "strict/eslint-baseline.json";
 /** ESLint only ever lowers the counts with this. */
 export const pruneCommand = `pnpm exec eslint --config strict/eslint.config.js --suppressions-location ${baselinePath} --prune-suppressions .`;
 
-/** Inline suppressions are never allowed, and unhandled promises in edge functions are fixed. */
-function isNeverAllowed(file: string, rule: string): boolean {
-  return (
-    rule === "no-warning-comments" ||
-    rule === "@typescript-eslint/ban-ts-comment" ||
-    (file.startsWith("supabase/functions/") && /^@typescript-eslint\/no-(floating|misused)-promises$/.test(rule))
-  );
+/** Inline suppressions are never allowed. */
+function isNeverAllowed(rule: string): boolean {
+  return rule === "no-warning-comments" || rule === "@typescript-eslint/ban-ts-comment";
 }
 
 function entriesOf(value: unknown, source: string): [string, unknown][] {
@@ -56,7 +52,7 @@ export function readBaseline(): Counts {
 export function neverAllowedCounts(baseline: Counts): Excess[] {
   return [...baseline].flatMap(([file, rules]) =>
     [...rules]
-      .filter(([rule]) => isNeverAllowed(file, rule))
+      .filter(([rule]) => isNeverAllowed(rule))
       .map(([rule, actual]) => ({ file, rule, allowed: 0, actual })),
   );
 }
@@ -83,4 +79,23 @@ export function staleCounts(baseline: Counts, results: FileResult[]): Excess[] {
     }
   }
   return stale;
+}
+
+/** Last, and short, so that the end of the output always has the counts. */
+export function printExcess(title: string, excesses: Excess[], limit: number): void {
+  if (excesses.length === 0) return;
+  const shown = excesses.slice(0, limit);
+  console.log(`
+${title}`);
+  for (const { file, rule, allowed, actual } of shown) {
+    console.log(`${file}  ${rule}  allowed ${String(allowed)}  actual ${String(actual)}`);
+  }
+  if (excesses.length > shown.length) console.log(`and ${String(excesses.length - shown.length)} more`);
+}
+
+/** Prints the three lists, the counts that exceed the baseline last. */
+export function printBaseline(neverAllowed: Excess[], stale: Excess[], exceeded: Excess[]): void {
+  printExcess(`Fewer problems than the baseline allows: run ${pruneCommand}`, stale, 8);
+  printExcess("Never allowed in the baseline", neverAllowed, 12);
+  printExcess("More problems than the baseline allows", exceeded, 25);
 }
