@@ -218,6 +218,7 @@ function PlayPreview({ v, compact }: { v: ElVoice; compact?: boolean }) {
     <Button
       type="button"
       variant="outline"
+      className="shrink-0"
       size="sm"
       onClick={() => speak(`Hi, this is ${v.name.replace(/\s*\(.*\)$/, "")}. Here's how I sound.`, { gender: v.labels.gender })}
       aria-label={`Play preview of ${v.name}`}
@@ -233,10 +234,10 @@ function VoiceRow({ c, p }: { c: Client; p: Person }) {
   const [open, setOpen] = useState(false);
   const v = voices.find((x) => x.voice_id === p.voiceId);
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex items-center gap-2">
       {v ? (
         <>
-          <ValueBox className="w-auto min-w-[16rem] flex-1">
+          <ValueBox className="w-auto min-w-0 flex-1" title={v.name}>
             <AudioLines className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
             <span className="min-w-0 truncate font-medium">{v.name}</span>
             <span className="ml-auto">
@@ -250,8 +251,8 @@ function VoiceRow({ c, p }: { c: Client; p: Person }) {
           No voice chosen
         </ValueBox>
       )}
-      <Button type="button" variant={v ? "ghost" : "outline"} size="sm" onClick={() => setOpen(true)}>
-        {v ? "Change voice" : "Choose voice"}
+      <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={() => setOpen(true)}>
+        {v ? "Change" : "Choose voice"}
       </Button>
       <VoiceDialog c={c} p={p} open={open} onOpenChange={setOpen} />
     </div>

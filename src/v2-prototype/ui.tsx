@@ -259,9 +259,10 @@ export function StatusTags({ missing, unsure, optional }: { missing?: string[]; 
 }
 
 // A read-only value in a contained field, the same height as an input, so it doesn't float in the row.
-export function ValueBox({ children, empty, className }: { children: ReactNode; empty?: boolean; className?: string }) {
+export function ValueBox({ children, empty, className, title }: { children: ReactNode; empty?: boolean; className?: string; title?: string }) {
   return (
     <div
+      title={title}
       className={cn(
         "flex min-h-9 w-full min-w-0 items-center gap-2 rounded-md border px-3 py-1.5 text-sm",
         empty ? "border-dashed text-muted-foreground" : "bg-muted/40",
