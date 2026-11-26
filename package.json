@@ -9,7 +9,7 @@
     "build:dev": "vite build --mode development",
     "lint": "node strict/lint.ts",
     "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.node.json --noEmit && deno check --no-lock supabase/functions",
-    "check": "bun run typecheck && bun run lint && bun run build && bun run test --allowOnly=false && bun run test:strict:once && bun run test:functions && bun run test:e2e:browser && bun run test:e2e --forbid-only",
+    "check": "bun run typecheck && bun run lint && bun run build && bun run test --allowOnly=false && bun run test:strict:once && bun run test:functions && bun run test:e2e:browser && bun run test:isolation && bun run test:e2e --forbid-only",
     "strict": "node strict/run.ts",
     "strict:prune": "node strict/prune.ts",
     "proof": "node strict/proof.ts",
@@ -19,9 +19,10 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:functions": "deno test --no-lock --allow-read --allow-env supabase/functions",
-    "test:e2e": "playwright test",
+    "test:isolation": "vitest run --config e2e/isolation/vitest.config.ts",
+    "test:e2e": "node e2e/isolation/run.ts",
     "test:e2e:browser": "playwright install chromium",
-    "test:e2e:ui": "playwright test --ui",
+    "test:e2e:ui": "node e2e/isolation/run.ts --ui",
     "test:signed-in": "playwright test --config playwright.signed-in.config.ts"
   },
   "dependencies": {

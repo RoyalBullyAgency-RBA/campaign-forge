@@ -40,8 +40,11 @@ test("a signed-in visitor skips the sign-in page", async ({ app }) => {
   await expect(app).toHaveURL(/[/]dashboard$/);
 });
 
-test("signing out leads to the sign-in page and ends the session", async ({ app }) => {
+test("signing out leads to the sign-in page and ends the session", async ({ app, backend }) => {
   await app.goto("/dashboard");
+  // What the dashboard asks for as it opens would go out signed out, and the fake does not know it.
+  await expect(app.getByRole("heading", { name: "Welcome back, Ada" })).toBeVisible();
+  await backend.settle();
   await app.getByRole("button", { name: "Sign out" }).click();
   await expect(toast(app, "Signed out")).toBeVisible();
   await expect(app).toHaveURL(/[/]login$/);
