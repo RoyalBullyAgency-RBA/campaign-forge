@@ -69,3 +69,23 @@ html.cf2 body {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* On a client's Profile (ProfilePage sets html.cf2-still): dialogs, popovers and tooltips only fade, in 100ms.
+   Swapping tailwindcss-animate's enter and exit keyframes for opacity-only ones drops the slide and the zoom,
+   and leaves each element's own transform (a dialog's centering) alone. */
+@keyframes cf2-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes cf2-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+html.cf2-still [class*="animate-in"]:not([data-state="closed"]) {
+  animation: cf2-fade-in 100ms ease-out !important;
+}
+html.cf2-still [data-state="closed"][class*="animate-out"] {
+  animation: cf2-fade-out 100ms ease-in forwards !important;
+}

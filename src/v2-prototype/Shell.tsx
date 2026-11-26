@@ -1,6 +1,6 @@
 // PROTOTYPE, throwaway. App frame: sidebar with the logo and navigation, a top bar with the Agency/client switcher.
 import { useState, type ReactNode } from "react";
-import { Link, NavLink, useNavigate, useParams } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Building2, ChevronsUpDown, IdCard, LayoutGrid, Plus, Search, Settings, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -188,9 +188,11 @@ export function Shell({ children }: { children: ReactNode }) {
   const { clients, members, viewAs } = useStore();
   const current = clients.find((c) => c.id === clientId);
   const me = members.find((m) => m.you);
+  // A client's Profile holds the frame still and scrolls only its sections, in their own area (see ProfilePage).
+  const still = /^\/v2\/clients\/[^/]+\/profile\/?$/.test(useLocation().pathname);
 
   return (
-    <div className="flex min-h-screen">
+    <div className={cn("flex", still ? "h-[calc(100vh-3rem)] overflow-hidden" : "min-h-screen")}>
       <aside className="sticky top-0 hidden h-[calc(100vh-3rem)] w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex">
         <Link to="/v2/dashboard" className="flex h-[4.5rem] shrink-0 items-center gap-2 px-5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring">
           <Wordmark size="sm" />
@@ -234,11 +236,11 @@ export function Shell({ children }: { children: ReactNode }) {
           </Link>
         )}
       </aside>
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className={cn("flex min-w-0 flex-1 flex-col", still && "min-h-0")}>
         <header className="flex h-[4.5rem] w-full shrink-0 items-center gap-3 border-b px-4 md:px-8">
           <Switcher />
         </header>
-        <main className="w-full max-w-[90rem] flex-1 px-4 pb-24 pt-6 md:px-8">{children}</main>
+        <main className={cn("w-full max-w-[90rem] flex-1 px-4 pt-6 md:px-8", still ? "flex min-h-0 flex-col" : "pb-24")}>{children}</main>
       </div>
       <PrototypeBar />
     </div>

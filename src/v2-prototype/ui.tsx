@@ -1,8 +1,8 @@
 // PROTOTYPE, throwaway. Small shared pieces for the v2 mock.
 import { useRef, type ReactNode } from "react";
 import { NavLink } from "react-router-dom";
-import { Check, CircleAlert, Image as ImageIcon, ImagePlus, TriangleAlert, X } from "lucide-react";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import * as TooltipPrimitive from "@radix-ui/react-tooltip";
+import { Check, CircleAlert, Image as ImageIcon, ImagePlus, Info, TriangleAlert, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { newId, type Photo, type Unsure } from "./data";
 
@@ -107,17 +107,20 @@ export function Section({
   actions,
   children,
   className,
+  sticky,
 }: {
   title?: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
   className?: string;
+  // While editing: the heading, with its Save and Cancel, sticks to the top of the profile's scroll area.
+  sticky?: boolean;
 }) {
   return (
     <section className={className}>
       {(title || actions) && (
-        <header className="mb-3 flex flex-wrap items-end justify-between gap-3">
+        <header className={cn("mb-3 flex flex-wrap items-end justify-between gap-3", sticky && "sticky top-0 z-10 mb-0 bg-background pb-3")}>
           <div className="min-w-0">
             {title && <h2 className="text-base font-semibold leading-6">{title}</h2>}
             {description && <p className={cn(DESC, "max-w-[70ch]")}>{description}</p>}
@@ -146,9 +149,10 @@ export function Card({
   padded?: boolean;
   className?: string;
 }) {
+  // overflow-clip, not overflow-hidden, so an editing card's header can stick inside the profile's scroll area.
   return (
-    <div className={cn("overflow-hidden rounded-lg border bg-card text-card-foreground", editing && "border-foreground/30", className)}>
-      {header && <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">{header}</div>}
+    <div className={cn("overflow-clip rounded-lg border bg-card text-card-foreground", editing && "border-foreground/30", className)}>
+      {header && <div className={cn("flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3", editing && "sticky top-0 z-10 bg-card")}>{header}</div>}
       <div className={cn(padded && "p-4")}>{children}</div>
       {footer && <div className="flex flex-wrap items-center justify-end gap-2 border-t bg-muted/40 px-4 py-3">{footer}</div>}
     </div>
@@ -176,7 +180,7 @@ export function Panel({
   padded?: boolean;
 }) {
   return (
-    <Section title={title} description={description} actions={actions} className={className}>
+    <Section title={title} description={description} actions={actions} className={className} sticky={editing}>
       <Card footer={footer} editing={editing} padded={padded}>
         {children}
       </Card>
@@ -216,12 +220,13 @@ export function SettingRow({
 }
 
 // A status tag: the same shape everywhere (client header, profile section list). Amber for "needs" and "not sure".
-export function Tag({ children, tone = "neutral", icon: Icon }: { children: ReactNode; tone?: "neutral" | "warning"; icon?: typeof Check }) {
+export function Tag({ children, tone = "neutral", icon: Icon, className }: { children: ReactNode; tone?: "neutral" | "warning"; icon?: typeof Check; className?: string }) {
   return (
     <span
       className={cn(
         "inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-2 text-xs font-medium",
         tone === "warning" ? "border-warning/40 bg-warning/10 text-warning" : "bg-muted/60 text-muted-foreground",
+        className,
       )}
     >
       {Icon && <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />}
@@ -259,13 +264,15 @@ export function StatusTags({ missing, unsure, optional }: { missing?: string[]; 
 }
 
 // A read-only value in a contained field, the same height as an input, so it doesn't float in the row.
-export function ValueBox({ children, empty, className, title }: { children: ReactNode; empty?: boolean; className?: string; title?: string }) {
+// `unsure` swaps the border for amber; the owner puts an UnsureMark at the box's right end.
+export function ValueBox({ children, empty, unsure, className, title }: { children: ReactNode; empty?: boolean; unsure?: boolean; className?: string; title?: string }) {
   return (
     <div
       title={title}
       className={cn(
         "flex min-h-9 w-full min-w-0 items-center gap-2 rounded-md border px-3 py-1.5 text-sm",
         empty ? "border-dashed text-muted-foreground" : "bg-muted/40",
+        unsure && "border-warning/70",
         className,
       )}
     >
@@ -288,25 +295,49 @@ export function Badge({ children, tone = "neutral" }: { children: ReactNode; ton
   );
 }
 
-// A fact marked "not sure": a small amber marker; click it for the note and where it came from.
+// A hover (or focus) tooltip that opens after 150ms and only fades in: no slide, no zoom. Portalled, so cards don't clip it.
+export function Tip({ label, children, side = "top" }: { label: ReactNode; children: ReactNode; side?: "top" | "bottom" | "left" | "right" }) {
+  return (
+    <TooltipPrimitive.Provider delayDuration={150} skipDelayDuration={100}>
+      <TooltipPrimitive.Root>
+        <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
+        <TooltipPrimitive.Portal>
+          <TooltipPrimitive.Content
+            side={side}
+            sideOffset={6}
+            collisionPadding={8}
+            className="z-50 max-w-xs rounded-md border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-md animate-in fade-in-0 duration-100"
+          >
+            {label}
+          </TooltipPrimitive.Content>
+        </TooltipPrimitive.Portal>
+      </TooltipPrimitive.Root>
+    </TooltipPrimitive.Provider>
+  );
+}
+
+// A fact marked "not sure": a small amber "i" at the end of its box. Hover or focus it for the note and where it came from.
 export function UnsureMark({ unsure }: { unsure: Unsure }) {
   return (
-    <Popover>
-      <PopoverTrigger
-        className="inline-flex items-center gap-1 rounded px-1 py-0.5 text-xs font-medium text-warning outline-none hover:bg-warning/10 focus-visible:ring-2 focus-visible:ring-ring"
-        aria-label="Not sure. Show why"
+    <Tip
+      label={
+        <span className="block">
+          <span className="block text-xs font-medium text-warning">Not sure</span>
+          <span className="mt-1 block font-medium">{unsure.note || "No note added."}</span>
+          <span className="mt-1 block text-muted-foreground">
+            Source: <span className="text-foreground">{unsure.source || "not given"}</span>
+          </span>
+        </span>
+      }
+    >
+      <button
+        type="button"
+        className="-mr-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-warning outline-none hover:bg-warning/10 focus-visible:ring-2 focus-visible:ring-ring"
+        aria-label={`Not sure: ${unsure.note || "no note"}. Source: ${unsure.source || "not given"}`}
       >
-        <CircleAlert className="h-3.5 w-3.5" aria-hidden />
-        Check
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-80 text-sm">
-        <p className="text-xs text-muted-foreground">Marked not sure</p>
-        <p className="mt-1 font-medium">{unsure.note || "No note added."}</p>
-        <p className="mt-2 text-muted-foreground">
-          Source: <span className="text-foreground">{unsure.source || "not given"}</span>
-        </p>
-      </PopoverContent>
-    </Popover>
+        <Info className="h-4 w-4" aria-hidden />
+      </button>
+    </Tip>
   );
 }
 

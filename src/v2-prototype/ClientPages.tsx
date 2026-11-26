@@ -34,7 +34,7 @@ import {
 import { PeopleSection } from "./People";
 import { canManage, useStore } from "./store";
 import { ClientBadge } from "./Shell";
-import { Badge, Card, Hint, PageHeader, Panel, PhotoEditor, PhotoTile, Section, SettingRow, StatusTags, Tag, UnsureMark, ValueBox, isHex, needsLabel, normHex, shortDate, timeAgo } from "./ui";
+import { Badge, Card, Hint, PageHeader, Panel, PhotoEditor, PhotoTile, Section, SettingRow, StatusTags, Tag, Tip, UnsureMark, ValueBox, isHex, needsLabel, normHex, shortDate, timeAgo } from "./ui";
 
 export function useCurrentClient() {
   const { clientId } = useParams();
@@ -76,9 +76,16 @@ export function ClientHeader({ c }: { c: Client }) {
             {missing.length === 0 ? (
               <Tag icon={Check}>Ready</Tag>
             ) : (
-              <Tag tone="warning" icon={TriangleAlert}>
-                {needsLabel(missing)}
-              </Tag>
+              // Jumps to Business and opens it for editing.
+              <Link
+                to={`/v2/clients/${c.id}/profile?edit=1#business`}
+                title={`${missingSentence(missing)} before it's ready. Opens Business for editing.`}
+                className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Tag tone="warning" icon={TriangleAlert} className="cursor-pointer transition-colors hover:border-warning/70 hover:bg-warning/20">
+                  {needsLabel(missing)}
+                </Tag>
+              </Link>
             )}
             {unsure > 0 && (
               <Tag tone="warning" icon={CircleAlert}>
@@ -93,22 +100,16 @@ export function ClientHeader({ c }: { c: Client }) {
           Added {shortDate(c.createdAt)} · Last edited {timeAgo(c.updatedAt)} by {c.updatedBy}
         </>
       }
-      actions={
-        missing.length > 0 && (
-          <Button asChild variant="outline" size="sm" title={`${missingSentence(missing)} before it's ready.`}>
-            <Link to={`/v2/clients/${c.id}/profile?edit=1#business`}>Add in Business</Link>
-          </Button>
-        )
-      }
     />
   );
 }
 
-// ---- Profile: every section on one scrolling page, with a sticky section list that follows the scroll ----
+// ---- Profile: every section stacked in one scroll area, beside a section list that follows the scroll ----
+// The frame, the client header and the section list hold still (Shell fixes the page height); only the sections scroll.
 
 const isSection = (v: string): v is SectionKey => SECTIONS.some((s) => s.key === v);
-// A section counts as "in view" once its top passes this line, measured from the top of the window.
-const SPY_LINE = 120;
+// A section counts as "in view" once its top passes this line, measured from the top of the scroll area.
+const SPY_LINE = 48;
 
 // Keep the address in step with the section in view, without a router navigation.
 function setHash(key: SectionKey) {
@@ -122,19 +123,29 @@ export function ProfilePage() {
   const navigate = useNavigate();
   const [editing, setEditing] = useState<string | null>(null);
   const [active, setActive] = useState<SectionKey>("business");
-  // While a click's smooth scroll runs, the clicked item stays highlighted instead of flickering through the ones passed.
+  const scroller = useRef<HTMLDivElement>(null);
+  // Right after a jump, the clicked item stays highlighted even if its section can't reach the top.
   const lockUntil = useRef(0);
 
-  const scrollTo = useCallback((key: SectionKey, behavior: ScrollBehavior) => {
-    lockUntil.current = Date.now() + (behavior === "smooth" ? 900 : 100);
-    setActive(key);
-    setHash(key);
-    // The first section sits under the client header, so it scrolls to the very top and keeps the header in view.
-    if (key === SECTIONS[0].key) window.scrollTo({ top: 0, behavior });
-    else document.getElementById(key)?.scrollIntoView({ behavior, block: "start" });
+  // On this page, dialogs, popovers and tooltips only fade, briefly (see prototype.css).
+  useEffect(() => {
+    document.documentElement.classList.add("cf2-still");
+    return () => document.documentElement.classList.remove("cf2-still");
   }, []);
 
-  // On arrival (and on links like "Add in Business"): scroll to the hash, and "?edit=1" opens Business for editing.
+  // Jumps are instant: no smooth scrolling.
+  const scrollTo = useCallback((key: SectionKey) => {
+    const area = scroller.current;
+    const el = document.getElementById(key);
+    if (!area || !el) return;
+    lockUntil.current = Date.now() + 150;
+    setActive(key);
+    setHash(key);
+    const top = key === SECTIONS[0].key ? 0 : el.getBoundingClientRect().top - area.getBoundingClientRect().top + area.scrollTop;
+    area.scrollTo({ top, behavior: "instant" });
+  }, []);
+
+  // On arrival (and from the "Needs a phone" tag): scroll to the hash, and "?edit=1" opens Business for editing.
   const { hash, search, pathname } = location;
   useEffect(() => {
     if (new URLSearchParams(search).get("edit") === "1") {
@@ -143,24 +154,30 @@ export function ProfilePage() {
       return;
     }
     const key = hash.slice(1);
-    if (isSection(key)) requestAnimationFrame(() => scrollTo(key, "auto"));
+    if (isSection(key)) requestAnimationFrame(() => scrollTo(key));
   }, [location.key, hash, search, pathname, navigate, scrollTo]);
 
-  // Scrollspy: the last section whose top has passed the line is the one in view.
+  // Scrollspy: the last section whose top has passed the line is the one in view. At the very bottom it's the last section.
+  const hasClient = !!c;
   useEffect(() => {
+    const area = scroller.current;
+    if (!area) return;
     const onScroll = () => {
       if (Date.now() < lockUntil.current) return;
+      const areaTop = area.getBoundingClientRect().top;
       let current: SectionKey = SECTIONS[0].key;
-      for (const s of SECTIONS) {
-        const el = document.getElementById(s.key);
-        if (el && el.getBoundingClientRect().top <= SPY_LINE) current = s.key;
-      }
+      if (area.scrollTop > 0 && area.scrollTop + area.clientHeight >= area.scrollHeight - 2) current = SECTIONS[SECTIONS.length - 1].key;
+      else
+        for (const s of SECTIONS) {
+          const el = document.getElementById(s.key);
+          if (el && el.getBoundingClientRect().top - areaTop <= SPY_LINE) current = s.key;
+        }
       setHash(current);
       setActive(current);
     };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+    area.addEventListener("scroll", onScroll, { passive: true });
+    return () => area.removeEventListener("scroll", onScroll);
+  }, [hasClient]);
 
   if (!c) return <Navigate to="/v2/clients" replace />;
 
@@ -175,9 +192,11 @@ export function ProfilePage() {
 
   return (
     <EditCtx.Provider value={{ editing, start: setEditing, stop: () => setEditing(null) }}>
-      <ClientHeader c={c} />
-      <div className="grid gap-6 lg:grid-cols-[18rem_minmax(0,1fr)] xl:gap-8">
-        <nav aria-label="Profile sections" className="flex gap-1 overflow-x-auto lg:sticky lg:top-6 lg:flex-col lg:self-start lg:overflow-visible">
+      <div className="shrink-0">
+        <ClientHeader c={c} />
+      </div>
+      <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] gap-6 lg:grid-cols-[18rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] xl:gap-8">
+        <nav aria-label="Profile sections" className="flex gap-1 overflow-x-auto lg:flex-col lg:self-start lg:overflow-visible">
           {SECTIONS.map((s) => (
             <a
               key={s.key}
@@ -185,7 +204,7 @@ export function ProfilePage() {
               aria-current={active === s.key ? "location" : undefined}
               onClick={(e) => {
                 e.preventDefault();
-                scrollTo(s.key, "smooth");
+                scrollTo(s.key);
               }}
               className={cn(
                 "flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg px-2.5 py-2 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
@@ -197,31 +216,25 @@ export function ProfilePage() {
             </a>
           ))}
         </nav>
-        <div className="min-w-0 max-w-[56rem] space-y-12">
-          <ProfileBlock id="business">
-            <BusinessCard c={c} />
-          </ProfileBlock>
-          <ProfileBlock id="brand">
-            <BrandCard c={c} />
-          </ProfileBlock>
-          <ProfileBlock id="people">
-            <PeopleSection c={c} />
-          </ProfileBlock>
-          {/* Tall enough that the last section can scroll to the top, clear of the prototype bar. */}
-          <ProfileBlock id="objects" className="min-h-[calc(100vh-5rem)]">
-            <ObjectsSection c={c} />
-          </ProfileBlock>
+        {/* The only thing on the page that scrolls. It ends just above the prototype bar, so a little bottom padding is enough. */}
+        <div ref={scroller} data-profile-scroll className="-mr-4 min-h-0 overflow-y-auto pb-8 pr-4 md:-mr-8 md:pr-8">
+          <div className="min-w-0 max-w-[56rem] space-y-12">
+            <div id="business">
+              <BusinessCard c={c} />
+            </div>
+            <div id="brand">
+              <BrandCard c={c} />
+            </div>
+            <div id="people">
+              <PeopleSection c={c} />
+            </div>
+            <div id="objects">
+              <ObjectsSection c={c} />
+            </div>
+          </div>
         </div>
       </div>
     </EditCtx.Provider>
-  );
-}
-
-function ProfileBlock({ id, className, children }: { id: SectionKey; className?: string; children: ReactNode }) {
-  return (
-    <div id={id} className={cn("scroll-mt-6", className)}>
-      {children}
-    </div>
   );
 }
 
@@ -254,13 +267,16 @@ function ValueView({ def, entries }: { def: FieldDef<string>; entries: Entry[] }
       </ValueBox>
     );
   const chips = def.key === "services" || def.key === "cities" || def.key === "offers";
+  // A list of short values: each its own box, like a single value's, wrapping with an 8px gap.
   if (chips)
     return (
-      <ul className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-md border bg-muted/40 p-1.5">
+      <ul className="flex flex-wrap gap-2">
         {entries.map((x) => (
-          <li key={x.id} className="inline-flex h-6 items-center gap-1 rounded border bg-background px-2 text-[0.8125rem]">
-            {x.value}
-            {x.unsure && <UnsureMark unsure={x.unsure} />}
+          <li key={x.id} className="min-w-0 max-w-full">
+            <ValueBox unsure={!!x.unsure} className="w-auto">
+              <span className="min-w-0 truncate">{x.value}</span>
+              {x.unsure && <UnsureMark unsure={x.unsure} />}
+            </ValueBox>
           </li>
         ))}
       </ul>
@@ -269,15 +285,15 @@ function ValueView({ def, entries }: { def: FieldDef<string>; entries: Entry[] }
     <ul className="space-y-2">
       {entries.map((x) => (
         <li key={x.id}>
-          <ValueBox className={cn(x.unsure && "border-warning/40")}>
+          <ValueBox unsure={!!x.unsure}>
             {def.kind === "color" && <span className="h-5 w-5 shrink-0 rounded border" style={{ background: isHex(x.value) ? normHex(x.value) : "transparent" }} aria-hidden />}
             {def.kind === "file" && <FileSwatch entry={x} small />}
             <span className={cn("min-w-0 truncate", def.kind === "color" && "tabular-nums", def.key === "nameInContent" && "font-medium")}>
               {def.kind === "color" && isHex(x.value) ? normHex(x.value) : x.value}
             </span>
             <span className="ml-auto flex shrink-0 items-center gap-1.5">
-              {x.unsure && <UnsureMark unsure={x.unsure} />}
               {x.label && <Badge>{x.label}</Badge>}
+              {x.unsure && <UnsureMark unsure={x.unsure} />}
             </span>
           </ValueBox>
         </li>
@@ -297,7 +313,7 @@ function EntryEditor({ def, entries, onChange }: { def: FieldDef<string>; entrie
   return (
     <div className="space-y-2">
       {shown.map((x, i) => (
-        <div key={x.id} className={cn("rounded-md", x.unsure && "border border-warning/40 p-2")}>
+        <div key={x.id}>
           <div className="flex flex-wrap items-center gap-2">
             {def.kind === "color" && <span className="h-9 w-9 shrink-0 rounded-md border" style={{ background: isHex(x.value) ? normHex(x.value) : "transparent" }} aria-hidden />}
             {def.kind === "file" ? (
@@ -311,24 +327,31 @@ function EntryEditor({ def, entries, onChange }: { def: FieldDef<string>; entrie
                 onChange={(e) => update(x.id, { value: e.target.value })}
                 placeholder={def.placeholder}
                 aria-label={def.single ? def.label : `${def.label} ${i + 1}`}
-                className={cn("h-9 min-w-[8rem] flex-1", def.kind === "color" && "max-w-[9rem] tabular-nums uppercase")}
+                className={cn("h-9 min-w-[8rem] flex-1", def.kind === "color" && "max-w-[9rem] tabular-nums uppercase", x.unsure && "border-warning/70")}
               />
             )}
             {def.labelPlaceholder && (
-              <Input value={x.label ?? ""} onChange={(e) => update(x.id, { label: e.target.value })} placeholder={def.labelPlaceholder} aria-label={`Label for ${x.value || def.label}`} className="h-9 w-32" />
+              <Input
+                value={x.label ?? ""}
+                onChange={(e) => update(x.id, { label: e.target.value })}
+                placeholder={def.labelPlaceholder}
+                aria-label={`Label for ${x.value || def.label}`}
+                className={cn("h-9 w-32", x.unsure && "border-warning/70")}
+              />
             )}
-            <Button
-              type="button"
-              variant="ghost"
-              size={x.unsure ? "sm" : "icon"}
-              aria-pressed={!!x.unsure}
-              aria-label={x.unsure ? "Not sure. Click to clear" : "Mark not sure"}
-              title={x.unsure ? "Clear not sure" : "Mark not sure"}
-              className={cn(x.unsure ? "text-warning hover:text-warning" : "h-9 w-9 text-muted-foreground")}
-              onClick={() => update(x.id, { unsure: x.unsure ? undefined : { note: "", source: "" } })}
-            >
-              <CircleAlert aria-hidden /> {x.unsure && "Not sure"}
-            </Button>
+            <Tip label={x.unsure ? "Unmark not sure" : "Mark not sure"}>
+              <Button
+                type="button"
+                variant="ghost"
+                size={x.unsure ? "sm" : "icon"}
+                aria-pressed={!!x.unsure}
+                aria-label={x.unsure ? "Unmark not sure" : "Mark not sure"}
+                className={cn(x.unsure ? "h-9 text-warning hover:text-warning" : "h-9 w-9 text-muted-foreground")}
+                onClick={() => update(x.id, { unsure: x.unsure ? undefined : { note: "", source: "" } })}
+              >
+                <CircleAlert aria-hidden /> {x.unsure && "Not sure"}
+              </Button>
+            </Tip>
             {!def.single && (
               <Button type="button" variant="ghost" size="icon" className="h-9 w-9 text-muted-foreground hover:text-destructive" aria-label={`Remove ${x.value || "entry"}`} onClick={() => onChange(entries.filter((y) => y.id !== x.id))}>
                 <X aria-hidden />
@@ -336,7 +359,7 @@ function EntryEditor({ def, entries, onChange }: { def: FieldDef<string>; entrie
             )}
           </div>
           {x.unsure && (
-            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            <div className="ml-1 mt-2 grid gap-2 border-l-2 border-warning/50 pl-3 sm:grid-cols-2">
               <Input className="h-9" value={x.unsure.note} onChange={(e) => update(x.id, { unsure: { ...x.unsure!, note: e.target.value } })} placeholder="What's uncertain" aria-label="Not sure: note" />
               <Input className="h-9" value={x.unsure.source} onChange={(e) => update(x.id, { unsure: { ...x.unsure!, source: e.target.value } })} placeholder="Where it came from" aria-label="Not sure: source" />
             </div>
@@ -424,7 +447,8 @@ function FieldsEditor<K extends string>({
       title={title}
       description={description}
       editing
-      footer={
+      // Cancel and Save take the Edit button's place, and the heading sticks while the card is edited.
+      actions={
         <>
           <Button variant="ghost" size="sm" onClick={stop}>
             Cancel
@@ -541,34 +565,40 @@ function ObjectEditor({ c, o, isNew, onDone }: { c: Client; o: RefObject; isNew:
   };
 
   return (
-      <div className="bg-muted/30 p-4">
-        <div className="grid max-w-sm gap-1.5">
-          <Label htmlFor={`obj-${o.id}`}>Name</Label>
-          <Input id={`obj-${o.id}`} className="h-9" autoFocus value={draft.name} placeholder="Roof cricket" onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+      <div className="bg-muted/30">
+        {/* Cancel and Save sit where the Edit button was, and stay in reach while the object is edited. */}
+        <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b bg-card px-4 py-3">
+          <p className="text-sm font-medium leading-6">{isNew ? "New object" : `Editing ${o.name}`}</p>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button variant="ghost" size="sm" onClick={cancel}>
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              disabled={!draft.name.trim()}
+              onClick={() => {
+                saveObject(c.id, { ...draft, name: draft.name.trim() });
+                log(`Would save reference object "${draft.name.trim()}" with ${draft.photos.length} photo${draft.photos.length === 1 ? "" : "s"}.`);
+                stop();
+                onDone();
+              }}
+            >
+              {isNew ? "Add object" : "Save object"}
+            </Button>
+          </div>
         </div>
-        <p className="mb-2 mt-4 text-sm font-medium">Photos</p>
-        <PhotoEditor photos={draft.photos} onChange={(photos) => setDraft({ ...draft, photos })} label={`Add photos of ${draft.name || "this object"}`} />
-        <div className="mt-4 flex flex-wrap items-center gap-2">
+        <div className="p-4">
+          <div className="grid max-w-sm gap-1.5">
+            <Label htmlFor={`obj-${o.id}`}>Name</Label>
+            <Input id={`obj-${o.id}`} className="h-9" autoFocus value={draft.name} placeholder="Roof cricket" onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+          </div>
+          <p className="mb-2 mt-4 text-sm font-medium">Photos</p>
+          <PhotoEditor photos={draft.photos} onChange={(photos) => setDraft({ ...draft, photos })} label={`Add photos of ${draft.name || "this object"}`} />
           {!isNew && (
-            <Button variant="ghost" size="sm" className="mr-auto text-destructive hover:text-destructive" onClick={() => setConfirm(true)}>
+            <Button variant="ghost" size="sm" className="-ml-2 mt-4 text-destructive hover:text-destructive" onClick={() => setConfirm(true)}>
               <Trash2 aria-hidden /> Delete object
             </Button>
           )}
-          <Button variant="ghost" size="sm" className={cn(isNew && "ml-auto")} onClick={cancel}>
-            Cancel
-          </Button>
-          <Button
-            size="sm"
-            disabled={!draft.name.trim()}
-            onClick={() => {
-              saveObject(c.id, { ...draft, name: draft.name.trim() });
-              log(`Would save reference object "${draft.name.trim()}" with ${draft.photos.length} photo${draft.photos.length === 1 ? "" : "s"}.`);
-              stop();
-              onDone();
-            }}
-          >
-            {isNew ? "Add object" : "Save object"}
-          </Button>
         </div>
         <AlertDialog open={confirm} onOpenChange={setConfirm}>
           <AlertDialogContent>

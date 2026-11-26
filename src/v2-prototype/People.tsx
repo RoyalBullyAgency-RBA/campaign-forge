@@ -99,11 +99,11 @@ function PersonCard({ c, p, isNew, onDone }: { c: Client; p: Person; isNew: bool
         {p.photos.length === 0 ? (
           <ValueBox empty>No photos. Fine for someone who's only a voice.</ValueBox>
         ) : (
-          <ValueBox className="flex-wrap p-1.5">
+          <div className="flex flex-wrap gap-2">
             {p.photos.map((ph) => (
               <PhotoTile key={ph.id} name={ph.name} previewUrl={ph.previewUrl} size="sm" />
             ))}
-          </ValueBox>
+          </div>
         )}
       </SettingRow>
       <SettingRow label="Voice">
@@ -140,32 +140,37 @@ function PersonEditor({ c, p, isNew, onDone }: { c: Client; p: Person; isNew: bo
   };
   return (
     <Card
-      header={<CardTitle title={isNew ? "New person" : `Editing ${p.name}`} />}
+      // Cancel and Save take the Edit button's place; an editing card's header sticks (see Card).
+      header={
+        <>
+          <CardTitle title={isNew ? "New person" : `Editing ${p.name}`} />
+          <div className="flex shrink-0 items-center gap-2">
+            <Button variant="ghost" size="sm" onClick={cancel}>
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              disabled={!draft.name.trim()}
+              onClick={() => {
+                savePerson(c.id, { ...draft, voiceId, name: draft.name.trim(), title: draft.title.trim() });
+                log(`Would save ${draft.name.trim()}: ${draft.photos.length} photo${draft.photos.length === 1 ? "" : "s"}${draft.soundsLike ? `, sounds like "${draft.soundsLike}"` : ""}${draft.ipa ? `, IPA ${draft.ipa}` : ""}.`);
+                stop();
+                onDone();
+                toast.success(isNew ? "Person added" : "Person saved");
+              }}
+            >
+              {isNew ? "Add person" : "Save person"}
+            </Button>
+          </div>
+        </>
+      }
       editing
       footer={
-        <>
-          {!isNew && (
-            <Button variant="ghost" size="sm" className="mr-auto text-destructive hover:text-destructive" onClick={() => setConfirm(true)}>
-              <Trash2 aria-hidden /> Remove person
-            </Button>
-          )}
-          <Button variant="ghost" size="sm" onClick={cancel}>
-            Cancel
+        !isNew && (
+          <Button variant="ghost" size="sm" className="-ml-2 mr-auto text-destructive hover:text-destructive" onClick={() => setConfirm(true)}>
+            <Trash2 aria-hidden /> Remove person
           </Button>
-          <Button
-            size="sm"
-            disabled={!draft.name.trim()}
-            onClick={() => {
-              savePerson(c.id, { ...draft, voiceId, name: draft.name.trim(), title: draft.title.trim() });
-              log(`Would save ${draft.name.trim()}: ${draft.photos.length} photo${draft.photos.length === 1 ? "" : "s"}${draft.soundsLike ? `, sounds like "${draft.soundsLike}"` : ""}${draft.ipa ? `, IPA ${draft.ipa}` : ""}.`);
-              stop();
-              onDone();
-              toast.success(isNew ? "Person added" : "Person saved");
-            }}
-          >
-            {isNew ? "Add person" : "Save person"}
-          </Button>
-        </>
+        )
       }
     >
       <SettingRow label="Name" htmlFor={`pn-${p.id}`}>
