@@ -15,15 +15,16 @@ if (process.argv.length > 2) {
 }
 
 const presets = runPresets(writeDenoTypes());
-// Every tool must run before any baseline is written.
-const [comparisons, ...found] = await Promise.all([
+// Every tool must run before any baseline is written. Each that could not is reported, whichever failed first.
+const [comparisons, settled] = await Promise.all([
   compareBaselines(presets.map(({ baseline }) => baseline)),
-  ...presets.map(({ name, problems }) =>
-    problems.catch((error: unknown) => {
-      throw new Error(`${name} could not run: ${String(error)}`);
-    }),
-  ),
+  Promise.allSettled(presets.map(({ problems }) => problems)),
 ]);
+const broken = settled.flatMap((result, index) =>
+  result.status === "rejected" ? [`${presets[index]?.name ?? "a tool"} could not run: ${String(result.reason)}`] : [],
+);
+if (broken.length > 0) throw new Error(broken.join("\n\n"));
+const found = settled.map((result) => (result.status === "fulfilled" ? result.value : undefined));
 const written = presets.map(({ baseline }, index) => {
   const [comparison, problems] = [comparisons[index], found[index]];
   if (comparison === undefined || problems === undefined) throw new Error(`no comparison for ${baseline}`);
