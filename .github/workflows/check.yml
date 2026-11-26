@@ -17,13 +17,16 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: pnpm/action-setup@v6
+      - uses: oven-sh/setup-bun@v2
         with:
-          version: 11.22.0
+          bun-version: 1.4.5
       - uses: actions/setup-node@v7
         with:
           node-version: 24.19.0
-          cache: pnpm
+      - uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
       - uses: denoland/setup-deno@v2
         with:
           deno-version: 2.9.7
@@ -32,14 +35,14 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
       # A pass of the strict tools' own tests, kept for exactly these inputs, so the check skips them
       # when nothing they read changed. Saved only when the job passes.
       - uses: actions/cache@v6
         with:
           path: ~/.cache/campaign-forge/strict-tests
-          key: strict-tests-${{ runner.os }}-${{ hashFiles('strict/**', '!strict/eslint-baseline.json', 'package.json', 'pnpm-lock.yaml', 'tsconfig.app.json', 'tsconfig.node.json') }}
+          key: strict-tests-${{ runner.os }}-${{ hashFiles('strict/**', '!strict/eslint-baseline.json', 'package.json', 'bun.lock', 'tsconfig.app.json', 'tsconfig.node.json') }}
       # Chromium's system libraries need root, which the check does not have.
-      - run: pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium
+      - run: bun install --frozen-lockfile && bunx playwright install --with-deps chromium
       - name: Check
         run: bash -c "$(node -p 'require("./.orchestrator.json").check')"

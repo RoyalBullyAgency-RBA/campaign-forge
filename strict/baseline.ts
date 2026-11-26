@@ -25,7 +25,7 @@ interface Comparison {
 }
 
 export const baselinePath = "strict/eslint-baseline.json";
-export const pruneCommand = "pnpm strict:prune";
+export const pruneCommand = "bun run strict:prune";
 export const mergeFirst = "this branch is behind the default branch: run git merge origin/main first";
 const defaultBranch = "refs/remotes/origin/main";
 
