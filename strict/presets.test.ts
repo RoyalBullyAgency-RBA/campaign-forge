@@ -324,11 +324,13 @@ test.concurrent("a tool that cannot run fails, and the prune then writes no base
   const before = repo.read(tool.baseline);
   const pruned = await repo.prune();
   expect(pruned.status).toBe(1);
+  // Both tools that read the broken config are reported, whichever failed first.
   expect(pruned.output).toContain("deno check could not run");
+  expect(pruned.output).toContain("deno lint could not run");
   expect(repo.read(tool.baseline)).toBe(before);
 });
 
-test.concurrent("dependency-cruiser: a new edge function's URL import passes, an app import missing from package.json fails", async () => {
+test.concurrent("dependency-cruiser: a new edge function's URL import passes, an app import missing from package.json fails", () => {
   const repo = new Repo();
   for (const name of ["tools.ts", "process.ts", "generated.js", "dependency-cruiser.preset.js"]) {
     cpSync(join(strict, name), join(repo.root, "strict", name));
