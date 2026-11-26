@@ -1,13 +1,12 @@
 import { defineConfig, devices } from "@playwright/test";
+import { appPort } from "./e2e/port.ts";
 
 /**
  * Never reuse a running server: it may belong to another checkout. `strictPort`
  * stops Vite moving to the next port, so a busy port fails the run.
- *
- * Set `E2E_PORT` to run two checkouts' tests at once.
  */
-const PORT = Number(process.env.E2E_PORT ?? 8390);
-const baseURL = `http://localhost:${PORT}`;
+const PORT = appPort();
+const baseURL = `http://localhost:${String(PORT)}`;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -16,6 +15,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0,
+  // A run that hangs fails instead: the whole suite takes under 4 minutes on CI.
+  globalTimeout: 20 * 60_000,
   reporter: [["list"], ["./e2e/causes-reporter.ts"]],
   use: {
     baseURL,

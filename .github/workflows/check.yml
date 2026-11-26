@@ -8,32 +8,65 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same branch replaces a run still going; main keeps every run.
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   check:
-    runs-on: ubuntu-24.04
+    # Stefan's PC (label `pc`) unless the CI_RUNNER variable names a GitHub runner, such as
+    # ubuntu-24.04. The PC is faster and spends none of the org's free minutes (Code/tools/ci-runner).
+    runs-on: ${{ vars.CI_RUNNER || 'pc' }}
     timeout-minutes: 30
+    env:
+      NODE_VERSION: 24.19.0
+      PNPM_VERSION: 11.22.0
+      DENO_VERSION: 2.9.7
+    defaults:
+      run:
+        shell: bash
     steps:
       # The baseline is compared with origin/main, which needs its full history.
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: pnpm/action-setup@v6
+      # GitHub's runners install the pinned tools and cache their stores. The PC already has them,
+      # keeps its own stores, and must match the pins.
+      - if: runner.environment == 'github-hosted'
+        uses: pnpm/action-setup@v6
         with:
-          version: 11.22.0
-      - uses: actions/setup-node@v7
+          version: ${{ env.PNPM_VERSION }}
+      - if: runner.environment == 'github-hosted'
+        uses: actions/setup-node@v7
         with:
-          node-version: 24.19.0
+          node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
-      - uses: denoland/setup-deno@v2
+      - if: runner.environment == 'github-hosted'
+        uses: denoland/setup-deno@v2
         with:
-          deno-version: 2.9.7
+          deno-version: ${{ env.DENO_VERSION }}
           cache: true
           cache-hash: ${{ hashFiles('supabase/functions/**') }}
-      - uses: actions/cache@v6
+      - if: runner.environment == 'self-hosted'
+        name: The PC's tools match the pins
+        run: |
+          have="node $(node --version) / pnpm $(pnpm --version) / $(deno --version | head -1 | cut -d' ' -f1-2)"
+          want="node v$NODE_VERSION / pnpm $PNPM_VERSION / deno $DENO_VERSION"
+          [ "$have" = "$want" ] || { echo "This PC has $have; the check pins $want."; exit 1; }
+      - if: runner.environment == 'github-hosted'
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      # Chromium's system libraries need root, which the check does not have.
+      # A pass of the strict tools' own tests, kept for exactly these inputs, so the check skips them
+      # when nothing they read changed. Saved only when the job passes.
+      - if: runner.environment == 'github-hosted'
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/campaign-forge/strict-tests
+          key: strict-tests-${{ runner.os }}-${{ hashFiles('strict/**', '!strict/eslint-baseline.json', 'package.json', 'pnpm-lock.yaml', 'tsconfig.app.json', 'tsconfig.node.json') }}
+      # On Linux, Chromium's system libraries need root, which the check does not have.
       - run: pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium
       - name: Check
         run: bash -c "$(node -p 'require("./.orchestrator.json").check')"
