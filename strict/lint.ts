@@ -1,6 +1,6 @@
 // ESLint on the whole repo with the baseline, compared with the default branch, as the check runs it.
-// A renamed file keeps its counts without an edit to the baseline; pnpm strict:prune records the move.
-// Usage: pnpm lint
+// A renamed file keeps its counts without an edit to the baseline; bun run strict:prune records the move.
+// Usage: bun run lint
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -20,7 +20,7 @@ import { eslint, found } from "./eslint.ts";
 import { writeDenoTypes } from "./process.ts";
 
 if (process.argv.length > 2) {
-  console.error("pnpm lint takes no arguments: it always checks the whole repo");
+  console.error("bun run lint takes no arguments: it always checks the whole repo");
   process.exit(2);
 }
 

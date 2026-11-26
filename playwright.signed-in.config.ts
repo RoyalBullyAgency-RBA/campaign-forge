@@ -14,7 +14,7 @@ export default defineConfig<{ liveAccount: boolean }>({
   use: { baseURL, liveAccount: true },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
-    command: `pnpm dev --port ${String(PORT)} --strictPort`,
+    command: `bun run dev --port ${String(PORT)} --strictPort`,
     url: baseURL,
     reuseExistingServer: false,
     timeout: 120_000,

@@ -3,13 +3,13 @@
 //
 // The rule: the committed baseline is never interpreted to decide which file an entry belongs to. What each file may
 // have follows git only. The committed baseline is either the default branch's, untouched, and then only the limits
-// count; or it must equal exactly what `pnpm strict:prune` writes, and then it is only compared with that.
+// count; or it must equal exactly what `bun run strict:prune` writes, and then it is only compared with that.
 //
 // The limits come by induction along the default branch's first-parent history. The first commit with a baseline
 // allows what it has. A later commit allows what its first parent allowed, moved with git's renames between the two
 // (`move`), and where it changed the baseline, no more than that baseline has (`read`). So the limits never rise, and
 // a raise pushed straight to the default branch changes nothing. The check is one more step (`step`), from the default
-// branch's tip to the files on disk. So a rename passes without an edit to the baseline, and `pnpm strict:prune`
+// branch's tip to the files on disk. So a rename passes without an edit to the baseline, and `bun run strict:prune`
 // records it at today's paths.
 //
 // The counts are per file and rule for any tool, and `step` is the same for each.
@@ -51,7 +51,7 @@ export interface Comparison {
 export interface Step {
   /** What the tool is given: the limits, or on the first landing the committed counts. */
   allowed: Counts;
-  /** What `pnpm strict:prune` writes. */
+  /** What `bun run strict:prune` writes. */
   pruned: Counts;
   /** The committed baseline is the default branch's. */
   unchanged: boolean;
@@ -63,7 +63,7 @@ export interface Step {
 }
 
 export const baselinePath = "strict/eslint-baseline.json";
-export const pruneCommand = "pnpm strict:prune";
+export const pruneCommand = "bun run strict:prune";
 export const mergeFirst = "this branch is behind the default branch: run git merge origin/main first";
 const defaultBranch = "refs/remotes/origin/main";
 const none: Counts = new Map();

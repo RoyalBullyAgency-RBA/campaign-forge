@@ -1,6 +1,6 @@
 // Writes the baseline as the check wants it: per file and rule what ESLint finds, no more than the default branch
 // allows, at today's paths. It never raises a count above what the default branch allows.
-// Usage: pnpm strict:prune
+// Usage: bun run strict:prune
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,7 +17,7 @@ import { eslint, found } from "./eslint.ts";
 import { root, writeDenoTypes } from "./process.ts";
 
 if (process.argv.length > 2) {
-  console.error("pnpm strict:prune takes no arguments: it always prunes the whole baseline");
+  console.error("bun run strict:prune takes no arguments: it always prunes the whole baseline");
   process.exit(2);
 }
 

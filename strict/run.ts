@@ -1,5 +1,5 @@
 // Runs every strict tool on the whole repo and reports what each finds.
-// Usage: pnpm strict
+// Usage: bun run strict
 import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
@@ -16,7 +16,7 @@ import { generated } from "./generated.js";
 import { failure, parseJson, repoPath, root, run, runPackage, writeDenoTypes, type Output } from "./process.ts";
 
 if (process.argv.length > 2) {
-  console.error("pnpm strict takes no arguments: it always checks the whole repo");
+  console.error("bun run strict takes no arguments: it always checks the whole repo");
   process.exit(2);
 }
 
