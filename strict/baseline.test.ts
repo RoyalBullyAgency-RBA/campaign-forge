@@ -560,7 +560,7 @@ test.concurrent("a rename with one more any fails at the old count, uncommitted,
   await everywhere(repo, check);
 });
 
-test.concurrent("a rename with a raise of the committed count fails as raised until pruned, and a landed raise changes nothing", async () => {
+test.concurrent("#58 1.1: a rename with a raise of the committed count fails as raised until pruned, and a landed raise changes nothing", async () => {
   const repo = makeBaselinedRepo();
   renameOld(repo);
   repo.baseline({ "src/lib/old.ts": { [anyRule]: 4 } });
