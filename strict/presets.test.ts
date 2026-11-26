@@ -1,0 +1,329 @@
+// Runs the real `bun run strict:presets` and `bun run strict:presets:prune` scripts in temporary git repos, where
+// each of the four tools has three problems in one file, all baselined.
+import { execFile, spawnSync } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { afterAll, expect, test } from "vitest";
+
+const strict = import.meta.dirname;
+const created: string[] = [];
+
+afterAll(() => {
+  for (const directory of created) rmSync(directory, { recursive: true, force: true, maxRetries: 5 });
+});
+
+interface Result {
+  status: number | null;
+  output: string;
+  /** The last 60 lines. */
+  end: string;
+}
+
+type Entries = Record<string, Record<string, number>>;
+
+interface Tool {
+  name: string;
+  baseline: string;
+  rule: string;
+  /** Where its problems are, and the file that imports it, so that no file is an orphan. */
+  file: string;
+  importer: string;
+  /** A file with `count` problems, each its own. */
+  text: (count: number) => string;
+  /** The importer, importing `path`. */
+  importing: (path: string) => string;
+}
+
+const numbered = (count: number, line: (name: string) => string) =>
+  Array.from({ length: count }, (_, index) => line(`n${String(index)}`)).join("");
+const packages = ["zod", "clsx", "sonner", "date-fns", "recharts"];
+const importsFrom = (path: string) => `import "./${path.replace(/^.*[/]/, "")}";\n`;
+const functionImporter = (path: string) =>
+  `${importsFrom(path)}import { text } from "../_shared/text.ts";\n\nDeno.serve(() => new Response(text));\n`;
+
+const tools: Tool[] = [
+  {
+    name: "tsc",
+    baseline: "strict/tsc-baseline.json",
+    // Only "strict": true finds it: the fixture's tsconfig.app.json turns noImplicitAny off, as the repo's does.
+    rule: "TS7006",
+    file: "src/lib/old.ts",
+    importer: "src/main.ts",
+    text: (count) => `export const add = 1;\n${numbered(count, (name) => `export const ${name} = (some) => String(some);\n`)}`,
+    importing: (path) => `${importsFrom(path).replace("./", "./lib/")}\ndocument.title = "app";\n`,
+  },
+  {
+    name: "deno check",
+    baseline: "strict/deno-check-baseline.json",
+    rule: "TS2322",
+    file: "supabase/functions/_shared/old.ts",
+    importer: "supabase/functions/hello/index.ts",
+    text: (count) => `export const add = 1;\n${numbered(count, (name) => `export function ${name}(): number {\n  return "${name}";\n}\n`)}`,
+    importing: (path) => functionImporter(path).replace("./", "../_shared/"),
+  },
+  {
+    name: "deno lint",
+    baseline: "strict/deno-lint-baseline.json",
+    rule: "no-debugger",
+    file: "supabase/functions/other/old.ts",
+    importer: "supabase/functions/other/index.ts",
+    text: (count) => `export const add = 1;\n${numbered(count, (name) => `export function ${name}(): void {\n  debugger;\n}\n`)}`,
+    importing: functionImporter,
+  },
+  {
+    name: "dependency-cruiser",
+    baseline: "strict/dependency-cruiser-baseline.json",
+    // The fixture's package.json has no dependencies.
+    rule: "no-non-package-json",
+    file: "e2e/old.ts",
+    importer: "e2e/example.ts",
+    text: (count) => `export const add = 1;\n${packages.slice(0, count).map((name) => `import "${name}";\n`).join("")}`,
+    importing: (path) => `${importsFrom(path)}\nexport const example = 1;\n`,
+  },
+];
+
+function named(name: string): Tool {
+  const tool = tools.find((each) => each.name === name);
+  if (tool === undefined) throw new Error(`no ${name}`);
+  return tool;
+}
+const dependencyCruiser = named("dependency-cruiser");
+
+/** The fixture's own config file, which nothing imports there. */
+const orphanConfig: Entries = { "strict/dependency-cruiser.preset.js": { "no-orphans": 1 } };
+
+function makeDirectory(): string {
+  const directory = mkdtempSync(join(tmpdir(), "strict-test-"));
+  created.push(directory);
+  return directory;
+}
+
+class Repo {
+  readonly root = makeDirectory();
+
+  constructor() {
+    symlinkSync(join(dirname(strict), "node_modules"), join(this.root, "node_modules"), "junction");
+  }
+
+  write(path: string, text: string): void {
+    mkdirSync(dirname(join(this.root, path)), { recursive: true });
+    writeFileSync(join(this.root, path), text);
+  }
+
+  read(path: string): string {
+    return readFileSync(join(this.root, path), "utf8");
+  }
+
+  baseline(tool: Tool, entries: Entries): void {
+    const files = Object.entries(entries).map(([file, rules]): [string, unknown] => [
+      file,
+      Object.fromEntries(Object.entries(rules).map(([rule, count]) => [rule, { count }])),
+    ]);
+    this.write(tool.baseline, `${JSON.stringify(Object.fromEntries(files), null, 2)}\n`);
+  }
+
+  readBaseline(tool: Tool): unknown {
+    return JSON.parse(this.read(tool.baseline));
+  }
+
+  git(...args: string[]): void {
+    const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^git_/i.test(name)));
+    const options = { cwd: this.root, env, encoding: "utf8" } as const;
+    const user = ["-c", "user.name=test", "-c", "user.email=test@example.com"];
+    const { status, stderr } = spawnSync("git", ["-c", "core.autocrlf=false", ...user, ...args], options);
+    if (status !== 0) throw new Error(stderr);
+  }
+
+  commit(): void {
+    this.git("add", "--all");
+    this.git("commit", "-qm", "change");
+  }
+
+  /** As if HEAD were pushed to the default branch. */
+  push(): void {
+    this.git("update-ref", "refs/remotes/origin/main", "HEAD");
+  }
+
+  private run(script: string, args: string[], env: NodeJS.ProcessEnv): Promise<Result> {
+    const options = { cwd: this.root, env, maxBuffer: 1e8 };
+    return new Promise((done) => {
+      const child = execFile(process.execPath, [script, ...args], options, (_, stdout, stderr) => {
+        const output = stdout + stderr;
+        done({ status: child.exitCode, output, end: output.trimEnd().split("\n").slice(-60).join("\n") });
+      });
+    });
+  }
+
+  check(args: string[] = [], env: NodeJS.ProcessEnv = process.env): Promise<Result> {
+    return this.run("strict/check-presets.ts", args, env);
+  }
+
+  prune(): Promise<Result> {
+    return this.run("strict/prune-presets.ts", [], process.env);
+  }
+}
+
+/**
+ * A branch off a default branch on which each tool has three problems in its file, all baselined, and every other
+ * file is clean.
+ */
+function makeRepo(): Repo {
+  const repo = new Repo();
+  for (const name of [
+    ...["check-presets.ts", "prune-presets.ts", "presets.ts", "tools.ts", "baseline.ts", "process.ts", "generated.js"],
+    ...["deno.preset.json", "dependency-cruiser.preset.js"],
+    ...["tsconfig.app.preset.json", "tsconfig.node.preset.json", "tsconfig.functions.preset.json"],
+  ]) {
+    cpSync(join(strict, name), join(repo.root, "strict", name));
+  }
+  for (const name of ["tsconfig.app.json", "tsconfig.node.json"]) {
+    cpSync(join(dirname(strict), name), join(repo.root, name));
+  }
+  repo.write("package.json", '{ "name": "fixture", "type": "module" }\n');
+  repo.write(".gitignore", "node_modules\n");
+  repo.write("supabase/functions/_shared/text.ts", 'export const text = "hello";\n');
+  for (const tool of tools) {
+    repo.write(tool.file, tool.text(3));
+    repo.write(tool.importer, tool.importing(tool.file));
+    repo.baseline(tool, { [tool.file]: { [tool.rule]: 3 }, ...(tool === dependencyCruiser ? orphanConfig : {}) });
+  }
+  repo.git("init", "-q", "-b", "main");
+  repo.commit();
+  repo.push();
+  repo.git("switch", "-qc", "work");
+  return repo;
+}
+
+/** Merges the work branch into the default branch and pushes it, so that HEAD is the default branch's tip. */
+function land(repo: Repo): void {
+  repo.git("switch", "-q", "main");
+  repo.git("merge", "-q", "--no-ff", "--no-edit", "work");
+  repo.push();
+}
+
+/** The entries a prune writes for `tool` when its file at `path` has `count` problems. */
+function entries(tool: Tool, path: string, count: number): Entries {
+  return { ...(count > 0 ? { [path]: { [tool.rule]: count } } : {}), ...(tool === dependencyCruiser ? orphanConfig : {}) };
+}
+
+function expectPass({ status, output }: Result): void {
+  expect(output).not.toContain("allowed");
+  expect(output).not.toContain("could not");
+  expect(status).toBe(0);
+}
+
+/** The counts are in the last 60 lines, under the title. */
+function expectCounts(result: Result, title: string, line: string): void {
+  expect(result.status).toBe(1);
+  expect(result.end).toContain(title);
+  expect(result.end.split(title)[1]).toContain(line);
+}
+
+async function expectPrune(repo: Repo, tool: Tool, written: Entries): Promise<void> {
+  expect((await repo.prune()).status).toBe(0);
+  const rules = Object.entries(written).map(([file, counts]): [string, unknown] => [
+    file,
+    Object.fromEntries(Object.entries(counts).map(([rule, count]) => [rule, { count }])),
+  ]);
+  expect(repo.readBaseline(tool)).toEqual(Object.fromEntries(rules));
+}
+
+const exceeded = "More problems than the baseline allows";
+const stale = "Fewer problems than the baseline allows: run bun run strict:presets:prune";
+const counts = (tool: Tool, file: string, allowed: number, actual: number) =>
+  `${file}  ${tool.name} ${tool.rule}  allowed ${String(allowed)}  actual ${String(actual)}`;
+const newFile = (tool: Tool) => tool.file.replace("old.ts", "new.ts");
+
+test.concurrent("an unchanged repo passes and the check leaves the repo as it was", async () => {
+  const repo = makeRepo();
+  const result = await repo.check();
+  expectPass(result);
+  for (const tool of tools) expect(result.output).toContain(`${tool.name}: ${tool === dependencyCruiser ? 4 : 3} problems, 0 counts above`);
+  repo.git("diff", "--exit-code", "HEAD");
+  repo.git("diff", "--exit-code", "--cached", "HEAD");
+});
+
+test.concurrent("an argument is an error", async () => {
+  const repo = makeRepo();
+  for (const result of [await repo.check(["src"])]) {
+    expect(result.status).toBe(2);
+    expect(result.output).toContain("takes no arguments");
+  }
+});
+
+test.concurrent.each(tools)("$name: one new problem fails, in a baselined file and in a new file", async (tool) => {
+  const repo = makeRepo();
+  repo.write(tool.file, tool.text(4));
+  expectCounts(await repo.check(), exceeded, counts(tool, tool.file, 3, 4));
+  repo.write(tool.file, tool.text(3));
+  const fresh = tool.file.replace("old.ts", "fresh.ts");
+  repo.write(fresh, tool.text(1));
+  const [importFresh = ""] = tool.importing(fresh).split("\n");
+  repo.write(tool.importer, `${tool.importing(tool.file)}${importFresh}\n`);
+  expectCounts(await repo.check(), exceeded, counts(tool, fresh, 0, 1));
+});
+
+test.concurrent.each(tools)("$name: a fix without a prune fails as stale, also committed, and passes after the prune", async (tool) => {
+  const repo = makeRepo();
+  repo.write(tool.file, tool.text(2));
+  expectCounts(await repo.check(), stale, counts(tool, tool.file, 3, 2));
+  repo.commit();
+  expectCounts(await repo.check(), stale, counts(tool, tool.file, 3, 2));
+  await expectPrune(repo, tool, entries(tool, tool.file, 2));
+  expectPass(await repo.check());
+  repo.commit();
+  expectPass(await repo.check());
+  // Once landed, the prune lowered the limit.
+  land(repo);
+  repo.write(tool.file, tool.text(3));
+  expectCounts(await repo.check(), exceeded, counts(tool, tool.file, 2, 3));
+});
+
+test.concurrent.each(tools)("$name: a rename passes without a prune, uncommitted, committed and landed", async (tool) => {
+  const repo = makeRepo();
+  const path = newFile(tool);
+  renameSync(join(repo.root, tool.file), join(repo.root, path));
+  repo.write(tool.importer, tool.importing(path));
+  expectPass(await repo.check());
+  repo.commit();
+  expectPass(await repo.check());
+  land(repo);
+  expectPass(await repo.check());
+  // The counts moved with the file, and no higher.
+  repo.write(path, tool.text(4));
+  expectCounts(await repo.check(), exceeded, counts(tool, path, 3, 4));
+  repo.write(path, tool.text(3));
+  await expectPrune(repo, tool, entries(tool, path, 3));
+  expectPass(await repo.check());
+});
+
+test.concurrent("a missing or malformed baseline fails", async () => {
+  const repo = makeRepo();
+  const tool = named("tsc");
+  repo.write(tool.baseline, `{ "${tool.file}": { "${tool.rule}": { "count": "3" } } }`);
+  const malformed = await repo.check();
+  expect(malformed.status).toBe(1);
+  expect(malformed.end).toContain("is not a whole number above 0");
+  rmSync(join(repo.root, tool.baseline));
+  const missing = await repo.check();
+  expect(missing.status).toBe(1);
+  expect(missing.end).toContain(`${tool.baseline} is missing`);
+});
+
+test.concurrent("a tool that cannot run fails, and the prune then writes no baseline", async () => {
+  const repo = makeRepo();
+  repo.write("strict/deno.preset.json", "{");
+  const result = await repo.check();
+  expect(result.status).toBe(1);
+  expect(result.end).toContain("deno check could not run");
+  expect(result.end).toContain("deno lint could not run");
+  expect(result.end).toContain("dependency-cruiser: 4 problems, 0 counts above");
+  const tool = dependencyCruiser;
+  repo.write(tool.file, tool.text(2));
+  const before = repo.read(tool.baseline);
+  const pruned = await repo.prune();
+  expect(pruned.status).toBe(1);
+  expect(pruned.output).toContain("deno check could not run");
+  expect(repo.read(tool.baseline)).toBe(before);
+});

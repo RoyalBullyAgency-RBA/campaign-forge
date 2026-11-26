@@ -94,10 +94,10 @@ export function parseBaseline(json: string, source: string): Counts {
   return counts;
 }
 
-export function readBaseline(): Counts {
-  const json = readIfPresent(join(root, baselinePath));
-  if (json === undefined) throw new Error(`${baselinePath} is missing`);
-  return parseBaseline(json, baselinePath);
+export function readBaseline(file = baselinePath): Counts {
+  const json = readIfPresent(join(root, file));
+  if (json === undefined) throw new Error(`${file} is missing`);
+  return parseBaseline(json, file);
 }
 
 const byName = <T>([a]: [string, T], [b]: [string, T]) => (a < b ? -1 : a > b ? 1 : 0);
@@ -399,6 +399,13 @@ async function limitsAt(tip: string, file: string): Promise<Counts | undefined> 
  * allows, moved through the merge base to the files on disk. Throws when the default branch cannot be read.
  */
 export async function compareWithDefaultBranch(file = baselinePath): Promise<Comparison> {
+  const [comparison] = await compareBaselines([file]);
+  if (comparison === undefined) throw new Error("no comparison");
+  return comparison;
+}
+
+/** `compareWithDefaultBranch` for each of `files`, which share the files on disk and their renames. */
+export async function compareBaselines(files: string[]): Promise<Comparison[]> {
   if ((await git(["rev-parse", "--show-prefix"])).trim() !== "") throw new Error("this is not the root of a git repo");
   if ((await git(["rev-parse", "--is-shallow-repository"])).trim() !== "false") {
     throw new Error("this clone is shallow, so the default branch cannot be read; run: git fetch --unshallow");
@@ -414,17 +421,14 @@ export async function compareWithDefaultBranch(file = baselinePath): Promise<Com
   }
   const behind = base !== main;
   const disk = await writeDiskTree();
-  const [moves, present, atMain, committed] = await Promise.all([
-    renames(base, disk),
-    paths(disk),
-    limitsAt(main, file),
-    committedBaseline(main, file),
-  ]);
-  let limits: Counts | undefined;
-  if (atMain !== undefined) {
-    // Through the base, so that a file this branch renamed cannot pair with one the default branch deleted.
-    const toBase = new Map([...(behind ? await renames(base, main) : [])].map(([before, after]): [string, string] => [after, before]));
-    limits = move(move(atMain, toBase), moves);
-  }
-  return { limits, main: committed, moves, present, behind };
+  const [moves, present, mainMoves] = await Promise.all([renames(base, disk), paths(disk), behind ? renames(base, main) : new Map<string, string>()]);
+  // Through the base, so that a file this branch renamed cannot pair with one the default branch deleted.
+  const toBase = new Map([...mainMoves].map(([before, after]): [string, string] => [after, before]));
+  return Promise.all(
+    files.map(async (file) => {
+      const [atMain, committed] = await Promise.all([limitsAt(main, file), committedBaseline(main, file)]);
+      const limits = atMain === undefined ? undefined : move(move(atMain, toBase), moves);
+      return { limits, main: committed, moves, present, behind };
+    }),
+  );
 }

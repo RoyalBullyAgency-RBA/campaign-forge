@@ -1,0 +1,155 @@
+{
+  "supabase/functions/_shared/assetSchemas.ts": {
+    "no-explicit-any": {
+      "count": 17
+    }
+  },
+  "supabase/functions/_shared/kickWorker.ts": {
+    "no-explicit-any": {
+      "count": 3
+    }
+  },
+  "supabase/functions/_shared/peopleClonerSync.test.ts": {
+    "no-explicit-any": {
+      "count": 1
+    }
+  },
+  "supabase/functions/_shared/peopleProfileContext.test.ts": {
+    "no-explicit-any": {
+      "count": 1
+    }
+  },
+  "supabase/functions/_shared/peopleProfileContext.ts": {
+    "no-explicit-any": {
+      "count": 1
+    }
+  },
+  "supabase/functions/_shared/peopleProfileRevocation.test.ts": {
+    "no-explicit-any": {
+      "count": 1
+    }
+  },
+  "supabase/functions/_shared/prepareMetaImage.ts": {
+    "no-explicit-any": {
+      "count": 2
+    }
+  },
+  "supabase/functions/_shared/standaloneChat.ts": {
+    "no-explicit-any": {
+      "count": 7
+    }
+  },
+  "supabase/functions/_shared/utils.ts": {
+    "no-explicit-any": {
+      "count": 8
+    }
+  },
+  "supabase/functions/accept-team-invitation/index.ts": {
+    "no-explicit-any": {
+      "count": 1
+    }
+  },
+  "supabase/functions/ai-chat/index.ts": {
+    "no-explicit-any": {
+      "count": 3
+    }
+  },
+  "supabase/functions/build-campaign-zip/index.ts": {
+    "no-explicit-any": {
+      "count": 5
+    }
+  },
+  "supabase/functions/create-team-invite-link/index.ts": {
+    "no-explicit-any": {
+      "count": 1
+    }
+  },
+  "supabase/functions/custom-chat/index.ts": {
+    "no-explicit-any": {
+      "count": 6
+    },
+    "no-unused-vars": {
+      "count": 2
+    },
+    "prefer-const": {
+      "count": 1
+    }
+  },
+  "supabase/functions/delete-avatar/index.ts": {
+    "no-explicit-any": {
+      "count": 1
+    }
+  },
+  "supabase/functions/extract-file-text/index.ts": {
+    "no-explicit-any": {
+      "count": 11
+    }
+  },
+  "supabase/functions/generate-ai-chat-images/index.ts": {
+    "no-explicit-any": {
+      "count": 1
+    }
+  },
+  "supabase/functions/generate-campaign-asset/index.ts": {
+    "no-explicit-any": {
+      "count": 5
+    }
+  },
+  "supabase/functions/generate-campaign-images/index.ts": {
+    "no-explicit-any": {
+      "count": 17
+    },
+    "no-inner-declarations": {
+      "count": 2
+    },
+    "no-unused-vars": {
+      "count": 6
+    }
+  },
+  "supabase/functions/generate-custom-asset-images/index.ts": {
+    "no-explicit-any": {
+      "count": 3
+    }
+  },
+  "supabase/functions/generate-sample-data/index.ts": {
+    "no-explicit-any": {
+      "count": 1
+    }
+  },
+  "supabase/functions/generate-standalone-asset-images/index.ts": {
+    "no-explicit-any": {
+      "count": 1
+    }
+  },
+  "supabase/functions/invite-team-member/index.ts": {
+    "no-explicit-any": {
+      "count": 1
+    }
+  },
+  "supabase/functions/regenerate-campaign-asset/index.ts": {
+    "no-explicit-any": {
+      "count": 1
+    },
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "supabase/functions/regenerate-standalone-asset/index.ts": {
+    "no-explicit-any": {
+      "count": 4
+    }
+  },
+  "supabase/functions/social-publish-target/index.ts": {
+    "no-explicit-any": {
+      "count": 14
+    },
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "supabase/functions/social-publish-worker/index.ts": {
+    "no-explicit-any": {
+      "count": 3
+    }
+  }
+}
