@@ -11,7 +11,7 @@ import {
   staleCounts,
   type Excess,
 } from "./baseline.ts";
-import { eslint } from "./eslint.ts";
+import { eslint, found } from "./eslint.ts";
 import { generated } from "./generated.js";
 import { failure, parseJson, repoPath, root, run, runPackage, writeDenoTypes, type Output } from "./process.ts";
 
@@ -192,8 +192,8 @@ async function baselineProblems(): Promise<Problem[]> {
   const baseline = readBaseline();
   neverAllowed = neverAllowedCounts(baseline);
   const results = await linted;
-  exceeded = exceededCounts(baseline, results);
-  stale = staleCounts(baseline, results);
+  exceeded = exceededCounts(baseline, found(results));
+  stale = staleCounts(baseline, found(results));
   const problem = (kind: string, { file, rule, allowed, actual }: Excess): Problem => ({
     files: [file],
     rule: kind,
