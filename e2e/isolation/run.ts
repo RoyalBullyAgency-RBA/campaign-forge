@@ -5,13 +5,18 @@
 // e2e/isolation/preload.ts loaded first: no process they start can be anything but Node, under the same
 // guard. What has to start other programs runs here, outside them: the app server, and the browser, which
 // the workers reach through a browser server and which finds no host but the app.
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, type ChildProcess, type StdioOptions } from "node:child_process";
 import { createRequire } from "node:module";
+import { connect } from "node:net";
 import { chromium } from "@playwright/test";
 import { loadEnv } from "vite";
 import { ALLOWED_PORTS, BROWSER_ENDPOINT, LIVE_URL } from "./names.ts";
 
 const port = Number(process.env.E2E_PORT ?? 8390);
+if (!Number.isInteger(port) || port < 1 || port > 65_535) {
+  console.error(`E2E_PORT must be a port number from 1 to 65535, not ${JSON.stringify(process.env.E2E_PORT)}.`);
+  process.exit(1);
+}
 const args = process.argv.slice(2);
 const guard = new URL("preload.ts", import.meta.url).href;
 // The warning says that what is allowed below weakens the permission model: the guard takes it from there.
@@ -26,8 +31,9 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
   });
 }
 
-function start(command: string[], env: NodeJS.ProcessEnv): ChildProcess {
-  const child = spawn(process.execPath, command, { stdio: "inherit", env: { ...process.env, ...env } });
+function start(command: string[], env: NodeJS.ProcessEnv, ipc = false): ChildProcess {
+  const stdio: StdioOptions = ipc ? ["inherit", "inherit", "inherit", "ipc"] : "inherit";
+  const child = spawn(process.execPath, command, { stdio, env: { ...process.env, ...env } });
   children.push(child);
   return child;
 }
@@ -35,24 +41,55 @@ function start(command: string[], env: NodeJS.ProcessEnv): ChildProcess {
 const exited = (child: ChildProcess) =>
   new Promise<number>((resolve) => child.once("exit", (code, signal) => resolve(code ?? (signal === null ? 0 : 1))));
 
-async function untilServed(server: ChildProcess): Promise<void> {
-  const deadline = Date.now() + 120_000;
-  const state = { stopped: false };
-  void exited(server).then(() => (state.stopped = true));
-  while (Date.now() < deadline) {
-    if (state.stopped) throw new Error("the app server stopped before it served the app");
-    try {
-      if ((await fetch(`http://127.0.0.1:${String(port)}`)).ok) return;
-    } catch {
-      // Not yet listening.
-    }
-    await new Promise((resolve) => setTimeout(resolve, 250));
+/** Whether something accepts a connection on the port at this address. One that doesn't answer counts as busy. */
+const answers = (host: string) =>
+  new Promise<boolean>((resolve) => {
+    const socket = connect({ host, port });
+    const done = (busy: boolean) => {
+      socket.destroy();
+      resolve(busy);
+    };
+    socket.setTimeout(2_000, () => done(true));
+    socket.once("connect", () => done(true));
+    // Refused, or no such address on this machine (::1 without IPv6).
+    socket.once("error", () => done(false));
+  });
+
+/**
+ * A server already on the port, such as one left by a killed run or another checkout's, would get the tests:
+ * the browser reaches 127.0.0.1, and Node may reach localhost on ::1 first.
+ */
+async function ensureFree(): Promise<void> {
+  const busy = await Promise.all(["127.0.0.1", "::1"].map(answers));
+  if (busy.includes(true)) {
+    throw new Error(
+      `Port ${String(port)} is already in use: stop what listens on it (perhaps a server an earlier run left), ` +
+        "or set E2E_PORT to a free port.",
+    );
   }
-  throw new Error(`the app was not served on port ${String(port)} within 2 minutes`);
+}
+
+/** Waits for the server started here to say it serves the app, not for whatever answers on the port. */
+function untilServed(server: ChildProcess): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`the app was not served on port ${String(port)} within 2 minutes`));
+    }, 120_000);
+    server.once("message", (message) => {
+      clearTimeout(timer);
+      if (message === "served") resolve();
+      else reject(new Error(`the app server sent ${JSON.stringify(message)}`));
+    });
+    server.once("exit", () => {
+      clearTimeout(timer);
+      reject(new Error(`the app server stopped before it served the app on port ${String(port)}`));
+    });
+  });
 }
 
 let code = 1;
 try {
+  await ensureFree();
   // Vite's bundler is a native addon, which the permission model refuses unless it is allowed. Vite also
   // starts a program on Windows, and goes on without it: the guard refuses it as if it were not there.
   const server = start(
@@ -61,6 +98,7 @@ try {
       NODE_OPTIONS: "",
       [ALLOWED_PORTS]: "",
     },
+    true,
   );
   await untilServed(server);
 
