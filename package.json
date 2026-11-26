@@ -11,6 +11,7 @@
     "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.node.json --noEmit && deno check --no-lock supabase/functions",
     "check": "pnpm typecheck && pnpm lint && pnpm build && pnpm test && pnpm test:strict && pnpm test:functions && pnpm test:e2e:browser && pnpm test:e2e",
     "strict": "node strict/run.ts",
+    "proof": "node strict/proof.ts",
     "test:strict": "vitest run --config strict/vitest.config.ts",
     "preview": "vite preview",
     "test": "vitest run",
