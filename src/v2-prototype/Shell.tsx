@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { missingForReady, type Client } from "./data";
 import { PrototypeBar } from "./PrototypeBar";
 import { useStore } from "./store";
-import { inkOn, initials, mainColor } from "./ui";
+import { initials } from "./ui";
 
 function RailLink({ to, icon: Icon, children }: { to: string; icon: typeof Settings; children: ReactNode }) {
   return (
@@ -19,8 +19,8 @@ function RailLink({ to, icon: Icon, children }: { to: string; icon: typeof Setti
       to={to}
       className={({ isActive }) =>
         cn(
-          "flex items-center gap-2.5 rounded-md px-3 py-2 text-[0.9375rem] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-          isActive ? "bg-card font-semibold text-foreground shadow-[0_0_0_1px_hsl(var(--border))]" : "text-muted-foreground hover:bg-card/60 hover:text-foreground",
+          "flex h-8 items-center gap-2 rounded-md px-2 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+          isActive ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
         )
       }
     >
@@ -30,15 +30,25 @@ function RailLink({ to, icon: Icon, children }: { to: string; icon: typeof Setti
   );
 }
 
-export function ClientBadge({ c, size = 28 }: { c: Client; size?: number }) {
-  const color = mainColor(c) ?? "#18201C";
+// A plain neutral monogram. Never the client's brand color.
+export function ClientBadge({ c, size = "sm" }: { c: Client; size?: "sm" | "lg" }) {
   return (
     <span
-      className="cf2-wide inline-flex shrink-0 items-center justify-center rounded-[5px] text-xs font-bold"
-      style={{ width: size, height: size, background: color, color: inkOn(color) }}
+      className={cn(
+        "inline-flex shrink-0 items-center justify-center rounded-md border bg-muted font-medium text-muted-foreground",
+        size === "lg" ? "h-10 w-10 text-sm" : "h-6 w-6 text-xs",
+      )}
       aria-hidden
     >
       {initials(c.name)}
+    </span>
+  );
+}
+
+function AgencyMark() {
+  return (
+    <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border bg-muted text-muted-foreground" aria-hidden>
+      <Building2 className="h-3.5 w-3.5" />
     </span>
   );
 }
@@ -63,18 +73,14 @@ function Switcher() {
     <>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <button className="flex min-w-[15rem] items-center gap-2.5 rounded-md border bg-card px-2.5 py-1.5 text-left outline-none hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring">
+          <button className="flex h-9 min-w-[15rem] items-center gap-2 rounded-md border bg-background px-2 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
             {current ? (
               <ClientBadge c={current} />
             ) : (
-              <span className="inline-flex h-7 w-7 items-center justify-center rounded-[5px] bg-foreground text-background">
-                <Building2 className="h-4 w-4" aria-hidden />
-              </span>
+              <AgencyMark />
             )}
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold">{current ? current.name : "Agency"}</span>
-              <span className="block text-xs text-muted-foreground">{current ? "Client" : "All clients and settings"}</span>
-            </span>
+            <span className="min-w-0 flex-1 truncate text-sm font-medium">{current ? current.name : "Agency"}</span>
+            <span className="text-xs text-muted-foreground">{current ? "Client" : "All clients"}</span>
             <ChevronsUpDown className="h-4 w-4 text-muted-foreground" aria-hidden />
           </button>
         </PopoverTrigger>
@@ -91,10 +97,8 @@ function Switcher() {
           </div>
           <div className="max-h-80 overflow-auto p-1">
             {!q && (
-              <button onClick={() => go("/v2/dashboard")} className="flex w-full items-center gap-2.5 rounded px-2 py-2 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none">
-                <span className="inline-flex h-7 w-7 items-center justify-center rounded-[5px] bg-foreground text-background">
-                  <Building2 className="h-4 w-4" aria-hidden />
-                </span>
+              <button onClick={() => go("/v2/dashboard")} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none">
+                <AgencyMark />
                 Agency
               </button>
             )}
@@ -102,12 +106,12 @@ function Switcher() {
               <button
                 key={c.id}
                 onClick={() => go(`/v2/clients/${c.id}/profile/business`)}
-                className={cn("flex w-full items-center gap-2.5 rounded px-2 py-2 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none", c.id === clientId && "font-semibold")}
+                className={cn("flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none", c.id === clientId && "font-medium")}
               >
                 <ClientBadge c={c} />
                 <span className="flex-1 truncate">{c.name}</span>
                 {missingForReady(c).length === 0 ? (
-                  <span className="text-xs text-success">Ready</span>
+                  <span className="text-xs text-muted-foreground">Ready</span>
                 ) : (
                   <span className="text-xs text-muted-foreground">Not ready</span>
                 )}
@@ -121,7 +125,7 @@ function Switcher() {
                 setOpen(false);
                 setCreating(true);
               }}
-              className="flex w-full items-center gap-2 rounded px-2 py-2 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+              className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
             >
               <Plus className="h-4 w-4" aria-hidden /> New client
             </button>
@@ -146,7 +150,7 @@ export function NewClientDialog({ open, onOpenChange }: { open: boolean; onOpenC
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md bg-card">
+      <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>New client</DialogTitle>
           <DialogDescription>Only a name is needed now. You add the rest on the client's profile.</DialogDescription>
@@ -182,14 +186,14 @@ export function Shell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen">
-      <aside className="sticky top-0 hidden h-[calc(100vh-3rem)] w-60 shrink-0 flex-col border-r bg-[hsl(var(--rail))] px-3 py-4 md:flex">
-        <Link to="/v2/dashboard" className="cf2-wide px-3 pb-6 text-lg font-extrabold leading-none tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <aside className="sticky top-0 hidden h-[calc(100vh-3rem)] w-56 shrink-0 flex-col border-r bg-[hsl(var(--rail))] px-2 md:flex">
+        <Link to="/v2/dashboard" className="flex h-14 items-center px-2 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring">
           Campaign Forge
         </Link>
-        <nav className="flex flex-col gap-0.5" aria-label="Main">
+        <nav className="flex flex-col gap-0.5 pt-2" aria-label="Main">
           {current ? (
             <>
-              <p className="truncate px-3 pb-1.5 text-xs text-muted-foreground">{current.name}</p>
+              <p className="truncate px-2 pb-1 text-xs font-medium text-muted-foreground">{current.name}</p>
               <RailLink to={`/v2/clients/${current.id}/profile`} icon={IdCard}>
                 Profile
               </RailLink>
@@ -212,8 +216,8 @@ export function Shell({ children }: { children: ReactNode }) {
           )}
         </nav>
         {me && (
-          <Link to="/v2/settings/account" className="mt-auto flex items-center gap-2.5 rounded-md px-3 py-2 outline-none hover:bg-card/60 focus-visible:ring-2 focus-visible:ring-ring">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-foreground text-xs font-semibold text-background">{initials(me.name)}</span>
+          <Link to="/v2/settings/account" className="mb-2 mt-auto flex items-center gap-2 rounded-md px-2 py-1.5 outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring">
+            <span className="inline-flex h-7 w-7 items-center justify-center rounded-full border bg-muted text-xs font-medium text-muted-foreground">{initials(me.name)}</span>
             <span className="min-w-0">
               <span className="block truncate text-sm font-medium">{me.name}</span>
               <span className="block truncate text-xs text-muted-foreground">{viewAs === "Not staff" ? me.role : viewAs}</span>
@@ -222,10 +226,10 @@ export function Shell({ children }: { children: ReactNode }) {
         )}
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex w-full max-w-[96rem] items-center gap-3 px-5 pt-5 md:px-10">
+        <header className="flex h-14 w-full items-center gap-3 border-b px-4 md:px-8">
           <Switcher />
         </header>
-        <main className="w-full max-w-[96rem] flex-1 px-5 pb-28 pt-6 md:px-10">{children}</main>
+        <main className="w-full max-w-[90rem] flex-1 px-4 pb-24 pt-6 md:px-8">{children}</main>
       </div>
       <PrototypeBar />
     </div>

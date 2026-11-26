@@ -1,4 +1,4 @@
-// PROTOTYPE, throwaway. A client's pages: the nameplate header, Profile (Business, Brand, People, Reference objects) and Settings.
+// PROTOTYPE, throwaway. A client's pages: the page header, Profile (Business, Brand, People, Reference objects) and Settings.
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Check, CircleAlert, FileImage, Pencil, Plus, Trash2, X } from "lucide-react";
@@ -33,7 +33,8 @@ import {
 } from "./data";
 import { PeopleSection } from "./People";
 import { canManage, useStore } from "./store";
-import { Hint, PageHeader, Panel, PhotoEditor, PhotoTile, SectionLayout, StatusHint, UnsureMark, inkOn, isHex, mainColor, normHex, shortDate, timeAgo } from "./ui";
+import { ClientBadge } from "./Shell";
+import { Badge, Card, Hint, PageHeader, Panel, PhotoEditor, PhotoTile, Section, SectionLayout, SettingRow, StatusHint, UnsureMark, isHex, normHex, shortDate, timeAgo } from "./ui";
 
 export function useCurrentClient() {
   const { clientId } = useParams();
@@ -56,52 +57,40 @@ export function EditButton({ id, label = "Edit" }: { id: string; label?: string 
   );
 }
 
-// ---- Header: the nameplate ----
+// ---- Header: a plain page header ----
 
-function Nameplate({ c }: { c: Client }) {
-  const color = mainColor(c) ?? "#18201C";
-  const ink = inkOn(color);
-  const name = c.business.nameInContent[0]?.value.trim();
-  const phone = c.business.phones.find((p) => p.value.trim())?.value;
-  return (
-    <div className="relative overflow-hidden rounded-[12px] px-7 py-6 md:px-9 md:py-7" style={{ background: color, color: ink }}>
-      <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-3">
-        <div className="min-w-0">
-          <h1 className={cn("cf2-wide break-words text-[2rem] font-extrabold leading-[1.05] md:text-[2.5rem]", !name && "opacity-60")}>{name || c.name}</h1>
-          {!name && <p className="mt-2 text-sm opacity-80">This is the internal name. The name in content isn't set yet.</p>}
-        </div>
-        <p className={cn("cf2-wide cf2-tnum shrink-0 text-xl font-semibold md:text-2xl", !phone && "text-base font-normal opacity-70")}>{phone ?? "No phone yet"}</p>
-      </div>
-    </div>
-  );
+function readyLabel(missing: string[]) {
+  if (missing.length === 0) return "Ready";
+  return `Needs ${missing.map((m) => (m === "phone" ? "a phone" : "a name in content")).join(" and ")}`;
 }
 
 export function ClientHeader({ c }: { c: Client }) {
   const missing = missingForReady(c);
   return (
-    <div className="mb-8">
-      <Nameplate c={c} />
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-8 gap-y-2 px-1">
-        {missing.length === 0 ? (
-          <p className="flex items-center gap-1.5 font-medium text-success">
-            <Check className="h-4 w-4" aria-hidden /> Ready for content
-          </p>
-        ) : (
-          <p className="flex flex-wrap items-center gap-x-2">
-            <span className="font-medium">{missingSentence(missing)} before it's ready.</span>
-            <Link to={`/v2/clients/${c.id}/profile/business?edit=1`} className="text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
-              Add in Business
-            </Link>
-          </p>
-        )}
-        <p className="flex flex-wrap gap-x-5 text-sm text-muted-foreground">
-          <span>Added {shortDate(c.createdAt)}</span>
-          <span>
-            Last edited {timeAgo(c.updatedAt)} by {c.updatedBy}
-          </span>
-        </p>
-      </div>
-    </div>
+    <PageHeader
+      leading={<ClientBadge c={c} size="lg" />}
+      title={
+        <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <span className="break-words">{c.name}</span>
+          <Badge>
+            {missing.length === 0 && <Check className="h-3 w-3" aria-hidden />}
+            {readyLabel(missing)}
+          </Badge>
+        </span>
+      }
+      description={
+        <>
+          Added {shortDate(c.createdAt)} · Last edited {timeAgo(c.updatedAt)} by {c.updatedBy}
+        </>
+      }
+      actions={
+        missing.length > 0 && (
+          <Button asChild variant="outline" size="sm" title={`${missingSentence(missing)} before it's ready.`}>
+            <Link to={`/v2/clients/${c.id}/profile/business?edit=1`}>Add in Business</Link>
+          </Button>
+        )
+      }
+    />
   );
 }
 
@@ -150,25 +139,18 @@ export function ProfilePage() {
 
 function FieldRow({ def, children }: { def: FieldDef<string>; children: ReactNode }) {
   return (
-    <div className="grid gap-x-8 gap-y-2 py-4 first:pt-0 last:pb-0 md:grid-cols-[13rem_minmax(0,1fr)]">
-      <div>
-        <p className="font-medium">
-          {def.label}
-          {def.required ? null : <span className="ml-1.5 text-sm font-normal text-muted-foreground">optional</span>}
-        </p>
-        <p className="mt-0.5 text-sm text-muted-foreground">{def.description}</p>
-      </div>
-      <div className="min-w-0">{children}</div>
-    </div>
+    <SettingRow label={def.label} badge={def.required ? undefined : "optional"} description={def.description}>
+      {children}
+    </SettingRow>
   );
 }
 
 function FileSwatch({ entry }: { entry: Entry }) {
   return entry.previewUrl ? (
-    <img src={entry.previewUrl} alt="" className="h-12 w-12 rounded border bg-white object-contain" />
+    <img src={entry.previewUrl} alt="" className="h-10 w-10 rounded-md border bg-muted object-contain" />
   ) : (
-    <span className="cf2-hatch flex h-12 w-12 items-center justify-center rounded border">
-      <FileImage className="h-5 w-5 text-muted-foreground" aria-hidden />
+    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border bg-muted">
+      <FileImage className="h-4 w-4 text-muted-foreground" aria-hidden />
     </span>
   );
 }
@@ -178,9 +160,9 @@ function ValueView({ def, entries }: { def: FieldDef<string>; entries: Entry[] }
   const chips = def.key === "services" || def.key === "cities" || def.key === "offers";
   if (chips)
     return (
-      <ul className="flex flex-wrap gap-2">
+      <ul className="flex flex-wrap gap-1.5">
         {entries.map((x) => (
-          <li key={x.id} className="inline-flex items-center gap-1 rounded-md border bg-muted/50 px-2.5 py-1">
+          <li key={x.id} className="inline-flex h-6 items-center gap-1 rounded-md border bg-muted/50 px-2 text-[0.8125rem]">
             {x.value}
             {x.unsure && <UnsureMark unsure={x.unsure} />}
           </li>
@@ -188,12 +170,12 @@ function ValueView({ def, entries }: { def: FieldDef<string>; entries: Entry[] }
       </ul>
     );
   return (
-    <ul className="space-y-2.5">
+    <ul className="space-y-2">
       {entries.map((x) => (
-        <li key={x.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          {def.kind === "color" && <span className="h-9 w-9 shrink-0 rounded-md border" style={{ background: isHex(x.value) ? normHex(x.value) : "transparent" }} aria-hidden />}
+        <li key={x.id} className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          {def.kind === "color" && <span className="h-6 w-6 shrink-0 rounded-md border" style={{ background: isHex(x.value) ? normHex(x.value) : "transparent" }} aria-hidden />}
           {def.kind === "file" && <FileSwatch entry={x} />}
-          <span className={cn(def.kind === "color" && "cf2-tnum font-medium", def.key === "nameInContent" && "cf2-wide text-lg font-semibold", def.key === "phones" && "cf2-tnum")}>
+          <span className={cn(def.kind === "color" && "tabular-nums", def.key === "nameInContent" && "font-medium")}>
             {def.kind === "color" && isHex(x.value) ? normHex(x.value) : x.value}
           </span>
           {x.label && <span className="text-muted-foreground">{x.label}</span>}
@@ -213,13 +195,13 @@ function EntryEditor({ def, entries, onChange }: { def: FieldDef<string>; entrie
   };
   const add = () => onChange([...entries, { id: newId("e"), value: "" }]);
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-2">
       {shown.map((x, i) => (
-        <div key={x.id} className={cn("rounded-md", x.unsure && "border-l-[3px] border-warning bg-warning/[0.04] py-2 pl-3 pr-2")}>
+        <div key={x.id} className={cn("rounded-md", x.unsure && "border border-warning/40 p-2")}>
           <div className="flex flex-wrap items-center gap-2">
-            {def.kind === "color" && <span className="h-10 w-10 shrink-0 rounded-md border" style={{ background: isHex(x.value) ? normHex(x.value) : "transparent" }} aria-hidden />}
+            {def.kind === "color" && <span className="h-9 w-9 shrink-0 rounded-md border" style={{ background: isHex(x.value) ? normHex(x.value) : "transparent" }} aria-hidden />}
             {def.kind === "file" ? (
-              <span className="flex min-w-0 flex-1 items-center gap-2.5">
+              <span className="flex min-w-0 flex-1 items-center gap-2">
                 <FileSwatch entry={x} />
                 <span className="truncate">{x.value}</span>
               </span>
@@ -229,11 +211,11 @@ function EntryEditor({ def, entries, onChange }: { def: FieldDef<string>; entrie
                 onChange={(e) => update(x.id, { value: e.target.value })}
                 placeholder={def.placeholder}
                 aria-label={def.single ? def.label : `${def.label} ${i + 1}`}
-                className={cn("min-w-[12rem] flex-1", def.kind === "color" && "cf2-tnum max-w-[9rem] uppercase", def.key === "nameInContent" && "cf2-wide font-semibold")}
+                className={cn("h-9 min-w-[8rem] flex-1", def.kind === "color" && "max-w-[9rem] tabular-nums uppercase")}
               />
             )}
             {def.labelPlaceholder && (
-              <Input value={x.label ?? ""} onChange={(e) => update(x.id, { label: e.target.value })} placeholder={def.labelPlaceholder} aria-label={`Label for ${x.value || def.label}`} className="w-44" />
+              <Input value={x.label ?? ""} onChange={(e) => update(x.id, { label: e.target.value })} placeholder={def.labelPlaceholder} aria-label={`Label for ${x.value || def.label}`} className="h-9 w-32" />
             )}
             <Button
               type="button"
@@ -255,8 +237,8 @@ function EntryEditor({ def, entries, onChange }: { def: FieldDef<string>; entrie
           </div>
           {x.unsure && (
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
-              <Input value={x.unsure.note} onChange={(e) => update(x.id, { unsure: { ...x.unsure!, note: e.target.value } })} placeholder="What's uncertain" aria-label="Not sure: note" />
-              <Input value={x.unsure.source} onChange={(e) => update(x.id, { unsure: { ...x.unsure!, source: e.target.value } })} placeholder="Where it came from" aria-label="Not sure: source" />
+              <Input className="h-9" value={x.unsure.note} onChange={(e) => update(x.id, { unsure: { ...x.unsure!, note: e.target.value } })} placeholder="What's uncertain" aria-label="Not sure: note" />
+              <Input className="h-9" value={x.unsure.source} onChange={(e) => update(x.id, { unsure: { ...x.unsure!, source: e.target.value } })} placeholder="Where it came from" aria-label="Not sure: source" />
             </div>
           )}
         </div>
@@ -312,13 +294,11 @@ function FieldsCard<K extends string>({
   if (editing === id) return <FieldsEditor title={title} description={description} defs={defs} values={values} onSave={onSave} />;
   return (
     <Panel title={title} description={description} actions={<EditButton id={id} />}>
-      <div className="divide-y">
-        {defs.map((d) => (
-          <FieldRow key={d.key} def={d}>
-            <ValueView def={d} entries={values[d.key]} />
-          </FieldRow>
-        ))}
-      </div>
+      {defs.map((d) => (
+        <FieldRow key={d.key} def={d}>
+          <ValueView def={d} entries={values[d.key]} />
+        </FieldRow>
+      ))}
     </Panel>
   );
 }
@@ -346,10 +326,11 @@ function FieldsEditor<K extends string>({
       editing
       footer={
         <>
-          <Button variant="ghost" onClick={stop}>
+          <Button variant="ghost" size="sm" onClick={stop}>
             Cancel
           </Button>
           <Button
+            size="sm"
             onClick={() => {
               onSave(clean(draft));
               stop();
@@ -361,13 +342,11 @@ function FieldsEditor<K extends string>({
         </>
       }
     >
-      <div className="divide-y">
-        {defs.map((d) => (
-          <FieldRow key={d.key} def={d}>
-            <EntryEditor def={d} entries={draft[d.key]} onChange={(v) => setDraft({ ...draft, [d.key]: v })} />
-          </FieldRow>
-        ))}
-      </div>
+      {defs.map((d) => (
+        <FieldRow key={d.key} def={d}>
+          <EntryEditor def={d} entries={draft[d.key]} onChange={(v) => setDraft({ ...draft, [d.key]: v })} />
+        </FieldRow>
+      ))}
     </Panel>
   );
 }
@@ -398,7 +377,7 @@ function ObjectsSection({ c }: { c: Client }) {
   const [fresh, setFresh] = useState<RefObject | null>(null);
   const objects = fresh ? [...c.objects, fresh] : c.objects;
   return (
-    <div className="space-y-4">
+    <div>
       <Panel
         title="Reference objects"
         description="Things AI gets wrong without a photo, like a roof cricket. Add a few photos of the same thing from different angles."
@@ -418,9 +397,9 @@ function ObjectsSection({ c }: { c: Client }) {
         }
       >
         {objects.length === 0 ? (
-          <Hint>No reference objects. This is optional.</Hint>
+          <Hint className="px-4 py-3">No reference objects. This is optional.</Hint>
         ) : (
-          <div className="-my-1 divide-y">
+          <div className="divide-y">
             {objects.map((o) => (
               <ObjectRow key={o.id} c={c} o={o} isNew={o.id === fresh?.id} onDone={() => setFresh(null)} />
             ))}
@@ -435,12 +414,12 @@ function ObjectRow({ c, o, isNew, onDone }: { c: Client; o: RefObject; isNew: bo
   const { editing } = useEditLock();
   if (editing === o.id) return <ObjectEditor c={c} o={o} isNew={isNew} onDone={onDone} />;
   return (
-    <div className="flex flex-wrap items-start gap-x-6 gap-y-3 py-4">
+    <div className="flex flex-wrap items-start gap-x-6 gap-y-3 px-4 py-3">
       <div className="w-48 shrink-0">
-        <p className="font-semibold">{o.name}</p>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm font-medium leading-6">{o.name}</p>
+        <Hint>
           {o.photos.length} photo{o.photos.length === 1 ? "" : "s"}
-        </p>
+        </Hint>
       </div>
       <div className="flex min-w-0 flex-1 flex-wrap gap-2">
         {o.photos.length === 0 ? <Hint>No photos yet.</Hint> : o.photos.map((p) => <PhotoTile key={p.id} name={p.name} previewUrl={p.previewUrl} size="sm" />)}
@@ -462,23 +441,24 @@ function ObjectEditor({ c, o, isNew, onDone }: { c: Client; o: RefObject; isNew:
   };
 
   return (
-      <div className="-mx-3 my-1 rounded-md border border-primary/50 px-3 py-4 shadow-[0_0_0_3px_hsl(var(--primary)/0.12)]">
+      <div className="bg-muted/30 p-4">
         <div className="grid max-w-sm gap-1.5">
           <Label htmlFor={`obj-${o.id}`}>Name</Label>
-          <Input id={`obj-${o.id}`} autoFocus value={draft.name} placeholder="Roof cricket" onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+          <Input id={`obj-${o.id}`} className="h-9" autoFocus value={draft.name} placeholder="Roof cricket" onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
         </div>
-        <p className="mb-2 mt-4 font-medium">Photos</p>
+        <p className="mb-2 mt-4 text-sm font-medium">Photos</p>
         <PhotoEditor photos={draft.photos} onChange={(photos) => setDraft({ ...draft, photos })} label={`Add photos of ${draft.name || "this object"}`} />
-        <div className="mt-5 flex flex-wrap items-center gap-2">
+        <div className="mt-4 flex flex-wrap items-center gap-2">
           {!isNew && (
-            <Button variant="ghost" className="mr-auto text-destructive hover:text-destructive" onClick={() => setConfirm(true)}>
+            <Button variant="ghost" size="sm" className="mr-auto text-destructive hover:text-destructive" onClick={() => setConfirm(true)}>
               <Trash2 aria-hidden /> Delete object
             </Button>
           )}
-          <Button variant="ghost" className={cn(isNew && "ml-auto")} onClick={cancel}>
+          <Button variant="ghost" size="sm" className={cn(isNew && "ml-auto")} onClick={cancel}>
             Cancel
           </Button>
           <Button
+            size="sm"
             disabled={!draft.name.trim()}
             onClick={() => {
               saveObject(c.id, { ...draft, name: draft.name.trim() });
@@ -530,13 +510,12 @@ export function ClientSettingsPage() {
   return (
     <>
       <ClientHeader c={c} />
-      <PageHeader title="Client settings" />
-      <div className="max-w-[54rem] space-y-6">
+      <div className="max-w-[52rem] space-y-8">
         <Panel
-          title="Internal name"
-          description="What the team calls this client in Campaign Forge. Content uses the name in content from Business."
+          title="General"
           footer={
             <Button
+              size="sm"
               disabled={!name.trim() || name.trim() === c.name}
               onClick={() => {
                 renameClient(c.id, name.trim());
@@ -547,19 +526,28 @@ export function ClientSettingsPage() {
             </Button>
           }
         >
-          <div className="grid max-w-md gap-1.5">
-            <Label htmlFor="client-name">Internal name</Label>
-            <Input id="client-name" value={name} onChange={(e) => setName(e.target.value)} />
-          </div>
+          <SettingRow
+            label="Internal name"
+            htmlFor="client-name"
+            description="What the team calls this client in Campaign Forge. Content uses the name in content from Business."
+            end
+          >
+            <Input id="client-name" className="h-9 md:max-w-xs" value={name} onChange={(e) => setName(e.target.value)} />
+          </SettingRow>
         </Panel>
-        <Panel title="Delete client" description="Removes this client from Campaign Forge for everyone on the team.">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <Hint className="max-w-[52ch]">{allowed ? "You can't undo this." : "Only an owner or admin can delete a client."}</Hint>
-            <Button variant="destructive" disabled={!allowed} onClick={() => setConfirm(true)}>
-              Delete client
-            </Button>
-          </div>
-        </Panel>
+        <Section title="Danger zone">
+          <Card className="border-destructive/40">
+            <SettingRow
+              label="Delete client"
+              description={`Removes this client from Campaign Forge for everyone on the team. ${allowed ? "You can't undo this." : "Only an owner or admin can delete a client."}`}
+              end
+            >
+              <Button variant="destructive" size="sm" disabled={!allowed} onClick={() => setConfirm(true)}>
+                Delete client
+              </Button>
+            </SettingRow>
+          </Card>
+        </Section>
       </div>
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent>

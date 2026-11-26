@@ -13,17 +13,21 @@ import { StoreProvider, useStore } from "./store";
 import "./prototype.css";
 
 // The v2 tokens are scoped to html.cf2; set it before the first render so nothing flashes in the old theme.
+// Light or dark follows the system; keep Tailwind's "dark" class in step for any dark: variants.
 document.documentElement.classList.add("cf2");
-document.documentElement.classList.remove("dark");
+const scheme = window.matchMedia("(prefers-color-scheme: dark)");
+const syncDark = () => document.documentElement.classList.toggle("dark", scheme.matches);
+syncDark();
+scheme.addEventListener("change", syncDark);
 
 function NotStaff() {
   return (
     <div className="flex h-screen items-center justify-center bg-background p-6 pb-20 text-center">
       <div className="max-w-sm">
         <ShieldOff className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden />
-        <h1 className="cf2-wide mt-4 text-xl font-bold">This account isn't on the team</h1>
-        <p className="mt-2 text-muted-foreground">Campaign Forge is for agency staff. Ask an owner or admin for an invite link, then open it while signed in.</p>
-        <button type="button" className="mt-5 text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+        <h1 className="mt-4 text-xl font-semibold">This account isn't on the team</h1>
+        <p className="mt-2 text-[0.8125rem] leading-5 text-muted-foreground">Campaign Forge is for agency staff. Ask an owner or admin for an invite link, then open it while signed in.</p>
+        <button type="button" className="mt-5 text-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
           Sign out
         </button>
       </div>

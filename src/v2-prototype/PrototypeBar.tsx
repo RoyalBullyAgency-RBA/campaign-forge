@@ -14,7 +14,7 @@ export function PrototypeBar() {
   return (
     <>
       {open && (
-        <div className="fixed bottom-14 right-4 z-40 w-[min(40rem,calc(100vw-2rem))] rounded-lg border border-dashed border-foreground/40 bg-card shadow-xl">
+        <div className="fixed bottom-14 right-4 z-40 w-[min(40rem,calc(100vw-2rem))] rounded-lg border bg-popover text-popover-foreground shadow-md">
           <div className="flex items-center justify-between border-b px-4 py-2.5">
             <p className="text-sm font-semibold">What the real app would have done</p>
             <button onClick={() => setOpen(false)} aria-label="Close log" className="rounded p-1 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
@@ -27,7 +27,7 @@ export function PrototypeBar() {
             ) : (
               log.map((l) => (
                 <p key={l.id} className="flex gap-3 rounded px-2 py-1.5 hover:bg-muted">
-                  <span className="cf2-tnum w-24 shrink-0 text-muted-foreground">{l.at}</span>
+                  <span className="w-24 shrink-0 tabular-nums text-muted-foreground">{l.at}</span>
                   <span>{l.text}</span>
                 </p>
               ))
@@ -38,21 +38,21 @@ export function PrototypeBar() {
       <div
         role="region"
         aria-label="Prototype controls"
-        className="fixed inset-x-0 bottom-0 z-40 flex h-12 items-center gap-3 overflow-x-auto border-t border-dashed border-foreground/40 bg-[hsl(var(--rail))] px-4 text-sm"
+        className="fixed inset-x-0 bottom-0 z-40 flex h-12 items-center gap-3 overflow-x-auto border-t bg-[hsl(var(--rail))] px-4 text-sm"
       >
-        <span className="flex shrink-0 items-center gap-1.5 font-semibold">
+        <span className="flex shrink-0 items-center gap-1.5 font-medium">
           <FlaskConical className="h-4 w-4" aria-hidden /> Prototype with made-up data. Nothing is saved.
         </span>
         <span className="ml-auto shrink-0 text-muted-foreground">View as</span>
-        <div className="flex shrink-0 rounded-md border bg-card p-0.5" role="group" aria-label="View as">
+        <div className="flex shrink-0 rounded-md border bg-background p-0.5" role="group" aria-label="View as">
           {VIEWS.map((v) => (
             <button
               key={v}
               onClick={() => setViewAs(v)}
               aria-pressed={viewAs === v}
               className={cn(
-                "rounded px-2.5 py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                viewAs === v ? "bg-foreground font-medium text-background" : "text-muted-foreground hover:text-foreground",
+                "rounded px-2 py-0.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                viewAs === v ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:text-foreground",
               )}
             >
               {v}
@@ -62,11 +62,11 @@ export function PrototypeBar() {
         <button
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
-          className="flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 outline-none hover:bg-card focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ScrollText className="h-4 w-4" aria-hidden /> Log{log.length ? ` (${log.length})` : ""}
         </button>
-        <button onClick={reset} className="flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 outline-none hover:bg-card focus-visible:ring-2 focus-visible:ring-ring">
+        <button onClick={reset} className="flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
           <RotateCcw className="h-4 w-4" aria-hidden /> Reset
         </button>
       </div>

@@ -1,10 +1,10 @@
 // PROTOTYPE, throwaway. Small shared pieces for the v2 mock.
 import { useRef, type ReactNode } from "react";
 import { NavLink } from "react-router-dom";
-import { Check, CircleAlert, ImagePlus, X } from "lucide-react";
+import { Check, CircleAlert, Image as ImageIcon, ImagePlus, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { newId, type Client, type Photo, type Unsure } from "./data";
+import { newId, type Photo, type Unsure } from "./data";
 
 export function timeAgo(iso: string) {
   const ms = Date.now() - new Date(iso).getTime();
@@ -36,23 +36,6 @@ export function initials(name: string) {
 export const isHex = (v: string) => /^#?[0-9a-f]{6}$/i.test(v.trim());
 export const normHex = (v: string) => (v.trim().startsWith("#") ? v.trim() : `#${v.trim()}`).toUpperCase();
 
-// Readable text on top of a client's own color.
-export function inkOn(hex: string) {
-  if (!isHex(hex)) return "#ffffff";
-  const n = parseInt(normHex(hex).slice(1), 16);
-  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
-    const c = v / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return lum > 0.4 ? "#18201C" : "#ffffff";
-}
-
-export function mainColor(c: Client) {
-  const v = c.brand.colors[0]?.value;
-  return v && isHex(v) ? normHex(v) : null;
-}
-
 // Mock audio: the browser's own speech, standing in for an ElevenLabs preview or text-to-speech call.
 export function speak(text: string, opts: { gender?: string } = {}) {
   const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
@@ -64,12 +47,25 @@ export function speak(text: string, opts: { gender?: string } = {}) {
   synth.speak(u);
 }
 
-export function PageHeader({ title, description, actions }: { title: ReactNode; description?: ReactNode; actions?: ReactNode }) {
+// ---- Type and layout scale, one level each ----
+// Page title: text-xl semibold. Section heading: text-base semibold. Row label: text-sm medium.
+// Description: 13px muted. Spacing: rows px-4 py-3, heading to card 3, between sections 8.
+
+export const DESC = "text-[0.8125rem] leading-5 text-muted-foreground";
+
+export function Hint({ children, className }: { children: ReactNode; className?: string }) {
+  return <p className={cn(DESC, className)}>{children}</p>;
+}
+
+export function PageHeader({ title, description, actions, leading }: { title: ReactNode; description?: ReactNode; actions?: ReactNode; leading?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4 pb-6">
-      <div className="min-w-0">
-        <h1 className="cf2-wide text-[1.625rem] font-bold leading-tight">{title}</h1>
-        {description && <p className="mt-1.5 max-w-[62ch] text-muted-foreground">{description}</p>}
+    <div className="flex flex-wrap items-start justify-between gap-4 pb-6">
+      <div className="flex min-w-0 items-start gap-3">
+        {leading}
+        <div className="min-w-0">
+          <h1 className="text-xl font-semibold leading-7 tracking-tight">{title}</h1>
+          {description && <div className={cn(DESC, "mt-0.5 max-w-[70ch]")}>{description}</div>}
+        </div>
       </div>
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
     </div>
@@ -81,16 +77,16 @@ export type SideNavItem = { key: string; label: string; to: string; hint?: React
 // The same layout for agency Settings and a client's Profile: a list of sections on the left, one shown at a time.
 export function SectionLayout({ items, children }: { items: SideNavItem[]; children: ReactNode }) {
   return (
-    <div className="grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)] xl:gap-10">
-      <nav aria-label="Sections" className="flex gap-1 overflow-x-auto lg:sticky lg:top-6 lg:flex-col lg:self-start lg:overflow-visible">
+    <div className="grid gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] xl:gap-8">
+      <nav aria-label="Sections" className="flex gap-1 overflow-x-auto lg:sticky lg:top-6 lg:flex-col lg:gap-0.5 lg:self-start lg:overflow-visible">
         {items.map((it) => (
           <NavLink
             key={it.key}
             to={it.to}
             className={({ isActive }) =>
               cn(
-                "flex shrink-0 items-center justify-between gap-3 rounded-md border px-3 py-2.5 text-[0.9375rem] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-                isActive ? "border-border bg-card font-semibold text-foreground" : "border-transparent text-muted-foreground hover:bg-card/60 hover:text-foreground",
+                "flex h-8 shrink-0 items-center justify-between gap-3 rounded-md px-2.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                isActive ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
               )
             }
           >
@@ -99,11 +95,67 @@ export function SectionLayout({ items, children }: { items: SideNavItem[]; child
           </NavLink>
         ))}
       </nav>
-      <div className="min-w-0 max-w-[54rem]">{children}</div>
+      <div className="min-w-0 max-w-[56rem]">{children}</div>
     </div>
   );
 }
 
+// A section: heading and description above, then its content (usually a Card).
+export function Section({
+  title,
+  description,
+  actions,
+  children,
+  className,
+}: {
+  title?: ReactNode;
+  description?: ReactNode;
+  actions?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <section className={className}>
+      {(title || actions) && (
+        <header className="mb-3 flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0">
+            {title && <h2 className="text-base font-semibold leading-6">{title}</h2>}
+            {description && <p className={cn(DESC, "max-w-[70ch]")}>{description}</p>}
+          </div>
+          {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+        </header>
+      )}
+      {children}
+    </section>
+  );
+}
+
+// A bordered card. Rows inside carry their own padding; `padded` is for free-form content.
+export function Card({
+  children,
+  header,
+  footer,
+  editing,
+  padded,
+  className,
+}: {
+  children: ReactNode;
+  header?: ReactNode;
+  footer?: ReactNode;
+  editing?: boolean;
+  padded?: boolean;
+  className?: string;
+}) {
+  return (
+    <div className={cn("overflow-hidden rounded-lg border bg-card text-card-foreground", editing && "border-foreground/30", className)}>
+      {header && <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">{header}</div>}
+      <div className={cn(padded && "p-4")}>{children}</div>
+      {footer && <div className="flex flex-wrap items-center justify-end gap-2 border-t bg-muted/40 px-4 py-3">{footer}</div>}
+    </div>
+  );
+}
+
+// The usual pairing: a section heading above one card.
 export function Panel({
   title,
   description,
@@ -112,6 +164,7 @@ export function Panel({
   footer,
   className,
   editing,
+  padded,
 }: {
   title?: ReactNode;
   description?: ReactNode;
@@ -120,40 +173,64 @@ export function Panel({
   footer?: ReactNode;
   className?: string;
   editing?: boolean;
+  padded?: boolean;
 }) {
   return (
-    <section className={cn("rounded-[10px] border bg-card", editing && "border-primary/50 shadow-[0_0_0_3px_hsl(var(--primary)/0.12)]", className)}>
-      {(title || actions) && (
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b px-6 py-4">
-          <div className="min-w-0">
-            {title && <h2 className="text-lg font-semibold leading-snug">{title}</h2>}
-            {description && <p className="mt-0.5 max-w-[60ch] text-sm text-muted-foreground">{description}</p>}
-          </div>
-          {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
-        </header>
-      )}
-      <div className="px-6 py-5">{children}</div>
-      {footer && <footer className="flex flex-wrap items-center justify-end gap-2 border-t bg-muted/40 px-6 py-3">{footer}</footer>}
-    </section>
+    <Section title={title} description={description} actions={actions} className={className}>
+      <Card footer={footer} editing={editing} padded={padded}>
+        {children}
+      </Card>
+    </Section>
   );
 }
 
-// Status in a section list: a green check when done, "Needed" when a required part is empty, "Optional" otherwise,
-// and an orange count of facts to check.
+// One settings row: label and short description on the left, the value or control on the right, a hairline between rows.
+export function SettingRow({
+  label,
+  description,
+  htmlFor,
+  children,
+  end,
+  badge,
+}: {
+  label: ReactNode;
+  description?: ReactNode;
+  htmlFor?: string;
+  children?: ReactNode;
+  end?: boolean;
+  badge?: ReactNode;
+}) {
+  const Lbl = htmlFor ? "label" : "p";
+  return (
+    <div className="grid gap-x-6 gap-y-2 border-b px-4 py-3 last:border-b-0 md:grid-cols-[minmax(10rem,15rem)_minmax(0,1fr)]">
+      <div className="min-w-0">
+        <Lbl htmlFor={htmlFor} className="text-sm font-medium leading-6">
+          {label}
+          {badge && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{badge}</span>}
+        </Lbl>
+        {description && <p className={DESC}>{description}</p>}
+      </div>
+      <div className={cn("min-w-0", end ? "flex justify-start self-center md:justify-end" : "self-start md:pt-0.5")}>{children}</div>
+    </div>
+  );
+}
+
+// Status in a section list: a check when done, "needed" when a required part is empty, "Optional" otherwise,
+// and an amber count of facts to check.
 export function StatusHint({ needed, toCheck, optional }: { needed?: number; toCheck?: number; optional?: boolean }) {
   return (
     <span className="flex items-center gap-2 text-xs font-normal">
       {!!toCheck && (
         <span className="flex items-center gap-0.5 font-medium text-warning" title={`${toCheck} to check`}>
           <CircleAlert className="h-3.5 w-3.5" aria-hidden />
-          <span className="cf2-tnum">{toCheck}</span>
+          <span className="tabular-nums">{toCheck}</span>
           <span className="sr-only">to check</span>
         </span>
       )}
       {optional ? (
         <span className="text-muted-foreground">Optional</span>
       ) : needed === 0 ? (
-        <Check className="h-4 w-4 text-success" aria-label="Done" />
+        <Check className="h-4 w-4 text-muted-foreground" aria-label="Done" />
       ) : (
         <span className="text-foreground">{needed} needed</span>
       )}
@@ -161,7 +238,21 @@ export function StatusHint({ needed, toCheck, optional }: { needed?: number; toC
   );
 }
 
-// A fact marked "not sure": a small orange marker; click it for the note and where it came from.
+// A small neutral badge, or amber for "not sure".
+export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "warning" }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex h-5 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-1.5 text-xs font-medium",
+        tone === "warning" ? "border-warning/40 text-warning" : "bg-muted/60 text-foreground",
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+// A fact marked "not sure": a small amber marker; click it for the note and where it came from.
 export function UnsureMark({ unsure }: { unsure: Unsure }) {
   return (
     <Popover>
@@ -185,14 +276,20 @@ export function UnsureMark({ unsure }: { unsure: Unsure }) {
 
 export function PhotoTile({ name, previewUrl, onRemove, size = "md" }: { name: string; previewUrl?: string; onRemove?: () => void; size?: "sm" | "md" }) {
   return (
-    <figure className={cn("group relative shrink-0 overflow-hidden rounded-md border bg-muted", size === "sm" ? "h-16 w-16" : "h-24 w-24")} title={name}>
-      {previewUrl ? <img src={previewUrl} alt={name} className="h-full w-full object-cover" /> : <div className="cf2-hatch h-full w-full" aria-hidden />}
-      {!previewUrl && size === "md" && <figcaption className="absolute inset-x-0 bottom-0 truncate bg-white/90 px-1.5 py-0.5 text-xs text-muted-foreground">{name}</figcaption>}
+    <figure className={cn("group relative shrink-0 overflow-hidden rounded-md border bg-muted", size === "sm" ? "h-14 w-14" : "h-20 w-20")} title={name}>
+      {previewUrl ? (
+        <img src={previewUrl} alt={name} className="h-full w-full object-cover" />
+      ) : (
+        <div className={cn("flex h-full w-full items-center justify-center text-muted-foreground", size === "md" && "pb-4")} aria-hidden>
+          <ImageIcon className="h-5 w-5" />
+        </div>
+      )}
+      {!previewUrl && size === "md" && <figcaption className="absolute inset-x-0 bottom-0 truncate px-1.5 py-0.5 text-xs text-muted-foreground">{name}</figcaption>}
       {onRemove && (
         <button
           type="button"
           onClick={onRemove}
-          className="absolute right-1 top-1 inline-flex h-6 w-6 items-center justify-center rounded bg-white/95 text-foreground shadow-sm outline-none hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring"
+          className="absolute right-1 top-1 inline-flex h-6 w-6 items-center justify-center rounded border bg-background text-foreground outline-none hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring"
           aria-label={`Remove ${name}`}
           title="Remove"
         >
@@ -207,16 +304,16 @@ export function PhotoTile({ name, previewUrl, onRemove, size = "md" }: { name: s
 export function PhotoEditor({ photos, onChange, label }: { photos: Photo[]; onChange: (p: Photo[]) => void; label: string }) {
   const input = useRef<HTMLInputElement>(null);
   return (
-    <div className="flex flex-wrap gap-2.5">
+    <div className="flex flex-wrap gap-2">
       {photos.map((p) => (
         <PhotoTile key={p.id} name={p.name} previewUrl={p.previewUrl} onRemove={() => onChange(photos.filter((x) => x.id !== p.id))} />
       ))}
       <button
         type="button"
         onClick={() => input.current?.click()}
-        className="flex h-24 w-24 flex-col items-center justify-center gap-1 rounded-md border border-dashed border-input text-sm text-primary outline-none hover:border-primary hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex h-20 w-20 flex-col items-center justify-center gap-1 rounded-md border border-dashed text-xs text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <ImagePlus className="h-5 w-5" aria-hidden />
+        <ImagePlus className="h-4 w-4" aria-hidden />
         Add photos
       </button>
       <input
@@ -236,6 +333,3 @@ export function PhotoEditor({ photos, onChange, label }: { photos: Photo[]; onCh
   );
 }
 
-export function Hint({ children, className }: { children: ReactNode; className?: string }) {
-  return <p className={cn("text-sm text-muted-foreground", className)}>{children}</p>;
-}

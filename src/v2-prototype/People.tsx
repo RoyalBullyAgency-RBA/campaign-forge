@@ -26,7 +26,7 @@ import { cn } from "@/lib/utils";
 import { KIND_LABEL, LIBRARY_MATCH, kindOf, newId, type Client, type ElVoice, type Person, type VoiceKind } from "./data";
 import { EditButton, useEditLock } from "./ClientPages";
 import { useStore } from "./store";
-import { Hint, Panel, PhotoEditor, PhotoTile, speak } from "./ui";
+import { Badge, Card, Hint, PhotoEditor, PhotoTile, Section, SettingRow, speak } from "./ui";
 
 const introLine = (p: Person, c: Client) => {
   const said = p.soundsLike.trim() || p.name;
@@ -39,12 +39,10 @@ export function PeopleSection({ c }: { c: Client }) {
   const [fresh, setFresh] = useState<Person | null>(null);
   const people = fresh ? [...c.people, fresh] : c.people;
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3 px-1">
-        <div>
-          <h2 className="text-lg font-semibold">People</h2>
-          <Hint className="mt-0.5 max-w-[60ch]">Optional. Someone appears in a piece of content only when you attach them to it and mention them.</Hint>
-        </div>
+    <Section
+      title="People"
+      description="Optional. Someone appears in a piece of content only when you attach them to it and mention them."
+      actions={
         <Button
           variant="outline"
           size="sm"
@@ -57,25 +55,30 @@ export function PeopleSection({ c }: { c: Client }) {
         >
           <Plus aria-hidden /> Add person
         </Button>
+      }
+    >
+      <div className="space-y-4">
+        {people.length === 0 && (
+          <Card padded className="text-center">
+            <div className="py-4">
+              <p className="text-sm font-medium">Add the people who appear or speak in this client's content.</p>
+              <Hint className="mt-1">An owner, a crew lead, or a narrator who's only a voice.</Hint>
+            </div>
+          </Card>
+        )}
+        {people.map((p) => (
+          <PersonCard key={p.id} c={c} p={p} isNew={p.id === fresh?.id} onDone={() => setFresh(null)} />
+        ))}
       </div>
-      {people.length === 0 && (
-        <div className="rounded-[10px] border border-dashed bg-card/60 px-6 py-10 text-center">
-          <p className="font-medium">Add the people who appear or speak in this client's content.</p>
-          <Hint className="mt-1">An owner, a crew lead, or a narrator who's only a voice.</Hint>
-        </div>
-      )}
-      {people.map((p) => (
-        <PersonCard key={p.id} c={c} p={p} isNew={p.id === fresh?.id} onDone={() => setFresh(null)} />
-      ))}
-    </div>
+    </Section>
   );
 }
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
+function CardTitle({ title, sub }: { title: ReactNode; sub?: ReactNode }) {
   return (
-    <div className="grid gap-x-8 gap-y-2 py-4 first:pt-0 last:pb-0 md:grid-cols-[9rem_minmax(0,1fr)]">
-      <p className="font-medium">{label}</p>
-      <div className="min-w-0">{children}</div>
+    <div className="min-w-0">
+      <h3 className="text-sm font-semibold leading-6">{title}</h3>
+      {sub && <Hint>{sub}</Hint>}
     </div>
   );
 }
@@ -84,36 +87,41 @@ function PersonCard({ c, p, isNew, onDone }: { c: Client; p: Person; isNew: bool
   const { editing } = useEditLock();
   if (editing === p.id) return <PersonEditor c={c} p={p} isNew={isNew} onDone={onDone} />;
   return (
-    <Panel title={p.name} description={p.title || undefined} actions={<EditButton id={p.id} />}>
-      <div className="divide-y">
-        <Row label="Photos">
-          {p.photos.length === 0 ? (
-            <Hint>No photos. Fine for someone who's only a voice.</Hint>
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              {p.photos.map((ph) => (
-                <PhotoTile key={ph.id} name={ph.name} previewUrl={ph.previewUrl} size="sm" />
-              ))}
-            </div>
-          )}
-        </Row>
-        <Row label="Voice">
-          <VoiceRow c={c} p={p} />
-        </Row>
-        <Row label="Pronunciation">
-          {p.soundsLike ? (
-            <div className="flex flex-wrap items-center gap-3">
-              <span>
-                Sounds like <span className="font-semibold">{p.soundsLike}</span>
-              </span>
-              <HearIt c={c} p={p} />
-            </div>
-          ) : (
-            <Hint>Not set. Add a sounds-like spelling if the name is easy to say wrong.</Hint>
-          )}
-        </Row>
-      </div>
-    </Panel>
+    <Card
+      header={
+        <>
+          <CardTitle title={p.name} sub={p.title || undefined} />
+          <EditButton id={p.id} />
+        </>
+      }
+    >
+      <SettingRow label="Photos">
+        {p.photos.length === 0 ? (
+          <Hint>No photos. Fine for someone who's only a voice.</Hint>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {p.photos.map((ph) => (
+              <PhotoTile key={ph.id} name={ph.name} previewUrl={ph.previewUrl} size="sm" />
+            ))}
+          </div>
+        )}
+      </SettingRow>
+      <SettingRow label="Voice">
+        <VoiceRow c={c} p={p} />
+      </SettingRow>
+      <SettingRow label="Pronunciation">
+        {p.soundsLike ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <span>
+              Sounds like <span className="font-medium">{p.soundsLike}</span>
+            </span>
+            <HearIt c={c} p={p} />
+          </div>
+        ) : (
+          <Hint>Not set. Add a sounds-like spelling if the name is easy to say wrong.</Hint>
+        )}
+      </SettingRow>
+    </Card>
   );
 }
 
@@ -130,20 +138,21 @@ function PersonEditor({ c, p, isNew, onDone }: { c: Client; p: Person; isNew: bo
     onDone();
   };
   return (
-    <Panel
-      title={isNew ? "New person" : `Editing ${p.name}`}
+    <Card
+      header={<CardTitle title={isNew ? "New person" : `Editing ${p.name}`} />}
       editing
       footer={
         <>
           {!isNew && (
-            <Button variant="ghost" className="mr-auto text-destructive hover:text-destructive" onClick={() => setConfirm(true)}>
+            <Button variant="ghost" size="sm" className="mr-auto text-destructive hover:text-destructive" onClick={() => setConfirm(true)}>
               <Trash2 aria-hidden /> Remove person
             </Button>
           )}
-          <Button variant="ghost" onClick={cancel}>
+          <Button variant="ghost" size="sm" onClick={cancel}>
             Cancel
           </Button>
           <Button
+            size="sm"
             disabled={!draft.name.trim()}
             onClick={() => {
               savePerson(c.id, { ...draft, voiceId, name: draft.name.trim(), title: draft.title.trim() });
@@ -158,32 +167,21 @@ function PersonEditor({ c, p, isNew, onDone }: { c: Client; p: Person; isNew: bo
         </>
       }
     >
-      <div className="divide-y">
-        <Row label="Name">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="grid gap-1.5">
-              <Label htmlFor={`pn-${p.id}`}>Name</Label>
-              <Input id={`pn-${p.id}`} autoFocus value={draft.name} placeholder="Dale Whitaker" onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor={`pt-${p.id}`}>
-                Title <span className="font-normal text-muted-foreground">optional</span>
-              </Label>
-              <Input id={`pt-${p.id}`} value={draft.title} placeholder="Owner" onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
-              <Hint>Only for how to introduce them.</Hint>
-            </div>
-          </div>
-        </Row>
-        <Row label="Photos">
-          <PhotoEditor photos={draft.photos} onChange={(photos) => setDraft({ ...draft, photos })} label={`Add photos of ${draft.name || "this person"}`} />
-        </Row>
-        <Row label="Voice">
-          {isNew && !draft.name.trim() ? <Hint>Add a name first.</Hint> : isNew ? <Hint>Add the person first, then choose a voice.</Hint> : <VoiceRow c={c} p={{ ...draft, voiceId }} />}
-        </Row>
-        <Row label="Pronunciation">
-          <PronunciationEditor c={c} p={{ ...draft, voiceId }} onChange={(patch) => setDraft({ ...draft, ...patch })} />
-        </Row>
-      </div>
+      <SettingRow label="Name" htmlFor={`pn-${p.id}`}>
+        <Input id={`pn-${p.id}`} className="h-9 max-w-sm" autoFocus value={draft.name} placeholder="Dale Whitaker" onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+      </SettingRow>
+      <SettingRow label="Title" badge="optional" htmlFor={`pt-${p.id}`} description="Only for how to introduce them.">
+        <Input id={`pt-${p.id}`} className="h-9 max-w-sm" value={draft.title} placeholder="Owner" onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
+      </SettingRow>
+      <SettingRow label="Photos">
+        <PhotoEditor photos={draft.photos} onChange={(photos) => setDraft({ ...draft, photos })} label={`Add photos of ${draft.name || "this person"}`} />
+      </SettingRow>
+      <SettingRow label="Voice">
+        {isNew && !draft.name.trim() ? <Hint>Add a name first.</Hint> : isNew ? <Hint>Add the person first, then choose a voice.</Hint> : <VoiceRow c={c} p={{ ...draft, voiceId }} />}
+      </SettingRow>
+      <SettingRow label="Pronunciation">
+        <PronunciationEditor c={c} p={{ ...draft, voiceId }} onChange={(patch) => setDraft({ ...draft, ...patch })} />
+      </SettingRow>
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -204,14 +202,14 @@ function PersonEditor({ c, p, isNew, onDone }: { c: Client; p: Person; isNew: bo
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </Panel>
+    </Card>
   );
 }
 
 // ---- Voice ----
 
 function KindBadge({ kind }: { kind: VoiceKind }) {
-  return <span className="inline-flex items-center rounded border bg-muted/60 px-1.5 py-px text-xs font-medium text-foreground">{KIND_LABEL[kind]}</span>;
+  return <Badge>{KIND_LABEL[kind]}</Badge>;
 }
 
 function PlayPreview({ v, compact }: { v: ElVoice; compact?: boolean }) {
@@ -238,14 +236,14 @@ function VoiceRow({ c, p }: { c: Client; p: Person }) {
       {v ? (
         <>
           <AudioLines className="h-4 w-4 text-muted-foreground" aria-hidden />
-          <span className="font-semibold">{v.name}</span>
+          <span className="font-medium">{v.name}</span>
           <KindBadge kind={kindOf(v.category)} />
-          <PlayPreview v={v} />
+          <PlayPreview v={v} compact />
         </>
       ) : (
         <span className="text-muted-foreground">No voice chosen</span>
       )}
-      <Button type="button" variant={v ? "ghost" : "outline"} size="sm" className="text-primary hover:text-primary" onClick={() => setOpen(true)}>
+      <Button type="button" variant={v ? "ghost" : "outline"} size="sm" onClick={() => setOpen(true)}>
         {v ? "Change voice" : "Choose voice"}
       </Button>
       <VoiceDialog c={c} p={p} open={open} onOpenChange={setOpen} />
@@ -266,20 +264,20 @@ function VoiceDialog({ c, p, open, onOpenChange }: { c: Client; p: Person; open:
   const [tab, setTab] = useState("pick");
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[calc(100vh-5rem)] max-w-3xl flex-col gap-0 bg-card p-0">
-        <DialogHeader className="border-b px-6 pb-4 pt-5">
-          <DialogTitle className="text-lg">Choose a voice for {p.name}</DialogTitle>
+      <DialogContent className="flex max-h-[calc(100vh-5rem)] max-w-3xl flex-col gap-0 p-0">
+        <DialogHeader className="border-b px-5 py-4 text-left">
+          <DialogTitle className="text-base">Choose a voice for {p.name}</DialogTitle>
           <DialogDescription>Voices come from the agency's ElevenLabs account.</DialogDescription>
         </DialogHeader>
         <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
-          <TabsList className="mx-6 mt-4 w-fit">
+          <TabsList className="mx-5 mt-4 h-9 w-fit">
             <TabsTrigger value="pick">Pick a voice</TabsTrigger>
             <TabsTrigger value="clone">Clone from a recording</TabsTrigger>
           </TabsList>
-          <TabsContent value="pick" className="mt-0 min-h-0 flex-1 overflow-y-auto px-6 pb-6 pt-4">
+          <TabsContent value="pick" className="mt-0 min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-4">
             <PickVoice c={c} p={p} onPicked={() => onOpenChange(false)} />
           </TabsContent>
-          <TabsContent value="clone" className="mt-0 min-h-0 flex-1 overflow-y-auto px-6 pb-6 pt-4">
+          <TabsContent value="clone" className="mt-0 min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-4">
             <CloneVoice c={c} p={p} onDone={() => onOpenChange(false)} />
           </TabsContent>
         </Tabs>
@@ -297,7 +295,7 @@ function PickVoice({ c, p, onPicked }: { c: Client; p: Person; onPicked: () => v
     <div>
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search voices" aria-label="Search voices" className="pl-9" />
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search voices" aria-label="Search voices" className="h-9 pl-9" />
       </div>
       <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Filter by kind">
         {FILTERS.map((f) => (
@@ -307,8 +305,8 @@ function PickVoice({ c, p, onPicked }: { c: Client; p: Person; onPicked: () => v
             aria-pressed={filter === f.key}
             onClick={() => setFilter(f.key)}
             className={cn(
-              "rounded-full border px-3 py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              filter === f.key ? "border-foreground bg-foreground text-background" : "bg-card text-muted-foreground hover:text-foreground",
+              "h-7 rounded-md border px-2.5 text-[0.8125rem] outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              filter === f.key ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
             )}
           >
             {f.label}
@@ -322,14 +320,14 @@ function PickVoice({ c, p, onPicked }: { c: Client; p: Person; onPicked: () => v
           const joined = [v.labels.accent, v.labels.gender, v.labels.age].filter(Boolean).join(", ");
           const labels = joined.charAt(0).toUpperCase() + joined.slice(1);
           return (
-            <li key={v.voice_id} className={cn("flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3", current && "bg-primary/[0.05]")}>
+            <li key={v.voice_id} className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5", current && "bg-muted/50")}>
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold">{v.name}</span>
+                  <span className="font-medium">{v.name}</span>
                   <KindBadge kind={kindOf(v.category)} />
-                  {v.needs_verification && <span className="rounded border border-dashed px-1.5 text-xs text-muted-foreground">Needs verification</span>}
+                  {v.needs_verification && <Badge tone="warning">Needs verification</Badge>}
                 </p>
-                <p className="mt-0.5 text-sm text-muted-foreground">
+                <p className="text-[0.8125rem] leading-5 text-muted-foreground">
                   {labels}
                   {labels && v.description ? ". " : ""}
                   {v.description}
@@ -337,7 +335,7 @@ function PickVoice({ c, p, onPicked }: { c: Client; p: Person; onPicked: () => v
               </div>
               <PlayPreview v={v} compact />
               {current ? (
-                <span className="w-[4.5rem] text-center text-sm font-medium text-success">Current</span>
+                <span className="w-[4.5rem] text-center text-sm font-medium text-muted-foreground">Current</span>
               ) : (
                 <Button
                   size="sm"
@@ -427,7 +425,7 @@ function CloneVoice({ c, p, onDone }: { c: Client; p: Person; onDone: () => void
   if (state.step === "cloning")
     return (
       <div className="py-10 text-center">
-        <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" aria-hidden />
+        <Loader2 className="mx-auto h-5 w-5 animate-spin text-muted-foreground" aria-hidden />
         <p className="mt-3 font-medium">Cloning {p.name}'s voice</p>
         <Hint className="mt-1">Sending {files.length} recording{files.length === 1 ? "" : "s"} to ElevenLabs.</Hint>
         <Progress value={state.pct} className="mx-auto mt-5 h-1.5 max-w-xs" />
@@ -437,7 +435,7 @@ function CloneVoice({ c, p, onDone }: { c: Client; p: Person; onDone: () => void
   if (state.step === "verify")
     return (
       <div className="space-y-4 py-4">
-        <p className="text-lg font-semibold">Saved, but not usable yet</p>
+        <p className="text-base font-semibold">Saved, but not usable yet</p>
         <p className="max-w-[60ch]">
           ElevenLabs wants to verify "{state.voice.name}" before it can be used. It's in the account now. Once it's verified in ElevenLabs, you can select it here.
         </p>
@@ -461,9 +459,9 @@ function CloneVoice({ c, p, onDone }: { c: Client; p: Person; onDone: () => void
   if (state.step === "match")
     return (
       <div className="space-y-4 py-4">
-        <p className="text-lg font-semibold">This recording matches a library voice</p>
+        <p className="text-base font-semibold">This recording matches a library voice</p>
         <p className="max-w-[60ch]">
-          It sounds like <span className="font-semibold">{LIBRARY_MATCH.name}</span>, a protected voice in the ElevenLabs Voice Library, so ElevenLabs won't clone it. You can use{" "}
+          It sounds like <span className="font-medium">{LIBRARY_MATCH.name}</span>, a protected voice in the ElevenLabs Voice Library, so ElevenLabs won't clone it. You can use{" "}
           {LIBRARY_MATCH.name} instead.
         </p>
         <div className="flex flex-wrap items-center gap-2">
@@ -494,16 +492,16 @@ function CloneVoice({ c, p, onDone }: { c: Client; p: Person; onDone: () => void
       </p>
 
       <fieldset disabled={!!blocked} className="space-y-5 disabled:opacity-60">
-        <label className="flex items-start gap-3 rounded-md border bg-muted/40 px-4 py-3">
+        <label className="flex items-start gap-3 rounded-md border px-4 py-3">
           <Checkbox checked={consent} onCheckedChange={(v) => setConsent(v === true)} className="mt-0.5" disabled={!!blocked} />
           <span>
             <span className="font-medium">{p.name} agreed to have their voice cloned</span>
-            <span className="block text-sm text-muted-foreground">Required. Keep their written or recorded consent on file.</span>
+            <span className="block text-[0.8125rem] leading-5 text-muted-foreground">Required. Keep their written or recorded consent on file.</span>
           </span>
         </label>
 
         <div>
-          <p className="font-medium">Recording</p>
+          <p className="text-sm font-medium">Recording</p>
           <Hint className="mt-0.5">1–2 minutes of one person talking. No music or background noise.</Hint>
           {files.length > 0 && (
             <ul className="mt-2 divide-y rounded-md border">
@@ -511,7 +509,7 @@ function CloneVoice({ c, p, onDone }: { c: Client; p: Person; onDone: () => void
                 <li key={`${f.name}-${i}`} className="flex items-center gap-3 px-3 py-2 text-sm">
                   <AudioLines className="h-4 w-4 text-muted-foreground" aria-hidden />
                   <span className="min-w-0 flex-1 truncate">{f.name}</span>
-                  <span className="cf2-tnum text-muted-foreground">{(f.size / 1_048_576).toFixed(1)} MB</span>
+                  <span className="tabular-nums text-muted-foreground">{(f.size / 1_048_576).toFixed(1)} MB</span>
                   <button type="button" onClick={() => setFiles(files.filter((_, j) => j !== i))} aria-label={`Remove ${f.name}`} className="rounded p-1 text-muted-foreground outline-none hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring">
                     <X className="h-4 w-4" />
                   </button>
@@ -539,7 +537,7 @@ function CloneVoice({ c, p, onDone }: { c: Client; p: Person; onDone: () => void
 
         <div className="flex items-start justify-between gap-4">
           <div>
-            <Label htmlFor="denoise" className="text-base font-medium">
+            <Label htmlFor="denoise" className="text-sm font-medium">
               Remove background noise
             </Label>
             <Hint className="mt-0.5">Only if the recording is noisy. It can make clean recordings worse.</Hint>
@@ -549,7 +547,7 @@ function CloneVoice({ c, p, onDone }: { c: Client; p: Person; onDone: () => void
 
         <div className="grid max-w-md gap-1.5">
           <Label htmlFor="voice-name">Voice name in ElevenLabs</Label>
-          <Input id="voice-name" value={name} onChange={(e) => setName(e.target.value)} />
+          <Input id="voice-name" className="h-9" value={name} onChange={(e) => setName(e.target.value)} />
         </div>
       </fieldset>
 
@@ -560,7 +558,7 @@ function CloneVoice({ c, p, onDone }: { c: Client; p: Person; onDone: () => void
         </Button>
       </div>
 
-      <div className="space-y-2 rounded-md border-2 border-dashed border-foreground/30 px-3 py-2.5 text-sm">
+      <div className="space-y-2 rounded-md border border-dashed px-3 py-2.5 text-sm">
         <p className="font-medium">Prototype only</p>
         <DemoChoice
           label="Outcome"
@@ -597,7 +595,7 @@ function DemoChoice({ label, value, onChange, options }: { label: string; value:
           type="button"
           aria-pressed={value === k}
           onClick={() => onChange(k)}
-          className={cn("rounded border border-dashed px-2 py-0.5 outline-none focus-visible:ring-2 focus-visible:ring-ring", value === k ? "border-foreground bg-foreground/[0.06] font-medium" : "text-muted-foreground hover:text-foreground")}
+          className={cn("rounded-md border px-2 py-0.5 outline-none focus-visible:ring-2 focus-visible:ring-ring", value === k ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:text-foreground")}
         >
           {l}
         </button>
@@ -635,14 +633,14 @@ function PronunciationEditor({ c, p, onChange }: { c: Client; p: Person; onChang
       <div className="grid max-w-md gap-1.5">
         <Label htmlFor={`sl-${p.id}`}>Sounds like</Label>
         <div className="flex gap-2">
-          <Input id={`sl-${p.id}`} value={p.soundsLike} placeholder="Dayl WIT-ay-ker" onChange={(e) => onChange({ soundsLike: e.target.value })} />
+          <Input id={`sl-${p.id}`} className="h-9" value={p.soundsLike} placeholder="Dayl WIT-ay-ker" onChange={(e) => onChange({ soundsLike: e.target.value })} />
           <HearIt c={c} p={p} tried={tried} onTry={() => setTried(true)} />
         </div>
         <Hint>Spell it the way it sounds. Capitals mark the stressed part.</Hint>
         <Hint>Each try uses a few ElevenLabs credits.</Hint>
       </div>
       <Collapsible open={open} onOpenChange={setOpen}>
-        <CollapsibleTrigger className="group inline-flex items-center gap-1 rounded text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+        <CollapsibleTrigger className="group inline-flex items-center gap-1 rounded text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
           <ChevronRight className="h-4 w-4 transition-transform group-data-[state=open]:rotate-90" aria-hidden />
           Still says it wrong?
         </CollapsibleTrigger>
@@ -650,7 +648,7 @@ function PronunciationEditor({ c, p, onChange }: { c: Client; p: Person; onChang
           <Label htmlFor={`ipa-${p.id}`}>
             Phonetic spelling (IPA) <span className="font-normal text-muted-foreground">optional</span>
           </Label>
-          <Input id={`ipa-${p.id}`} value={p.ipa} placeholder="/deɪl ˈwɪteɪkər/" onChange={(e) => onChange({ ipa: e.target.value })} />
+          <Input id={`ipa-${p.id}`} className="h-9" value={p.ipa} placeholder="/deɪl ˈwɪteɪkər/" onChange={(e) => onChange({ ipa: e.target.value })} />
           <Hint>
             The exact sounds, written in the phonetic alphabet dictionaries use. For example <span className="text-foreground">/deɪl ˈwɪteɪkər/</span>.
           </Hint>
