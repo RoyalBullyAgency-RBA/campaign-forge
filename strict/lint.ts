@@ -62,6 +62,6 @@ if (comparison.status === "rejected") {
 } else {
   const counts = step(comparison.value, baseline, found(results));
   printBaseline({ neverAllowed, ...counts }, comparison.value.behind);
-  const failed = [counts.stale, counts.raised, counts.low, neverAllowed].some((excesses) => excesses.length > 0);
+  const failed = [counts.stale, counts.raised, counts.low, counts.unneeded, counts.overListed, neverAllowed].some((excesses) => excesses.length > 0);
   process.exitCode = problems > 0 || failed ? 1 : 0;
 }

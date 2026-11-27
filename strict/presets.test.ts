@@ -259,6 +259,7 @@ async function expectPrune(repo: Repo, tool: Tool, written: Entries): Promise<vo
 
 const exceeded = "More problems than the baseline allows";
 const stale = "Fewer problems than the baseline allows: run bun run strict:presets:prune";
+const low = "Baseline below the problems found, within what the default branch allows";
 const counts = (tool: Tool, file: string, allowed: number, actual: number) =>
   `${file}  ${tool.name} ${tool.rule}  allowed ${String(allowed)}  actual ${String(actual)}`;
 const newFile = (tool: Tool) => tool.file.replace("old.ts", "new.ts");
@@ -310,6 +311,24 @@ test.concurrent.each(tools)("$name: a fix without a prune fails as stale, also c
   land(repo);
   repo.write(tool.file, tool.text(3));
   expectCounts(await repo.check(), exceeded, counts(tool, tool.file, 2, 3));
+});
+
+test.concurrent.each(tools)("$name: a raise listed in strict/raises.json passes once pruned, also landed", async (tool) => {
+  const repo = makeRepo();
+  repo.write(tool.file, tool.text(4));
+  const raise = (name: string, rule: string, count: number) => ({ tool: name, file: tool.file, rule, count, reason: "an upgrade raised it" });
+  // Each problem in an edge function's file is an export too, which knip counts.
+  const knipExports = knipOthers[tool.file]?.exports;
+  const raises = [raise(tool.name, tool.rule, 4), ...(knipExports === undefined ? [] : [raise("knip", "exports", knipExports + 1)])];
+  repo.write("strict/raises.json", JSON.stringify(raises));
+  expectCounts(await repo.check(), low, counts(tool, tool.file, 3, 4));
+  await expectPrune(repo, tool, entries(tool, tool.file, 4));
+  expectPass(await repo.check());
+  repo.commit();
+  land(repo);
+  expectPass(await repo.check());
+  repo.write(tool.file, tool.text(5));
+  expectCounts(await repo.check(), exceeded, counts(tool, tool.file, 4, 5));
 });
 
 test.concurrent.each(tools)("$name: a rename passes without a prune, uncommitted, committed and landed", async (tool) => {

@@ -6,12 +6,14 @@ import {
   compareBaselines,
   exceededCounts,
   mergeFirst,
+  overListedTitle,
   printExcess,
   readBaseline,
   staleCounts,
   step,
   type Comparison,
   type Counts,
+  unneededTitle,
   type Excess,
 } from "./baseline.ts";
 import { presetsPrune, runPresets } from "./presets.ts";
@@ -30,7 +32,14 @@ const [comparisons, ...results] = await Promise.allSettled([
   ...presets.map(({ problems }) => problems),
 ]);
 
-const lists: Record<"stale" | "low" | "raised" | "exceeded", Excess[]> = { stale: [], low: [], raised: [], exceeded: [] };
+const lists: Record<"stale" | "low" | "raised" | "unneeded" | "overListed" | "exceeded", Excess[]> = {
+  stale: [],
+  low: [],
+  raised: [],
+  unneeded: [],
+  overListed: [],
+  exceeded: [],
+};
 const summary: string[] = [];
 const broken: string[] = [];
 let behind = false;
@@ -66,6 +75,8 @@ for (const [index, { name, baseline: file }] of presets.entries()) {
     lists.stale.push(...named(counts.stale));
     lists.low.push(...named(counts.low));
     lists.raised.push(...named(counts.raised));
+    lists.unneeded.push(...named(counts.unneeded));
+    lists.overListed.push(...named(counts.overListed));
   }
   lists.exceeded.push(...named(exceeded));
   // Every problem in a file and rule above its count, since the tools cannot say which of them is new.
@@ -83,6 +94,8 @@ for (const line of broken) console.log(line);
 const prune = `run ${presetsPrune}`;
 printExcess(`Fewer problems than the baseline allows: ${prune}`, lists.stale, 6);
 printExcess(`Baseline below the problems found, within what the default branch allows: ${prune}`, lists.low, 4);
+printExcess(unneededTitle, lists.unneeded, 3);
+printExcess(overListedTitle, lists.overListed, 3);
 printExcess(`Baseline raised above what the default branch allows: ${behind ? mergeFirst : prune}`, lists.raised, 6);
 printExcess("More problems than the baseline allows", lists.exceeded, 15);
 if (comparisons.status === "rejected") {
