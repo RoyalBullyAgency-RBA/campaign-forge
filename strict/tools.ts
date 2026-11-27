@@ -1,4 +1,4 @@
-// tsc, deno check, deno lint and dependency-cruiser, each run with a given config and read as problems per file and rule.
+// tsc, deno check, deno lint, dependency-cruiser and knip, each run with a given config and read as problems per file and rule.
 // `bun run strict` runs them with every strict setting; the check runs them with each tool's own strict preset.
 import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -151,6 +151,40 @@ export async function imports(config: string): Promise<Problem[]> {
     dependencyCruiser(config, "strict/tsconfig.functions.preset.json", ["supabase/functions"]),
   ]);
   return [...app, ...functions];
+}
+
+interface KnipItem {
+  name: string;
+  line?: number;
+  col?: number;
+}
+
+/**
+ * `config` is a knip config, from the root of the repo. The rule is knip's issue type, such as `exports` or `files`.
+ * A finding outside the code, such as an unused dependency, is in package.json.
+ */
+export async function unused(config: string): Promise<Problem[]> {
+  const output = await runPackage("knip/bin/knip.js", ["--config", config, "--reporter", "json", "--no-progress"]);
+  const report = parseJson(output) as { issues: ({ file: string } & Record<string, unknown>)[] };
+  const problems: Problem[] = [];
+  for (const { file, ...types } of report.issues) {
+    for (const [rule, items] of Object.entries(types)) {
+      if (!Array.isArray(items)) continue;
+      // Duplicates are a list of the names that are the same export.
+      for (const item of items as (KnipItem | KnipItem[])[]) {
+        const [first, ...others] = Array.isArray(item) ? item : [item];
+        if (first === undefined) continue;
+        problems.push({
+          files: [repoPath(file)],
+          line: first.line,
+          column: first.col,
+          rule,
+          message: [first, ...others].map(({ name }) => name).join(", "),
+        });
+      }
+    }
+  }
+  return expectReport(output, problems, [1]);
 }
 
 /** A cycle through a generated file is also a problem of the others in it. */

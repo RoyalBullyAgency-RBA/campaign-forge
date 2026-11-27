@@ -1,5 +1,5 @@
 // Runs the real `bun run strict:presets` and `bun run strict:presets:prune` scripts in temporary git repos, where
-// each of the four tools has three problems in one file, all baselined.
+// each of the five tools has three problems in one file, all baselined.
 import { execFile, spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -33,11 +33,28 @@ interface Tool {
   text: (count: number) => string;
   /** The importer, importing `path`. */
   importing: (path: string) => string;
+  /** What else it finds in the fixture, baselined too. */
+  others?: Entries;
 }
 
 const numbered = (count: number, line: (name: string) => string) =>
   Array.from({ length: count }, (_, index) => line(`n${String(index)}`)).join("");
 const packages = ["zod", "clsx", "sonner", "date-fns", "recharts"];
+/**
+ * What knip finds in the fixture besides its own file. Of the fixture's files, the real config makes entries only of
+ * the edge functions, so the others are unused, and so are the exports of the other tools' edge function files.
+ */
+const knipOthers: Entries = {
+  ...Object.fromEntries(
+    [
+      ...["e2e/example.ts", "e2e/old.ts", "src/main.ts", "src/lib/old.ts"],
+      ...["baseline", "check-presets", "presets", "process", "prune-presets", "tools"].map((name) => `strict/${name}.ts`),
+      ...["strict/dependency-cruiser.preset.js", "strict/generated.js"],
+    ].map((file) => [file, { files: 1 }]),
+  ),
+  "supabase/functions/_shared/old.ts": { exports: 4 },
+  "supabase/functions/other/old.ts": { exports: 4 },
+};
 const importsFrom = (path: string) => `import "./${path.replace(/^.*[/]/, "")}";\n`;
 const functionImporter = (path: string) =>
   `${importsFrom(path)}import { text } from "../_shared/text.ts";\n\nDeno.serve(() => new Response(text));\n`;
@@ -80,6 +97,19 @@ const tools: Tool[] = [
     importer: "e2e/example.ts",
     text: (count) => `export const add = 1;\n${packages.slice(0, count).map((name) => `import "${name}";\n`).join("")}`,
     importing: (path) => `${importsFrom(path)}\nexport const example = 1;\n`,
+    // The fixture's own config file, which nothing imports there.
+    others: { "strict/dependency-cruiser.preset.js": { "no-orphans": 1 } },
+  },
+  {
+    name: "knip",
+    baseline: "strict/knip-baseline.json",
+    // An export nothing imports: the importer imports the file only for its effects.
+    rule: "exports",
+    file: "supabase/functions/knip/old.ts",
+    importer: "supabase/functions/knip/index.ts",
+    text: (count) => numbered(count, (name) => `export const ${name} = 0;\n`),
+    importing: functionImporter,
+    others: knipOthers,
   },
 ];
 
@@ -89,9 +119,7 @@ function named(name: string): Tool {
   return tool;
 }
 const dependencyCruiser = named("dependency-cruiser");
-
-/** The fixture's own config file, which nothing imports there. */
-const orphanConfig: Entries = { "strict/dependency-cruiser.preset.js": { "no-orphans": 1 } };
+const knip = named("knip");
 
 function makeDirectory(): string {
   const directory = mkdtempSync(join(tmpdir(), "strict-test-"));
@@ -172,7 +200,7 @@ function makeRepo(): Repo {
   const repo = new Repo();
   for (const name of [
     ...["check-presets.ts", "prune-presets.ts", "presets.ts", "tools.ts", "baseline.ts", "process.ts", "generated.js"],
-    ...["deno.preset.json", "dependency-cruiser.preset.js"],
+    ...["deno.preset.json", "dependency-cruiser.preset.js", "knip.json"],
     ...["tsconfig.app.preset.json", "tsconfig.node.preset.json", "tsconfig.functions.preset.json"],
   ]) {
     cpSync(join(strict, name), join(repo.root, "strict", name));
@@ -186,7 +214,7 @@ function makeRepo(): Repo {
   for (const tool of tools) {
     repo.write(tool.file, tool.text(3));
     repo.write(tool.importer, tool.importing(tool.file));
-    repo.baseline(tool, { [tool.file]: { [tool.rule]: 3 }, ...(tool === dependencyCruiser ? orphanConfig : {}) });
+    repo.baseline(tool, { [tool.file]: { [tool.rule]: 3 }, ...tool.others });
   }
   repo.git("init", "-q", "-b", "main");
   repo.commit();
@@ -204,7 +232,7 @@ function land(repo: Repo): void {
 
 /** The entries a prune writes for `tool` when its file at `path` has `count` problems. */
 function entries(tool: Tool, path: string, count: number): Entries {
-  return { ...(count > 0 ? { [path]: { [tool.rule]: count } } : {}), ...(tool === dependencyCruiser ? orphanConfig : {}) };
+  return { ...(count > 0 ? { [path]: { [tool.rule]: count } } : {}), ...tool.others };
 }
 
 function expectPass({ status, output }: Result): void {
@@ -239,7 +267,11 @@ test.concurrent("an unchanged repo passes and the check leaves the repo as it wa
   const repo = makeRepo();
   const result = await repo.check();
   expectPass(result);
-  for (const tool of tools) expect(result.output).toContain(`${tool.name}: ${tool === dependencyCruiser ? 4 : 3} problems, 0 counts above`);
+  for (const tool of tools) {
+    const others = Object.values(tool.others ?? {}).flatMap((rules) => Object.values(rules));
+    const total = others.reduce((sum, count) => sum + count, 3);
+    expect(result.output).toContain(`${tool.name}: ${String(total)} problems, 0 counts above`);
+  }
   repo.git("diff", "--exit-code", "HEAD");
   repo.git("diff", "--exit-code", "--cached", "HEAD");
 });
@@ -355,4 +387,11 @@ test.concurrent("dependency-cruiser: a new edge function's URL import passes, an
   const problems = (JSON.parse(stdout) as { files: string[]; rule: string }[]).map(({ files, rule }) => [files[0], rule]);
   expect(problems.filter(([file]) => file === edgeFunction)).toEqual([]);
   expect(problems.filter(([file]) => file === "src/main.ts")).toEqual([["src/main.ts", "no-non-package-json"]]);
+});
+
+test.concurrent("knip: a new file that nothing imports fails", async () => {
+  const repo = makeRepo();
+  const path = "supabase/functions/knip/unused.ts";
+  repo.write(path, "export const unused = 0;\n");
+  expectCounts(await repo.check(), exceeded, `${path}  ${knip.name} files  allowed 0  actual 1`);
 });
