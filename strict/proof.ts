@@ -18,7 +18,7 @@ if (spec === undefined || rest.length > 0 || !existsSync(resolve(root, spec))) {
   process.exit(2);
 }
 const file = repoPath(spec);
-const config = /signed-in\.spec\.ts$/.test(file) ? "playwright.signed-in.config.ts" : "playwright.config.ts";
+const signedIn = /signed-in\.spec\.ts$/.test(file);
 
 function git(args: string[]): string {
   const { status, stdout, stderr } = spawnSync("git", args, { cwd: root, encoding: "utf8" });
@@ -30,11 +30,13 @@ const head = git(["rev-parse", "--short", "HEAD"]);
 const directory = runDirectory(head);
 const output = join(root, "test-results", "proof", directory);
 
+// A fake-backend spec runs as `bun run test:e2e` runs it: e2e/isolation/run.ts starts the app and the
+// browser and runs Playwright under the guard, with these arguments passed on to it.
 const playwright = join(root, "node_modules", "@playwright", "test", "cli.js");
-const run = spawnSync(process.execPath, [playwright, "test", "--config", config, "--output", output, file], {
-  cwd: root,
-  stdio: "inherit",
-});
+const command = signedIn
+  ? [playwright, "test", "--config", "playwright.signed-in.config.ts", "--output", output, file]
+  : [join(root, "e2e", "isolation", "run.ts"), "--output", output, file];
+const run = spawnSync(process.execPath, command, { cwd: root, stdio: "inherit" });
 if (run.status !== 0) {
   console.error(`\n${file} failed, so nothing was published`);
   process.exit(run.status ?? 1);

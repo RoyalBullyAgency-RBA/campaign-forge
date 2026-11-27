@@ -1,0 +1,209 @@
+{
+  "e2e/fake/rpc.ts": {
+    "exports": {
+      "count": 1
+    }
+  },
+  "e2e/fake/schema.ts": {
+    "types": {
+      "count": 1
+    }
+  },
+  "e2e/isolation/network.ts": {
+    "exports": {
+      "count": 1
+    }
+  },
+  "e2e/isolation/processes.ts": {
+    "exports": {
+      "count": 3
+    }
+  },
+  "package.json": {
+    "devDependencies": {
+      "count": 8
+    }
+  },
+  "src/components/files/FilePreviewDialog.tsx": {
+    "types": {
+      "count": 1
+    }
+  },
+  "src/components/previews/PlatformPreviews.tsx": {
+    "exports": {
+      "count": 1
+    }
+  },
+  "src/components/ui/alert-dialog.tsx": {
+    "exports": {
+      "count": 3
+    }
+  },
+  "src/components/ui/badge.tsx": {
+    "exports": {
+      "count": 1
+    },
+    "types": {
+      "count": 1
+    }
+  },
+  "src/components/ui/button.tsx": {
+    "types": {
+      "count": 1
+    }
+  },
+  "src/components/ui/card.tsx": {
+    "exports": {
+      "count": 2
+    }
+  },
+  "src/components/ui/dialog.tsx": {
+    "exports": {
+      "count": 4
+    }
+  },
+  "src/components/ui/dropdown-menu.tsx": {
+    "exports": {
+      "count": 9
+    }
+  },
+  "src/components/ui/scroll-area.tsx": {
+    "exports": {
+      "count": 1
+    }
+  },
+  "src/components/ui/select.tsx": {
+    "exports": {
+      "count": 5
+    }
+  },
+  "src/components/ui/sheet.tsx": {
+    "exports": {
+      "count": 5
+    }
+  },
+  "src/components/ui/sonner.tsx": {
+    "exports": {
+      "count": 1
+    }
+  },
+  "src/components/ui/table.tsx": {
+    "exports": {
+      "count": 2
+    }
+  },
+  "src/components/ui/textarea.tsx": {
+    "types": {
+      "count": 1
+    }
+  },
+  "src/components/ui/toast.tsx": {
+    "exports": {
+      "count": 1
+    }
+  },
+  "src/hooks/use-toast.ts": {
+    "exports": {
+      "count": 2
+    }
+  },
+  "src/hooks/useTeam.ts": {
+    "types": {
+      "count": 1
+    }
+  },
+  "src/lib/aiChatApi.ts": {
+    "exports": {
+      "count": 2
+    }
+  },
+  "src/lib/peopleProfilesApi.ts": {
+    "exports": {
+      "count": 1
+    },
+    "types": {
+      "count": 1
+    }
+  },
+  "src/lib/schemas/campaign.ts": {
+    "exports": {
+      "count": 1
+    }
+  },
+  "src/lib/standaloneAssetsApi.ts": {
+    "types": {
+      "count": 2
+    }
+  },
+  "strict/baseline.ts": {
+    "exports": {
+      "count": 4
+    }
+  },
+  "strict/proof-branch.ts": {
+    "exports": {
+      "count": 1
+    }
+  },
+  "supabase/functions/_shared/metaApi.ts": {
+    "types": {
+      "count": 2
+    }
+  },
+  "supabase/functions/_shared/metaAuthorization.ts": {
+    "exports": {
+      "count": 2
+    }
+  },
+  "supabase/functions/_shared/metaConfig.ts": {
+    "types": {
+      "count": 1
+    }
+  },
+  "supabase/functions/_shared/metaErrorMap.ts": {
+    "types": {
+      "count": 1
+    }
+  },
+  "supabase/functions/_shared/metaSignedRequest.ts": {
+    "types": {
+      "count": 1
+    }
+  },
+  "supabase/functions/_shared/peopleClonerAdapter.ts": {
+    "exports": {
+      "count": 4
+    },
+    "types": {
+      "count": 2
+    }
+  },
+  "supabase/functions/_shared/peopleClonerSync.ts": {
+    "exports": {
+      "count": 2
+    }
+  },
+  "supabase/functions/_shared/peopleClonerWebhookAuth.ts": {
+    "exports": {
+      "count": 1
+    }
+  },
+  "supabase/functions/_shared/peopleProfileContext.ts": {
+    "exports": {
+      "count": 2
+    },
+    "types": {
+      "count": 3
+    }
+  },
+  "supabase/functions/_shared/prepareMetaImage.ts": {
+    "exports": {
+      "count": 7
+    }
+  },
+  "supabase/functions/_shared/tokenBudget.ts": {
+    "exports": {
+      "count": 1
+    }
+  }
+}

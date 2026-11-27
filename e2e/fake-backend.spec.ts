@@ -2,8 +2,8 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Page } from "@playwright/test";
-import { loadEnv } from "vite";
 import { FAKE_URL } from "./fake/host";
+import { LIVE_URL } from "./isolation/names";
 import { seedAvatar } from "./seed";
 import { expect, test } from "./test";
 
@@ -187,7 +187,8 @@ test("without the fake no other port of this machine is reached", async ({ app, 
 });
 
 test("the app knows only the fake host", async ({ app }) => {
-  const live = new URL(loadEnv("production", process.cwd(), "VITE_").VITE_SUPABASE_URL ?? "").host;
+  // Read by e2e/isolation/run.ts: Vite's bundler is a native addon, which the tests may not load.
+  const live = new URL(process.env[LIVE_URL] ?? "").host;
   const scripts: Promise<string>[] = [];
   app.on("response", (response) => {
     if (response.request().resourceType() === "script") scripts.push(response.text());
