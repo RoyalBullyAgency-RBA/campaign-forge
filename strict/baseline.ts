@@ -37,7 +37,7 @@ export interface Found {
 }
 
 /** A count the baseline may hold above what the default branch allows, because an upgrade itself raised it. */
-export interface Raise {
+interface Raise {
   tool: string;
   file: string;
   rule: string;
@@ -86,7 +86,7 @@ export interface Step {
 export const baselinePath = "strict/eslint-baseline.json";
 export const pruneCommand = "bun run strict:prune";
 export const mergeFirst = "this branch is behind the default branch: run git merge origin/main first";
-export const raisesPath = "strict/raises.json";
+const raisesPath = "strict/raises.json";
 const defaultBranch = "refs/remotes/origin/main";
 const none: Counts = new Map();
 
@@ -128,7 +128,7 @@ export function readBaseline(file = baselinePath): Counts {
 const raiseFields = ["tool", "file", "rule", "count", "reason"];
 
 /** Each entry names a tool that has a baseline, a file, a rule, the count it may hold and why, and only once. */
-export function parseRaises(json: string, source: string, hasBaseline: (tool: string) => boolean): Raise[] {
+function parseRaises(json: string, source: string, hasBaseline: (tool: string) => boolean): Raise[] {
   const list: unknown = JSON.parse(json);
   if (!Array.isArray(list)) throw new Error(`${source} is not a list`);
   const seen = new Set<string>();
@@ -156,7 +156,7 @@ export function parseRaises(json: string, source: string, hasBaseline: (tool: st
 }
 
 /** The raises on disk. Without the file there are none. */
-export function readRaises(): Raise[] {
+function readRaises(): Raise[] {
   const json = readIfPresent(join(root, raisesPath));
   if (json === undefined) return [];
   return parseRaises(json, raisesPath, (tool) => readIfPresent(join(root, baselineOf(tool))) !== undefined);
@@ -176,7 +176,7 @@ export function formatBaseline(counts: Counts): string {
 const countOf = (counts: Counts, file: string, rule: string) => counts.get(file)?.get(rule) ?? 0;
 
 /** The limits with each raise on top. A raise that is no more than they allow is unneeded. */
-export function raise(limits: Counts, raises: Raise[]): { limits: Counts; unneeded: Excess[] } {
+function raise(limits: Counts, raises: Raise[]): { limits: Counts; unneeded: Excess[] } {
   const raised: Counts = new Map([...limits].map(([file, rules]) => [file, new Map(rules)]));
   const unneeded: Excess[] = [];
   for (const { file, rule, count } of raises) {

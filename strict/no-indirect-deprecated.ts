@@ -34,7 +34,7 @@ function deprecation(checker: ts.TypeChecker, target: ts.Type, name: string): st
   return undefined;
 }
 
-export const noIndirectDeprecated = ESLintUtils.RuleCreator.withoutDocs({
+const noIndirectDeprecated = ESLintUtils.RuleCreator.withoutDocs({
   meta: {
     type: "problem",
     messages: {
