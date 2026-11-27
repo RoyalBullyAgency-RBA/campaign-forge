@@ -255,12 +255,17 @@ async function processTarget(db: ReturnType<typeof admin>, targetId: string, opt
     }
   }
 
-  if (account.platform === "facebook_page") {
-    return await publishFacebook(db, target, post, account, accessToken, signed.url, caption);
-  } else if (account.platform === "instagram") {
-    return await publishInstagram(db, target, post, account, pageIdForIg!, accessToken, signed.url, caption);
-  } else {
-    return await failPermanent(db, target, "invalid_content", `Unsupported platform "${account.platform}".`);
+  try {
+    if (account.platform === "facebook_page") {
+      return await publishFacebook(db, target, post, account, accessToken, signed.url, caption);
+    } else if (account.platform === "instagram") {
+      return await publishInstagram(db, target, post, account, pageIdForIg!, accessToken, signed.url, caption);
+    } else {
+      return await failPermanent(db, target, "invalid_content", `Unsupported platform "${account.platform}".`);
+    }
+  } finally {
+    // Zero out the token reference so it can't linger in outer scope.
+    accessToken = "";
   }
 }
 
@@ -348,13 +353,14 @@ async function publishInstagram(
   }
 
   let terminal: "FINISHED" | "ERROR" | "EXPIRED" | null = null;
+  let lastStatus: NormalizedMetaError | null = null;
   for (let i = 0; i < IG_POLL_MAX_ATTEMPTS; i++) {
     const poll = await metaFetch<{ status_code?: string; status?: string }>(
       `${creationId}`,
       { accessToken: token, query: { fields: "status_code,status" }, timeoutMs: REQUEST_TIMEOUT_MS },
     );
     if (!poll.ok) {
-      const lastStatus = normalizeMetaError(poll);
+      lastStatus = normalizeMetaError(poll);
       if (!lastStatus.transient) return await handleFailure(db, target, account, lastStatus);
       await sleep(IG_POLL_INTERVAL_MS);
       continue;

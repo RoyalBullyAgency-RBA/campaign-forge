@@ -72,7 +72,7 @@ export default function TeamPage() {
       toast.error("Please paste your invite link or token");
       return;
     }
-    let token: string | null;
+    let token: string | null = null;
     try {
       const url = new URL(raw);
       token = url.searchParams.get("token");

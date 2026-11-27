@@ -1849,6 +1849,9 @@
     },
     "@typescript-eslint/restrict-plus-operands": {
       "count": 2
+    },
+    "no-useless-assignment": {
+      "count": 1
     }
   },
   "supabase/functions/_shared/assetSchemas.ts": {
@@ -1925,6 +1928,9 @@
       "count": 1
     },
     "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    },
+    "no-useless-assignment": {
       "count": 1
     }
   },
@@ -2774,6 +2780,9 @@
     },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 4
+    },
+    "no-useless-assignment": {
+      "count": 1
     }
   },
   "supabase/functions/people-cloner-reconcile/index.ts": {
@@ -2922,6 +2931,9 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 7
+    },
+    "no-useless-assignment": {
+      "count": 2
     }
   },
   "supabase/functions/social-publish-worker/index.ts": {

@@ -158,7 +158,7 @@ Deno.serve(async (req) => {
   const userId = claimsData?.claims?.sub as string | undefined;
   if (!userId) return json({ error: "Unauthorized" }, 401);
 
-  let body: Body;
+  let body: Body = {};
   try {
     body = await req.json();
   } catch {
