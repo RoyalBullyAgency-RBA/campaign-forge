@@ -1,6 +1,6 @@
 import js from "@eslint/js";
 import reactHooks from "eslint-plugin-react-hooks";
-import reactRefresh from "eslint-plugin-react-refresh";
+import { reactRefresh } from "eslint-plugin-react-refresh";
 import { defineConfig } from "eslint/config";
 import globals from "globals";
 import tseslint from "typescript-eslint";
@@ -76,7 +76,7 @@ export default defineConfig(
     files: ["src/**"],
     languageOptions: { globals: globals.browser, parserOptions: { project: "./tsconfig.app.json" } },
     // Only its rules: the type of its configs, which this file never uses, does not fit ESLint 10's Plugin.
-    plugins: { "react-hooks": { meta: reactHooks.meta, rules: reactHooks.rules }, "react-refresh": reactRefresh },
+    plugins: { "react-hooks": { meta: reactHooks.meta, rules: reactHooks.rules }, "react-refresh": reactRefresh.plugin },
     rules: {
       "react-hooks/rules-of-hooks": "error",
       "react-hooks/exhaustive-deps": "error",
