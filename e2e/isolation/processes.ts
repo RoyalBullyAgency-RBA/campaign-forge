@@ -9,8 +9,11 @@ import { underPermission } from "./names.ts";
 
 export const REFUSED = "the fake run refuses";
 
-/** What a child is allowed to be started with. Any other flag fails it. */
-const FLAGS = /^--(permission|allow-fs-read=.*|allow-fs-write=.*|disable-warning=SecurityWarning)$/;
+/**
+ * What a child is allowed to be started with. Any other flag fails it. --allow-net is all-or-nothing, with no
+ * host or port, so blockNetwork(ports) in preload.ts stays the only network filter, as on Node 24.
+ */
+const FLAGS = /^--(permission|allow-fs-read=.*|allow-fs-write=.*|allow-net|disable-warning=SecurityWarning)$/;
 const WITH_VALUE = new Set(["--import", "-e", "--eval"]);
 /** How Playwright stops a worker that does not stop on Windows. */
 const TASKKILL = /^taskkill \/pid \d+ \/T \/F$/;

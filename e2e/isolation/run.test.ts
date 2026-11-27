@@ -98,7 +98,7 @@ describe("bun run test:e2e", () => {
     const cli = createRequire(import.meta.url).resolve("@playwright/test/cli");
     const guard = new URL("preload.ts", import.meta.url).href;
     const guarded = {
-      NODE_OPTIONS: `--permission --allow-fs-read=* --allow-fs-write=* --allow-child-process --import=${guard}`,
+      NODE_OPTIONS: `--permission --allow-fs-read=* --allow-fs-write=* --allow-net --allow-child-process --import=${guard}`,
     };
     const cases = {
       "a guarded run without a browser": [["test", "e2e/smoke.spec.ts"], guarded],

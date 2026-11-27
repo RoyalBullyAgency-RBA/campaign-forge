@@ -113,7 +113,7 @@ function starts(url: string): Record<string, () => unknown> {
     "spawn curl": () => ended(childProcess.spawn("curl", curl)),
     "exec curl": () =>
       new Promise((resolve, reject) =>
-        childProcess.exec(`curl ${curl.join(" ")}`, (error) => (error ? reject(error) : resolve(0))),
+        childProcess.exec(`curl ${curl.join(" ")}`, (error) => (error ? reject(new Error(error.message)) : resolve(0))),
       ),
     "execFile curl": () =>
       new Promise((resolve, reject) =>
@@ -186,7 +186,11 @@ function reaches({ port, udpPort }: { port: number; udpPort: number }): Record<s
     },
     ...starts(url),
     "a worker thread": () => new Worker(`fetch(${JSON.stringify(url)}).catch(() => {})`, { eval: true }),
-    "loader hooks": () => module.register(`data:text/javascript,fetch(${JSON.stringify(url)}).catch(() => {})`),
+    // Deprecated since Node 26, and still there: its hooks run in a thread of their own.
+    "loader hooks": () =>
+      Reflect.apply(Reflect.get(module, "register") as (url: string) => unknown, module, [
+        `data:text/javascript,fetch(${JSON.stringify(url)}).catch(() => {})`,
+      ]),
     "Node's bindings": () =>
       Reflect.apply(Reflect.get(process, "binding") as (name: string) => unknown, process, ["tcp_wrap"]),
     "a native addon": () => process.dlopen({ exports: {} }, "addon.node"),

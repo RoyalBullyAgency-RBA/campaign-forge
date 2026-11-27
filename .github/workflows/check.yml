@@ -22,7 +22,7 @@ jobs:
     # (otherwise a cached pass skips them), and the rest of the check about 6.
     timeout-minutes: 50
     env:
-      NODE_VERSION: 24.19.0
+      NODE_VERSION: 26.13.1
       BUN_VERSION: 1.4.5
       DENO_VERSION: 2.9.7
     defaults:
