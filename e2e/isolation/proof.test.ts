@@ -30,7 +30,16 @@ function freePort(): Promise<number> {
 function proof(spec: string, port: number): Promise<{ code: number | null; output: string }> {
   return new Promise((resolve) => {
     const child = spawn(process.execPath, ["strict/proof.ts", spec], {
-      env: { ...process.env, E2E_PORT: String(port), PROOF_REMOTE: remote },
+      // Its own identity for the proof commit, since GitHub's runners have none.
+      env: {
+        ...process.env,
+        E2E_PORT: String(port),
+        PROOF_REMOTE: remote,
+        GIT_AUTHOR_NAME: "Test",
+        GIT_AUTHOR_EMAIL: "test@example.com",
+        GIT_COMMITTER_NAME: "Test",
+        GIT_COMMITTER_EMAIL: "test@example.com",
+      },
     });
     let output = "";
     child.stdout.on("data", (chunk: Buffer) => (output += chunk.toString()));
