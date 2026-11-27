@@ -48,33 +48,64 @@ export function mentionedIn(prompt: Prompt, c: Client): Mentionable[] {
 }
 
 // ---- Image models (starting frame) ----
-// Limits are placeholders until the image-model research lands: every number here shows a "TBD: research" tag.
+// From Leonardo's model docs (research note reel-models-and-providers.md, 28 Nov). Photos go in as one ordered list:
+// no model has a "this is a person / this is an object" field, so the prompt says which photo is which.
+// promptLimit null: Leonardo doesn't publish one for that model.
 export type ImageModelId = "nano-banana-pro" | "gpt-image" | "flux";
-export type ImageModel = { id: ImageModelId; name: string; host: string; refLimit: number; promptLimit: number; note: string };
+export type ImageModel = { id: ImageModelId; name: string; host: string; refLimit: number; promptLimit: number | null; note: string };
 export const IMAGE_MODELS: ImageModel[] = [
-  { id: "nano-banana-pro", name: "Nano Banana Pro", host: "Leonardo", refLimit: 6, promptLimit: 1500, note: "What Smart uses today. Good at keeping a person's face from their photos." },
-  { id: "gpt-image", name: "GPT Image", host: "Leonardo", refLimit: 10, promptLimit: 4000, note: "Follows long prompts closely; faces drift more." },
-  { id: "flux", name: "Flux", host: "Leonardo", refLimit: 4, promptLimit: 1000, note: "Most photographic look; fewest reference photos." },
+  { id: "nano-banana-pro", name: "Nano Banana Pro", host: "Leonardo", refLimit: 6, promptLimit: null, note: "What Smart uses today. Each photo has a strength (low, mid, high)." },
+  { id: "gpt-image", name: "GPT Image 2.6", host: "Leonardo", refLimit: 16, promptLimit: 9999, note: "Most photos, sent in order; no per-photo strength." },
+  { id: "flux", name: "FLUX.1 Kontext Pro", host: "Leonardo", refLimit: 4, promptLimit: 9999, note: "Fewest photos; each has a strength and an order." },
 ];
 export const imageModel = (id: ImageModelId) => IMAGE_MODELS.find((m) => m.id === id) ?? IMAGE_MODELS[0];
 
 // ---- Video models ----
-// From reelData's earlier list and the Leonardo research note (28 Nov). Lengths and sizes for Kling 4.0, Kling O3,
-// Seedance 2.5 and Wan 3.0 are from Leonardo's docs; prices are placeholders, relative only.
-export type VideoModelId = "kling-4" | "kling-3" | "kling-o3" | "seedance-2" | "seedance-2.5" | "wan-3";
-export type VideoModel = { id: VideoModelId; name: string; resolutions: string[]; minSeconds: number; maxSeconds: number; price: number; note: string };
+// Lengths, sizes and prompt limits are Leonardo's docs (28 Nov). Leonardo doesn't publish API prices (its calculator needs
+// a login), so `usdPerSec` is the public fal.ai list price at 720p, as a guide to which costs more. Sorted most to least.
+// Kling 4.0 takes a starting frame OR up to 10 photos: Leonardo's docs don't say both work together.
+export type VideoModelId = "kling-4" | "kling-o3" | "seedance-2" | "seedance-2.5" | "wan-3";
+export type VideoModel = { id: VideoModelId; name: string; resolutions: string[]; minSeconds: number; maxSeconds: number; promptLimit: number; usdPerSec: number; note: string };
 export const VIDEO_MODELS: VideoModel[] = [
-  { id: "kling-4", name: "Kling 4.0", resolutions: ["720p", "1080p"], minSeconds: 3, maxSeconds: 30, price: 5, note: "What Smart uses today. Best people and hands." },
-  { id: "kling-o3", name: "Kling O3", resolutions: ["720p", "1080p"], minSeconds: 3, maxSeconds: 15, price: 4, note: "Strong motion; can also edit an existing clip." },
-  { id: "seedance-2.5", name: "Seedance 2.5", resolutions: ["480p", "720p", "1080p"], minSeconds: 4, maxSeconds: 30, price: 3, note: "Takes audio references; might lip-sync to the voice. Untested." },
-  { id: "kling-3", name: "Kling 3.0", resolutions: ["720p", "1080p"], minSeconds: 3, maxSeconds: 15, price: 3, note: "Older Kling; fine for B-roll without people." },
-  { id: "wan-3", name: "Wan 3.0", resolutions: ["720p", "1080p"], minSeconds: 2, maxSeconds: 30, price: 2, note: "Cheaper; takes audio references. Untested." },
-  { id: "seedance-2", name: "Seedance 2.0", resolutions: ["480p", "720p", "1080p"], minSeconds: 3, maxSeconds: 15, price: 1, note: "Cheapest; 480p is a quick way to test a motion prompt." },
+  { id: "seedance-2.5", name: "Seedance 2.5", resolutions: ["480p", "720p", "1080p"], minSeconds: 4, maxSeconds: 30, promptLimit: 9999, usdPerSec: 0.462, note: "Takes up to 10 voice clips as references; might lip-sync to the voice-over. Untested." },
+  { id: "seedance-2", name: "Seedance 2.0", resolutions: ["480p", "720p", "1080p"], minSeconds: 4, maxSeconds: 15, promptLimit: 5000, usdPerSec: 0.302, note: "Goes down to 480p for a cheap test of the motion." },
+  { id: "kling-4", name: "Kling 4.0", resolutions: ["720p", "1080p"], minSeconds: 3, maxSeconds: 30, promptLimit: 2500, usdPerSec: 0.157, note: "What Smart uses today. Up to 30 s in one clip." },
+  { id: "wan-3", name: "Wan 3.0", resolutions: ["480p", "720p", "1080p"], minSeconds: 2, maxSeconds: 30, promptLimit: 5000, usdPerSec: 0.1, note: "Cheapest for a full-length clip; 480p tests at about $0.05/s." },
+  { id: "kling-o3", name: "Kling O3", resolutions: ["720p", "1080p"], minSeconds: 3, maxSeconds: 15, promptLimit: 2500, usdPerSec: 0.084, note: "Shorter clips; can also edit an existing clip." },
 ];
 export const DEFAULT_VIDEO_MODEL: VideoModelId = "kling-4";
 export const videoModel = (id: VideoModelId) => VIDEO_MODELS.find((m) => m.id === id) ?? VIDEO_MODELS[0];
 // Flying Cow's posted reels run 12–25 s (research, 28 Nov).
 export const POSTED_RANGE = "12–25 s";
+
+// ---- Reel kind ----
+// From 52 of Flying Cow's posted reels (research note reels-template-sample.md, 28 Nov). Only the two kinds Smart makes
+// with AI today. The kind decides who is on camera, whose voice it is, the hook style, and the layout in Finish.
+export type ReelKind = "presenter" | "mascot";
+export type KindSpec = { name: string; blurb: string; hook: string; logo: string | null; badge: string | null; endCard: string; endSeconds: number; evidence: string };
+export const REEL_KINDS: Record<ReelKind, KindSpec> = {
+  presenter: {
+    name: "Presenter",
+    blurb: "A person from the Profile explains on camera. A homeowner can open it.",
+    hook: "Title box, top, 0–4 s",
+    logo: "Top right, from 5 s",
+    badge: "Bottom right, from 5 s",
+    endCard: "Contact card, still",
+    endSeconds: 2,
+    evidence: "Flying Cow's November presenter reels: hook title 4 of 4, logo and “Give Us a Call” badge 3 of 4, contact end card 3 of 4.",
+  },
+  mascot: {
+    name: "Mascot",
+    blurb: "The brand's cartoon mascot talks to the camera, in its own voice.",
+    hook: "Speech bubble from the mascot, 0–2 s",
+    logo: null,
+    badge: null,
+    endCard: "Mascot card, animated",
+    endSeconds: 3,
+    evidence: "Flying Cow's recent mascot reels: no logo or badge during the reel 3 of 3, animated mascot end card 3 of 3.",
+  },
+};
+export const mascotOf = (c: Client) => c.objects.find((o) => o.mascot) ?? null;
 
 // ---- Steps ----
 
@@ -90,11 +121,11 @@ export const STEP_KEYS = STEPS.map((s) => s.key);
 export const stepIndex = (k: StepKey) => STEP_KEYS.indexOf(k);
 
 // Things a later step is made from. Each has a fingerprint taken from what was last *accepted* upstream.
-export type Dep = "topic" | "hook" | "script" | "frame" | "video" | "voice";
-export const DEP_LABEL: Record<Dep, string> = { topic: "Topic", hook: "Hook text", script: "Script", frame: "Starting frame", video: "Video", voice: "Voice-over" };
-export const DEP_FROM: Record<Dep, StepKey> = { topic: "words", hook: "words", script: "words", frame: "frame", video: "video", voice: "voice" };
+export type Dep = "kind" | "topic" | "hook" | "script" | "frame" | "video" | "voice";
+export const DEP_LABEL: Record<Dep, string> = { kind: "Reel kind", topic: "Topic", hook: "Hook text", script: "Script", frame: "Starting frame", video: "Video", voice: "Voice-over" };
+export const DEP_FROM: Record<Dep, StepKey> = { kind: "words", topic: "words", hook: "words", script: "words", frame: "frame", video: "video", voice: "voice" };
 // What each step is made from. topic → hook, script, caption is inside step 1 (see `wordsStale`).
-export const DEPS: Record<StepKey, Dep[]> = { words: [], frame: [], video: ["frame"], voice: ["script"], finish: ["hook", "video", "voice"] };
+export const DEPS: Record<StepKey, Dep[]> = { words: [], frame: ["kind"], video: ["frame"], voice: ["script", "kind"], finish: ["kind", "hook", "video", "voice"] };
 
 // A step's run state. `made`: version of the latest output (0: nothing made). `madeWith`: the step's own values
 // it was made from. `madeBasis`: the upstream fingerprints it was made from.
@@ -102,7 +133,7 @@ export const DEPS: Record<StepKey, Dep[]> = { words: [], frame: [], video: ["fra
 export type Accepted = { values: string; made: number; basis: Partial<Record<Dep, string>> };
 export type StepRun = { working: boolean; made: number; notes: string[]; madeWith?: string; madeBasis?: Partial<Record<Dep, string>>; accepted: Accepted | null };
 
-export type Words = { topic: string; hook: string; script: string; caption: string };
+export type Words = { kind: ReelKind; topic: string; hook: string; script: string; caption: string };
 
 export type Reel = {
   id: string;
@@ -113,6 +144,8 @@ export type Reel = {
   words: Words;
   // The topic the hook, script and caption were last written from (by the writer, or accepted as they are).
   writtenFrom: string | null;
+  // The kind of reel they were last written for.
+  writtenKind: ReelKind | null;
   // checked: photo ids that will be sent. seen: photo ids already offered once, so new mentions get added and old ones aren't re-added.
   frame: { prompt: Prompt; imageModel: ImageModelId; checked: string[]; seen: string[]; uploads: Photo[] };
   video: { prompt: Prompt; model: VideoModelId; resolution: string; seconds: number };
@@ -158,7 +191,7 @@ export function restoreValues(r: Reel, k: StepKey, snapshot: string): Reel {
 export function fingerprint(r: Reel, d: Dep): string {
   const acc = r.steps[DEP_FROM[d]].accepted;
   if (!acc) return "";
-  if (d === "topic" || d === "hook" || d === "script") return (JSON.parse(acc.values) as Words)[d];
+  if (d === "kind" || d === "topic" || d === "hook" || d === "script") return (JSON.parse(acc.values) as Words)[d];
   return `v${acc.made}`;
 }
 export const basisNow = (r: Reel, k: StepKey) => Object.fromEntries(DEPS[k].map((d) => [d, fingerprint(r, d)])) as Partial<Record<Dep, string>>;
@@ -170,7 +203,9 @@ export function staleCauses(r: Reel, k: StepKey, basis = r.steps[k].madeBasis): 
 }
 
 // Inside step 1: hook, script and caption written from an earlier topic.
-export const wordsStale = (r: Reel) => r.writtenFrom !== null && r.writtenFrom.trim() !== r.words.topic.trim() && !!(r.words.script || r.words.caption || r.words.hook);
+export const topicMoved = (r: Reel) => r.writtenFrom !== null && r.writtenFrom.trim() !== r.words.topic.trim();
+export const kindMoved = (r: Reel) => r.writtenKind !== null && r.writtenKind !== r.words.kind;
+export const wordsStale = (r: Reel) => (topicMoved(r) || kindMoved(r)) && !!(r.words.script || r.words.caption || r.words.hook);
 
 // Values differ from the last accepted ones (or the output was regenerated since).
 export function isDirty(r: Reel, k: StepKey) {
@@ -218,8 +253,9 @@ export function newReel(c: Client): Reel {
     createdAt: now,
     updatedAt: now,
     steps: { words: run(), frame: run(), video: run(), voice: run(), finish: run() },
-    words: { topic: "", hook: "", script: "", caption: "" },
+    words: { kind: "presenter", topic: "", hook: "", script: "", caption: "" },
     writtenFrom: null,
+    writtenKind: null,
     frame: { prompt: [], imageModel: "nano-banana-pro", checked: [], seen: [], uploads: [] },
     video: { prompt: [], model: DEFAULT_VIDEO_MODEL, resolution: "720p", seconds: 15 },
     voice: { personId: c.people.find((p) => p.voiceId)?.id ?? null },
@@ -253,7 +289,7 @@ export function syncChecked(r: Reel, c: Client): Reel {
 
 // ---- Mock writer ----
 
-export function mockWords(c: Client, topic: string, version: number, note?: string): Omit<Words, "topic"> {
+export function mockWords(c: Client, topic: string, version: number, note?: string, kind: ReelKind = "presenter"): Omit<Words, "topic" | "kind"> {
   const biz = c.business.nameInContent[0]?.value || c.name;
   const t = topic.trim().replace(/[.?!]$/, "");
   const hooks = [`Does your roof have this?`, `${t}?`, `Most roofs fail right here.`];
@@ -265,6 +301,14 @@ export function mockWords(c: Client, topic: string, version: number, note?: stri
   const short = note && /short|tight|cut/i.test(note);
   const body = short ? "We check it on every job, free." : "It's easy to miss, and it's why a lot of roofs leak early. We check it on every job, free.";
   const city = c.business.cities[0]?.value ?? "local";
+  if (kind === "mascot") {
+    const mascot = mascotOf(c)?.name.split(" ")[0] ?? "Your mascot";
+    return {
+      hook: [`Can you spot this from the ground?`, `${t}?`, `Psst. Look up there.`][version % 3],
+      script: `Hi, I'm ${mascot}! ${openers[version % openers.length]} ${short ? "Don't wait." : "Please don't wait on this one."} Call ${biz}, okay? They'll check it for free.`,
+      caption: `${t}. ${mascot} says don't wait. Free inspection from ${biz} in ${city}. #${biz.replace(/\s+/g, "")} #RoofRepair #${city.replace(/\s+/g, "")}Roofing`,
+    };
+  }
   return {
     hook: hooks[version % hooks.length],
     script: `${openers[version % openers.length]} ${body} Call ${biz}. Let us inspect yours.`,
@@ -301,8 +345,9 @@ export function seedReels(clients: Client[]): Reel[] {
     id: "reel-cricket",
     createdAt: ago(60 * 3),
     updatedAt: ago(12),
-    words: { topic, ...mockWords(c, topic, 1) },
+    words: { kind: "presenter", topic, ...mockWords(c, topic, 1) },
     writtenFrom: topic,
+    writtenKind: "presenter",
     frame: {
       prompt: [t("Close-up on a sunny roof: "), m("person", "p-dale", "Dale Whitaker"), t(" kneels next to the "), m("object", "o-cricket", "Roof cricket"), t(" behind the chimney and points at it, smiling at the camera. Vertical, natural light.")],
       imageModel: "nano-banana-pro",
@@ -327,8 +372,9 @@ export function seedReels(clients: Client[]): Reel[] {
     id: "reel-hail",
     createdAt: ago(60 * 24 * 2),
     updatedAt: ago(60 * 26),
-    words: { topic: topic2, ...mockWords(c, topic2, 0) },
+    words: { kind: "presenter", topic: topic2, ...mockWords(c, topic2, 0) },
     writtenFrom: topic2,
+    writtenKind: "presenter",
     frame: { prompt: [m("person", "p-dale", "Dale Whitaker"), t(" on a ladder holding a dented shingle up to the camera, the "), m("object", "o-truck", "Company truck"), t(" parked below.")], imageModel: "nano-banana-pro", checked: [], seen: [], uploads: [] },
     video: { prompt: [t("Handheld, "), m("person", "p-dale", "Dale Whitaker"), t(" turns the shingle so the dents catch the light.")], model: "kling-4", resolution: "1080p", seconds: 18 },
     voice: { personId: "p-dale" },

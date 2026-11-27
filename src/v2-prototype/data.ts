@@ -55,7 +55,8 @@ export type Person = {
   sayAs: string;
 };
 
-export type RefObject = { id: string; name: string; photos: Photo[] };
+// mascot: the brand's cartoon character. It can star in "Mascot" reels and speaks with its own ElevenLabs voice.
+export type RefObject = { id: string; name: string; photos: Photo[]; mascot?: boolean; voiceId?: string | null };
 
 export type FieldDef<K extends string> = {
   key: K;
@@ -243,6 +244,7 @@ export function seedClients(): Client[] {
       objects: [
         { id: "o-cricket", name: "Roof cricket", photos: [ph("cricket-front.jpg"), ph("cricket-side.jpg"), ph("cricket-top.jpg")] },
         { id: "o-truck", name: "Company truck", photos: [ph("truck-side.jpg"), ph("truck-rear.jpg")] },
+        { id: "o-rivet", name: "Rivet the beaver", photos: [ph("rivet-front.png"), ph("rivet-waving.png"), ph("rivet-on-roof.png")], mascot: true, voiceId: "b9Ty4KmE2uQo6LcV0rFa" },
       ],
     }),
     client({

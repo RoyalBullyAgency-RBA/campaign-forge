@@ -189,6 +189,7 @@ function useStoreValue() {
           return {
             ...r,
             writtenFrom: key === "words" ? r.words.topic : r.writtenFrom,
+            writtenKind: key === "words" ? r.words.kind : r.writtenKind,
             updatedAt: now(),
             steps: { ...r.steps, [key]: { ...st, made, madeBasis, madeWith: fresh ? valuesOf(r, key) : st.madeWith, accepted: { values: valuesOf(r, key), made, basis: madeBasis } } },
           };
@@ -203,7 +204,7 @@ function useStoreValue() {
           const acc = r.steps[key].accepted;
           if (r.id !== id || !acc) return r;
           const restored = restoreValues(r, key, acc.values);
-          const back = key === "words" ? { ...restored, writtenFrom: restored.words.topic } : restored;
+          const back = key === "words" ? { ...restored, writtenFrom: restored.words.topic, writtenKind: restored.words.kind } : restored;
           return { ...back, updatedAt: now(), steps: { ...back.steps, [key]: { ...back.steps[key], made: acc.made, madeWith: acc.values, madeBasis: acc.basis } } };
         }),
       }));

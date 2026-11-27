@@ -551,6 +551,7 @@ function ObjectRow({ c, o, isNew, onDone }: { c: Client; o: RefObject; isNew: bo
         <p className="text-sm font-medium leading-6">{o.name}</p>
         <Hint>
           {o.photos.length} photo{o.photos.length === 1 ? "" : "s"}
+          {o.mascot && " · Mascot, has its own voice (used by Mascot reels)"}
         </Hint>
       </div>
       <div className="flex min-w-0 flex-1 flex-wrap gap-2">
