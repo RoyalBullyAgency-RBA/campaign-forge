@@ -7,6 +7,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ClientsPage, DashboardPage, SettingsPage } from "./AgencyPages";
 import { ClientSettingsPage, ProfilePage } from "./ClientPages";
+import { ReelPage, ReelsPage } from "./Reels";
 import { PrototypeBar } from "./PrototypeBar";
 import { Shell } from "./Shell";
 import { StoreProvider, useStore } from "./store";
@@ -72,6 +73,8 @@ export function PrototypeApp() {
               <Route path="/v2/clients/:clientId" element={<Navigate to="profile" replace />} />
               <Route path="/v2/clients/:clientId/profile" element={<PerClient><ProfilePage /></PerClient>} />
               <Route path="/v2/clients/:clientId/profile/:section" element={<ProfileSectionLink />} />
+              <Route path="/v2/clients/:clientId/reels" element={<PerClient><ReelsPage /></PerClient>} />
+              <Route path="/v2/clients/:clientId/reels/:reelId" element={<PerClient><ReelPage /></PerClient>} />
               <Route path="/v2/clients/:clientId/settings" element={<PerClient><ClientSettingsPage /></PerClient>} />
               <Route path="*" element={<Navigate to="/v2/dashboard" replace />} />
             </Routes>

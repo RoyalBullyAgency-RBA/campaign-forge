@@ -1,7 +1,7 @@
 // PROTOTYPE, throwaway. App frame: sidebar with the logo and navigation, a top bar with the Agency/client switcher.
 import { useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate, useParams } from "react-router-dom";
-import { Building2, ChevronsUpDown, IdCard, LayoutGrid, Plus, Search, Settings, Users } from "lucide-react";
+import { Building2, ChevronsUpDown, Clapperboard, IdCard, LayoutGrid, Plus, Search, Settings, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -204,6 +204,9 @@ export function Shell({ children }: { children: ReactNode }) {
               <p className="truncate px-2.5 pb-1 text-xs font-medium text-muted-foreground">{current.name}</p>
               <RailLink to={`/v2/clients/${current.id}/profile`} icon={IdCard}>
                 Profile
+              </RailLink>
+              <RailLink to={`/v2/clients/${current.id}/reels`} icon={Clapperboard}>
+                Reels
               </RailLink>
               <RailLink to={`/v2/clients/${current.id}/settings`} icon={Settings}>
                 Settings

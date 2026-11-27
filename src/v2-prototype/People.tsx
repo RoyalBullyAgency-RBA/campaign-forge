@@ -1,6 +1,7 @@
 // PROTOTYPE, throwaway. People on a client: photos, a voice from the ElevenLabs account, and how to say their name.
 // In real content a person is used only when someone attaches them to an asset and mentions them in plain words.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { AudioLines, Loader2, Play, Plus, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -22,17 +23,13 @@ import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
-import { KIND_LABEL, LIBRARY_MATCH, kindOf, newId, type Client, type ElVoice, type Person, type VoiceKind } from "./data";
+import { KIND_LABEL, LIBRARY_MATCH, SOURCE_LABEL, kindOf, nameSource, newId, voiceModel, type Client, type ElVoice, type Person, type VoiceKind } from "./data";
 import { EditButton, useEditLock } from "./ClientPages";
 import { useStore } from "./store";
 import { Badge, Card, Hint, PhotoEditor, PhotoTile, Section, SettingRow, ValueBox, speak } from "./ui";
 
-const introLine = (p: Person, c: Client) => {
-  // The browser's speech can't read IPA, so the prototype says the plain name. The real clip applies the IPA as a phoneme rule.
-  const said = p.name;
-  const biz = c.business.nameInContent[0]?.value || c.name;
-  return p.title.trim() ? `Hi, I'm ${said}, ${p.title.trim().toLowerCase()} of ${biz}.` : `Hi, I'm ${said} from ${biz}.`;
-};
+// The short sentence "Hear it" sends. Short, because each preview is billed by character.
+const previewLine = (p: Person) => `This is ${p.name.trim() || "this person"}.`;
 
 export function PeopleSection({ c }: { c: Client }) {
   const { editing, start } = useEditLock();
@@ -48,7 +45,7 @@ export function PeopleSection({ c }: { c: Client }) {
           size="sm"
           disabled={editing !== null}
           onClick={() => {
-            const p: Person = { id: newId("p"), name: "", title: "", photos: [], voiceId: null, ipa: "" };
+            const p: Person = { id: newId("p"), name: "", title: "", photos: [], voiceId: null, ipa: "", sayAs: "" };
             setFresh(p);
             start(p.id);
           }}
@@ -109,18 +106,8 @@ function PersonCard({ c, p, isNew, onDone }: { c: Client; p: Person; isNew: bool
       <SettingRow label="Voice">
         <VoiceRow c={c} p={p} />
       </SettingRow>
-      <SettingRow label="Pronunciation">
-        {p.ipa ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <ValueBox className="w-auto min-w-0 flex-1">
-              <span className="text-muted-foreground">IPA</span>
-              <span className="font-medium">{p.ipa}</span>
-            </ValueBox>
-            <HearIt c={c} p={p} />
-          </div>
-        ) : (
-          <ValueBox empty>Not set. Add the name in IPA if it's easy to say wrong.</ValueBox>
-        )}
+      <SettingRow label="Pronunciation" description="Both optional. The client's voice model decides which one is used.">
+        <PronunciationView c={c} p={p} />
       </SettingRow>
     </Card>
   );
@@ -131,9 +118,8 @@ function PersonEditor({ c, p, isNew, onDone }: { c: Client; p: Person; isNew: bo
   const { savePerson, removePerson, log } = useStore();
   const [draft, setDraft] = useState(() => structuredClone(p));
   const [confirm, setConfirm] = useState(false);
-  const live = c.people.find((x) => x.id === p.id);
-  // The voice is chosen in its own dialog and saved right away, so keep the draft's voice in step.
-  const voiceId = live?.voiceId ?? draft.voiceId;
+  // The voice, like every other field, lives in the draft until Save. Cancel drops it.
+  const voiceChanged = draft.voiceId !== p.voiceId;
   const cancel = () => {
     stop();
     onDone();
@@ -152,8 +138,10 @@ function PersonEditor({ c, p, isNew, onDone }: { c: Client; p: Person; isNew: bo
               size="sm"
               disabled={!draft.name.trim()}
               onClick={() => {
-                savePerson(c.id, { ...draft, voiceId, name: draft.name.trim(), title: draft.title.trim() });
-                log(`Would save ${draft.name.trim()}: ${draft.photos.length} photo${draft.photos.length === 1 ? "" : "s"}${draft.ipa ? `, IPA ${draft.ipa}` : ""}.`);
+                const saved = { ...draft, name: draft.name.trim(), title: draft.title.trim(), ipa: draft.ipa.trim(), sayAs: draft.sayAs.trim() };
+                savePerson(c.id, saved);
+                const rules = [saved.ipa && `phoneme rule ${saved.ipa} in the client's IPA dictionary`, saved.sayAs && `alias rule "${saved.sayAs}" in the client's spelling dictionary`].filter(Boolean).join(" and ");
+                log(`Would save ${saved.name}: ${saved.photos.length} photo${saved.photos.length === 1 ? "" : "s"}${voiceChanged ? `, voice ${saved.voiceId ?? "none"}` : ""}${rules ? `, and set the ${rules}` : ""}.`);
                 stop();
                 onDone();
                 toast.success(isNew ? "Person added" : "Person saved");
@@ -183,10 +171,17 @@ function PersonEditor({ c, p, isNew, onDone }: { c: Client; p: Person; isNew: bo
         <PhotoEditor photos={draft.photos} onChange={(photos) => setDraft({ ...draft, photos })} label={`Add photos of ${draft.name || "this person"}`} />
       </SettingRow>
       <SettingRow label="Voice">
-        {isNew && !draft.name.trim() ? <Hint>Add a name first.</Hint> : isNew ? <Hint>Add the person first, then choose a voice.</Hint> : <VoiceRow c={c} p={{ ...draft, voiceId }} />}
+        {isNew && !draft.name.trim() ? (
+          <Hint>Add a name first.</Hint>
+        ) : (
+          <div className="space-y-1.5">
+            <VoiceRow c={c} p={draft} onPick={(v) => setDraft((d) => ({ ...d, voiceId: v.voice_id }))} />
+            {voiceChanged && <Hint>{p.voiceId ? "Changed." : "Chosen."} It's linked to {draft.name.trim() || "this person"} when you save. Cancel drops it.</Hint>}
+          </div>
+        )}
       </SettingRow>
-      <SettingRow label="Pronunciation">
-        <PronunciationEditor c={c} p={{ ...draft, voiceId }} onChange={(patch) => setDraft({ ...draft, ...patch })} />
+      <SettingRow label="Pronunciation" description="Both optional. The client's voice model decides which one is used.">
+        <PronunciationEditor c={c} p={draft} onChange={(patch) => setDraft({ ...draft, ...patch })} />
       </SettingRow>
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent>
@@ -234,7 +229,8 @@ function PlayPreview({ v, compact }: { v: ElVoice; compact?: boolean }) {
   );
 }
 
-function VoiceRow({ c, p }: { c: Client; p: Person }) {
+// `onPick`: in an editing card, a choice goes to the draft and waits for Save. Without it, the choice is saved at once.
+function VoiceRow({ c, p, onPick }: { c: Client; p: Person; onPick?: (v: ElVoice) => void }) {
   const { voices } = useStore();
   const [open, setOpen] = useState(false);
   const v = voices.find((x) => x.voice_id === p.voiceId);
@@ -259,7 +255,7 @@ function VoiceRow({ c, p }: { c: Client; p: Person }) {
       <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={() => setOpen(true)}>
         {v ? "Change" : "Choose voice"}
       </Button>
-      <VoiceDialog c={c} p={p} open={open} onOpenChange={setOpen} />
+      <VoiceDialog c={c} p={p} open={open} onOpenChange={setOpen} onPick={onPick} />
     </div>
   );
 }
@@ -273,13 +269,25 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: "library", label: "From library" },
 ];
 
-function VoiceDialog({ c, p, open, onOpenChange }: { c: Client; p: Person; open: boolean; onOpenChange: (v: boolean) => void }) {
+function VoiceDialog({ c, p, open, onOpenChange, onPick }: { c: Client; p: Person; open: boolean; onOpenChange: (v: boolean) => void; onPick?: (v: ElVoice) => void }) {
   const [tab, setTab] = useState("pick");
+  const { setVoice } = useStore();
+  const name = p.name.trim() || "this person";
+  // Link a voice to the person: into the draft while editing, otherwise saved now.
+  const choose = (v: ElVoice) => {
+    if (onPick) {
+      onPick(v);
+      toast.success(`${v.name} chosen. Save ${name} to keep it.`);
+    } else {
+      setVoice(c.id, p.id, v);
+      toast.success(`${v.name} selected for ${name}`);
+    }
+  };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[calc(100vh-5rem)] max-w-3xl flex-col gap-0 p-0">
         <DialogHeader className="border-b px-5 py-4 text-left">
-          <DialogTitle className="text-base">Choose a voice for {p.name}</DialogTitle>
+          <DialogTitle className="text-base">Choose a voice for {name}</DialogTitle>
           <DialogDescription>Voices come from the agency's ElevenLabs account.</DialogDescription>
         </DialogHeader>
         <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
@@ -288,10 +296,10 @@ function VoiceDialog({ c, p, open, onOpenChange }: { c: Client; p: Person; open:
             <TabsTrigger value="clone">Clone from a recording</TabsTrigger>
           </TabsList>
           <TabsContent value="pick" className="mt-0 min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-4">
-            <PickVoice c={c} p={p} onPicked={() => onOpenChange(false)} />
+            <PickVoice p={p} choose={choose} onPicked={() => onOpenChange(false)} />
           </TabsContent>
           <TabsContent value="clone" className="mt-0 min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-4">
-            <CloneVoice c={c} p={p} onDone={() => onOpenChange(false)} />
+            <CloneVoice c={c} p={p} choose={choose} drafting={!!onPick} onDone={() => onOpenChange(false)} />
           </TabsContent>
         </Tabs>
       </DialogContent>
@@ -299,8 +307,8 @@ function VoiceDialog({ c, p, open, onOpenChange }: { c: Client; p: Person; open:
   );
 }
 
-function PickVoice({ c, p, onPicked }: { c: Client; p: Person; onPicked: () => void }) {
-  const { voices, setVoice } = useStore();
+function PickVoice({ p, choose, onPicked }: { p: Person; choose: (v: ElVoice) => void; onPicked: () => void }) {
+  const { voices } = useStore();
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const shown = voices.filter((v) => (filter === "all" || kindOf(v.category) === filter) && `${v.name} ${v.description ?? ""} ${Object.values(v.labels).join(" ")}`.toLowerCase().includes(q.toLowerCase()));
@@ -356,8 +364,7 @@ function PickVoice({ c, p, onPicked }: { c: Client; p: Person; onPicked: () => v
                   disabled={v.needs_verification}
                   title={v.needs_verification ? "Verify it in ElevenLabs first" : undefined}
                   onClick={() => {
-                    setVoice(c.id, p.id, v);
-                    toast.success(`${v.name} selected for ${p.name}`);
+                    choose(v);
                     onPicked();
                   }}
                 >
@@ -372,32 +379,23 @@ function PickVoice({ c, p, onPicked }: { c: Client; p: Person; onPicked: () => v
   );
 }
 
+// POST /v1/voices/add can come back usable, with requires_verification, or refused because it matches a protected
+// library voice. The mock always succeeds; the screens for the other two stay below for when the real call returns them.
 type Outcome = "success" | "requires_verification" | "library_voice_match";
-type AccountDemo = "normal" | "full" | "no_clone";
+const mockAddVoice = (): Outcome => "success";
 type CloneState = { step: "form" } | { step: "cloning"; pct: number } | { step: "verify"; voice: ElVoice } | { step: "match" };
 
-function CloneVoice({ c, p, onDone }: { c: Client; p: Person; onDone: () => void }) {
-  const { subscription, addVoice, setVoice, log } = useStore();
+function CloneVoice({ c, p, choose, drafting, onDone }: { c: Client; p: Person; choose: (v: ElVoice) => void; drafting: boolean; onDone: () => void }) {
+  const { subscription: sub, addVoice, log } = useStore();
   const [consent, setConsent] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [denoise, setDenoise] = useState(false);
   const [name, setName] = useState(`${p.name} (${c.name})`);
-  const [outcome, setOutcome] = useState<Outcome>("success");
-  const [account, setAccount] = useState<AccountDemo>("normal");
   const [state, setState] = useState<CloneState>({ step: "form" });
   const input = useRef<HTMLInputElement>(null);
   const timer = useRef<number>();
   useEffect(() => () => window.clearInterval(timer.current), []);
 
-  const sub = useMemo(
-    () =>
-      account === "full"
-        ? { ...subscription, voice_slots_used: subscription.voice_limit }
-        : account === "no_clone"
-          ? { ...subscription, tier: "Free", can_use_instant_voice_cloning: false }
-          : subscription,
-    [account, subscription],
-  );
   const blocked = !sub.can_use_instant_voice_cloning
     ? `The ${sub.tier} plan can't clone voices. Upgrade the ElevenLabs plan to clone.`
     : sub.voice_slots_used >= sub.voice_limit
@@ -407,11 +405,13 @@ function CloneVoice({ c, p, onDone }: { c: Client; p: Person; onDone: () => void
 
   const finish = () => {
     const v: ElVoice = { voice_id: newId("v").replace(/-/g, "").slice(0, 20), name: name.trim(), category: "cloned", labels: {}, description: "Cloned from a recording", preview_url: null };
-    log(`Would POST /v1/voices/add with name "${name.trim()}", ${files.length} file${files.length === 1 ? "" : "s"}${denoise ? ", remove_background_noise on" : ""}. The recording isn't stored.`);
+    log(
+      `Would POST /v1/voices/add with name "${name.trim()}", ${files.length} file${files.length === 1 ? "" : "s"}${denoise ? ", remove_background_noise on" : ""}. The recording isn't stored.${drafting ? " The new voice is in the account at once; linking it to the person waits for Save." : ""}`,
+    );
+    const outcome = mockAddVoice();
     if (outcome === "success") {
       addVoice(v, true);
-      setVoice(c.id, p.id, v);
-      toast.success(`Voice cloned and selected for ${p.name}`);
+      choose(v);
       onDone();
     } else if (outcome === "requires_verification") {
       const pending = { ...v, needs_verification: true };
@@ -482,9 +482,8 @@ function CloneVoice({ c, p, onDone }: { c: Client; p: Person; onDone: () => void
           <Button
             onClick={() => {
               addVoice(LIBRARY_MATCH, false);
-              setVoice(c.id, p.id, LIBRARY_MATCH);
-              log(`Would add library voice ${LIBRARY_MATCH.voice_id} to the account and link it.`);
-              toast.success(`${LIBRARY_MATCH.name} selected for ${p.name}`);
+              choose(LIBRARY_MATCH);
+              log(`Would add library voice ${LIBRARY_MATCH.voice_id} to the account${drafting ? ". Linking it waits for Save." : " and link it."}`);
               onDone();
             }}
           >
@@ -571,96 +570,122 @@ function CloneVoice({ c, p, onDone }: { c: Client; p: Person; onDone: () => void
         </Button>
       </div>
 
-      <div className="space-y-2 rounded-md border border-dashed px-3 py-2.5 text-sm">
-        <p className="font-medium">Prototype only</p>
-        <DemoChoice
-          label="Outcome"
-          value={outcome}
-          onChange={(v) => setOutcome(v as Outcome)}
-          options={[
-            ["success", "Success"],
-            ["requires_verification", "Needs verification"],
-            ["library_voice_match", "Matches a library voice"],
-          ]}
-        />
-        <DemoChoice
-          label="Account"
-          value={account}
-          onChange={(v) => setAccount(v as AccountDemo)}
-          options={[
-            ["normal", "As seeded"],
-            ["full", "Slots full"],
-            ["no_clone", "Plan can't clone"],
-          ]}
-        />
-      </div>
-    </div>
-  );
-}
-
-function DemoChoice({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: [string, string][] }) {
-  return (
-    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={`Prototype: ${label}`}>
-      <span className="w-20 text-muted-foreground">{label}</span>
-      {options.map(([k, l]) => (
-        <button
-          key={k}
-          type="button"
-          aria-pressed={value === k}
-          onClick={() => onChange(k)}
-          className={cn("rounded-md border px-2 py-0.5 outline-none focus-visible:ring-2 focus-visible:ring-ring", value === k ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:text-foreground")}
-        >
-          {l}
-        </button>
-      ))}
     </div>
   );
 }
 
 // ---- Pronunciation ----
+// Two optional fields, always shown. The client's voice model decides which one a clip uses (see nameSource):
+// IPA on a model that applies phoneme rules, otherwise the spelling, otherwise the name as written.
 
-function HearIt({ c, p, tried, onTry }: { c: Client; p: Person; tried?: boolean; onTry?: () => void }) {
+function HearIt({ c, p, unsaved }: { c: Client; p: Person; unsaved?: boolean }) {
   const { voices, log } = useStore();
   const v = voices.find((x) => x.voice_id === p.voiceId);
+  const model = voiceModel(c.voiceModel);
+  const src = nameSource(p, model);
+  const line = previewLine(p);
+  const dict =
+    src === "ipa"
+      ? `the client's IPA dictionary (phoneme rule "${p.name.trim()}" → ${p.ipa.trim()})`
+      : src === "spelling"
+        ? `the client's spelling dictionary (alias "${p.name.trim()}" → "${p.sayAs.trim()}")`
+        : "no dictionary";
   return (
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      onClick={() => {
-        speak(introLine(p, c), { gender: v?.labels.gender });
-        log(`Would generate a short clip of "${introLine(p, c)}" in ${v ? `"${v.name}"` : "a default voice"}${p.ipa ? `, with the IPA ${p.ipa} as a phoneme rule` : ""}. Uses a few ElevenLabs credits.`);
-        onTry?.();
-      }}
-    >
-      <Play aria-hidden /> {tried ? "Try again" : "Hear it"}
-    </Button>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={!v}
+        onClick={() => {
+          if (!v) return;
+          // The browser can't read IPA. It reads the spelling when that's what the model would use.
+          speak(src === "spelling" ? `This is ${p.sayAs.trim()}.` : line, { gender: v.labels.gender });
+          log(
+            `Would POST /v1/text-to-speech/${v.voice_id} with model_id ${model.id}, text "${line}" and ${dict}${unsaved && src !== "name" ? ", as a one-off dictionary since the change isn't saved yet" : ""}. Uses ElevenLabs credits for ${line.length} characters.`,
+          );
+        }}
+      >
+        <Play aria-hidden /> Hear it ({model.short}, {SOURCE_LABEL[src]})
+      </Button>
+      <Hint>{v ? "Each try uses a few ElevenLabs credits." : "Choose a voice first."}</Hint>
+    </div>
+  );
+}
+
+// Which field the client's model will use, shown next to the IPA field.
+function SourceNote({ c, p }: { c: Client; p: Person }) {
+  const model = voiceModel(c.voiceModel);
+  const hasIpa = !!p.ipa.trim();
+  const hasSpelling = !!p.sayAs.trim();
+  if (hasIpa && model.appliesIpa) return <Badge>Uses IPA</Badge>;
+  if (hasIpa)
+    return (
+      <span className="text-[0.8125rem] leading-5 text-warning">
+        This model ignores IPA. We'll use the spelling.{!hasSpelling && " There's none yet, so the name is read as written."}
+      </span>
+    );
+  return <Hint>{hasSpelling ? "No IPA, so we'll use the spelling." : "No IPA or spelling. The name is read as written."}</Hint>;
+}
+
+function ModelLine({ c }: { c: Client }) {
+  const model = voiceModel(c.voiceModel);
+  return (
+    <Hint>
+      {c.name} uses {model.name}, which {model.appliesIpa ? "applies IPA" : "ignores IPA"}.{" "}
+      <Link to={`/v2/clients/${c.id}/settings`} className="font-medium text-foreground underline underline-offset-2 hover:text-primary">
+        Change it in Settings
+      </Link>
+    </Hint>
+  );
+}
+
+function PronunciationView({ c, p }: { c: Client; p: Person }) {
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <ValueBox empty={!p.ipa} className="w-auto min-w-[14rem] flex-1">
+          <span className="w-20 shrink-0 text-muted-foreground">IPA</span>
+          <span className={cn("min-w-0 truncate", p.ipa && "font-medium")}>{p.ipa || "Not set"}</span>
+        </ValueBox>
+        <SourceNote c={c} p={p} />
+      </div>
+      <ValueBox empty={!p.sayAs}>
+        <span className="w-20 shrink-0 text-muted-foreground">Say it like</span>
+        <span className={cn("min-w-0 truncate", p.sayAs && "font-medium")}>{p.sayAs || "Not set"}</span>
+      </ValueBox>
+      <HearIt c={c} p={p} />
+    </div>
   );
 }
 
 function PronunciationEditor({ c, p, onChange }: { c: Client; p: Person; onChange: (patch: Partial<Person>) => void }) {
-  const [tried, setTried] = useState(false);
   return (
-    <div className="grid max-w-md gap-1.5">
-      <Label htmlFor={`ipa-${p.id}`}>
-        Name in IPA <span className="font-normal text-muted-foreground">optional</span>
-      </Label>
-      <div className="flex gap-2">
-        <Input id={`ipa-${p.id}`} className="h-9" value={p.ipa} placeholder="/deɪl ˈwɪtəkər/" onChange={(e) => onChange({ ipa: e.target.value })} />
-        <HearIt c={c} p={p} tried={tried} onTry={() => setTried(true)} />
+    <div className="max-w-xl space-y-4">
+      <div className="grid gap-1.5">
+        <Label htmlFor={`ipa-${p.id}`}>
+          IPA <span className="font-normal text-muted-foreground">optional</span>
+        </Label>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <Input id={`ipa-${p.id}`} className="h-9 max-w-xs" value={p.ipa} placeholder="deɪl ˈwɪtəkər" onChange={(e) => onChange({ ipa: e.target.value })} />
+          <SourceNote c={c} p={p} />
+        </div>
+        <Hint>
+          The sounds of the name in the phonetic alphabet; mark stress with <span className="font-semibold text-foreground">ˈ</span> and <span className="font-semibold text-foreground">ˌ</span>.{" "}
+          <a href="https://en.wikipedia.org/wiki/Help:IPA/English" target="_blank" rel="noreferrer" className="font-medium text-foreground underline underline-offset-2 hover:text-primary">
+            How to write IPA
+          </a>
+        </Hint>
       </div>
-      <Hint>
-        The exact sounds of the name, in the phonetic alphabet dictionaries use.{" "}
-        <a
-          href="https://en.wikipedia.org/wiki/Help:IPA/English"
-          target="_blank"
-          rel="noreferrer"
-          className="font-medium text-foreground underline underline-offset-2 hover:text-primary"
-        >
-          How to write IPA
-        </a>
-      </Hint>
-      <Hint>Each try uses a few ElevenLabs credits.</Hint>
+      <div className="grid gap-1.5">
+        <Label htmlFor={`say-${p.id}`}>
+          Say it like <span className="font-normal text-muted-foreground">optional</span>
+        </Label>
+        <Input id={`say-${p.id}`} className="h-9 max-w-xs" value={p.sayAs} placeholder="Shiv-awn" onChange={(e) => onChange({ sayAs: e.target.value })} />
+        <Hint>Plain spelling of how it sounds. Works on every voice model.</Hint>
+      </div>
+      <ModelLine c={c} />
+      <HearIt c={c} p={p} unsaved />
     </div>
   );
 }

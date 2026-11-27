@@ -16,11 +16,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import {
   BRAND_FIELDS,
   BUSINESS_FIELDS,
   SECTIONS,
+  VOICE_MODELS,
   missingForReady,
   missingSentence,
   newId,
@@ -30,6 +32,8 @@ import {
   type FieldDef,
   type RefObject,
   type SectionKey,
+  type VoiceModelId,
+  voiceModel,
 } from "./data";
 import { PeopleSection } from "./People";
 import { canManage, useStore } from "./store";
@@ -632,7 +636,7 @@ function ObjectEditor({ c, o, isNew, onDone }: { c: Client; o: RefObject; isNew:
 
 export function ClientSettingsPage() {
   const c = useCurrentClient();
-  const { renameClient, deleteClient, viewAs } = useStore();
+  const { renameClient, deleteClient, viewAs, setVoiceModel } = useStore();
   const [name, setName] = useState(c?.name ?? "");
   const [confirm, setConfirm] = useState(false);
   const navigate = useNavigate();
@@ -667,6 +671,41 @@ export function ClientSettingsPage() {
             end
           >
             <Input id="client-name" className="h-9 md:max-w-xs" value={name} onChange={(e) => setName(e.target.value)} />
+          </SettingRow>
+        </Panel>
+        <Panel title="Voice" description="Used for every voice-over and every Hear it for this client.">
+          <SettingRow
+            label="Voice model"
+            htmlFor="voice-model"
+            description={
+              voiceModel(c.voiceModel).appliesIpa
+                ? "This model applies a person's IPA. Without IPA, it uses their spelling."
+                : "This model ignores IPA, so it uses each person's spelling."
+            }
+            end
+          >
+            <Select
+              value={c.voiceModel}
+              onValueChange={(v) => {
+                const m = voiceModel(v as VoiceModelId);
+                setVoiceModel(c.id, m.id, m.name);
+                toast.success(`Voice model set to ${m.name}`);
+              }}
+            >
+              <SelectTrigger id="voice-model" className="h-9 md:w-72">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {VOICE_MODELS.map((m) => (
+                  <SelectItem key={m.id} value={m.id}>
+                    <span className="flex w-full items-center justify-between gap-4">
+                      {m.name}
+                      <span className="text-xs text-muted-foreground">{m.appliesIpa ? "applies IPA" : "ignores IPA"}</span>
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </SettingRow>
         </Panel>
         <Section title="Danger zone">

@@ -17,13 +17,16 @@ import {
   type Person,
   type RefObject,
   type Role,
+  type VoiceModelId,
 } from "./data";
+import { newReel, seedReels, type Reel, type StepKey, STEP_KEYS } from "./reelData";
 
 export type ViewAs = Role | "Not staff";
 export type LogLine = { id: string; at: string; text: string };
 
 type State = {
   clients: Client[];
+  reels: Reel[];
   members: Member[];
   invites: Invite[];
   voices: ElVoice[];
@@ -32,15 +35,22 @@ type State = {
   logLines: LogLine[];
 };
 
-const initial = (): State => ({
-  clients: seedClients(),
+const initial = (): State => {
+  const clients = seedClients();
+  return {
+  clients,
+  reels: seedReels(clients),
   members: seedMembers(),
   invites: [],
   voices: structuredClone(EL_VOICES),
   subscription: structuredClone(EL_SUBSCRIPTION),
   viewAs: "Owner",
   logLines: [],
-});
+  };
+};
+
+// How long each mock model "takes".
+const WORK_MS: Record<StepKey, number> = { topic: 0, script: 1100, frame: 1600, video: 2200, voice: 1200, overlay: 700 };
 
 function slugify(name: string, taken: string[]) {
   const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "client";
@@ -70,7 +80,7 @@ function useStoreValue() {
 
     createClient(name: string): string {
       const id = slugify(name, s.clients.map((c) => c.id));
-      const c: Client = { id, name, createdAt: today(), updatedAt: now(), updatedBy: ME, business: emptyBusiness(), brand: emptyBrand(), people: [], objects: [] };
+      const c: Client = { id, name, createdAt: today(), updatedAt: now(), updatedBy: ME, business: emptyBusiness(), brand: emptyBrand(), people: [], objects: [], voiceModel: "eleven_v4" };
       set((p) => ({ ...p, clients: [...p.clients, c] }));
       log(`Would insert client "${name}" with only its internal name.`);
       return id;
@@ -113,6 +123,10 @@ function useStoreValue() {
         subscription: usesSlot ? { ...p.subscription, voice_slots_used: p.subscription.voice_slots_used + 1 } : p.subscription,
       }));
     },
+    setVoiceModel(id: string, model: VoiceModelId, name: string) {
+      touch(id, (c) => ({ ...c, voiceModel: model }));
+      log(`Would set this client's text-to-speech model to ${model} (${name}). Every voice-over and "Hear it" for the client uses it from now on.`);
+    },
     saveObject(id: string, obj: RefObject) {
       touch(id, (c) => ({
         ...c,
@@ -122,6 +136,59 @@ function useStoreValue() {
     removeObject(id: string, objId: string) {
       touch(id, (c) => ({ ...c, objects: c.objects.filter((o) => o.id !== objId) }));
       log("Would delete a reference object and its photos.");
+    },
+
+    // ---- Reels ----
+    createReel(c: Client): string {
+      const r = newReel(c);
+      set((p) => ({ ...p, reels: [r, ...p.reels] }));
+      log(`Would insert an empty reel for ${c.name}.`);
+      return r.id;
+    },
+    updateReel(id: string, fn: (r: Reel) => Reel) {
+      set((p) => ({ ...p, reels: p.reels.map((r) => (r.id === id ? { ...fn(r), updatedAt: now() } : r)) }));
+    },
+    deleteReel(id: string) {
+      set((p) => ({ ...p, reels: p.reels.filter((r) => r.id !== id) }));
+      log("Would delete the reel and the files made for it.");
+    },
+    // Start a mock model run for one step. `apply` fills in what the model "made" when it finishes.
+    runStep(id: string, key: StepKey, note: string | undefined, apply: (r: Reel) => Reel) {
+      set((p) => ({
+        ...p,
+        reels: p.reels.map((r) => (r.id === id ? { ...r, updatedAt: now(), steps: { ...r.steps, [key]: { ...r.steps[key], status: "working" } } } : r)),
+      }));
+      window.setTimeout(() => {
+        set((p) => ({
+          ...p,
+          reels: p.reels.map((r) => {
+            if (r.id !== id || r.steps[key].status !== "working") return r;
+            const st = r.steps[key];
+            const next = apply(r);
+            return { ...next, updatedAt: now(), steps: { ...next.steps, [key]: { status: "review", version: st.version + 1, stale: false, notes: note ? [...st.notes, note] : st.notes } } };
+          }),
+        }));
+      }, WORK_MS[key]);
+    },
+    keepStep(id: string, key: StepKey) {
+      set((p) => ({
+        ...p,
+        reels: p.reels.map((r) => (r.id === id ? { ...r, updatedAt: now(), steps: { ...r.steps, [key]: { ...r.steps[key], status: "kept", stale: false } } } : r)),
+      }));
+    },
+    // Reopen a kept step. Anything made after it keeps its result but is marked out of date and has to be kept again.
+    reopenStep(id: string, key: StepKey) {
+      const i = STEP_KEYS.indexOf(key);
+      set((p) => ({
+        ...p,
+        reels: p.reels.map((r) => {
+          if (r.id !== id) return r;
+          const steps = { ...r.steps };
+          steps[key] = { ...steps[key], status: key === "topic" ? "draft" : "review" };
+          for (const k of STEP_KEYS.slice(i + 1)) if (steps[k].version > 0 && steps[k].status !== "working") steps[k] = { ...steps[k], status: "review", stale: true };
+          return { ...r, updatedAt: now(), steps };
+        }),
+      }));
     },
 
     createInvite(role: Role): Invite {

@@ -49,8 +49,10 @@ export type Person = {
   title: string;
   photos: Photo[];
   voiceId: string | null;
-  // Optional IPA. Real app: a pronunciation-dictionary phoneme rule, which only models that read phonemes apply.
+  // Optional IPA, stored bare with real ˈ and ˌ. Real app: a phoneme rule in the client's "IPA" dictionary.
   ipa: string;
+  // Optional plain spelling ("Shiv-awn"). Real app: an alias rule in the client's "spelling" dictionary. Every model applies it.
+  sayAs: string;
 };
 
 export type RefObject = { id: string; name: string; photos: Photo[] };
@@ -114,7 +116,36 @@ export type Client = {
   brand: Record<BrandKey, Entry[]>;
   people: Person[];
   objects: RefObject[];
+  // Set once per client in its Settings; every voice-over and "Hear it" for this client uses it.
+  voiceModel: VoiceModelId;
 };
+
+// ---- ElevenLabs text-to-speech models ----
+// The API doesn't say which models apply phoneme rules (GET /v1/models has no such field), so the app keeps this list itself.
+// Per the two newest ElevenLabs guides: v4, v4 Turbo, v3 and Flash v2 apply them; Flash v2.5 and Multilingual v2 skip them silently.
+
+export type VoiceModelId = "eleven_v4" | "eleven_v4_turbo" | "eleven_v3" | "eleven_flash_v2" | "eleven_flash_v2_5" | "eleven_multilingual_v2";
+export type VoiceModel = { id: VoiceModelId; name: string; short: string; appliesIpa: boolean };
+
+export const VOICE_MODELS: VoiceModel[] = [
+  { id: "eleven_v4", name: "Eleven v4", short: "v4", appliesIpa: true },
+  { id: "eleven_v4_turbo", name: "Eleven v4 Turbo", short: "v4 Turbo", appliesIpa: true },
+  { id: "eleven_v3", name: "Eleven v3", short: "v3", appliesIpa: true },
+  { id: "eleven_flash_v2", name: "Flash v2", short: "Flash v2", appliesIpa: true },
+  { id: "eleven_flash_v2_5", name: "Flash v2.5", short: "Flash v2.5", appliesIpa: false },
+  { id: "eleven_multilingual_v2", name: "Multilingual v2", short: "Multilingual v2", appliesIpa: false },
+];
+
+export const voiceModel = (id: VoiceModelId) => VOICE_MODELS.find((m) => m.id === id) ?? VOICE_MODELS[0];
+
+// Which of a person's fields a model will use for their name.
+export type NameSource = "ipa" | "spelling" | "name";
+export function nameSource(p: Pick<Person, "ipa" | "sayAs">, model: VoiceModel): NameSource {
+  if (p.ipa.trim() && model.appliesIpa) return "ipa";
+  if (p.sayAs.trim()) return "spelling";
+  return "name";
+}
+export const SOURCE_LABEL: Record<NameSource, string> = { ipa: "IPA", spelling: "spelling", name: "name as written" };
 
 export type Role = "Owner" | "Admin" | "Member";
 export type Member = { id: string; name: string; email: string; role: Role; joinedAt: string; you?: boolean };
@@ -173,12 +204,13 @@ const dale: Person = {
   title: "Owner",
   photos: [ph("dale-headshot.jpg"), ph("dale-on-roof.jpg"), ph("dale-with-truck.jpg")],
   voiceId: "r7Qd2VwLk9Tz4HcN1pXa",
-  ipa: "/deɪl ˈwɪtəkər/",
+  ipa: "deɪl ˈwɪtəkər",
+  sayAs: "Dayl Whit-uh-ker",
 };
-const marisol: Person = { id: "p-marisol", name: "Marisol Vega", title: "Office manager", photos: [ph("marisol-front-desk.jpg")], voiceId: null, ipa: "" };
+const marisol: Person = { id: "p-marisol", name: "Marisol Vega", title: "Office manager", photos: [ph("marisol-front-desk.jpg")], voiceId: "b9Ty4KmE2uQo6LcV0rFa", ipa: "", sayAs: "Mah-ree-sole Vay-gah" };
 
-function client(c: Omit<Client, "business" | "brand"> & { business?: Partial<Client["business"]>; brand?: Partial<Client["brand"]> }): Client {
-  return { ...c, business: { ...emptyBusiness(), ...c.business }, brand: { ...emptyBrand(), ...c.brand } };
+function client(c: Omit<Client, "business" | "brand" | "voiceModel"> & { voiceModel?: VoiceModelId; business?: Partial<Client["business"]>; brand?: Partial<Client["brand"]> }): Client {
+  return { voiceModel: "eleven_v4", ...c, business: { ...emptyBusiness(), ...c.business }, brand: { ...emptyBrand(), ...c.brand } };
 }
 
 export function seedClients(): Client[] {
@@ -218,6 +250,7 @@ export function seedClients(): Client[] {
       createdAt: daysAgo(5),
       updatedAt: ago(60 * 26),
       updatedBy: "Stefan",
+      voiceModel: "eleven_multilingual_v2",
       business: {
         nameInContent: [e("Summit Pest Control")],
         websites: [e("summitpest.example")],
