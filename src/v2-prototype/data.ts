@@ -225,6 +225,7 @@ export function seedClients(): Client[] {
         nameInContent: [e("Riverside Roofing")],
         phones: [
           e("(555) 010-2231", { label: "Google" }),
+          e("(555) 010-7788", { label: "Tracking line (CallSling)" }),
           e("(555) 010-4410", { label: "Facebook", unsure: { note: "Only two old posts list this number. It may be retired.", source: "Facebook page, posts from 2024" } }),
         ],
         emails: [e("hello@riverside-roofing.example")],

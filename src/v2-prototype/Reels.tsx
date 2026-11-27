@@ -1,9 +1,9 @@
-// PROTOTYPE, throwaway. A client's reels: a list, and one reel as seven steps. Each step is kept, or steered
-// (redone with a note), and a step waits until every step before it is kept. Every model here is a timer;
-// the log says what the real app would have sent.
-import { useState, type ReactNode } from "react";
+// PROTOTYPE, throwaway. A client's reels: a list, and one reel as five steps shown one at a time.
+// Each step is accepted ("Looks good"), regenerated with a note, or typed by hand. Changing something marks only
+// the steps made from it out of date. Every model here is a timer and a placeholder: no API, no credits.
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Check, CircleAlert, Clock, Copy, Download, Eye, Image as ImageIcon, Loader2, Play, Plus, Trash2, Wand2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, Copy, Download, Image as ImageIcon, Loader2, Pencil, Play, Plus, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -19,76 +19,65 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { KIND_LABEL, kindOf, voiceModel, type Client } from "./data";
+import { KIND_LABEL, kindOf, newId, voiceModel, type Client } from "./data";
 import { ClientHeader, useCurrentClient } from "./ClientPages";
 import { MentionInput, PromptView } from "./MentionInput";
 import {
-  IMAGE_MODEL,
-  MIN_SECONDS,
+  DEP_FROM,
+  DEP_LABEL,
+  IMAGE_MODELS,
   POSTED_RANGE,
   STEPS,
-  STEP_KEYS,
   VIDEO_MODELS,
+  availablePhotos,
   currentStep,
+  imageModel,
+  isDirty,
   isFinished,
-  isWaiting,
+  madeFromCurrent,
+  mentionables,
   missingIn,
-  mockScript,
+  mockWords,
   proseOf,
   readSeconds,
   reelTitle,
-  referenceSlots,
+  stepIndex,
+  staleCauses,
+  syncChecked,
   videoModel,
+  viewOf,
+  wordsStale,
   type Prompt,
   type Reel,
   type StepKey,
   type VideoModelId,
+  type View,
 } from "./reelData";
 import { useStore } from "./store";
 import { Badge, Card, Hint, PageHeader, Section, Tag, speak, timeAgo } from "./ui";
 
 const reelsPath = (c: Client) => `/v2/clients/${c.id}/reels`;
+const profilePath = (c: Client, hash: string, edit = false) => `/v2/clients/${c.id}/profile${edit ? "?edit=1" : ""}#${hash}`;
 
-// ---- Where a reel is, in words ----
-
-type View = "waiting" | "draft" | "working" | "review" | "kept" | "stale";
-
-function viewOf(r: Reel, key: StepKey | "finished"): View {
-  if (key === "finished") return isWaiting(r, "finished") ? "waiting" : "kept";
-  if (isWaiting(r, key)) return "waiting";
-  const s = r.steps[key];
-  if (s.status === "working") return "working";
-  if (s.status === "review" && s.stale) return "stale";
-  return s.status;
-}
-
-const VIEW_TAG: Record<View, { label: string; icon: typeof Check; tone?: "warning" }> = {
-  waiting: { label: "Waiting", icon: Clock },
-  draft: { label: "To do", icon: Wand2 },
-  working: { label: "Working", icon: Loader2 },
-  review: { label: "To review", icon: Eye },
-  kept: { label: "Kept", icon: Check },
-  stale: { label: "Out of date", icon: CircleAlert, tone: "warning" },
-};
-
-function StepTag({ view, finished }: { view: View; finished?: boolean }) {
-  const t = VIEW_TAG[view];
-  return (
-    <Tag tone={t.tone} icon={t.icon} className={cn(view === "working" && "[&>svg]:animate-spin", (view === "review" || view === "draft") && "border-foreground/30 text-foreground")}>
-      {finished && view === "kept" ? "Done" : t.label}
-    </Tag>
-  );
-}
+const VIEW_LABEL: Record<View, string> = { locked: "Not reached", todo: "To do", working: "Working", review: "To review", done: "Done", stale: "Out of date" };
 
 function whereText(r: Reel) {
   if (isFinished(r)) return "Finished";
-  const i = currentStep(r);
-  const key = STEP_KEYS[i];
-  return `Step ${i + 1} of ${STEPS.length}: ${STEPS[i].title}, ${VIEW_TAG[viewOf(r, key)].label.toLowerCase()}`;
+  const k = currentStep(r);
+  const i = stepIndex(k);
+  return `Step ${i + 1} of ${STEPS.length}: ${STEPS[i].title}, ${VIEW_LABEL[viewOf(r, k)].toLowerCase()}`;
+}
+
+// A spot whose numbers wait on research still running. Swap the value, drop the tag.
+function Tbd() {
+  return <span className="ml-1 inline-flex h-5 items-center rounded border border-dashed border-warning/60 px-1.5 align-middle text-[0.625rem] font-semibold uppercase tracking-wide text-warning">TBD: research</span>;
+}
+
+function MockTag() {
+  return <span className="inline-flex h-5 items-center rounded bg-muted px-1.5 text-[0.6875rem] font-medium text-muted-foreground">Mock: no credits used</span>;
 }
 
 // ---- Reels list ----
@@ -116,7 +105,7 @@ export function ReelsPage() {
             <Card padded className="text-center">
               <div className="py-4">
                 <p className="text-sm font-medium">No reels for {c.name} yet.</p>
-                <Hint className="mt-1">A reel starts from a topic. The script, frame, video and voice follow, each one checked before the next.</Hint>
+                <Hint className="mt-1">A reel starts from its words. The starting frame, video and voice follow, each one checked before the next.</Hint>
               </div>
             </Card>
           ) : (
@@ -137,7 +126,15 @@ export function ReelsPage() {
                           {reelTitle(r)}
                         </Link>
                       </TableCell>
-                      <TableCell>{isFinished(r) ? <Badge><Check className="h-3 w-3" aria-hidden /> Finished</Badge> : <span className="text-muted-foreground">{whereText(r)}</span>}</TableCell>
+                      <TableCell>
+                        {isFinished(r) ? (
+                          <Badge>
+                            <Check className="h-3 w-3" aria-hidden /> Finished
+                          </Badge>
+                        ) : (
+                          <span className="text-muted-foreground">{whereText(r)}</span>
+                        )}
+                      </TableCell>
                       <TableCell className="whitespace-nowrap pr-4 text-muted-foreground">{timeAgo(r.updatedAt)}</TableCell>
                     </TableRow>
                   ))}
@@ -156,13 +153,46 @@ export function ReelsPage() {
 export function ReelPage() {
   const c = useCurrentClient();
   const { reelId } = useParams();
-  const { reels, deleteReel } = useStore();
-  const [confirm, setConfirm] = useState(false);
-  const navigate = useNavigate();
+  const { reels } = useStore();
   const r = reels.find((x) => x.id === reelId && x.clientId === c?.id);
   if (!c) return <Navigate to="/v2/clients" replace />;
   if (!r) return <Navigate to={reelsPath(c)} replace />;
+  return <ReelEditor key={r.id} c={c} r={r} />;
+}
 
+// What every step gets: the reel, and a way to move to another step (which asks first if there are unsaved changes).
+// `goNow` moves without the unsaved-changes check, for right after the step was saved.
+type StepProps = { c: Client; r: Reel; go: (k: StepKey) => void; goNow: (k: StepKey) => void; epoch: number; bump: () => void };
+
+function ReelEditor({ c, r }: { c: Client; r: Reel }) {
+  const { deleteReel, acceptStep, discardStep, log } = useStore();
+  const navigate = useNavigate();
+  const [at, setAt] = useState<StepKey>(() => currentStep(r));
+  const [pending, setPending] = useState<StepKey | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  // Bumped when something outside a prompt box rewrites its value (Discard, "Write it for me"), so the box rebuilds.
+  const [epoch, setEpoch] = useState(0);
+  const bump = () => setEpoch((n) => n + 1);
+
+  const go = (k: StepKey) => {
+    if (k === at) return;
+    if (isDirty(r, at)) setPending(k);
+    else setAt(k);
+  };
+  const canSave = acceptCheck(c, r, at).ok;
+  // A new step starts at its top.
+  const top = useRef<HTMLElement>(null);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    const el = top.current;
+    if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: "start" });
+  }, [at]);
+
+  const props: StepProps = { c, r, go, goNow: setAt, epoch, bump };
   return (
     <>
       <Link to={reelsPath(c)} className="mb-3 inline-flex items-center gap-1.5 rounded text-[0.8125rem] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
@@ -176,28 +206,65 @@ export function ReelPage() {
           </>
         }
         actions={
-          <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive" onClick={() => setConfirm(true)}>
+          <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive" onClick={() => setConfirmDelete(true)}>
             <Trash2 aria-hidden /> Delete reel
           </Button>
         }
       />
-      <div className="grid gap-6 lg:grid-cols-[16rem_minmax(0,1fr)] xl:gap-8">
-        <StepNav r={r} />
-        <ol className="min-w-0 max-w-[56rem] space-y-4">
-          <TopicStep c={c} r={r} />
-          <ScriptStep c={c} r={r} />
-          <FrameStep c={c} r={r} />
-          <VideoStep c={c} r={r} />
-          <VoiceStep c={c} r={r} />
-          <OverlayStep c={c} r={r} />
-          <FinishedStep c={c} r={r} />
-        </ol>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_12rem] 2xl:grid-cols-[minmax(0,72rem)_16rem] 2xl:gap-8">
+        <section ref={top} className="min-w-0 scroll-mt-4 overflow-clip rounded-lg border bg-card text-card-foreground" aria-label="Reel steps">
+          <StepBar r={r} at={at} go={go} />
+          {at === "words" && <WordsStep {...props} />}
+          {at === "frame" && <FrameStep {...props} />}
+          {at === "video" && <VideoStep {...props} />}
+          {at === "voice" && <VoiceStep {...props} />}
+          {at === "finish" && <FinishStep {...props} />}
+        </section>
+        <ReelStatus c={c} r={r} at={at} />
       </div>
-      <AlertDialog open={confirm} onOpenChange={setConfirm}>
+
+      <AlertDialog open={pending !== null} onOpenChange={(o) => !o && setPending(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Unsaved changes in {STEPS[stepIndex(at)].title}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {canSave ? "Save them before you go, or put this step back to how it was." : "These changes can't be saved until the step is regenerated with them. Discard them, or stay and regenerate."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Stay here</AlertDialogCancel>
+            <Button
+              variant="outline"
+              onClick={() => {
+                discardStep(r.id, at);
+                bump();
+                if (pending) setAt(pending);
+                setPending(null);
+              }}
+            >
+              Discard and go
+            </Button>
+            {canSave && (
+              <AlertDialogAction
+                onClick={() => {
+                  acceptStep(r.id, at);
+                  log(`Would save the ${STEPS[stepIndex(at)].title.toLowerCase()} step.`);
+                  if (pending) setAt(pending);
+                  setPending(null);
+                }}
+              >
+                Save and go
+              </AlertDialogAction>
+            )}
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete "{reelTitle(r)}"?</AlertDialogTitle>
-            <AlertDialogDescription>This deletes the reel and everything made for it: script, frames, videos and voice-overs. You can't undo this.</AlertDialogDescription>
+            <AlertDialogDescription>This deletes the reel and everything made for it: words, frames, videos and voice-overs. You can't undo this.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Keep reel</AlertDialogCancel>
@@ -217,943 +284,1063 @@ export function ReelPage() {
   );
 }
 
-// The steps, with where each one is, and the latest result beside them. Clicking jumps to the step.
-function StepNav({ r }: { r: Reel }) {
+// ---- The step bar: the card's header. Circles joined by a line; a reached step can be clicked. ----
+
+function StepBar({ r, at, go }: { r: Reel; at: StepKey; go: (k: StepKey) => void }) {
   return (
-    <aside className="hidden lg:block">
-      <div className="sticky top-6 space-y-5">
-        <nav aria-label="Steps" className="flex flex-col gap-0.5">
-          {STEPS.map((s, i) => {
-            const v = viewOf(r, s.key);
-            return (
-              <a
-                key={s.key}
-                href={`#step-${s.key}`}
-                onClick={(e) => {
-                  e.preventDefault();
-                  document.getElementById(`step-${s.key}`)?.scrollIntoView({ block: "start" });
-                }}
-                className={cn(
-                  "flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm outline-none transition-colors hover:bg-accent/30 focus-visible:ring-2 focus-visible:ring-ring",
-                  v === "waiting" ? "text-muted-foreground" : "font-medium",
-                  i === currentStep(r) && "bg-accent text-accent-foreground hover:bg-accent",
-                )}
+    <nav aria-label="Steps" className="border-b bg-muted/40 px-4 py-3 sm:px-6">
+      <ol className="flex items-start">
+        {STEPS.map((s, i) => {
+          const v = viewOf(r, s.key);
+          const here = s.key === at;
+          const locked = v === "locked";
+          return (
+            <li key={s.key} className="relative flex min-w-0 flex-1 flex-col items-center">
+              {/* The connecting line, drawn behind the circles from this circle to the next. */}
+              {i < STEPS.length - 1 && (
+                <span aria-hidden className={cn("absolute left-1/2 top-4 h-0.5 w-full -translate-y-1/2", viewOf(r, STEPS[i + 1].key) === "locked" ? "bg-border" : "bg-foreground/40")} />
+              )}
+              <button
+                type="button"
+                disabled={locked}
+                onClick={() => go(s.key)}
+                aria-current={here ? "step" : undefined}
+                title={locked ? "Opens once the steps before it are accepted" : `${s.title}: ${VIEW_LABEL[v]}`}
+                className="group relative z-10 flex flex-col items-center gap-1.5 rounded-md px-1 outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed"
               >
-                <StepNumber n={i + 1} view={v} />
-                <span className="min-w-0 flex-1 truncate">{s.title}</span>
-              </a>
-            );
-          })}
-        </nav>
-        <SoFar r={r} />
-      </div>
-    </aside>
+                <StepCircle n={i + 1} view={v} here={here} />
+                <span className={cn("whitespace-nowrap text-xs leading-4", here ? "font-semibold text-foreground" : locked ? "text-muted-foreground/70" : "text-muted-foreground group-hover:text-foreground")}>
+                  <span className="hidden sm:inline">{s.title}</span>
+                  <span className="sm:hidden">{s.short}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
   );
 }
 
-function StepNumber({ n, view }: { n: number; view: View }) {
+function StepCircle({ n, view, here }: { n: number; view: View; here: boolean }) {
   return (
     <span
-      className={cn(
-        "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold tabular-nums",
-        view === "kept" ? "border-transparent bg-primary text-primary-foreground" : view === "waiting" ? "text-muted-foreground" : view === "stale" ? "border-warning/60 text-warning" : "border-foreground/50",
-      )}
       aria-hidden
+      className={cn(
+        "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 bg-card text-xs font-semibold tabular-nums",
+        view === "done" && "border-primary bg-primary text-primary-foreground",
+        view === "stale" && "border-warning bg-warning text-warning-foreground",
+        view === "locked" && "border-dashed border-border text-muted-foreground/70",
+        (view === "todo" || view === "review" || view === "working") && "border-foreground/50 text-foreground",
+        here && "ring-2 ring-foreground/70 ring-offset-2 ring-offset-card",
+      )}
     >
-      {view === "kept" ? <Check className="h-3.5 w-3.5" /> : n}
+      {view === "done" ? <Check className="h-4 w-4" /> : view === "stale" ? <AlertTriangle className="h-4 w-4" /> : view === "working" ? <Loader2 className="h-4 w-4 animate-spin" /> : n}
     </span>
   );
 }
 
-// The furthest thing made so far, as a small preview.
-function SoFar({ r }: { r: Reel }) {
-  const c = useCurrentClient();
-  if (!c) return null;
-  const s = r.steps;
-  const media =
-    s.overlay.version > 0 ? (
-      <MockMedia kind="video" version={s.video.version} label={`Video v${s.video.version}`} seconds={r.video.seconds} overlay={overlayOf(c, r)} />
-    ) : s.video.version > 0 ? (
-      <MockMedia kind="video" version={s.video.version} label={`Video v${s.video.version}`} seconds={r.video.seconds} />
-    ) : s.frame.version > 0 ? (
-      <MockMedia kind="frame" version={s.frame.version} label={`Starting frame v${s.frame.version}`} />
-    ) : null;
+// ---- What a step needs before it can be accepted ----
+
+function acceptCheck(c: Client, r: Reel, k: StepKey): { ok: boolean; why?: string } {
+  const s = r.steps[k];
+  if (s.working) return { ok: false, why: "Still working." };
+  if (k === "words") {
+    const missing = (["topic", "hook", "script", "caption"] as const).filter((f) => !r.words[f].trim());
+    if (missing.length) return { ok: false, why: `Needs the ${missing.join(", ").replace(/, ([^,]*)$/, " and $1")}.` };
+    return { ok: true };
+  }
+  if (k === "finish") {
+    const notDone = STEPS.slice(0, 4).filter((x) => viewOf(r, x.key) !== "done");
+    if (notDone.length) return { ok: false, why: `${notDone.map((x) => x.title).join(", ")} ${notDone.length === 1 ? "isn't" : "aren't"} done yet.` };
+    return { ok: true };
+  }
+  if (s.made === 0) return { ok: false, why: "Nothing made yet." };
+  if (staleCauses(r, k).length) return { ok: false, why: "Out of date. Regenerate it first." };
+  if (!madeFromCurrent(r, k)) return { ok: false, why: "Changed since it was made. Regenerate to use the change, or discard it." };
+  return { ok: true };
+}
+
+// ---- The step body: title, what it uses, out-of-date notice, content, then the bar of actions ----
+
+const MADE_NOUN: Record<StepKey, string> = { words: "", frame: "frame", video: "video", voice: "voice-over", finish: "layout was checked" };
+
+function StepBody({ c, r, step, go, goNow, bump, uses, intro, children }: StepProps & { step: StepKey; uses: ReactNode; intro?: ReactNode; children: ReactNode }) {
+  const { acceptStep, discardStep, log } = useStore();
+  const i = stepIndex(step);
+  const v = viewOf(r, step);
+  const causes = staleCauses(r, step);
+  const dirty = isDirty(r, step);
+  const check = acceptCheck(c, r, step);
+  const last = i === STEPS.length - 1;
+  const next = STEPS[i + 1]?.key;
+  const accept = (advance: boolean) => {
+    acceptStep(r.id, step);
+    log(`Would save the ${STEPS[i].title.toLowerCase()} step${r.steps[step].made ? ` (v${r.steps[step].made})` : ""}.`);
+    if (advance && next) goNow(next);
+  };
   return (
     <div>
-      <p className="mb-2 text-xs font-medium text-muted-foreground">So far</p>
-      {media ?? (
-        <div className="flex aspect-[9/16] w-full max-w-[11rem] items-center justify-center rounded-md border border-dashed text-center text-[0.8125rem] text-muted-foreground">
-          <span className="px-4">The starting frame shows here once it's made.</span>
+      <div className="space-y-1 px-4 pt-5 sm:px-6">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-lg font-semibold leading-7">
+            {i + 1}. {STEPS[i].title}
+          </h2>
+          <Tag tone={v === "stale" ? "warning" : "neutral"} className={cn(v === "done" && "border-primary/40 text-foreground")}>
+            {VIEW_LABEL[v]}
+          </Tag>
+        </div>
+        {intro && <Hint className="max-w-[75ch]">{intro}</Hint>}
+        <p className="text-[0.8125rem] leading-5 text-muted-foreground">
+          <span className="font-medium text-foreground">Uses:</span> {uses}
+        </p>
+      </div>
+      {causes.length > 0 && (
+        <div className="mx-4 mt-4 flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning sm:mx-6">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <div>
+            {causes.map((d) => (
+              <p key={d}>
+                {DEP_LABEL[d]} changed after this {MADE_NOUN[step]}
+                {step === "finish" ? "" : " was made"}.{" "}
+                <button type="button" onClick={() => go(DEP_FROM[d])} className="font-medium underline underline-offset-2">
+                  See step {stepIndex(DEP_FROM[d]) + 1}
+                </button>
+              </p>
+            ))}
+            <p className="text-[0.8125rem] text-warning/90">{step === "finish" ? "Check the preview again, then accept it." : "Regenerate it to use the change."}</p>
+          </div>
         </div>
       )}
+      <div className="px-4 py-5 sm:px-6">{children}</div>
+      <footer className="sticky bottom-12 z-10 flex flex-wrap items-center gap-2 border-t bg-card/95 px-4 py-3 backdrop-blur sm:px-6">
+        <Button variant="ghost" size="sm" disabled={i === 0} onClick={() => go(STEPS[i - 1].key)}>
+          <ArrowLeft aria-hidden /> Back
+        </Button>
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+          {dirty && (
+            <>
+              <span className="flex items-center gap-1.5 text-[0.8125rem] font-medium text-warning">
+                <span className="h-2 w-2 rounded-full bg-warning" aria-hidden /> Unsaved changes
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  discardStep(r.id, step);
+                  bump();
+                }}
+              >
+                Discard
+              </Button>
+              <Button size="sm" variant="outline" disabled={!check.ok} onClick={() => accept(false)}>
+                Save
+              </Button>
+            </>
+          )}
+          {!check.ok && <Hint className="max-w-[32ch] text-right">{check.why}</Hint>}
+          {v === "done" && !last ? (
+            <Button size="sm" onClick={() => next && go(next)}>
+              Next <ArrowRight aria-hidden />
+            </Button>
+          ) : last && v === "done" ? null : (
+            <Button size="sm" disabled={!check.ok} onClick={() => accept(true)}>
+              <Check aria-hidden /> {last ? "Looks good, finish the reel" : <>Looks good <ArrowRight aria-hidden /> Next</>}
+            </Button>
+          )}
+        </div>
+      </footer>
     </div>
   );
 }
 
-// ---- Shared step pieces ----
-
-function StepCard({ r, step, children, summary, onReopen }: { r: Reel; step: StepKey | "finished"; children?: ReactNode; summary?: ReactNode; onReopen?: () => void }) {
-  const i = STEPS.findIndex((s) => s.key === step);
-  const v = viewOf(r, step);
-  const blocker = currentStep(r);
-  return (
-    <li id={`step-${step}`} className="scroll-mt-6 list-none">
-      <Card
-        className={cn(v === "waiting" && "bg-transparent", (v === "draft" || v === "review" || v === "stale" || v === "working") && "border-foreground/30")}
-        header={
-          <>
-            <div className="flex min-w-0 items-center gap-2.5">
-              <StepNumber n={i + 1} view={v} />
-              <h2 className={cn("text-sm font-semibold leading-6", v === "waiting" && "text-muted-foreground")}>{STEPS[i].title}</h2>
-              <StepTag view={v} finished={step === "finished"} />
-            </div>
-            {v === "kept" && onReopen && (
-              <Button variant="outline" size="sm" onClick={onReopen}>
-                Change
-              </Button>
-            )}
-          </>
-        }
-      >
-        {v === "waiting" ? (
-          <Hint className="px-4 py-3">
-            Opens once step {blocker + 1}, {STEPS[blocker].title.toLowerCase()}, is kept.
-          </Hint>
-        ) : v === "kept" && summary ? (
-          <div className="px-4 py-3">{summary}</div>
-        ) : (
-          <div className="space-y-4 p-4">
-            {v === "stale" && (
-              <p className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">
-                <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                Made before an earlier step was changed. Keep it as it is, or redo it.
-              </p>
-            )}
-            {children}
-          </div>
-        )}
-      </Card>
-    </li>
-  );
-}
-
-// Keep, or steer: a note on what to change, then the step runs again with it.
-// `noNote`: steps whose tool takes no instructions (a voice take, our own overlay code) redo without a note.
-function KeepOrSteer({
-  onKeep,
-  onRedo,
-  notes,
-  keepLabel = "Keep",
-  noNote,
-  disabled,
-  keepDisabled,
-  why,
-}: {
-  onKeep: () => void;
-  onRedo: (note?: string) => void;
-  notes: string[];
-  keepLabel?: string;
-  noNote?: string;
-  disabled?: boolean;
-  keepDisabled?: boolean;
-  why?: string;
-}) {
-  const [steering, setSteering] = useState(false);
+// "✨ Regenerate with a note": opens a note field, then runs again with it.
+function RegenerateWithNote({ onRun, disabled, placeholder, notes }: { onRun: (note?: string) => void; disabled?: boolean; placeholder: string; notes: string[] }) {
+  const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
   return (
-    <div className="space-y-3 border-t pt-4">
-      {steering ? (
-        <div className="space-y-2">
-          <Label htmlFor="steer-note">What should change?</Label>
-          <Textarea id="steer-note" autoFocus rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Warmer light, and Dale closer to the camera" className="min-h-0" />
+    <div className="space-y-2">
+      {open ? (
+        <div className="space-y-2 rounded-md border bg-muted/30 p-3">
+          <Label htmlFor="regen-note">What should change?</Label>
+          <Textarea id="regen-note" autoFocus rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={placeholder} className="min-h-0 bg-card" />
           <div className="flex flex-wrap gap-2">
             <Button
               size="sm"
               disabled={disabled}
               onClick={() => {
-                onRedo(note.trim() || undefined);
-                setSteering(false);
+                onRun(note.trim() || undefined);
+                setOpen(false);
                 setNote("");
               }}
             >
-              {note.trim() ? "Redo with note" : "Redo"}
+              <Sparkles aria-hidden /> Regenerate
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setSteering(false)}>
+            <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
               Cancel
             </Button>
           </div>
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" disabled={keepDisabled} onClick={onKeep}>
-            <Check aria-hidden /> {keepLabel}
-          </Button>
-          <Button size="sm" variant="outline" disabled={disabled} onClick={() => (noNote ? onRedo() : setSteering(true))}>
-            {noNote ? "Redo" : "Steer"}
-          </Button>
-          {why && <Hint>{why}</Hint>}
-          {noNote && !why && <Hint>{noNote}</Hint>}
-        </div>
+        <Button size="sm" variant="outline" disabled={disabled} onClick={() => setOpen(true)}>
+          <Sparkles aria-hidden /> Regenerate with a note
+        </Button>
       )}
       {notes.length > 0 && (
-        <div>
-          <p className="text-xs font-medium text-muted-foreground">Earlier notes</p>
-          <ul className="mt-1 space-y-0.5">
+        <details className="text-[0.8125rem] text-muted-foreground">
+          <summary className="cursor-pointer">Earlier notes ({notes.length})</summary>
+          <ul className="mt-1 space-y-0.5 pl-4">
             {notes.map((n, i) => (
-              <li key={i} className="text-[0.8125rem] leading-5 text-muted-foreground">
-                {i + 1}. “{n}”
-              </li>
+              <li key={i}>“{n}”</li>
             ))}
           </ul>
-        </div>
+        </details>
       )}
     </div>
   );
 }
 
-function Working({ children }: { children: ReactNode }) {
+// A labelled field with where it ends up in the reel, and a pencil that puts the cursor in it.
+function Field({ id, label, where, extra, stale, children }: { id: string; label: string; where: string; extra?: ReactNode; stale?: boolean; children: ReactNode }) {
   return (
-    <div className="flex items-center gap-2.5 rounded-md border border-dashed px-3 py-6 text-sm text-muted-foreground">
-      <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+    <div className="grid gap-1.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <Label htmlFor={id}>{label}</Label>
+        <button type="button" onClick={() => document.getElementById(id)?.focus()} className="rounded p-0.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring" aria-label={`Type the ${label.toLowerCase()} yourself`} title="Type it yourself">
+          <Pencil className="h-3.5 w-3.5" aria-hidden />
+        </button>
+        {stale && (
+          <Tag tone="warning" icon={AlertTriangle}>
+            Out of date
+          </Tag>
+        )}
+        {extra && <span className="ml-auto text-xs tabular-nums text-muted-foreground">{extra}</span>}
+      </div>
       {children}
+      <Hint>{where}</Hint>
     </div>
   );
 }
 
-// ---- Mock media: a 9:16 box standing in for an image or a video ----
+// ---- Mock media: a 9:16 frame standing in for an image or a video, with the fixed overlay template ----
 
-type Overlay = { hook: string | null; logo: string | null; phone: string | null; endCard: string | null };
+type Overlay = { hook: string; logo: string | null; phone: string | null; main: string; accent: string; tagline: string; email: string; website: string; name: string };
+type Moment = "hook" | "main" | "end";
+
 const overlayOf = (c: Client, r: Reel): Overlay => ({
-  hook: r.overlay.hookText.trim() || r.topic.trim() || null,
-  logo: c.brand.logos.find((l) => l.id === r.overlay.logoId)?.label ?? null,
-  phone: c.business.phones.find((p) => p.id === r.overlay.phoneId)?.value ?? null,
-  endCard: r.overlay.endCard ? r.overlay.endCardText || " " : null,
+  hook: r.words.hook.trim() || r.words.topic.trim(),
+  logo: c.brand.logos[0] ? c.brand.logos[0].label ?? c.brand.logos[0].value : null,
+  phone: c.business.phones.find((p) => p.id === r.finish.phoneId)?.value ?? null,
+  main: c.brand.colors[0]?.value ?? "#1E3A8A",
+  accent: c.brand.colors[1]?.value ?? "#F59E0B",
+  tagline: c.brand.tagline[0]?.value ?? "",
+  email: c.business.emails[0]?.value ?? "",
+  website: c.business.websites[0]?.value ?? "",
+  name: c.business.nameInContent[0]?.value ?? c.name,
 });
 
-function MockMedia({ kind, version, label, seconds, overlay, className }: { kind: "frame" | "video"; version: number; label: string; seconds?: number; overlay?: Overlay; className?: string }) {
-  const h = (version * 47 + (kind === "video" ? 20 : 200)) % 360;
+function Frame916({ children, className, label }: { children?: ReactNode; className?: string; label: string }) {
   return (
-    <figure
-      className={cn("relative aspect-[9/16] w-full max-w-[11rem] shrink-0 overflow-hidden rounded-md border", className)}
-      style={{ background: `linear-gradient(165deg, hsl(${h} 22% 26%), hsl(${(h + 50) % 360} 18% 12%) 70%)` }}
-      aria-label={label}
-    >
-      <div className="absolute inset-0 flex items-center justify-center text-foreground/60" aria-hidden>
-        {kind === "video" ? (
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-background/60">
-            <Play className="h-5 w-5" />
-          </span>
-        ) : (
-          <ImageIcon className="h-6 w-6" />
-        )}
-      </div>
-      {seconds && <span className="absolute left-2 top-2 rounded bg-background/70 px-1.5 py-0.5 text-[0.625rem] tabular-nums">0:{String(seconds).padStart(2, "0")}</span>}
-      {overlay?.logo && <span className="absolute right-2 top-2 rounded bg-background/80 px-1.5 py-0.5 text-[0.625rem] font-semibold">Logo · {overlay.logo}</span>}
-      {overlay?.hook && <span className="absolute inset-x-3 top-[22%] line-clamp-2 rounded bg-background/85 px-1.5 py-1 text-center text-[0.6875rem] font-bold leading-tight">{overlay.hook}</span>}
-      {overlay?.phone && <span className="absolute bottom-8 right-2 rounded bg-background/85 px-1.5 py-1 text-right text-[0.625rem] font-semibold leading-tight tabular-nums">Give Us a Call<br />{overlay.phone}</span>}
-      <figcaption className="absolute inset-x-0 bottom-0 truncate bg-background/60 px-2 py-1 text-[0.6875rem] text-foreground/80">
-        {label}
-        {overlay?.endCard ? " · end card" : ""}
-      </figcaption>
+    <figure aria-label={label} className={cn("relative mx-auto aspect-[9/16] w-full overflow-hidden rounded-xl border bg-muted/40 shadow-sm", className)}>
+      {children}
     </figure>
   );
 }
 
-// ---- What a prompt box will actually send ----
-
-function SentProse({ c, prompt }: { c: Client; prompt: Prompt }) {
-  const missing = missingIn(prompt, c);
-  const prose = proseOf(prompt, c);
-  return (
-    <div className="space-y-1.5">
-      <p className="text-xs font-medium text-muted-foreground">Prompt as sent</p>
-      <p className={cn("rounded-md bg-muted/40 px-3 py-2 text-sm", !prose && "text-muted-foreground")}>{prose || "Nothing yet."}</p>
-      {missing.length > 0 && (
-        <p className="flex items-start gap-2 text-[0.8125rem] leading-5 text-destructive">
-          <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-          {missing.map((m) => m.name).join(" and ")} {missing.length === 1 ? "was" : "were"} deleted from the Profile. Remove {missing.length === 1 ? "that mention" : "those mentions"} or mention someone else before this runs.
-        </p>
-      )}
-    </div>
-  );
-}
-
-function ReferenceSlots({ c, r, editable }: { c: Client; r: Reel; editable: boolean }) {
-  const { updateReel } = useStore();
-  const slots = referenceSlots(r.frame.prompt, c, r.frame.omitted);
-  const sent = slots.filter((s) => s.state === "sent").length;
-  const noRoom = slots.filter((s) => s.state === "no room").length;
-  const owners = [...new Set(slots.map((s) => s.owner))];
-  const mentioned = new Set(r.frame.prompt.filter((p) => p.t === "mention").map((p) => (p.t === "mention" ? `${p.kind}-${p.id}` : "")));
-  const photoless = [...c.people.map((p) => ({ key: `person-${p.id}`, name: p.name, n: p.photos.length })), ...c.objects.map((o) => ({ key: `object-${o.id}`, name: o.name, n: o.photos.length }))].filter(
-    (x) => mentioned.has(x.key) && x.n === 0,
-  );
-  const toggle = (id: string) =>
-    updateReel(r.id, (x) => ({ ...x, frame: { ...x.frame, omitted: x.frame.omitted.includes(id) ? x.frame.omitted.filter((o) => o !== id) : [...x.frame.omitted, id] } }));
-  return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="text-xs font-medium text-muted-foreground">Reference images</p>
-        <p className={cn("text-[0.8125rem] tabular-nums", sent >= IMAGE_MODEL.refLimit ? "font-medium text-foreground" : "text-muted-foreground")}>
-          {sent} of {IMAGE_MODEL.refLimit} slots ({IMAGE_MODEL.name})
-        </p>
-      </div>
-      {slots.length === 0 ? (
-        <Hint>No one is mentioned, so only the prompt goes. Mention a person or object to send their photos.</Hint>
-      ) : (
-        <div className="space-y-2.5">
-          {owners.map((o) => (
-            <div key={`${o.kind}-${o.id}`} className="flex flex-wrap items-center gap-2">
-              <span className="w-32 shrink-0 truncate text-[0.8125rem] font-medium" title={o.name}>
-                {o.name}
-              </span>
-              {slots
-                .filter((s) => s.owner === o)
-                .map((s) => (
-                  <button
-                    key={s.photo.id}
-                    type="button"
-                    disabled={!editable || s.state === "no room"}
-                    onClick={() => toggle(s.photo.id)}
-                    title={s.state === "sent" ? `${s.photo.name}: sent. Click to leave it out.` : s.state === "left out" ? `${s.photo.name}: left out. Click to send it.` : `${s.photo.name}: no room. Leave out another photo first.`}
-                    aria-pressed={s.state === "sent"}
-                    className={cn(
-                      "relative h-12 w-12 overflow-hidden rounded-md border bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default",
-                      s.state === "sent" ? "border-foreground/60" : "opacity-40",
-                    )}
-                  >
-                    {s.photo.previewUrl ? <img src={s.photo.previewUrl} alt="" className="h-full w-full object-cover" /> : <ImageIcon className="mx-auto h-4 w-4 text-muted-foreground" aria-hidden />}
-                    {s.state !== "sent" && <span className="absolute inset-x-0 bottom-0 bg-background/80 text-[0.5625rem] leading-3">{s.state === "left out" ? "Left out" : "No room"}</span>}
-                  </button>
-                ))}
-            </div>
-          ))}
+function MockMedia({ kind, version, label, seconds, overlay, moment = "main", className }: { kind: "frame" | "video"; version: number; label: string; seconds?: number; overlay?: Overlay; moment?: Moment; className?: string }) {
+  const h = (version * 47 + 200) % 360;
+  if (overlay && moment === "end")
+    return (
+      <Frame916 label={`${label}, end card`} className={className}>
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-5 text-center" style={{ background: overlay.main, color: "white" }}>
+          <span className="rounded-md bg-white/95 px-3 py-2 text-sm font-bold" style={{ color: overlay.main }}>
+            {overlay.logo ? `${overlay.name} logo` : overlay.name}
+          </span>
+          {overlay.tagline && <span className="text-[0.8125rem] font-medium italic leading-snug">{overlay.tagline}</span>}
+          {overlay.phone && <span className="text-lg font-bold tabular-nums" style={{ color: overlay.accent }}>{overlay.phone}</span>}
+          <span className="text-[0.6875rem] leading-snug opacity-90">
+            {overlay.email}
+            <br />
+            {overlay.website}
+          </span>
         </div>
-      )}
-      {noRoom > 0 && (
-        <Hint>
-          {noRoom} photo{noRoom === 1 ? " doesn't" : "s don't"} fit. Everyone mentioned gets a slot before anyone gets a second; leave photos out to choose which go.
-        </Hint>
-      )}
-      {photoless.map((p) => (
-        <Hint key={p.key}>{p.name} has no photos, so only the name goes.</Hint>
-      ))}
-    </div>
-  );
-}
-
-// ---- 1. Topic ----
-
-function TopicStep({ c, r }: { c: Client; r: Reel }) {
-  const { updateReel, reopenStep, log } = useStore();
-  const keep = () => {
-    updateReel(r.id, (x) => ({ ...x, topic: x.topic.trim(), steps: { ...x.steps, topic: { ...x.steps.topic, status: "kept", version: x.steps.topic.version + 1 } } }));
-    log(`Would save the reel's topic: "${r.topic.trim()}".`);
-  };
-  return (
-    <StepCard r={r} step="topic" summary={<p className="text-sm">{r.topic}</p>} onReopen={() => reopenStep(r.id, "topic")}>
-      <div className="grid gap-1.5">
-        <Label htmlFor="topic">What's the reel about?</Label>
-        <Input
-          id="topic"
-          className="h-9"
-          value={r.topic}
-          placeholder={c.business.services[0] ? `Why ${c.business.services[0].value.toLowerCase()} can't wait` : "What a roof cricket does"}
-          onChange={(e) => updateReel(r.id, (x) => ({ ...x, topic: e.target.value }))}
-          onKeyDown={(e) => e.key === "Enter" && r.topic.trim() && keep()}
-        />
-        <Hint>One idea, in your own words. The script is written from it.</Hint>
-      </div>
-      <Button size="sm" disabled={!r.topic.trim()} onClick={keep}>
-        <Check aria-hidden /> Keep topic
-      </Button>
-    </StepCard>
-  );
-}
-
-// ---- 2. Script and caption ----
-
-function ScriptStep({ c, r }: { c: Client; r: Reel }) {
-  const { updateReel, runStep, keepStep, reopenStep, log } = useStore();
-  const st = r.steps.script;
-  const write = (note?: string) => {
-    log(
-      `Would ask the writing model for a reel script and caption from the topic "${r.topic}" and ${c.name}'s Business details (name in content, phones, services, cities, offers)${note ? `, with the current script and the note "${note}"` : ""}.`,
+      </Frame916>
     );
-    runStep(r.id, "script", note, (x) => ({ ...x, ...mockScript(c, x.topic, x.steps.script.version + 1, note) }));
-  };
   return (
-    <StepCard
-      r={r}
-      step="script"
-      onReopen={() => reopenStep(r.id, "script")}
-      summary={
-        <div className="space-y-2">
-          <p className="text-sm">{r.script}</p>
-          <p className="text-[0.8125rem] leading-5 text-muted-foreground">
-            <span className="font-medium text-foreground">Caption:</span> {r.caption}
-          </p>
-        </div>
-      }
-    >
-      {st.status === "working" ? (
-        <Working>Writing the script and caption…</Working>
-      ) : st.status === "draft" ? (
-        <>
-          <Hint>Written by AI from the topic and the client's Business details. You can edit it before you keep it.</Hint>
-          <Button size="sm" onClick={() => write()}>
-            <Wand2 aria-hidden /> Write script and caption
-          </Button>
-        </>
-      ) : (
-        <>
-          <div className="grid gap-1.5">
-            <div className="flex items-baseline justify-between gap-2">
-              <Label htmlFor="script">Script</Label>
-              <Hint>Reads in about {readSeconds(r.script)} s</Hint>
-            </div>
-            <Textarea id="script" rows={4} value={r.script} onChange={(e) => updateReel(r.id, (x) => ({ ...x, script: e.target.value }))} />
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="caption">Caption</Label>
-            <Textarea id="caption" rows={2} value={r.caption} onChange={(e) => updateReel(r.id, (x) => ({ ...x, caption: e.target.value }))} />
-          </div>
-          <KeepOrSteer
-            notes={st.notes}
-            onKeep={() => {
-              keepStep(r.id, "script");
-              log("Would save the script and caption as written.");
-            }}
-            onRedo={write}
-          />
-        </>
+    <Frame916 label={label} className={className}>
+      <div className="absolute inset-0" style={{ background: `linear-gradient(165deg, hsl(${h} 22% 34%), hsl(${(h + 50) % 360} 18% 14%) 72%)` }} />
+      <div className="absolute inset-0 flex items-center justify-center text-white/60" aria-hidden>
+        {kind === "video" ? (
+          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-black/40">
+            <Play className="h-6 w-6" />
+          </span>
+        ) : (
+          <ImageIcon className="h-8 w-8" />
+        )}
+      </div>
+      {seconds !== undefined && <span className="absolute left-2 top-2 rounded bg-black/55 px-1.5 py-0.5 text-[0.625rem] tabular-nums text-white">0:{String(seconds).padStart(2, "0")}</span>}
+      {overlay && moment === "hook" && overlay.hook && (
+        <span className="absolute inset-x-3 top-[18%] rounded-md px-2 py-1.5 text-center text-sm font-extrabold uppercase leading-tight" style={{ background: overlay.main, color: overlay.accent }}>
+          {overlay.hook}
+        </span>
       )}
-    </StepCard>
+      {overlay && moment === "main" && overlay.logo && <span className="absolute right-2 top-2 rounded bg-white/90 px-1.5 py-0.5 text-[0.625rem] font-bold" style={{ color: overlay.main }}>LOGO</span>}
+      {overlay && moment === "main" && overlay.phone && (
+        <span className="absolute bottom-10 right-2 rounded-md px-2 py-1 text-right text-[0.625rem] font-bold leading-tight tabular-nums text-white" style={{ background: overlay.accent }}>
+          Give Us a Call
+          <br />
+          {overlay.phone}
+        </span>
+      )}
+      <figcaption className="absolute inset-x-0 bottom-0 truncate bg-black/55 px-2 py-1 text-[0.6875rem] text-white/90">{label}</figcaption>
+    </Frame916>
   );
 }
 
-// ---- 3. Starting frame ----
-
-function FrameStep({ c, r }: { c: Client; r: Reel }) {
-  const { updateReel, runStep, keepStep, reopenStep, log } = useStore();
-  const st = r.steps.frame;
-  const prose = proseOf(r.frame.prompt, c);
-  const missing = missingIn(r.frame.prompt, c);
-  const blocked = !prose || missing.length > 0;
-  const slots = referenceSlots(r.frame.prompt, c, r.frame.omitted).filter((s) => s.state === "sent");
-  const changed = st.version > 0 && r.frame.sent && r.frame.sent.prose !== prose;
-
-  const make = (note?: string) => {
-    const text = note ? `${prose} Change from the last try: ${note}.` : prose;
-    const photos = slots.map((s) => s.photo.name);
-    log(`Would call ${IMAGE_MODEL.name} on ${IMAGE_MODEL.host} at 9:16 with the prompt "${text}" and ${photos.length} reference image${photos.length === 1 ? "" : "s"}${photos.length ? `: ${photos.join(", ")}` : ""}. Uses Leonardo credits.`);
-    runStep(r.id, "frame", note, (x) => ({ ...x, frame: { ...x.frame, sent: { prose, photos } } }));
-  };
-
+function Placeholder({ children, className, working }: { children: ReactNode; className?: string; working?: boolean }) {
   return (
-    <StepCard
-      r={r}
-      step="frame"
-      onReopen={() => reopenStep(r.id, "frame")}
-      summary={
-        <div className="flex gap-4">
-          <MockMedia kind="frame" version={st.version} label={`Starting frame v${st.version}`} className="max-w-[6rem]" />
-          <div className="min-w-0 space-y-1">
-            <PromptView c={c} prompt={r.frame.prompt} />
-            <Hint>
-              Made by {IMAGE_MODEL.name} with {r.frame.sent?.photos.length ?? slots.length} reference image{(r.frame.sent?.photos.length ?? slots.length) === 1 ? "" : "s"}.
-            </Hint>
-          </div>
-        </div>
+    <Frame916 label="Not made yet" className={cn("border-dashed bg-transparent shadow-none", className)}>
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 text-center text-[0.8125rem] text-muted-foreground">
+        {working ? <Loader2 className="h-6 w-6 animate-spin" aria-hidden /> : <ImageIcon className="h-6 w-6 opacity-60" aria-hidden />}
+        {children}
+      </div>
+    </Frame916>
+  );
+}
+
+// The preview column of a step: tall 9:16 on the left, controls beside it (under it on narrow screens).
+function PreviewLayout({ preview, children }: { preview: ReactNode; children: ReactNode }) {
+  return (
+    <div className="grid gap-6 md:grid-cols-[minmax(12rem,16rem)_minmax(0,1fr)] 2xl:grid-cols-[22rem_minmax(0,1fr)]">
+      <div className="mx-auto w-full max-w-[16rem] md:sticky md:top-6 md:self-start 2xl:max-w-[22rem]">{preview}</div>
+      <div className="min-w-0 space-y-5">{children}</div>
+    </div>
+  );
+}
+
+// ---- The reel's status: one 9:16 preview that fills in as steps complete ----
+
+function ReelStatus({ c, r, at }: { c: Client; r: Reel; at: StepKey }) {
+  const s = r.steps;
+  const frameV = s.frame.accepted?.made ?? 0;
+  const videoV = s.video.accepted?.made ?? 0;
+  const withOverlay = videoV > 0 && (at === "finish" || !!s.finish.accepted);
+  const status = withOverlay ? "Video with the layout on top" : videoV ? `Video v${videoV}, no layout yet` : frameV ? `Starting frame v${frameV}, no video yet` : "Nothing to see yet";
+  return (
+    <aside className="min-w-0 lg:sticky lg:top-6" aria-label="The reel so far">
+      <p className="mb-2 text-xs font-medium text-muted-foreground">The reel so far</p>
+      <div className="max-w-[12rem] 2xl:max-w-[16rem]">
+        {videoV ? (
+          <MockMedia kind="video" version={videoV} label={status} seconds={r.video.seconds} overlay={withOverlay ? overlayOf(c, r) : undefined} />
+        ) : frameV ? (
+          <MockMedia kind="frame" version={frameV} label={status} />
+        ) : (
+          <Placeholder>The starting frame shows here once it's accepted, then the video, then the layout on top.</Placeholder>
+        )}
+      </div>
+      <ul className="mt-3 space-y-1 text-[0.8125rem]">
+        {STEPS.map((x) => {
+          const v = viewOf(r, x.key);
+          return (
+            <li key={x.key} className="flex items-center justify-between gap-2">
+              <span className={cn(v === "locked" && "text-muted-foreground")}>{x.title}</span>
+              <span className={cn("text-xs", v === "stale" ? "font-medium text-warning" : "text-muted-foreground")}>{VIEW_LABEL[v]}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </aside>
+  );
+}
+
+// ---- 1. Words ----
+
+function WordsStep(p: StepProps) {
+  const { c, r } = p;
+  const { updateReel, runStep, log } = useStore();
+  const st = r.steps.words;
+  const w = r.words;
+  const busy = st.working;
+  const stale = wordsStale(r);
+  const written = !!(w.hook || w.script || w.caption);
+  const set = (patch: Partial<typeof w>) => updateReel(r.id, (x) => ({ ...x, words: { ...x.words, ...patch } }));
+  const write = (note?: string) => {
+    log(`Would ask the writing model for a hook, script and caption from the topic "${w.topic}" and ${c.name}'s Business details (name in content, cities, offers)${note ? `, with the current words and the note "${note}"` : ""}.`);
+    runStep(r.id, "words", note, (x) => ({ ...x, writtenFrom: x.words.topic, words: { ...x.words, ...mockWords(c, x.words.topic, st.made + 1, note) } }));
+  };
+  return (
+    <StepBody
+      {...p}
+      step="words"
+      intro="Everything the reel says. Type it yourself, or write the topic and let AI draft the rest; you can edit any of it."
+      uses={
+        <>
+          the client's Business details from the{" "}
+          <Link to={profilePath(c, "business")} className="underline underline-offset-2">
+            Profile
+          </Link>{" "}
+          (name, cities, offers).
+        </>
       }
     >
-      <div className={cn("grid gap-4", st.version > 0 && "md:grid-cols-[11rem_minmax(0,1fr)]")}>
-        {st.version > 0 && (st.status === "working" ? <div className="flex aspect-[9/16] max-w-[11rem] items-center justify-center rounded-md border border-dashed"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label="Making" /></div> : <MockMedia kind="frame" version={st.version} label={`Starting frame v${st.version}`} />)}
-        <div className="min-w-0 space-y-4">
-          <div className="grid gap-1.5">
-            <Label>Describe the starting frame</Label>
-            <MentionInput
-              key={`${r.id}-frame`}
-              c={c}
-              label="Starting frame prompt"
-              value={r.frame.prompt}
-              onChange={(prompt) => updateReel(r.id, (x) => ({ ...x, frame: { ...x.frame, prompt } }))}
-              placeholder="Dale kneels next to the roof cricket behind the chimney…"
-              disabled={st.status === "working"}
-            />
+      <div className="grid max-w-[52rem] gap-5">
+        <Field id="w-topic" label="Topic" where="Not shown in the reel. What the hook, script and caption are written from.">
+          <Input id="w-topic" className="h-9" value={w.topic} disabled={busy} placeholder="What a roof cricket does" onChange={(e) => set({ topic: e.target.value })} />
+        </Field>
+
+        {stale && (
+          <div className="flex flex-wrap items-center gap-3 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">
+            <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
+            <span className="min-w-0 flex-1">Topic changed after the hook, script and caption were written (from “{r.writtenFrom}”).</span>
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => write()}>
+              <Sparkles aria-hidden /> Rewrite from the new topic
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => updateReel(r.id, (x) => ({ ...x, writtenFrom: x.words.topic }))}>
+              They still fit
+            </Button>
           </div>
-          <div className="space-y-4 rounded-md border px-3 py-3">
-            <p className="text-sm font-medium">What goes to {IMAGE_MODEL.name}</p>
-            <SentProse c={c} prompt={r.frame.prompt} />
-            <ReferenceSlots c={c} r={r} editable={st.status !== "working"} />
-          </div>
-          {st.status === "working" ? (
-            <Working>Making the starting frame…</Working>
-          ) : st.status === "draft" ? (
-            <div className="flex flex-wrap items-center gap-3">
-              <Button size="sm" disabled={blocked} onClick={() => make()}>
-                <Wand2 aria-hidden /> Make starting frame
-              </Button>
-              <Hint>Each try uses Leonardo credits.</Hint>
-            </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-3">
+          {busy ? (
+            <span className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Writing the hook, script and caption…
+            </span>
+          ) : written ? (
+            <RegenerateWithNote onRun={write} disabled={!w.topic.trim()} placeholder="Less salesy at the start, and mention Springfield" notes={st.notes} />
           ) : (
             <>
-              {changed && <Hint>The prompt changed since this frame was made. Steer or redo to use it.</Hint>}
-              <KeepOrSteer
-                notes={st.notes}
-                disabled={blocked}
-                keepLabel="Keep frame"
-                onKeep={() => {
-                  keepStep(r.id, "frame");
-                  log(`Would keep starting frame v${st.version} for the video step.`);
-                }}
-                onRedo={make}
-              />
+              <Button size="sm" disabled={!w.topic.trim()} onClick={() => write()}>
+                <Sparkles aria-hidden /> Write it for me
+              </Button>
+              <Hint>{w.topic.trim() ? "Drafts the hook, script and caption from the topic." : "Write a topic first, or type the fields below yourself."}</Hint>
+              <MockTag />
             </>
           )}
         </div>
+
+        <Field id="w-hook" label="Hook text" stale={stale && !!w.hook} extra={`${w.hook.length} characters`} where="On screen, big, for the first ~3 seconds, over the starting frame. Keep it short: a question or a homeowner's claim.">
+          <Input id="w-hook" className="h-9" value={w.hook} disabled={busy} placeholder="Does this roof look brand new to you?" onChange={(e) => set({ hook: e.target.value })} />
+        </Field>
+        <Field id="w-script" label="Script" stale={stale && !!w.script} extra={w.script ? `Reads in about ${readSeconds(w.script)} s` : undefined} where={`Spoken by the voice-over (step 4) from start to end. Not shown as text. Posted reels run ${POSTED_RANGE}.`}>
+          <Textarea id="w-script" rows={4} value={w.script} disabled={busy} placeholder="Most roofs look perfect until we check…" onChange={(e) => set({ script: e.target.value })} />
+        </Field>
+        <Field id="w-caption" label="Post caption" stale={stale && !!w.caption} extra={`${w.caption.length} characters`} where="The text of the social post, under the video, with hashtags. Not in the video itself.">
+          <Textarea id="w-caption" rows={3} value={w.caption} disabled={busy} placeholder="Free inspection in Springfield. Comment ROOF and we'll DM you. #RoofRepair" onChange={(e) => set({ caption: e.target.value })} />
+        </Field>
       </div>
-    </StepCard>
+    </StepBody>
   );
 }
 
-// ---- 4. Video ----
+// ---- 2. Starting frame ----
 
-const videoKey = (r: Reel) => `${r.video.model}|${r.video.resolution}|${r.video.seconds}`;
+function FrameStep(p: StepProps) {
+  const { c, r, epoch, bump } = p;
+  const { updateReel, runStep, log } = useStore();
+  const st = r.steps.frame;
+  const busy = st.working;
+  const model = imageModel(r.frame.imageModel);
+  const prose = proseOf(r.frame.prompt, c);
+  const missing = missingIn(r.frame.prompt, c);
+  const tooLong = prose.length > model.promptLimit;
+  const blocked = !prose || missing.length > 0 || tooLong;
+  const photos = availablePhotos(r, c);
+  const checked = photos.filter((x) => r.frame.checked.includes(x.photo.id));
+  const left = photos.filter((x) => !r.frame.checked.includes(x.photo.id));
+  const full = checked.length >= model.refLimit;
+  const byOwner = [...new Set(checked.map((x) => x.owner))].map((o) => `${o} uses ${checked.filter((x) => x.owner === o).length}`);
+  const changed = st.made > 0 && !madeFromCurrent(r, "frame");
 
-function VideoStep({ c, r }: { c: Client; r: Reel }) {
-  const { updateReel, runStep, keepStep, reopenStep, log } = useStore();
+  const setFrame = (fn: (f: Reel["frame"]) => Reel["frame"]) => updateReel(r.id, (x) => ({ ...x, frame: fn(x.frame) }));
+  const setPrompt = (prompt: Prompt) => updateReel(r.id, (x) => syncChecked({ ...x, frame: { ...x.frame, prompt } }, c));
+  const toggle = (id: string) => setFrame((f) => ({ ...f, checked: f.checked.includes(id) ? f.checked.filter((x) => x !== id) : [...f.checked, id] }));
+  const setModel = (id: typeof model.id) => {
+    const limit = imageModel(id).refLimit;
+    const order = availablePhotos(r, c).map((x) => x.photo.id);
+    setFrame((f) => ({ ...f, imageModel: id, checked: order.filter((x) => f.checked.includes(x)).slice(0, limit) }));
+  };
+  const writePrompt = () => {
+    const person = c.people.find((x) => x.photos.length) ?? c.people[0];
+    const prompt: Prompt = person
+      ? [{ t: "text", text: "Vertical photo, natural light: " }, { t: "mention", kind: "person", id: person.id, name: person.name }, { t: "text", text: ` stands on a roof, looking at the camera, about to explain ${r.words.topic.trim().toLowerCase() || "the problem"}.` }]
+      : [{ t: "text", text: `Vertical photo, natural light, a roof up close showing ${r.words.topic.trim().toLowerCase() || "the problem"}.` }];
+    setPrompt(prompt);
+    bump();
+    log("Would ask the writing model for a starting-frame prompt from the topic and hook.");
+  };
+  const make = (note?: string) => {
+    const text = note ? `${prose} Change from the last try: ${note}.` : prose;
+    const names = checked.map((x) => x.photo.name);
+    log(`Mock: would call ${model.name} on ${model.host} at 9:16 with "${text}" and ${names.length} reference photo${names.length === 1 ? "" : "s"}${names.length ? `: ${names.join(", ")}` : ""}. No credits used.`);
+    runStep(r.id, "frame", note, (x) => x);
+  };
+  const addPhoto = () => {
+    const ph = { id: newId("ph"), name: `upload-${r.frame.uploads.length + 1}.jpg` };
+    setFrame((f) => ({ ...f, uploads: [...f.uploads, ph], checked: [...f.checked, ph.id], seen: [...f.seen, ph.id] }));
+  };
+
+  return (
+    <StepBody {...p} step="frame" intro="The still the video starts from. Describe it, @mention people and objects to send their photos, then make it." uses={<>people and reference objects you @mention, with their photos from the Profile. Nothing from step 1.</>}>
+      <PreviewLayout
+        preview={
+          busy ? (
+            <Placeholder working>Making the starting frame…</Placeholder>
+          ) : st.made ? (
+            <MockMedia kind="frame" version={st.made} label={`Starting frame v${st.made}${changed ? " (from the earlier prompt)" : ""}`} />
+          ) : (
+            <Placeholder>No starting frame yet. It shows here, 9:16, once it's made.</Placeholder>
+          )
+        }
+      >
+        <div className="space-y-2">
+          <p className="text-sm font-medium">
+            Image model <Tbd />
+          </p>
+          <div className="grid gap-2 2xl:grid-cols-3" role="radiogroup" aria-label="Image model">
+            {IMAGE_MODELS.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                role="radio"
+                aria-checked={m.id === model.id}
+                disabled={busy}
+                onClick={() => setModel(m.id)}
+                className={cn("rounded-md border px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring", m.id === model.id ? "border-foreground/60 bg-accent" : "hover:bg-accent/50")}
+              >
+                <span className="flex items-center gap-1.5 text-sm font-medium">
+                  {m.name}
+                  {m.id === "nano-banana-pro" && <span className="text-[0.6875rem] font-normal text-muted-foreground">default</span>}
+                </span>
+                <span className="block text-xs tabular-nums text-muted-foreground">
+                  {m.refLimit} photos · {m.promptLimit.toLocaleString()} characters
+                </span>
+                <span className="mt-0.5 block text-xs leading-4 text-muted-foreground">{m.note}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <Label>Describe the starting frame</Label>
+            <span className={cn("ml-auto text-xs tabular-nums", tooLong ? "font-medium text-destructive" : "text-muted-foreground")}>
+              {prose.length.toLocaleString()} / {model.promptLimit.toLocaleString()} characters ({model.name})
+            </span>
+          </div>
+          <MentionInput key={`${r.id}-frame-${epoch}`} c={c} label="Starting frame prompt" value={r.frame.prompt} onChange={setPrompt} placeholder="Dale kneels next to the roof cricket behind the chimney…" disabled={busy} />
+          {tooLong && <Hint className="text-destructive">Too long for {model.name}. Shorten it, or pick a model that takes more.</Hint>}
+          {missing.length > 0 && (
+            <Hint className="text-destructive">
+              {missing.map((m) => m.name).join(" and ")} {missing.length === 1 ? "was" : "were"} deleted from the Profile. Remove {missing.length === 1 ? "that mention" : "those mentions"} first.
+            </Hint>
+          )}
+          {r.frame.prompt.length === 0 && (
+            <div>
+              <Button size="sm" variant="outline" disabled={busy} onClick={writePrompt}>
+                <Sparkles aria-hidden /> Write it for me
+              </Button>
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-2 rounded-md border p-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm font-medium">Reference photos sent</p>
+            <span className={cn("rounded px-1.5 text-xs font-semibold tabular-nums", full ? "bg-foreground text-background" : "bg-muted text-muted-foreground")}>
+              {checked.length} of {model.refLimit} slots
+            </span>
+            <Tbd />
+            <div className="ml-auto flex items-center gap-2">
+              {full && photos.length > 0 && <Hint>{`${checked.length} of ${model.refLimit} slots used: ${byOwner.join(", ")}.`}</Hint>}
+              <Button size="sm" variant="outline" disabled={busy || full} onClick={addPhoto} title={full ? `${checked.length} of ${model.refLimit} slots used` : "Add a photo just for this reel"}>
+                <Plus aria-hidden /> Add photo
+              </Button>
+            </div>
+          </div>
+          {photos.length === 0 ? (
+            <Hint>No one is mentioned, so only the prompt goes. Type @ to mention a person or object and send their photos.</Hint>
+          ) : (
+            <ul className="divide-y rounded-md border">
+              {photos.map((x) => {
+                const on = r.frame.checked.includes(x.photo.id);
+                const disabled = busy || (!on && full);
+                return (
+                  <li key={x.photo.id}>
+                    <label className={cn("flex items-center gap-3 px-3 py-1.5 text-sm", disabled ? "cursor-not-allowed text-muted-foreground" : "cursor-pointer hover:bg-accent/40")}>
+                      <input type="checkbox" checked={on} disabled={disabled} onChange={() => toggle(x.photo.id)} className="h-4 w-4 accent-[hsl(var(--foreground))]" />
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded border bg-muted">
+                        <ImageIcon className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+                      </span>
+                      <span className="min-w-0 flex-1 truncate">{x.photo.name}</span>
+                      <span className="shrink-0 text-xs text-muted-foreground">{x.owner}</span>
+                      {!on && full && <span className="shrink-0 text-xs text-muted-foreground">No slot free</span>}
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {left.length > 0 && (
+            <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-[0.8125rem] text-warning">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+              <span>
+                {left.length} photo{left.length === 1 ? " won't" : "s won't"} be sent: {left.map((x) => `${x.photo.name} (${x.owner})`).join(", ")}. {full ? "Untick another photo to free a slot for one." : "Tick it to send it."}
+              </span>
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 border-t pt-4">
+          {busy ? null : st.made === 0 ? (
+            <Button size="sm" disabled={blocked} onClick={() => make()}>
+              <Sparkles aria-hidden /> Make starting frame
+            </Button>
+          ) : (
+            <RegenerateWithNote onRun={make} disabled={blocked} placeholder="Golden hour, low sun from the left, Dale closer to the camera" notes={st.notes} />
+          )}
+          <MockTag />
+          {changed && !busy && <Hint>The prompt, model or photos changed since v{st.made} was made. Regenerate to use them.</Hint>}
+        </div>
+      </PreviewLayout>
+    </StepBody>
+  );
+}
+
+// ---- 3. Video ----
+
+const PRICE = (n: number) => "$".repeat(n);
+
+function VideoStep(p: StepProps) {
+  const { c, r, epoch, bump } = p;
+  const { updateReel, runStep, log } = useStore();
   const st = r.steps.video;
+  const busy = st.working;
   const model = videoModel(r.video.model);
   const prose = proseOf(r.video.prompt, c);
   const blocked = !prose || missingIn(r.video.prompt, c).length > 0;
-  const changed = st.version > 0 && r.video.sent && (r.video.sent.prose !== prose || r.video.sent.key !== videoKey(r));
-  const busy = st.status === "working";
-
+  const changed = st.made > 0 && !madeFromCurrent(r, "video");
+  const frameV = r.steps.frame.accepted?.made ?? 0;
+  const set = (patch: Partial<Reel["video"]>) => updateReel(r.id, (x) => ({ ...x, video: { ...x.video, ...patch } }));
   const setModel = (id: VideoModelId) =>
     updateReel(r.id, (x) => {
       const m = videoModel(id);
-      return { ...x, video: { ...x.video, model: id, resolution: m.resolutions.includes(x.video.resolution) ? x.video.resolution : m.resolutions[0], seconds: Math.min(x.video.seconds, m.maxSeconds) } };
+      return { ...x, video: { ...x.video, model: id, resolution: m.resolutions.includes(x.video.resolution) ? x.video.resolution : m.resolutions.includes("720p") ? "720p" : m.resolutions[0], seconds: Math.max(m.minSeconds, Math.min(x.video.seconds, m.maxSeconds)) } };
     });
-
+  const writePrompt = () => {
+    const person = mentionables(c).find((m) => m.kind === "person");
+    set({ prompt: person ? [{ t: "text", text: "Slow push in on " }, { t: "mention", kind: "person", id: person.id, name: person.name }, { t: "text", text: " as he points at the problem, then looks up at the camera. Steady, handheld feel." }] : [{ t: "text", text: "Slow push in on the roof, steady, handheld feel." }] });
+    bump();
+    log("Would ask the writing model for a motion prompt from the script and starting frame.");
+  };
   const make = (note?: string) => {
     const text = note ? `${prose} Change from the last try: ${note}.` : prose;
-    log(`Would call ${model.name} (image to video) with starting frame v${r.steps.frame.version}, the prompt "${text}", ${r.video.seconds} s, ${r.video.resolution}, 9:16, its own sound off. No reference images.`);
-    runStep(r.id, "video", note, (x) => ({ ...x, video: { ...x.video, sent: { prose, key: videoKey(x) } } }));
+    log(`Mock: would call ${model.name} (image to video) with starting frame v${frameV}, "${text}", ${r.video.seconds} s, ${r.video.resolution}, 9:16, motion_has_audio false. No credits used.`);
+    runStep(r.id, "video", note, (x) => x);
   };
-
+  const reads = readSeconds(r.words.script);
   return (
-    <StepCard
-      r={r}
+    <StepBody
+      {...p}
       step="video"
-      onReopen={() => reopenStep(r.id, "video")}
-      summary={
-        <div className="flex gap-4">
-          <MockMedia kind="video" version={st.version} label={`Video v${st.version}`} seconds={r.video.seconds} className="max-w-[6rem]" />
-          <div className="min-w-0 space-y-1">
-            <PromptView c={c} prompt={r.video.prompt} />
-            <Hint>
-              {model.name}, {r.video.seconds} s, {r.video.resolution}, 9:16.
+      intro="Silent visuals that start from the starting frame. The video's own audio is always off: the voice-over in step 4 is the sound."
+      uses={
+        <>
+          starting frame v{frameV} from{" "}
+          <button type="button" onClick={() => p.go("frame")} className="underline underline-offset-2">
+            step 2
+          </button>
+          .
+        </>
+      }
+    >
+        <div className="mb-6 space-y-2">
+          <p className="text-sm font-medium">Video model</p>
+          <div className="overflow-x-auto rounded-md border">
+            <table className="w-full text-sm" role="radiogroup" aria-label="Video model">
+              <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
+                <tr>
+                  <th className="px-3 py-2 font-medium">Model</th>
+                  <th className="px-3 py-2 font-medium">Length</th>
+                  <th className="px-3 py-2 font-medium">Resolutions</th>
+                  <th className="whitespace-nowrap px-3 py-2 font-medium">
+                    Price / s <Tbd />
+                  </th>
+                  <th className="px-3 py-2 font-medium">Good for</th>
+                </tr>
+              </thead>
+              <tbody>
+                {VIDEO_MODELS.map((m) => {
+                  const on = m.id === model.id;
+                  return (
+                    <tr key={m.id} role="radio" aria-checked={on} tabIndex={0} onClick={() => !busy && setModel(m.id)} onKeyDown={(e) => (e.key === " " || e.key === "Enter") && !busy && (e.preventDefault(), setModel(m.id))} className={cn("cursor-pointer border-t outline-none focus-visible:bg-accent/60", on ? "bg-accent" : "hover:bg-accent/40")}>
+                      <td className="whitespace-nowrap px-3 py-2">
+                        <span className="flex items-center gap-2">
+                          <span className={cn("flex h-4 w-4 items-center justify-center rounded-full border", on ? "border-foreground" : "border-muted-foreground/50")} aria-hidden>
+                            {on && <span className="h-2 w-2 rounded-full bg-foreground" />}
+                          </span>
+                          <span className="font-medium">{m.name}</span>
+                          {m.id === "kling-4" && <span className="text-[0.6875rem] text-muted-foreground">default</span>}
+                        </span>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 tabular-nums">
+                        {m.minSeconds}–{m.maxSeconds} s
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2">{m.resolutions.join(", ")}</td>
+                      <td className="px-3 py-2 font-mono text-xs tracking-wider">
+                        {PRICE(m.price)}
+                        <span className="text-muted-foreground/40">{PRICE(5 - m.price)}</span>
+                      </td>
+                      <td className="px-3 py-2 text-[0.8125rem] leading-5 text-muted-foreground">{m.note}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <Hint>Most expensive first. Prices are relative until the pricing research lands.</Hint>
+        </div>
+      <PreviewLayout
+        preview={
+          busy ? (
+            <Placeholder working>Making the video. Real runs take minutes…</Placeholder>
+          ) : st.made ? (
+            <MockMedia kind="video" version={st.made} label={`Video v${st.made}${changed ? " (from earlier settings)" : ""}`} seconds={r.video.seconds} />
+          ) : frameV ? (
+            <MockMedia kind="frame" version={frameV} label={`Starts from frame v${frameV}`} />
+          ) : (
+            <Placeholder>No video yet.</Placeholder>
+          )
+        }
+      >
+
+        <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+          <div className="grid gap-1.5">
+            <p className="text-sm font-medium">Resolution</p>
+            <div className="flex gap-1.5" role="radiogroup" aria-label="Resolution">
+              {model.resolutions.map((res) => (
+                <button key={res} type="button" role="radio" aria-checked={r.video.resolution === res} disabled={busy} onClick={() => set({ resolution: res })} className={cn("h-8 rounded-md border px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring", r.video.resolution === res ? "border-foreground/60 bg-accent font-medium" : "text-muted-foreground hover:bg-accent/50")}>
+                  {res}
+                </button>
+              ))}
+            </div>
+            <Hint>{r.video.resolution === "480p" ? "A cheap test only. Post at 720p or 1080p." : "Smart posts at 720p (720×1280)."}</Hint>
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="video-len">
+              Length <span className="font-normal tabular-nums text-muted-foreground">{r.video.seconds} s</span>
+            </Label>
+            <input id="video-len" type="range" min={model.minSeconds} max={model.maxSeconds} step={1} disabled={busy} value={r.video.seconds} onChange={(e) => set({ seconds: Number(e.target.value) })} className="h-8 w-full max-w-xs accent-[hsl(var(--foreground))]" />
+            <Hint className={cn(reads > r.video.seconds && "text-warning")}>
+              The script reads in about {reads} s{reads > r.video.seconds ? ", longer than the video: the end would be cut." : "."} Posted reels run {POSTED_RANGE}.
             </Hint>
           </div>
         </div>
-      }
-    >
-      <div className={cn("grid gap-4", st.version > 0 && "md:grid-cols-[11rem_minmax(0,1fr)]")}>
-        {st.version > 0 &&
-          (busy ? (
-            <div className="flex aspect-[9/16] max-w-[11rem] items-center justify-center rounded-md border border-dashed">
-              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label="Making" />
-            </div>
-          ) : (
-            <MockMedia kind="video" version={st.version} label={`Video v${st.version}`} seconds={r.video.seconds} />
-          ))}
-        <div className="min-w-0 space-y-4">
-          <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-            <div className="grid gap-1.5 sm:col-span-2">
-              <p className="text-sm font-medium">Video model</p>
-              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Video model">
-                {VIDEO_MODELS.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    disabled={busy}
-                    aria-pressed={r.video.model === m.id}
-                    onClick={() => setModel(m.id)}
-                    className={cn(
-                      "h-8 rounded-md border px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      r.video.model === m.id ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
-                    )}
-                  >
-                    {m.name}
-                  </button>
-                ))}
-              </div>
-              <Hint>{model.note}</Hint>
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="video-res">Resolution</Label>
-              <Select value={r.video.resolution} disabled={busy} onValueChange={(v) => updateReel(r.id, (x) => ({ ...x, video: { ...x.video, resolution: v } }))}>
-                <SelectTrigger id="video-res" className="h-9 w-40">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {model.resolutions.map((res) => (
-                    <SelectItem key={res} value={res}>
-                      {res}
-                      {res === "480p" ? " (cheap test)" : ""}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="video-len">
-                Length <span className="font-normal tabular-nums text-muted-foreground">{r.video.seconds} s</span>
-              </Label>
-              <input
-                id="video-len"
-                type="range"
-                min={MIN_SECONDS}
-                max={model.maxSeconds}
-                step={1}
-                disabled={busy}
-                value={r.video.seconds}
-                onChange={(e) => updateReel(r.id, (x) => ({ ...x, video: { ...x.video, seconds: Number(e.target.value) } }))}
-                className="h-9 w-full max-w-xs accent-[hsl(var(--foreground))]"
-              />
-              <Hint>
-                {MIN_SECONDS}–{model.maxSeconds} s on {model.name}, always 9:16. Posted reels run {POSTED_RANGE}. The script reads in about {readSeconds(r.script)} s.
-              </Hint>
-            </div>
-          </div>
-          <div className="grid gap-1.5">
-            <Label>Describe the motion</Label>
-            <MentionInput
-              key={`${r.id}-video`}
-              c={c}
-              label="Motion prompt"
-              value={r.video.prompt}
-              onChange={(prompt) => updateReel(r.id, (x) => ({ ...x, video: { ...x.video, prompt } }))}
-              placeholder="Slow push in as Dale taps the roof cricket…"
-              disabled={busy}
-            />
-          </div>
-          <div className="space-y-4 rounded-md border px-3 py-3">
-            <p className="text-sm font-medium">What goes to {model.name}</p>
-            <SentProse c={c} prompt={r.video.prompt} />
-            <div className="space-y-1.5">
-              <p className="text-xs font-medium text-muted-foreground">Images</p>
-              <div className="flex items-center gap-3">
-                <MockMedia kind="frame" version={r.steps.frame.version} label={`v${r.steps.frame.version}`} className="max-w-[2.5rem] [&_figcaption]:hidden" />
-                <Hint>
-                  Starting frame v{r.steps.frame.version} only. Mentions go as names; people's and objects' photos already went into the frame in step 3. The video's own sound is turned off, because the voice in step 5 replaces it.
-                </Hint>
-              </div>
-            </div>
-          </div>
-          {busy ? (
-            <Working>Making the video. Real runs take minutes…</Working>
-          ) : st.status === "draft" ? (
-            <div className="flex flex-wrap items-center gap-3">
-              <Button size="sm" disabled={blocked} onClick={() => make()}>
-                <Wand2 aria-hidden /> Make video
+
+        <div className="grid gap-1.5">
+          <Label>Describe the motion</Label>
+          <MentionInput key={`${r.id}-video-${epoch}`} c={c} label="Motion prompt" value={r.video.prompt} onChange={(prompt) => set({ prompt })} placeholder="Slow push in as Dale taps the roof cricket…" disabled={busy} />
+          {r.video.prompt.length === 0 && (
+            <div>
+              <Button size="sm" variant="outline" disabled={busy} onClick={writePrompt}>
+                <Sparkles aria-hidden /> Write it for me
               </Button>
-              <Hint>Each try uses credits; 480p on Seedance is the cheap way to test.</Hint>
             </div>
-          ) : (
-            <>
-              {changed && <Hint>The prompt or settings changed since this video was made. Steer or redo to use them.</Hint>}
-              <KeepOrSteer
-                notes={st.notes}
-                disabled={blocked}
-                keepLabel="Keep video"
-                onKeep={() => {
-                  keepStep(r.id, "video");
-                  log(`Would keep video v${st.version}.`);
-                }}
-                onRedo={make}
-              />
-            </>
           )}
+          <Hint>Mentions go as names only; their photos already went into the starting frame. Audio: off, always.</Hint>
         </div>
-      </div>
-    </StepCard>
+
+        <div className="flex flex-wrap items-center gap-3 border-t pt-4">
+          {busy ? null : st.made === 0 ? (
+            <Button size="sm" disabled={blocked} onClick={() => make()}>
+              <Sparkles aria-hidden /> Make video
+            </Button>
+          ) : (
+            <RegenerateWithNote onRun={make} disabled={blocked} placeholder="Less camera shake, slower" notes={st.notes} />
+          )}
+          <MockTag />
+          {changed && !busy && <Hint>The prompt or settings changed since v{st.made} was made. Regenerate to use them.</Hint>}
+        </div>
+      </PreviewLayout>
+    </StepBody>
   );
 }
 
-// ---- 5. Voice ----
+// ---- 4. Voice ----
 
-function VoiceStep({ c, r }: { c: Client; r: Reel }) {
-  const { voices, updateReel, runStep, keepStep, reopenStep, log } = useStore();
+function VoiceStep(p: StepProps) {
+  const { c, r, go } = p;
+  const { voices, updateReel, runStep, log } = useStore();
   const st = r.steps.voice;
-  const person = c.people.find((p) => p.id === r.voice.personId);
+  const busy = st.working;
+  const person = c.people.find((x) => x.id === r.voice.personId);
   const voice = voices.find((v) => v.voice_id === person?.voiceId);
   const model = voiceModel(c.voiceModel);
-  const reads = readSeconds(r.script);
+  const reads = readSeconds(r.words.script);
   const tooLong = reads > r.video.seconds;
+  const changed = st.made > 0 && !madeFromCurrent(r, "voice");
   const make = () => {
     if (!person || !voice) return;
-    log(
-      `Would POST /v1/text-to-speech/${voice.voice_id} with model_id ${model.id}, the script (${r.script.length} characters) and the client's pronunciation dictionary for ${model.name}. Then our own code swaps it in for video v${r.steps.video.version}'s own sound. Uses ElevenLabs credits.`,
-    );
+    log(`Mock: would POST /v1/text-to-speech/${voice.voice_id} with model_id ${model.id}, the script (${r.words.script.length} characters) and the client's pronunciation dictionary. No credits used.`);
     runStep(r.id, "voice", undefined, (x) => x);
   };
-  const withVoice = c.people.filter((p) => p.voiceId);
+  const withVoice = c.people.filter((x) => x.voiceId);
   return (
-    <StepCard
-      r={r}
+    <StepBody
+      {...p}
       step="voice"
-      onReopen={() => reopenStep(r.id, "voice")}
-      summary={
-        <p className="text-sm">
-          Read by <span className="font-medium">{person?.name ?? "someone no longer on the Profile"}</span> ({voice?.name ?? "voice gone"}, {model.name}), take {st.version}. Replaces the video's own sound.
-        </p>
+      intro="The script, spoken. This is the reel's only sound: no music, and the video's own audio is off."
+      uses={
+        <>
+          the script from{" "}
+          <button type="button" onClick={() => go("words")} className="underline underline-offset-2">
+            step 1
+          </button>
+          , and the person's voice from Profile › People.
+        </>
       }
     >
-      {withVoice.length === 0 ? (
-        <Hint>
-          No one on {c.name} has a voice yet.{" "}
-          <Link to={`/v2/clients/${c.id}/profile#people`} className="font-medium text-foreground underline underline-offset-2">
-            Choose one in the Profile
-          </Link>
-          .
-        </Hint>
-      ) : (
-        <div className="grid gap-1.5">
-          <Label htmlFor="voice-person">Who reads it</Label>
-          <Select value={r.voice.personId ?? undefined} disabled={st.status === "working"} onValueChange={(v) => updateReel(r.id, (x) => ({ ...x, voice: { personId: v } }))}>
-            <SelectTrigger id="voice-person" className="h-9 max-w-sm">
-              <SelectValue placeholder="Choose a person" />
-            </SelectTrigger>
-            <SelectContent>
-              {c.people.map((p) => {
-                const v = voices.find((x) => x.voice_id === p.voiceId);
-                return (
-                  <SelectItem key={p.id} value={p.id} disabled={!v}>
-                    {p.name}
-                    <span className="ml-2 text-xs text-muted-foreground">{v ? `${KIND_LABEL[kindOf(v.category)]} voice` : "no voice"}</span>
-                  </SelectItem>
-                );
-              })}
-            </SelectContent>
-          </Select>
-          <Hint>
-            The script from step 2, in their ElevenLabs voice, with {model.name} (set in the client's Settings). It replaces the video's own sound.
-          </Hint>
+      <div className="grid max-w-[52rem] gap-5">
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm font-medium">Script</p>
+            <span className="text-xs text-muted-foreground">read-only here</span>
+            <button type="button" onClick={() => go("words")} className="ml-auto inline-flex items-center gap-1 text-[0.8125rem] font-medium underline underline-offset-2">
+              <Pencil className="h-3.5 w-3.5" aria-hidden /> Change it in step 1
+            </button>
+          </div>
+          <p className="rounded-md border bg-muted/40 px-3 py-2 text-sm leading-6">{r.words.script || "No script yet."}</p>
           <p className={cn("text-[0.8125rem] leading-5", tooLong ? "text-warning" : "text-muted-foreground")}>
-            The script reads in about {reads} s and the video is {r.video.seconds} s.
-            {tooLong && " The end of the voice-over would be cut. Shorten the script in step 2 or make a longer video in step 4."}
+            Reads in about {reads} s; the video is {r.video.seconds} s.
+            {tooLong && " The end of the voice-over would be cut. Shorten the script in step 1 or make a longer video in step 3."}
           </p>
         </div>
-      )}
-      {st.status === "working" ? (
-        <Working>Recording the voice-over…</Working>
-      ) : st.status === "draft" ? (
-        <Button size="sm" disabled={!voice} onClick={make}>
-          <Wand2 aria-hidden /> Make voice-over
-        </Button>
-      ) : (
-        <>
+
+        {withVoice.length === 0 ? (
+          <Hint>
+            No one on {c.name} has a voice yet.{" "}
+            <Link to={profilePath(c, "people")} className="font-medium text-foreground underline underline-offset-2">
+              Choose one in the Profile
+            </Link>
+            .
+          </Hint>
+        ) : (
+          <div className="grid gap-1.5">
+            <Label htmlFor="voice-person">Who reads it</Label>
+            <Select value={r.voice.personId ?? undefined} disabled={busy} onValueChange={(v) => updateReel(r.id, (x) => ({ ...x, voice: { personId: v } }))}>
+              <SelectTrigger id="voice-person" className="h-9 max-w-sm">
+                <SelectValue placeholder="Choose a person" />
+              </SelectTrigger>
+              <SelectContent>
+                {c.people.map((x) => {
+                  const v = voices.find((y) => y.voice_id === x.voiceId);
+                  return (
+                    <SelectItem key={x.id} value={x.id} disabled={!v}>
+                      {x.name}
+                      <span className="ml-2 text-xs text-muted-foreground">{v ? `${KIND_LABEL[kindOf(v.category)]} voice` : "no voice"}</span>
+                    </SelectItem>
+                  );
+                })}
+              </SelectContent>
+            </Select>
+            <Hint>Their ElevenLabs voice, with {model.name} (set in the client's Settings).</Hint>
+          </div>
+        )}
+
+        {st.made > 0 && !busy && (
           <div className="flex flex-wrap items-center gap-3 rounded-md border bg-muted/40 px-3 py-2">
-            <Button size="sm" variant="outline" onClick={() => speak(r.script, { gender: voice?.labels.gender })}>
-              <Play aria-hidden /> Play take {st.version}
+            <Button size="sm" variant="outline" onClick={() => speak(r.words.script, { gender: voice?.labels.gender })}>
+              <Play aria-hidden /> Play take {st.made}
             </Button>
             <span className="text-sm">
-              {person?.name}, {reads} s
+              {person?.name}, about {reads} s
             </span>
             <Hint>In the prototype it's your browser's own voice.</Hint>
           </div>
-          <KeepOrSteer
-            notes={st.notes}
-            disabled={!voice}
-            keepLabel="Keep voice-over"
-            noNote="ElevenLabs takes no notes. Redo makes a new take; to change the words, change the script in step 2."
-            onKeep={() => {
-              keepStep(r.id, "voice");
-              log(`Would keep voice-over take ${st.version}.`);
-            }}
-            onRedo={make}
-          />
-        </>
-      )}
-    </StepCard>
-  );
-}
+        )}
 
-// ---- 6. Logo, phone and end card ----
-
-const overlayKey = (r: Reel) => JSON.stringify([r.overlay.hookText, r.overlay.logoId, r.overlay.phoneId, r.overlay.endCard, r.overlay.endCardText]);
-const NONE = "none";
-
-function OverlayStep({ c, r }: { c: Client; r: Reel }) {
-  const { updateReel, runStep, keepStep, reopenStep, log } = useStore();
-  const st = r.steps.overlay;
-  const o = r.overlay;
-  const busy = st.status === "working";
-  const changed = st.version > 0 && o.applied !== undefined && o.applied !== overlayKey(r);
-  const set = (patch: Partial<Reel["overlay"]>) => updateReel(r.id, (x) => ({ ...x, overlay: { ...x.overlay, ...patch } }));
-  const apply = () => {
-    const ov = overlayOf(c, r);
-    log(
-      `Would put the hook "${ov.hook ?? ""}" on screen for the first 3 s, then ${ov.logo ? `the ${ov.logo.toLowerCase()} logo` : "no logo"}, ${ov.phone ?? "no phone number"} and ${o.endCard ? `a 2 s end card ("${o.endCardText}")` : "no end card"} on the video with our own code. No model, no credits.`,
-    );
-    runStep(r.id, "overlay", undefined, (x) => ({ ...x, overlay: { ...x.overlay, applied: overlayKey(x) } }));
-  };
-  return (
-    <StepCard
-      r={r}
-      step="overlay"
-      onReopen={() => reopenStep(r.id, "overlay")}
-      summary={
-        <p className="text-sm">
-          Hook "{overlayOf(c, r).hook ?? ""}", {overlayOf(c, r).logo ? `${overlayOf(c, r).logo} logo` : "No logo"}, {overlayOf(c, r).phone ?? "no phone"}, {o.endCard ? `end card "${o.endCardText}"` : "no end card"}.
-        </p>
-      }
-    >
-      <div className={cn("grid gap-4", st.version > 0 && "md:grid-cols-[11rem_minmax(0,1fr)]")}>
-        {st.version > 0 && <MockMedia kind="video" version={r.steps.video.version} label={`Video v${r.steps.video.version}`} seconds={r.video.seconds} overlay={overlayOf(c, r)} />}
-        <div className="min-w-0 space-y-4">
-          <Hint>
-            Put on top by our own code, not a model, so it's instant and free. The layout is the one Flying Cow's posted reels share: the hook for the first 3 s, then the logo top right and a "Give Us a Call" phone badge bottom right until the end, then the end card. No music under the voice.
-          </Hint>
-          <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-            <div className="grid gap-1.5 sm:col-span-2">
-              <Label htmlFor="ov-hook">Hook, first 3 s</Label>
-              <Input id="ov-hook" className="h-9 max-w-md" value={o.hookText} disabled={busy} onChange={(e) => set({ hookText: e.target.value })} placeholder={r.topic || "What a roof cricket does"} />
-              <Hint>Leave it empty to use the topic.</Hint>
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="ov-logo">Logo</Label>
-              {c.brand.logos.length === 0 ? (
-                <Hint>
-                  No logo in Brand.{" "}
-                  <Link to={`/v2/clients/${c.id}/profile#brand`} className="font-medium text-foreground underline underline-offset-2">
-                    Add one
-                  </Link>
-                </Hint>
-              ) : (
-                <Select value={o.logoId ?? NONE} disabled={busy} onValueChange={(v) => set({ logoId: v === NONE ? null : v })}>
-                  <SelectTrigger id="ov-logo" className="h-9">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {c.brand.logos.map((l) => (
-                      <SelectItem key={l.id} value={l.id}>
-                        {l.label ?? l.value}
-                        <span className="ml-2 text-xs text-muted-foreground">{l.value}</span>
-                      </SelectItem>
-                    ))}
-                    <SelectItem value={NONE}>No logo</SelectItem>
-                  </SelectContent>
-                </Select>
-              )}
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="ov-phone">Phone number</Label>
-              {c.business.phones.length === 0 ? (
-                <Hint>
-                  No phone in Business.{" "}
-                  <Link to={`/v2/clients/${c.id}/profile?edit=1#business`} className="font-medium text-foreground underline underline-offset-2">
-                    Add one
-                  </Link>
-                </Hint>
-              ) : (
-                <Select value={o.phoneId ?? NONE} disabled={busy} onValueChange={(v) => set({ phoneId: v === NONE ? null : v })}>
-                  <SelectTrigger id="ov-phone" className="h-9">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {c.business.phones.map((p) => (
-                      <SelectItem key={p.id} value={p.id}>
-                        {p.value}
-                        {p.label && <span className="ml-2 text-xs text-muted-foreground">{p.label}</span>}
-                      </SelectItem>
-                    ))}
-                    <SelectItem value={NONE}>No phone</SelectItem>
-                  </SelectContent>
-                </Select>
-              )}
-            </div>
-            <div className="grid gap-1.5 sm:col-span-2">
-              <div className="flex items-center gap-3">
-                <Switch id="ov-end" checked={o.endCard} disabled={busy} onCheckedChange={(v) => set({ endCard: v })} />
-                <Label htmlFor="ov-end">End card, 2 s after the video</Label>
-              </div>
-              {o.endCard && <Input aria-label="End card text" className="h-9 max-w-md" value={o.endCardText} disabled={busy} onChange={(e) => set({ endCardText: e.target.value })} placeholder="Free roof inspection" />}
-              {o.endCard && <Hint>Shows the logo, this line and the phone number.</Hint>}
-            </div>
-          </div>
+        <div className="flex flex-wrap items-center gap-3 border-t pt-4">
           {busy ? (
-            <Working>Putting it together…</Working>
-          ) : st.status === "draft" ? (
-            <Button size="sm" onClick={apply}>
-              Apply
-            </Button>
+            <span className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Recording the voice-over…
+            </span>
           ) : (
-            <>
-              <KeepOrSteer
-                keepDisabled={changed}
-                notes={[]}
-                keepLabel="Keep"
-                noNote="Our own code, so there's nothing to steer. Change a setting and apply again."
-                why={changed ? "Settings changed since it was applied. Redo to apply them, then keep." : undefined}
-                onKeep={() => {
-                  keepStep(r.id, "overlay");
-                  log("Would keep the reel with its logo, phone and end card.");
-                }}
-                onRedo={apply}
-              />
-            </>
+            <Button size="sm" variant={st.made ? "outline" : "default"} disabled={!voice || !r.words.script.trim()} onClick={make}>
+              <Sparkles aria-hidden /> {st.made ? "Record a new take" : "Make voice-over"}
+            </Button>
           )}
+          <MockTag />
+          {st.made > 0 && <Hint>The voice takes no notes. To change the words, change the script in step 1.</Hint>}
+          {changed && !busy && <Hint>Another person was picked since take {st.made}. Record a new take to use them.</Hint>}
         </div>
       </div>
-    </StepCard>
+    </StepBody>
   );
 }
 
-// ---- 7. Finished ----
+// ---- 5. Finish: the fixed layout and the final check ----
 
 const PIXELS: Record<string, string> = { "480p": "480×854", "720p": "720×1280", "1080p": "1080×1920" };
 
-function FinishedStep({ c, r }: { c: Client; r: Reel }) {
-  const { log } = useStore();
+function Source({ to, children, onClick }: { to?: string; children: ReactNode; onClick?: () => void }) {
+  const cls = "text-[0.8125rem] text-muted-foreground underline underline-offset-2 hover:text-foreground";
+  if (onClick)
+    return (
+      <button type="button" onClick={onClick} className={cls}>
+        {children}
+      </button>
+    );
+  if (to)
+    return (
+      <Link to={to} className={cls}>
+        {children}
+      </Link>
+    );
+  return <span className="text-[0.8125rem] text-muted-foreground">{children}</span>;
+}
+
+function FinishStep(p: StepProps) {
+  const { c, r, go } = p;
+  const { updateReel, log } = useStore();
+  const [moment, setMoment] = useState<Moment>("main");
+  const ov = overlayOf(c, r);
+  const videoV = r.steps.video.accepted?.made ?? r.steps.video.made;
+  const voiceV = r.steps.voice.accepted?.made ?? 0;
+  const done = viewOf(r, "finish") === "done";
+  const total = r.video.seconds + 2;
   const file = `${c.id}-${reelTitle(r).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}.mp4`;
-  const total = r.video.seconds + (r.overlay.endCard ? 2 : 0);
+  const logo = c.brand.logos[0];
+
+  const rows: { part: string; when: string; value: ReactNode; source: ReactNode }[] = [
+    { part: "Hook text", when: "0–3 s, big, top third", value: ov.hook ? `“${ov.hook}”` : <span className="text-warning">None</span>, source: <Source onClick={() => go("words")}>Step 1 › Words</Source> },
+    { part: "Picture", when: "Whole reel", value: `Video v${videoV}, ${r.video.seconds} s, ${r.video.resolution}`, source: <Source onClick={() => go("video")}>Step 3 › Video</Source> },
+    { part: "Sound", when: "Whole reel", value: `Voice-over take ${voiceV}; no music, video audio off`, source: <Source onClick={() => go("voice")}>Step 4 › Voice</Source> },
+    {
+      part: "Logo",
+      when: "Top right, from 3 s",
+      value: logo ? `${logo.label ?? ""} · ${logo.value}` : <span className="text-warning">No logo in the Profile</span>,
+      source: <Source to={profilePath(c, "brand")}>Profile › Brand › Logos</Source>,
+    },
+    { part: "“Give Us a Call”", when: "Badge label, bottom right", value: "Give Us a Call", source: <Source>Fixed template text</Source> },
+    {
+      part: "Phone in the badge",
+      when: "Bottom right, from 3 s",
+      value:
+        c.business.phones.length === 0 ? (
+          <span className="text-warning">No phone in the Profile</span>
+        ) : (
+          <Select value={r.finish.phoneId ?? undefined} onValueChange={(v) => updateReel(r.id, (x) => ({ ...x, finish: { phoneId: v } }))}>
+            <SelectTrigger aria-label="Phone in the badge" className="h-8 w-full max-w-[18rem]">
+              <SelectValue placeholder="Choose a phone" />
+            </SelectTrigger>
+            <SelectContent>
+              {c.business.phones.map((ph) => (
+                <SelectItem key={ph.id} value={ph.id}>
+                  {ph.value}
+                  {ph.label && <span className="ml-2 text-xs text-muted-foreground">{ph.label}</span>}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ),
+      source: <Source to={profilePath(c, "business", true)}>Profile › Business › Phones</Source>,
+    },
+    { part: "Badge and title colours", when: "Hook, badge, end card", value: <span className="inline-flex items-center gap-1.5"><span className="h-3.5 w-3.5 rounded-sm border" style={{ background: ov.main }} /> {ov.main} <span className="h-3.5 w-3.5 rounded-sm border" style={{ background: ov.accent }} /> {ov.accent}</span>, source: <Source to={profilePath(c, "brand")}>Profile › Brand › Colors</Source> },
+    {
+      part: "End card",
+      when: "Last 2 s",
+      value: [logo ? "logo" : null, ov.tagline && `“${ov.tagline}”`, ov.phone, ov.email, ov.website].filter(Boolean).join(" · "),
+      source: <Source to={profilePath(c, "business")}>Profile › Business and Brand</Source>,
+    },
+  ];
+
   return (
-    <StepCard r={r} step="finished">
-      <div className="grid gap-5 md:grid-cols-[14rem_minmax(0,1fr)]">
-        <MockMedia kind="video" version={r.steps.video.version} label={`${total} s · ${PIXELS[r.video.resolution] ?? r.video.resolution}`} seconds={total} overlay={overlayOf(c, r)} className="max-w-[14rem]" />
-        <div className="min-w-0 space-y-4">
+    <StepBody
+      {...p}
+      step="finish"
+      intro="The layout is a fixed template: nothing to place or size. Check each part and where it comes from; change it at its source."
+      uses={<>hook text from step 1, video from step 3, voice-over from step 4, and the logo, phone, colours and contact details from the Profile.</>}
+    >
+      <PreviewLayout
+        preview={
+          <div className="space-y-2">
+            {videoV ? <MockMedia kind="video" version={videoV} label={moment === "hook" ? "0–3 s: hook" : moment === "main" ? "3 s to the end" : "End card"} seconds={moment === "end" ? undefined : r.video.seconds} overlay={ov} moment={moment} /> : <Placeholder>No video yet.</Placeholder>}
+            <div className="flex justify-center gap-1" role="radiogroup" aria-label="Preview moment">
+              {(
+                [
+                  ["hook", "Hook"],
+                  ["main", "During"],
+                  ["end", "End card"],
+                ] as const
+              ).map(([k, label]) => (
+                <button key={k} type="button" role="radio" aria-checked={moment === k} onClick={() => setMoment(k)} className={cn("h-7 rounded-md border px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring", moment === k ? "border-foreground/60 bg-accent font-medium" : "text-muted-foreground hover:bg-accent/50")}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p className="text-center text-xs tabular-nums text-muted-foreground">
+              {total} s · {PIXELS[r.video.resolution] ?? r.video.resolution} · 9:16
+            </p>
+          </div>
+        }
+      >
+        <div className="overflow-x-auto rounded-md border">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
+              <tr>
+                <th className="px-3 py-2 font-medium">Part</th>
+                <th className="px-3 py-2 font-medium">What it shows</th>
+                <th className="px-3 py-2 font-medium">Comes from</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((x) => (
+                <tr key={x.part} className="border-t align-top">
+                  <td className="px-3 py-2">
+                    <span className="block font-medium">{x.part}</span>
+                    <span className="block text-xs text-muted-foreground">{x.when}</span>
+                  </td>
+                  <td className="px-3 py-2">{x.value}</td>
+                  <td className="whitespace-nowrap px-3 py-2">{x.source}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="flex items-start gap-2 rounded-md border border-dashed px-3 py-2 text-[0.8125rem] leading-5 text-muted-foreground">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          Provisional: this layout is taken from 2 of Flying Cow's posted reels (TT1126, TT1116). Other posted reels use subtitles or no overlays at all.
+        </p>
+        {r.video.resolution === "480p" && <Hint className="text-warning">The video is the 480p test. For the real post, remake it at 720p or 1080p in step 3.</Hint>}
+
+        <div className="space-y-3 border-t pt-4">
+          <p className="text-sm font-medium">Post caption</p>
+          <p className="rounded-md bg-muted/40 px-3 py-2 text-sm">{r.words.caption}</p>
           <div className="flex flex-wrap gap-2">
             <Button
               size="sm"
+              disabled={!done}
               onClick={() => {
-                log(`Would download ${file}: ${PIXELS[r.video.resolution] ?? r.video.resolution}, ${total} s, with the voice-over, logo, phone${r.overlay.endCard ? " and end card" : ""}.`);
+                log(`Would download ${file}: ${PIXELS[r.video.resolution] ?? r.video.resolution}, ${total} s, with the voice-over, hook, logo, phone badge and end card.`);
                 toast("In the real app this downloads the reel");
               }}
             >
-              <Download aria-hidden /> Download
+              <Download aria-hidden /> Download reel
             </Button>
             <Button
               size="sm"
               variant="outline"
               onClick={() => {
-                void navigator.clipboard?.writeText(r.caption).catch(() => undefined);
+                void navigator.clipboard?.writeText(r.words.caption).catch(() => undefined);
                 toast.success("Caption copied");
               }}
             >
               <Copy aria-hidden /> Copy caption
             </Button>
           </div>
-          <div className="space-y-1.5">
-            <p className="text-xs font-medium text-muted-foreground">Caption</p>
-            <p className="rounded-md bg-muted/40 px-3 py-2 text-sm">{r.caption}</p>
-          </div>
-          <Hint>Posting is by hand: download the reel, then post it and paste the caption in the app you post from. Nothing posts from here.</Hint>
-          {r.video.resolution === "480p" && <Hint>This is the 480p test. For the real post, change the video in step 4 to 720p or 1080p and redo it.</Hint>}
+          <Hint>{done ? "Finished. Download it, then post it and paste the caption in the app you post from." : "Download opens once you accept the finished reel below."}</Hint>
         </div>
-      </div>
-    </StepCard>
+      </PreviewLayout>
+    </StepBody>
   );
 }

@@ -19,7 +19,7 @@ import {
   type Role,
   type VoiceModelId,
 } from "./data";
-import { newReel, seedReels, type Reel, type StepKey, STEP_KEYS } from "./reelData";
+import { basisNow, newReel, restoreValues, seedReels, valuesOf, type Reel, type StepKey } from "./reelData";
 
 export type ViewAs = Role | "Not staff";
 export type LogLine = { id: string; at: string; text: string };
@@ -50,7 +50,7 @@ const initial = (): State => {
 };
 
 // How long each mock model "takes".
-const WORK_MS: Record<StepKey, number> = { topic: 0, script: 1100, frame: 1600, video: 2200, voice: 1200, overlay: 700 };
+const WORK_MS: Record<StepKey, number> = { words: 1100, frame: 1600, video: 2200, voice: 1200, finish: 0 };
 
 function slugify(name: string, taken: string[]) {
   const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "client";
@@ -153,40 +153,58 @@ function useStoreValue() {
       log("Would delete the reel and the files made for it.");
     },
     // Start a mock model run for one step. `apply` fills in what the model "made" when it finishes.
+    // The output remembers the values and upstream versions it was made from, so changes later mark it out of date.
     runStep(id: string, key: StepKey, note: string | undefined, apply: (r: Reel) => Reel) {
       set((p) => ({
         ...p,
-        reels: p.reels.map((r) => (r.id === id ? { ...r, updatedAt: now(), steps: { ...r.steps, [key]: { ...r.steps[key], status: "working" } } } : r)),
+        reels: p.reels.map((r) => (r.id === id ? { ...r, updatedAt: now(), steps: { ...r.steps, [key]: { ...r.steps[key], working: true } } } : r)),
       }));
       window.setTimeout(() => {
         set((p) => ({
           ...p,
           reels: p.reels.map((r) => {
-            if (r.id !== id || r.steps[key].status !== "working") return r;
+            if (r.id !== id || !r.steps[key].working) return r;
             const st = r.steps[key];
             const next = apply(r);
-            return { ...next, updatedAt: now(), steps: { ...next.steps, [key]: { status: "review", version: st.version + 1, stale: false, notes: note ? [...st.notes, note] : st.notes } } };
+            return {
+              ...next,
+              updatedAt: now(),
+              steps: { ...next.steps, [key]: { ...st, working: false, made: st.made + 1, madeWith: valuesOf(next, key), madeBasis: basisNow(next, key), notes: note ? [...st.notes, note] : st.notes } },
+            };
           }),
         }));
       }, WORK_MS[key]);
     },
-    keepStep(id: string, key: StepKey) {
-      set((p) => ({
-        ...p,
-        reels: p.reels.map((r) => (r.id === id ? { ...r, updatedAt: now(), steps: { ...r.steps, [key]: { ...r.steps[key], status: "kept", stale: false } } } : r)),
-      }));
-    },
-    // Reopen a kept step. Anything made after it keeps its result but is marked out of date and has to be kept again.
-    reopenStep(id: string, key: StepKey) {
-      const i = STEP_KEYS.indexOf(key);
+    // "Looks good" and "Save": take the step's current values and latest output.
+    acceptStep(id: string, key: StepKey) {
       set((p) => ({
         ...p,
         reels: p.reels.map((r) => {
           if (r.id !== id) return r;
-          const steps = { ...r.steps };
-          steps[key] = { ...steps[key], status: key === "topic" ? "draft" : "review" };
-          for (const k of STEP_KEYS.slice(i + 1)) if (steps[k].version > 0 && steps[k].status !== "working") steps[k] = { ...steps[k], status: "review", stale: true };
-          return { ...r, updatedAt: now(), steps };
+          const st = r.steps[key];
+          // Steps nothing generates (Words, Finish) count as made from what's upstream when accepted.
+          const fresh = key === "words" || key === "finish";
+          const made = fresh ? Math.max(1, st.made) : st.made;
+          const madeBasis = fresh ? basisNow(r, key) : st.madeBasis ?? {};
+          return {
+            ...r,
+            writtenFrom: key === "words" ? r.words.topic : r.writtenFrom,
+            updatedAt: now(),
+            steps: { ...r.steps, [key]: { ...st, made, madeBasis, madeWith: fresh ? valuesOf(r, key) : st.madeWith, accepted: { values: valuesOf(r, key), made, basis: madeBasis } } },
+          };
+        }),
+      }));
+    },
+    // Back to the last accepted values and output.
+    discardStep(id: string, key: StepKey) {
+      set((p) => ({
+        ...p,
+        reels: p.reels.map((r) => {
+          const acc = r.steps[key].accepted;
+          if (r.id !== id || !acc) return r;
+          const restored = restoreValues(r, key, acc.values);
+          const back = key === "words" ? { ...restored, writtenFrom: restored.words.topic } : restored;
+          return { ...back, updatedAt: now(), steps: { ...back.steps, [key]: { ...back.steps[key], made: acc.made, madeWith: acc.values, madeBasis: acc.basis } } };
         }),
       }));
     },
