@@ -18,7 +18,9 @@ jobs:
     # Stefan's PC (label `pc`) unless the CI_RUNNER variable names a GitHub runner, such as
     # ubuntu-24.04. The PC is faster and spends none of the org's free minutes (Code/tools/ci-runner).
     runs-on: ${{ vars.CI_RUNNER || 'pc' }}
-    timeout-minutes: 30
+    # The strict tools' own tests take about 25 minutes on a GitHub runner whenever strict/ changes
+    # (otherwise a cached pass skips them), and the rest of the check about 6.
+    timeout-minutes: 50
     env:
       NODE_VERSION: 24.19.0
       BUN_VERSION: 1.4.5
