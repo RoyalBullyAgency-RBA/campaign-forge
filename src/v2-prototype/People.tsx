@@ -1,7 +1,7 @@
 // PROTOTYPE, throwaway. People on a client: photos, a voice from the ElevenLabs account, and how to say their name.
 // In real content a person is used only when someone attaches them to an asset and mentions them in plain words.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AudioLines, ChevronRight, Loader2, Play, Plus, Search, Trash2, X } from "lucide-react";
+import { AudioLines, Loader2, Play, Plus, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -15,7 +15,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,7 +28,8 @@ import { useStore } from "./store";
 import { Badge, Card, Hint, PhotoEditor, PhotoTile, Section, SettingRow, ValueBox, speak } from "./ui";
 
 const introLine = (p: Person, c: Client) => {
-  const said = p.soundsLike.trim() || p.name;
+  // The browser's speech can't read IPA, so the prototype says the plain name. The real clip applies the IPA as a phoneme rule.
+  const said = p.name;
   const biz = c.business.nameInContent[0]?.value || c.name;
   return p.title.trim() ? `Hi, I'm ${said}, ${p.title.trim().toLowerCase()} of ${biz}.` : `Hi, I'm ${said} from ${biz}.`;
 };
@@ -48,7 +48,7 @@ export function PeopleSection({ c }: { c: Client }) {
           size="sm"
           disabled={editing !== null}
           onClick={() => {
-            const p: Person = { id: newId("p"), name: "", title: "", photos: [], voiceId: null, soundsLike: "", ipa: "" };
+            const p: Person = { id: newId("p"), name: "", title: "", photos: [], voiceId: null, ipa: "" };
             setFresh(p);
             start(p.id);
           }}
@@ -110,16 +110,16 @@ function PersonCard({ c, p, isNew, onDone }: { c: Client; p: Person; isNew: bool
         <VoiceRow c={c} p={p} />
       </SettingRow>
       <SettingRow label="Pronunciation">
-        {p.soundsLike ? (
+        {p.ipa ? (
           <div className="flex flex-wrap items-center gap-2">
             <ValueBox className="w-auto min-w-0 flex-1">
-              <span className="text-muted-foreground">Sounds like</span>
-              <span className="font-medium">{p.soundsLike}</span>
+              <span className="text-muted-foreground">IPA</span>
+              <span className="font-medium">{p.ipa}</span>
             </ValueBox>
             <HearIt c={c} p={p} />
           </div>
         ) : (
-          <ValueBox empty>Not set. Add a sounds-like spelling if the name is easy to say wrong.</ValueBox>
+          <ValueBox empty>Not set. Add the name in IPA if it's easy to say wrong.</ValueBox>
         )}
       </SettingRow>
     </Card>
@@ -153,7 +153,7 @@ function PersonEditor({ c, p, isNew, onDone }: { c: Client; p: Person; isNew: bo
               disabled={!draft.name.trim()}
               onClick={() => {
                 savePerson(c.id, { ...draft, voiceId, name: draft.name.trim(), title: draft.title.trim() });
-                log(`Would save ${draft.name.trim()}: ${draft.photos.length} photo${draft.photos.length === 1 ? "" : "s"}${draft.soundsLike ? `, sounds like "${draft.soundsLike}"` : ""}${draft.ipa ? `, IPA ${draft.ipa}` : ""}.`);
+                log(`Would save ${draft.name.trim()}: ${draft.photos.length} photo${draft.photos.length === 1 ? "" : "s"}${draft.ipa ? `, IPA ${draft.ipa}` : ""}.`);
                 stop();
                 onDone();
                 toast.success(isNew ? "Person added" : "Person saved");
@@ -629,7 +629,7 @@ function HearIt({ c, p, tried, onTry }: { c: Client; p: Person; tried?: boolean;
       size="sm"
       onClick={() => {
         speak(introLine(p, c), { gender: v?.labels.gender });
-        log(`Would generate a short clip of "${introLine(p, c)}" in ${v ? `"${v.name}"` : "a default voice"}, using the sounds-like spelling. Uses a few ElevenLabs credits.`);
+        log(`Would generate a short clip of "${introLine(p, c)}" in ${v ? `"${v.name}"` : "a default voice"}${p.ipa ? `, with the IPA ${p.ipa} as a phoneme rule` : ""}. Uses a few ElevenLabs credits.`);
         onTry?.();
       }}
     >
@@ -640,34 +640,27 @@ function HearIt({ c, p, tried, onTry }: { c: Client; p: Person; tried?: boolean;
 
 function PronunciationEditor({ c, p, onChange }: { c: Client; p: Person; onChange: (patch: Partial<Person>) => void }) {
   const [tried, setTried] = useState(false);
-  const [open, setOpen] = useState(!!p.ipa);
   return (
-    <div className="space-y-3">
-      <div className="grid max-w-md gap-1.5">
-        <Label htmlFor={`sl-${p.id}`}>Sounds like</Label>
-        <div className="flex gap-2">
-          <Input id={`sl-${p.id}`} className="h-9" value={p.soundsLike} placeholder="Dayl WIT-ay-ker" onChange={(e) => onChange({ soundsLike: e.target.value })} />
-          <HearIt c={c} p={p} tried={tried} onTry={() => setTried(true)} />
-        </div>
-        <Hint>Spell it the way it sounds. Capitals mark the stressed part.</Hint>
-        <Hint>Each try uses a few ElevenLabs credits.</Hint>
+    <div className="grid max-w-md gap-1.5">
+      <Label htmlFor={`ipa-${p.id}`}>
+        Name in IPA <span className="font-normal text-muted-foreground">optional</span>
+      </Label>
+      <div className="flex gap-2">
+        <Input id={`ipa-${p.id}`} className="h-9" value={p.ipa} placeholder="/deɪl ˈwɪtəkər/" onChange={(e) => onChange({ ipa: e.target.value })} />
+        <HearIt c={c} p={p} tried={tried} onTry={() => setTried(true)} />
       </div>
-      <Collapsible open={open} onOpenChange={setOpen}>
-        <CollapsibleTrigger className="group inline-flex items-center gap-1 rounded text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-          <ChevronRight className="h-4 w-4 transition-transform group-data-[state=open]:rotate-90" aria-hidden />
-          Still says it wrong?
-        </CollapsibleTrigger>
-        <CollapsibleContent className="mt-3 grid max-w-md gap-1.5">
-          <Label htmlFor={`ipa-${p.id}`}>
-            Phonetic spelling (IPA) <span className="font-normal text-muted-foreground">optional</span>
-          </Label>
-          <Input id={`ipa-${p.id}`} className="h-9" value={p.ipa} placeholder="/deɪl ˈwɪteɪkər/" onChange={(e) => onChange({ ipa: e.target.value })} />
-          <Hint>
-            The exact sounds, written in the phonetic alphabet dictionaries use. For example <span className="text-foreground">/deɪl ˈwɪteɪkər/</span>.
-          </Hint>
-          <Hint>Used by ElevenLabs v4 voices.</Hint>
-        </CollapsibleContent>
-      </Collapsible>
+      <Hint>
+        The exact sounds of the name, in the phonetic alphabet dictionaries use.{" "}
+        <a
+          href="https://en.wikipedia.org/wiki/Help:IPA/English"
+          target="_blank"
+          rel="noreferrer"
+          className="font-medium text-foreground underline underline-offset-2 hover:text-primary"
+        >
+          How to write IPA
+        </a>
+      </Hint>
+      <Hint>Each try uses a few ElevenLabs credits.</Hint>
     </div>
   );
 }

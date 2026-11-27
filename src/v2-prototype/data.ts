@@ -49,9 +49,7 @@ export type Person = {
   title: string;
   photos: Photo[];
   voiceId: string | null;
-  // Plain respelling. Real app: a pronunciation-dictionary alias rule.
-  soundsLike: string;
-  // Optional IPA. Real app: a phoneme rule.
+  // Optional IPA. Real app: a pronunciation-dictionary phoneme rule, which only models that read phonemes apply.
   ipa: string;
 };
 
@@ -175,10 +173,9 @@ const dale: Person = {
   title: "Owner",
   photos: [ph("dale-headshot.jpg"), ph("dale-on-roof.jpg"), ph("dale-with-truck.jpg")],
   voiceId: "r7Qd2VwLk9Tz4HcN1pXa",
-  soundsLike: "Dayl WIT-ay-ker",
-  ipa: "",
+  ipa: "/deɪl ˈwɪtəkər/",
 };
-const marisol: Person = { id: "p-marisol", name: "Marisol Vega", title: "Office manager", photos: [ph("marisol-front-desk.jpg")], voiceId: null, soundsLike: "", ipa: "" };
+const marisol: Person = { id: "p-marisol", name: "Marisol Vega", title: "Office manager", photos: [ph("marisol-front-desk.jpg")], voiceId: null, ipa: "" };
 
 function client(c: Omit<Client, "business" | "brand"> & { business?: Partial<Client["business"]>; brand?: Partial<Client["brand"]> }): Client {
   return { ...c, business: { ...emptyBusiness(), ...c.business }, brand: { ...emptyBrand(), ...c.brand } };
