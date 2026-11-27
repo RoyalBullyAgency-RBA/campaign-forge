@@ -75,7 +75,8 @@ export default defineConfig(
   {
     files: ["src/**"],
     languageOptions: { globals: globals.browser, parserOptions: { project: "./tsconfig.app.json" } },
-    plugins: { "react-hooks": reactHooks, "react-refresh": reactRefresh },
+    // Only its rules: the type of its configs, which this file never uses, does not fit ESLint 10's Plugin.
+    plugins: { "react-hooks": { meta: reactHooks.meta, rules: reactHooks.rules }, "react-refresh": reactRefresh },
     rules: {
       "react-hooks/rules-of-hooks": "error",
       "react-hooks/exhaustive-deps": "error",
