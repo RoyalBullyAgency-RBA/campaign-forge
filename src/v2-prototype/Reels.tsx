@@ -28,8 +28,8 @@ import { ClientHeader, useCurrentClient } from "./ClientPages";
 import { MentionInput, PromptView } from "./MentionInput";
 import {
   IMAGE_MODEL,
-  MAX_SECONDS,
   MIN_SECONDS,
+  POSTED_RANGE,
   STEPS,
   STEP_KEYS,
   VIDEO_MODELS,
@@ -422,8 +422,9 @@ function Working({ children }: { children: ReactNode }) {
 
 // ---- Mock media: a 9:16 box standing in for an image or a video ----
 
-type Overlay = { logo: string | null; phone: string | null; endCard: string | null };
+type Overlay = { hook: string | null; logo: string | null; phone: string | null; endCard: string | null };
 const overlayOf = (c: Client, r: Reel): Overlay => ({
+  hook: r.overlay.hookText.trim() || r.topic.trim() || null,
   logo: c.brand.logos.find((l) => l.id === r.overlay.logoId)?.label ?? null,
   phone: c.business.phones.find((p) => p.id === r.overlay.phoneId)?.value ?? null,
   endCard: r.overlay.endCard ? r.overlay.endCardText || " " : null,
@@ -446,9 +447,10 @@ function MockMedia({ kind, version, label, seconds, overlay, className }: { kind
           <ImageIcon className="h-6 w-6" />
         )}
       </div>
-      {overlay?.logo && <span className="absolute left-2 top-2 rounded bg-background/80 px-1.5 py-0.5 text-[0.625rem] font-semibold">Logo · {overlay.logo}</span>}
-      {seconds && <span className="absolute right-2 top-2 rounded bg-background/70 px-1.5 py-0.5 text-[0.625rem] tabular-nums">0:{String(seconds).padStart(2, "0")}</span>}
-      {overlay?.phone && <span className="absolute inset-x-2 bottom-8 rounded bg-background/85 px-1.5 py-1 text-center text-[0.6875rem] font-semibold tabular-nums">{overlay.phone}</span>}
+      {seconds && <span className="absolute left-2 top-2 rounded bg-background/70 px-1.5 py-0.5 text-[0.625rem] tabular-nums">0:{String(seconds).padStart(2, "0")}</span>}
+      {overlay?.logo && <span className="absolute right-2 top-2 rounded bg-background/80 px-1.5 py-0.5 text-[0.625rem] font-semibold">Logo · {overlay.logo}</span>}
+      {overlay?.hook && <span className="absolute inset-x-3 top-[22%] line-clamp-2 rounded bg-background/85 px-1.5 py-1 text-center text-[0.6875rem] font-bold leading-tight">{overlay.hook}</span>}
+      {overlay?.phone && <span className="absolute bottom-8 right-2 rounded bg-background/85 px-1.5 py-1 text-right text-[0.625rem] font-semibold leading-tight tabular-nums">Give Us a Call<br />{overlay.phone}</span>}
       <figcaption className="absolute inset-x-0 bottom-0 truncate bg-background/60 px-2 py-1 text-[0.6875rem] text-foreground/80">
         {label}
         {overlay?.endCard ? " · end card" : ""}
@@ -731,12 +733,12 @@ function VideoStep({ c, r }: { c: Client; r: Reel }) {
   const setModel = (id: VideoModelId) =>
     updateReel(r.id, (x) => {
       const m = videoModel(id);
-      return { ...x, video: { ...x.video, model: id, resolution: m.resolutions.includes(x.video.resolution) ? x.video.resolution : m.resolutions[0] } };
+      return { ...x, video: { ...x.video, model: id, resolution: m.resolutions.includes(x.video.resolution) ? x.video.resolution : m.resolutions[0], seconds: Math.min(x.video.seconds, m.maxSeconds) } };
     });
 
   const make = (note?: string) => {
     const text = note ? `${prose} Change from the last try: ${note}.` : prose;
-    log(`Would call ${model.name} (image to video) with starting frame v${r.steps.frame.version}, the prompt "${text}", ${r.video.seconds} s, ${r.video.resolution}, 9:16. No reference images.`);
+    log(`Would call ${model.name} (image to video) with starting frame v${r.steps.frame.version}, the prompt "${text}", ${r.video.seconds} s, ${r.video.resolution}, 9:16, its own sound off. No reference images.`);
     runStep(r.id, "video", note, (x) => ({ ...x, video: { ...x.video, sent: { prose, key: videoKey(x) } } }));
   };
 
@@ -813,7 +815,7 @@ function VideoStep({ c, r }: { c: Client; r: Reel }) {
                 id="video-len"
                 type="range"
                 min={MIN_SECONDS}
-                max={MAX_SECONDS}
+                max={model.maxSeconds}
                 step={1}
                 disabled={busy}
                 value={r.video.seconds}
@@ -821,7 +823,7 @@ function VideoStep({ c, r }: { c: Client; r: Reel }) {
                 className="h-9 w-full max-w-xs accent-[hsl(var(--foreground))]"
               />
               <Hint>
-                {MIN_SECONDS}–{MAX_SECONDS} s, always 9:16. The script reads in about {readSeconds(r.script)} s.
+                {MIN_SECONDS}–{model.maxSeconds} s on {model.name}, always 9:16. Posted reels run {POSTED_RANGE}. The script reads in about {readSeconds(r.script)} s.
               </Hint>
             </div>
           </div>
@@ -845,7 +847,7 @@ function VideoStep({ c, r }: { c: Client; r: Reel }) {
               <div className="flex items-center gap-3">
                 <MockMedia kind="frame" version={r.steps.frame.version} label={`v${r.steps.frame.version}`} className="max-w-[2.5rem] [&_figcaption]:hidden" />
                 <Hint>
-                  Starting frame v{r.steps.frame.version} only. Mentions go as names: on Kling, reference images can't be combined with a starting frame, so people's and objects' photos go into the frame in step 3.
+                  Starting frame v{r.steps.frame.version} only. Mentions go as names; people's and objects' photos already went into the frame in step 3. The video's own sound is turned off, because the voice in step 5 replaces it.
                 </Hint>
               </div>
             </div>
@@ -981,7 +983,7 @@ function VoiceStep({ c, r }: { c: Client; r: Reel }) {
 
 // ---- 6. Logo, phone and end card ----
 
-const overlayKey = (r: Reel) => JSON.stringify([r.overlay.logoId, r.overlay.phoneId, r.overlay.endCard, r.overlay.endCardText]);
+const overlayKey = (r: Reel) => JSON.stringify([r.overlay.hookText, r.overlay.logoId, r.overlay.phoneId, r.overlay.endCard, r.overlay.endCardText]);
 const NONE = "none";
 
 function OverlayStep({ c, r }: { c: Client; r: Reel }) {
@@ -994,7 +996,7 @@ function OverlayStep({ c, r }: { c: Client; r: Reel }) {
   const apply = () => {
     const ov = overlayOf(c, r);
     log(
-      `Would put ${ov.logo ? `the ${ov.logo.toLowerCase()} logo` : "no logo"}, ${ov.phone ?? "no phone number"} and ${o.endCard ? `a 2 s end card ("${o.endCardText}")` : "no end card"} on the video with our own code. No model, no credits.`,
+      `Would put the hook "${ov.hook ?? ""}" on screen for the first 3 s, then ${ov.logo ? `the ${ov.logo.toLowerCase()} logo` : "no logo"}, ${ov.phone ?? "no phone number"} and ${o.endCard ? `a 2 s end card ("${o.endCardText}")` : "no end card"} on the video with our own code. No model, no credits.`,
     );
     runStep(r.id, "overlay", undefined, (x) => ({ ...x, overlay: { ...x.overlay, applied: overlayKey(x) } }));
   };
@@ -1005,15 +1007,22 @@ function OverlayStep({ c, r }: { c: Client; r: Reel }) {
       onReopen={() => reopenStep(r.id, "overlay")}
       summary={
         <p className="text-sm">
-          {overlayOf(c, r).logo ? `${overlayOf(c, r).logo} logo` : "No logo"}, {overlayOf(c, r).phone ?? "no phone"}, {o.endCard ? `end card "${o.endCardText}"` : "no end card"}.
+          Hook "{overlayOf(c, r).hook ?? ""}", {overlayOf(c, r).logo ? `${overlayOf(c, r).logo} logo` : "No logo"}, {overlayOf(c, r).phone ?? "no phone"}, {o.endCard ? `end card "${o.endCardText}"` : "no end card"}.
         </p>
       }
     >
       <div className={cn("grid gap-4", st.version > 0 && "md:grid-cols-[11rem_minmax(0,1fr)]")}>
         {st.version > 0 && <MockMedia kind="video" version={r.steps.video.version} label={`Video v${r.steps.video.version}`} seconds={r.video.seconds} overlay={overlayOf(c, r)} />}
         <div className="min-w-0 space-y-4">
-          <Hint>Put on top by our own code, not a model, so it's instant and free. To change it, change a setting and apply again.</Hint>
+          <Hint>
+            Put on top by our own code, not a model, so it's instant and free. The layout is the one Flying Cow's posted reels share: the hook for the first 3 s, then the logo top right and a "Give Us a Call" phone badge bottom right until the end, then the end card. No music under the voice.
+          </Hint>
           <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+            <div className="grid gap-1.5 sm:col-span-2">
+              <Label htmlFor="ov-hook">Hook, first 3 s</Label>
+              <Input id="ov-hook" className="h-9 max-w-md" value={o.hookText} disabled={busy} onChange={(e) => set({ hookText: e.target.value })} placeholder={r.topic || "What a roof cricket does"} />
+              <Hint>Leave it empty to use the topic.</Hint>
+            </div>
             <div className="grid gap-1.5">
               <Label htmlFor="ov-logo">Logo</Label>
               {c.brand.logos.length === 0 ? (

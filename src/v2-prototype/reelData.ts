@@ -53,16 +53,18 @@ export function mentionedIn(prompt: Prompt, c: Client): Mentionable[] {
 
 export const IMAGE_MODEL = { name: "Nano Banana Pro", host: "Leonardo", refLimit: 6 };
 
-export type VideoModelId = "kling-3" | "kling-o3" | "seedance-2";
-export type VideoModel = { id: VideoModelId; name: string; resolutions: string[]; note: string };
+export type VideoModelId = "kling-4" | "kling-3" | "kling-o3" | "seedance-2";
+export type VideoModel = { id: VideoModelId; name: string; resolutions: string[]; maxSeconds: number; note: string };
 export const VIDEO_MODELS: VideoModel[] = [
-  { id: "kling-3", name: "Kling 3.0", resolutions: ["720p", "1080p"], note: "Starting frame only. Kling can't combine reference images with a starting frame." },
-  { id: "kling-o3", name: "Kling O3", resolutions: ["720p", "1080p"], note: "Starting frame only. Kling can't combine reference images with a starting frame." },
-  { id: "seedance-2", name: "Seedance 2.0", resolutions: ["480p", "720p", "1080p"], note: "Goes down to 480p, so it's the cheap way to test a motion prompt." },
+  { id: "kling-4", name: "Kling 4.0", resolutions: ["720p", "1080p"], maxSeconds: 30, note: "What Smart uses today. Up to 30 s. It also takes up to 10 reference photos, but Leonardo's docs don't say they combine with a starting frame, so photos stay in step 3 until that's tested." },
+  { id: "kling-3", name: "Kling 3.0", resolutions: ["720p", "1080p"], maxSeconds: 15, note: "Starting frame only. Kling can't combine reference images with a starting frame." },
+  { id: "kling-o3", name: "Kling O3", resolutions: ["720p", "1080p"], maxSeconds: 15, note: "Starting frame only. Kling can't combine reference images with a starting frame." },
+  { id: "seedance-2", name: "Seedance 2.0", resolutions: ["480p", "720p", "1080p"], maxSeconds: 15, note: "Goes down to 480p, so it's the cheap way to test a motion prompt." },
 ];
 export const videoModel = (id: VideoModelId) => VIDEO_MODELS.find((m) => m.id === id) ?? VIDEO_MODELS[0];
 export const MIN_SECONDS = 3;
-export const MAX_SECONDS = 15;
+// Flying Cow's posted reels run 12–25 s (research, 28 Nov).
+export const POSTED_RANGE = "12–25 s";
 
 // ---- Steps ----
 
@@ -73,7 +75,7 @@ export const STEPS: { key: StepKey | "finished"; title: string }[] = [
   { key: "frame", title: "Starting frame" },
   { key: "video", title: "Video" },
   { key: "voice", title: "Voice" },
-  { key: "overlay", title: "Logo, phone and end card" },
+  { key: "overlay", title: "Hook, logo, phone and end card" },
   { key: "finished", title: "Finished" },
 ];
 
@@ -95,7 +97,8 @@ export type Reel = {
   video: { prompt: Prompt; model: VideoModelId; resolution: string; seconds: number; sent?: { prose: string; key: string } };
   voice: { personId: string | null };
   // `applied`: the settings the last render used, to tell when they've changed since.
-  overlay: { logoId: string | null; phoneId: string | null; endCard: boolean; endCardText: string; applied?: string };
+  // hookText: the title on screen for the first 3 s. Empty means the topic.
+  overlay: { hookText: string; logoId: string | null; phoneId: string | null; endCard: boolean; endCardText: string; applied?: string };
 };
 
 export const STEP_KEYS: StepKey[] = ["topic", "script", "frame", "video", "voice", "overlay"];
@@ -130,9 +133,9 @@ export function newReel(c: Client): Reel {
     script: "",
     caption: "",
     frame: { prompt: [], omitted: [] },
-    video: { prompt: [], model: "seedance-2", resolution: "480p", seconds: 8 },
+    video: { prompt: [], model: "seedance-2", resolution: "480p", seconds: 15 },
     voice: { personId: c.people.find((p) => p.voiceId)?.id ?? null },
-    overlay: { logoId: c.brand.logos[0]?.id ?? null, phoneId: c.business.phones[0]?.id ?? null, endCard: true, endCardText: c.business.offers[0]?.value ?? c.brand.tagline[0]?.value ?? "" },
+    overlay: { hookText: "", logoId: c.brand.logos[0]?.id ?? null, phoneId: c.business.phones[0]?.id ?? null, endCard: true, endCardText: c.business.offers[0]?.value ?? c.brand.tagline[0]?.value ?? "" },
   };
 }
 
@@ -213,7 +216,7 @@ export function seedReels(clients: Client[]): Reel[] {
       prompt: [t("Slow push in on "), m("person", "p-dale", "Dale Whitaker"), t(" as he taps the "), m("object", "o-cricket", "Roof cricket"), t(" twice, then looks up at the camera.")],
       model: "seedance-2",
       resolution: "480p",
-      seconds: 10,
+      seconds: 15,
     },
   };
   const topic2 = "Three signs of hail damage";
@@ -235,7 +238,7 @@ export function seedReels(clients: Client[]): Reel[] {
       overlay: { status: "kept", version: 1, notes: [] },
     },
     frame: { prompt: [m("person", "p-dale", "Dale Whitaker"), t(" on a ladder holding a dented shingle up to the camera, the "), m("object", "o-truck", "Company truck"), t(" parked below.")], omitted: [] },
-    video: { prompt: [t("Handheld, "), m("person", "p-dale", "Dale Whitaker"), t(" turns the shingle so the dents catch the light.")], model: "kling-3", resolution: "1080p", seconds: 15 },
+    video: { prompt: [t("Handheld, "), m("person", "p-dale", "Dale Whitaker"), t(" turns the shingle so the dents catch the light.")], model: "kling-4", resolution: "1080p", seconds: 18 },
     voice: { personId: "p-dale" },
   };
   return [partWay, done];
