@@ -93,7 +93,7 @@
     "functions-supabase-js-2.57.4": "npm:@supabase/supabase-js@2.57.4",
     "functions-unpdf": "npm:unpdf@0.12.1",
     "globals": "^17.14.0",
-    "jsdom": "^20.0.3",
+    "jsdom": "^31.0.0",
     "knip": "^6.48.0",
     "lovable-tagger": "^1.3.0",
     "postcss": "^8.5.6",
