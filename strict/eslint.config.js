@@ -5,6 +5,7 @@ import { defineConfig } from "eslint/config";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 import { generated } from "./generated.js";
+import { plugin as strict } from "./no-indirect-deprecated.ts";
 
 export default defineConfig(
   {
@@ -34,7 +35,9 @@ export default defineConfig(
       globals: globals.node,
       parserOptions: { tsconfigRootDir: import.meta.dirname, project: "./tsconfig.node.json" },
     },
+    plugins: { strict },
     rules: {
+      "strict/no-indirect-deprecated": "error",
       "@typescript-eslint/no-confusing-void-expression": "off",
       "@typescript-eslint/array-type": "off",
       "@typescript-eslint/prefer-optional-chain": "off",
