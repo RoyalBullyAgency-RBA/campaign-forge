@@ -119,7 +119,8 @@ serve(async (req) => {
       .select("id, user_id, campaign_id, structured_content")
       .eq("id", custom_asset_id)
       .single();
-    if (error || !row) throw error ?? new Error("Custom asset not found");
+    if (error) throw error;
+    if (!row) throw new Error("Custom asset not found");
 
     if (isInternalCall) {
       // Verify ownership via the job payload, not the request body.

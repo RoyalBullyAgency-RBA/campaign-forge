@@ -2529,7 +2529,7 @@
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 8
+      "count": 7
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 2
