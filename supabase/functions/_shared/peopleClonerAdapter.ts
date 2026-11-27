@@ -243,7 +243,7 @@ async function requestJson(
 
   if (res.status >= 300 && res.status < 400) {
     const location = res.headers.get("location") ?? "";
-    let sameOrigin = false;
+    let sameOrigin: boolean;
     try {
       sameOrigin = new URL(location, base).origin === base.origin;
     } catch {
