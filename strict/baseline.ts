@@ -1,5 +1,7 @@
 // The baseline holds the problems that may stay, as counts per file and rule. No commit can raise a count above what
-// the default branch allows.
+// the default branch allows, except where `strict/raises.json` lists the raise with its reason, so that it shows in the
+// diff. A listed raise goes on top of what the default branch allows, which never rises itself, so a raise holds only
+// while the list has it.
 //
 // The rule: the committed baseline is never interpreted to decide which file an entry belongs to. What each file may
 // have follows git only. The committed baseline is either the default branch's, untouched, and then only the limits
@@ -34,10 +36,26 @@ export interface Found {
   unreadable: Set<string>;
 }
 
+/** A count the baseline may hold above what the default branch allows, because an upgrade itself raised it. */
+export interface Raise {
+  tool: string;
+  file: string;
+  rule: string;
+  count: number;
+  reason: string;
+}
+
 /** One baseline compared with the default branch: what `step` needs besides the committed counts and what was found. */
 export interface Comparison {
-  /** What the default branch's tip allows, moved to the paths on disk. Undefined when it has no baseline yet. */
+  /**
+   * What the default branch's tip allows, moved to the paths on disk, with this tool's listed raises on top. Undefined
+   * when it has no baseline yet.
+   */
   limits: Counts | undefined;
+  /** This tool's listed raises. */
+  raises: Raise[];
+  /** Listed raises that are no more than the default branch allows: allowed is what it allows, actual the listed count. */
+  unneeded: Excess[];
   /** The default branch's committed baseline. */
   main: Counts | undefined;
   /** Old path to new path, from the merge base to the files on disk. */
@@ -60,13 +78,20 @@ export interface Step {
   raised: Excess[];
   /** Below what was found and what is allowed. */
   low: Excess[];
+  unneeded: Excess[];
+  /** Listed raises above what was found: allowed is the listed count. */
+  overListed: Excess[];
 }
 
 export const baselinePath = "strict/eslint-baseline.json";
 export const pruneCommand = "bun run strict:prune";
 export const mergeFirst = "this branch is behind the default branch: run git merge origin/main first";
+export const raisesPath = "strict/raises.json";
 const defaultBranch = "refs/remotes/origin/main";
 const none: Counts = new Map();
+
+/** Where a tool's baseline is: `strict/<tool>-baseline.json`, with a dash for a space in the tool's name. */
+export const baselineOf = (tool: string) => `strict/${tool.replaceAll(" ", "-")}-baseline.json`;
 
 /** Inline suppressions are never allowed. */
 function isNeverAllowed(rule: string): boolean {
@@ -100,6 +125,43 @@ export function readBaseline(file = baselinePath): Counts {
   return parseBaseline(json, file);
 }
 
+const raiseFields = ["tool", "file", "rule", "count", "reason"];
+
+/** Each entry names a tool that has a baseline, a file, a rule, the count it may hold and why, and only once. */
+export function parseRaises(json: string, source: string, hasBaseline: (tool: string) => boolean): Raise[] {
+  const list: unknown = JSON.parse(json);
+  if (!Array.isArray(list)) throw new Error(`${source} is not a list`);
+  const seen = new Set<string>();
+  return list.map((value: unknown, index) => {
+    const at = `${source}: entry ${String(index + 1)}`;
+    const entry = new Map(entriesOf(value, at));
+    const extra = [...entry.keys()].filter((key) => !raiseFields.includes(key));
+    if (extra.length > 0) throw new Error(`${at} has ${extra.join(", ")}, which a raise does not have`);
+    const text = (field: string) => {
+      const found = entry.get(field);
+      if (typeof found !== "string" || found.trim() === "") throw new Error(`${at} has no ${field}`);
+      return found;
+    };
+    const [tool, file, rule, reason] = [text("tool"), text("file"), text("rule"), text("reason")];
+    const count = entry.get("count");
+    if (typeof count !== "number" || !Number.isInteger(count) || count < 1) {
+      throw new Error(`${at}: the count is not a whole number above 0`);
+    }
+    if (!hasBaseline(tool)) throw new Error(`${at}: ${tool} has no baseline at ${baselineOf(tool)}`);
+    const key = [tool, file, rule].join("\0");
+    if (seen.has(key)) throw new Error(`${at} lists ${rule} in ${file} for ${tool} again`);
+    seen.add(key);
+    return { tool, file, rule, count, reason };
+  });
+}
+
+/** The raises on disk. Without the file there are none. */
+export function readRaises(): Raise[] {
+  const json = readIfPresent(join(root, raisesPath));
+  if (json === undefined) return [];
+  return parseRaises(json, raisesPath, (tool) => readIfPresent(join(root, baselineOf(tool))) !== undefined);
+}
+
 const byName = <T>([a]: [string, T], [b]: [string, T]) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** Sorted, as ESLint writes its suppressions. */
@@ -112,6 +174,26 @@ export function formatBaseline(counts: Counts): string {
 }
 
 const countOf = (counts: Counts, file: string, rule: string) => counts.get(file)?.get(rule) ?? 0;
+
+/** The limits with each raise on top. A raise that is no more than they allow is unneeded. */
+export function raise(limits: Counts, raises: Raise[]): { limits: Counts; unneeded: Excess[] } {
+  const raised: Counts = new Map([...limits].map(([file, rules]) => [file, new Map(rules)]));
+  const unneeded: Excess[] = [];
+  for (const { file, rule, count } of raises) {
+    const allowed = countOf(limits, file, rule);
+    if (count <= allowed) unneeded.push({ file, rule, allowed, actual: count });
+    else raised.set(file, (raised.get(file) ?? new Map<string, number>()).set(rule, count));
+  }
+  return { limits: raised, unneeded };
+}
+
+/** Listed raises above what was found. A file that could not be read is left out, since its counts mean nothing. */
+function overListedCounts(raises: Raise[], { actual, unreadable }: Found): Excess[] {
+  return raises
+    .filter(({ file }) => !unreadable.has(file))
+    .map(({ file, rule, count }) => ({ file, rule, allowed: count, actual: countOf(actual, file, rule) }))
+    .filter((excess) => excess.actual < excess.allowed);
+}
 
 /** Entries for what the baseline may not hold at all. */
 export function neverAllowedCounts(baseline: Counts): Excess[] {
@@ -229,12 +311,20 @@ export function allowedCounts({ limits }: Comparison, committed: Counts): Counts
  * the counts must equal what is allowed. Otherwise the committed baseline must equal what a prune writes.
  */
 export function step(comparison: Comparison, committed: Counts, found: Found): Step {
-  const { limits, main, moves, present } = comparison;
+  const { limits, main, moves, present, unneeded } = comparison;
   const allowed = allowedCounts(comparison, committed);
   const pruned = prunedCounts(allowed, found);
   const exceeded = exceededCounts(allowed, found);
+  const overListed = overListedCounts(comparison.raises, found);
   const unchanged = limits === undefined || (main !== undefined && equal(committed, main));
-  if (unchanged) return { allowed, pruned, unchanged, exceeded, stale: staleCounts(allowed, found), raised: [], low: [] };
+  if (unchanged) {
+    const stale = staleCounts(allowed, found);
+    // A listed raise is recorded in the baseline too, so the default branch's must be pruned for it.
+    const low = comparison.raises
+      .filter(({ file, rule }) => countOf(committed, file, rule) < countOf(pruned, file, rule))
+      .map(({ file, rule }) => ({ file, rule, allowed: countOf(committed, file, rule), actual: countOf(found.actual, file, rule) }));
+    return { allowed, pruned, unchanged, exceeded, stale, raised: [], low, unneeded, overListed };
+  }
 
   const stale: Excess[] = [];
   const raised: Excess[] = [];
@@ -256,7 +346,7 @@ export function step(comparison: Comparison, committed: Counts, found: Found): S
       else stale.push({ file, rule, allowed: has, actual: 0 });
     }
   }
-  return { allowed, pruned, unchanged, exceeded, stale, raised, low };
+  return { allowed, pruned, unchanged, exceeded, stale, raised, low, unneeded, overListed };
 }
 
 /** Last, and short, so that the end of the output always has the counts. */
@@ -271,13 +361,21 @@ ${title}`);
   if (excesses.length > shown.length) console.log(`and ${String(excesses.length - shown.length)} more`);
 }
 
+export const unneededTitle = `Listed in ${raisesPath}, and no more than the default branch allows: remove it`;
+export const overListedTitle = `Listed in ${raisesPath} above the problems found: lower it, or remove it`;
+
+type Lists = Record<"neverAllowed" | "stale" | "raised" | "exceeded", Excess[]> &
+  Partial<Record<"low" | "unneeded" | "overListed", Excess[]>>;
+
 /** Prints the lists in at most 60 lines, the counts that exceed the baseline last. */
 export function printBaseline(
-  { neverAllowed, stale, raised, exceeded, low = [] }: Record<"neverAllowed" | "stale" | "raised" | "exceeded", Excess[]> & { low?: Excess[] },
+  { neverAllowed, stale, raised, exceeded, low = [], unneeded = [], overListed = [] }: Lists,
   behind = false,
 ): void {
   printExcess(`Fewer problems than the baseline allows: run ${pruneCommand}`, stale, 8);
   printExcess(`Baseline below the problems found, within what the default branch allows: run ${pruneCommand}`, low, 5);
+  printExcess(unneededTitle, unneeded, 3);
+  printExcess(overListedTitle, overListed, 3);
   printExcess("Never allowed in the baseline", neverAllowed, 5);
   printExcess(`Baseline raised above what the default branch allows: ${behind ? mergeFirst : `run ${pruneCommand}`}`, raised, 10);
   printExcess("More problems than the baseline allows", exceeded, 25);
@@ -424,11 +522,18 @@ export async function compareBaselines(files: string[]): Promise<Comparison[]> {
   const [moves, present, mainMoves] = await Promise.all([renames(base, disk), paths(disk), behind ? renames(base, main) : new Map<string, string>()]);
   // Through the base, so that a file this branch renamed cannot pair with one the default branch deleted.
   const toBase = new Map([...mainMoves].map(([before, after]): [string, string] => [after, before]));
+  const listed = readRaises();
   return Promise.all(
-    files.map(async (file) => {
+    files.map(async (file): Promise<Comparison> => {
       const [atMain, committed] = await Promise.all([limitsAt(main, file), committedBaseline(main, file)]);
-      const limits = atMain === undefined ? undefined : move(move(atMain, toBase), moves);
-      return { limits, main: committed, moves, present, behind };
+      const raises = listed.filter(({ tool }) => baselineOf(tool) === file);
+      const shared = { main: committed, moves, present, behind };
+      // On the first landing the committed counts are what is allowed, so a raise has nothing to go above.
+      if (atMain === undefined) {
+        const unneeded = raises.map(({ file: path, rule, count }) => ({ file: path, rule, allowed: count, actual: count }));
+        return { ...shared, limits: undefined, raises: [], unneeded };
+      }
+      return { ...shared, ...raise(move(move(atMain, toBase), moves), raises), raises };
     }),
   );
 }

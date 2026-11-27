@@ -2,6 +2,7 @@
 // "strict": true, deno check as it checks by default, deno lint's recommended rules, dependency-cruiser's
 // recommended-strict and knip's default rules. The settings beyond the presets stay in `bun run strict`, which blocks
 // nothing.
+import { baselineOf } from "./baseline.ts";
 import { denoCheck, denoLint, imports, tsc, tscFunctions, tscNode, unused, withoutGenerated, type Problem } from "./tools.ts";
 
 export interface Preset {
@@ -29,7 +30,7 @@ export function runPresets(denoTypes: Promise<void>): Preset[] {
   ];
   return tools.map(([name, problems]) => ({
     name,
-    baseline: `strict/${name.replace(" ", "-")}-baseline.json`,
+    baseline: baselineOf(name),
     problems: problems.then(withoutGenerated),
   }));
 }
