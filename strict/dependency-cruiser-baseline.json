@@ -1,0 +1,7 @@
+{
+  "postcss.config.js": {
+    "no-orphans": {
+      "count": 1
+    }
+  }
+}

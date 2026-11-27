@@ -1,0 +1,33 @@
+// The four tools the check runs with their own strict preset and nothing more, each with a baseline like ESLint's:
+// tsc with "strict": true, deno check as it checks by default, deno lint's recommended rules and dependency-cruiser's
+// recommended-strict. The settings beyond the presets stay in `bun run strict`, which blocks nothing.
+import { denoCheck, denoLint, imports, tsc, tscFunctions, tscNode, withoutGenerated, type Problem } from "./tools.ts";
+
+export interface Preset {
+  name: string;
+  baseline: string;
+  problems: Promise<Problem[]>;
+}
+
+export const presetsPrune = "bun run strict:presets:prune";
+
+/** Runs the four tools. tsc's edge functions need the Deno types written first. */
+export function runPresets(denoTypes: Promise<void>): Preset[] {
+  const checkedByDeno = denoCheck("strict/deno.preset.json");
+  const types = Promise.all([
+    tsc("strict/tsconfig.app.preset.json"),
+    tscNode("strict/tsconfig.node.preset.json"),
+    denoTypes.then(() => tscFunctions("strict/tsconfig.functions.preset.json", checkedByDeno)),
+  ]).then((found) => found.flat());
+  const tools: [string, Promise<Problem[]>][] = [
+    ["tsc", types],
+    ["deno check", checkedByDeno],
+    ["deno lint", denoLint("strict/deno.preset.json")],
+    ["dependency-cruiser", imports("strict/dependency-cruiser.preset.js")],
+  ];
+  return tools.map(([name, problems]) => ({
+    name,
+    baseline: `strict/${name.replace(" ", "-")}-baseline.json`,
+    problems: problems.then(withoutGenerated),
+  }));
+}

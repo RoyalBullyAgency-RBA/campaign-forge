@@ -9,8 +9,10 @@ import { repoPath, root } from "./process.ts";
 
 /** What the tests read besides the strict folder: the scripts, the installed packages, the configs they copy. */
 const inputs = ["package.json", "bun.lock", "tsconfig.app.json", "tsconfig.node.json"];
-/** Rewritten by `bun run strict:prune`; the tests write their own. */
-const unread = new Set(["strict/eslint-baseline.json"]);
+/** Rewritten by `bun run strict:prune` and `bun run strict:presets:prune`; the tests write their own. */
+const unread = new Set(
+  ["eslint", "tsc", "deno-check", "deno-lint", "dependency-cruiser"].map((tool) => `strict/${tool}-baseline.json`),
+);
 /** What the tests run, besides this Node. */
 const tools = ["git", "deno"];
 

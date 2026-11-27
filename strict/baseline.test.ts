@@ -124,9 +124,10 @@ const anys = (count: number, from = 0) =>
 function makeRepo(): Repo {
   const repo = new Repo(makeDirectory());
   for (const name of [
-    ...["run.ts", "lint.ts", "prune.ts", "process.ts", "eslint.ts", "baseline.ts"],
-    ...["generated.js", "eslint.config.js", "dependency-cruiser.js", "deno.json"],
-    ...["tsconfig.app.json", "tsconfig.base.json", "tsconfig.functions.json", "tsconfig.node.json"],
+    ...["run.ts", "lint.ts", "prune.ts", "process.ts", "eslint.ts", "baseline.ts", "tools.ts"],
+    ...["generated.js", "eslint.config.js", "dependency-cruiser.js", "dependency-cruiser.preset.js", "deno.json"],
+    ...["tsconfig.app.json", "tsconfig.base.json", "tsconfig.functions.json", "tsconfig.functions.preset.json"],
+    "tsconfig.node.json",
   ]) {
     cpSync(join(strict, name), join(repo.root, "strict", name));
   }

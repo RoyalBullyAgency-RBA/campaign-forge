@@ -1,0 +1,12 @@
+{
+  "src/components/files/FilePreviewDialog.tsx": {
+    "TS7016": {
+      "count": 1
+    }
+  },
+  "src/pages/user/CampaignDetailPage.tsx": {
+    "TS7006": {
+      "count": 1
+    }
+  }
+}

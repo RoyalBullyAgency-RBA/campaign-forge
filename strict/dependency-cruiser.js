@@ -1,3 +1,5 @@
+import preset from "./dependency-cruiser.preset.js";
+
 // Layers, lowest first. A layer imports only itself and the layers below it.
 // src/test holds tests and src/main.tsx, src/App.tsx sit above every layer.
 const layers = [
@@ -77,14 +79,5 @@ export default {
     { name: "no-node-builtins-in-src", severity: "error", from: { path: "^src/" }, to: { dependencyTypes: ["core"] } },
     ...layerRules,
   ],
-  options: {
-    doNotFollow: { path: "node_modules" },
-    exclude: { path: "^node_modules/[.]cache/" },
-    tsPreCompilationDeps: true,
-    enhancedResolveOptions: {
-      exportsFields: ["exports"],
-      conditionNames: ["import", "require", "node", "default", "types"],
-      mainFields: ["module", "main", "types", "typings"],
-    },
-  },
+  options: preset.options,
 };

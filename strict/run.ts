@@ -1,7 +1,5 @@
 // Runs every strict tool on the whole repo and reports what each finds.
 // Usage: bun run strict
-import { readdirSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import {
   baselinePath,
   exceededCounts,
@@ -12,113 +10,12 @@ import {
   type Excess,
 } from "./baseline.ts";
 import { eslint, found } from "./eslint.ts";
-import { generated } from "./generated.js";
-import { failure, parseJson, repoPath, root, run, runPackage, writeDenoTypes, type Output } from "./process.ts";
+import { writeDenoTypes } from "./process.ts";
+import { denoCheck, denoLint, imports, tsc, tscFunctions, tscNode, withoutGenerated, type Problem } from "./tools.ts";
 
 if (process.argv.length > 2) {
   console.error("bun run strict takes no arguments: it always checks the whole repo");
   process.exit(2);
-}
-
-interface Problem {
-  /** Every file the problem is in. It is counted under the first. */
-  files: [string, ...string[]];
-  line?: number | undefined;
-  column?: number | undefined;
-  rule: string;
-  message: string;
-}
-
-const sourceFile = /[.]([cm]?[jt]s|[jt]sx)$/;
-
-/**
- * Throws when the tool broke, so a tool that could not run never counts as clean.
- * A status other than 0 is a report only if it is one the tool exits with when it finds problems.
- */
-function expectReport(output: Output, problems: Problem[], foundStatuses: number[]): Problem[] {
-  const { status } = output;
-  if (status === 0 || (status !== null && foundStatuses.includes(status) && problems.length > 0)) return problems;
-  throw failure(output);
-}
-
-async function tsc(project: string): Promise<Problem[]> {
-  const args = ["-p", `strict/tsconfig.${project}.json`, "--pretty", "false"];
-  // After a syntax or config error anywhere, tsc checks no types in any file.
-  const [blocking, output] = await Promise.all([
-    runPackage("typescript/bin/tsc", [...args, "--noCheck"]),
-    runPackage("typescript/bin/tsc", args),
-  ]);
-  if (blocking.status !== 0) throw failure(blocking);
-  const problems: Problem[] = [];
-  for (const text of output.stdout.split(/\r?\n/)) {
-    const [, file, line, column, rule, message] = /^(?:(.+)\((\d+),(\d+)\): )?error (TS\d+): (.*)$/.exec(text) ?? [];
-    if (rule === undefined || message === undefined) continue;
-    if (file === undefined) throw new Error(text);
-    problems.push({
-      files: [repoPath(file)],
-      line: Number(line),
-      column: Number(column),
-      rule,
-      message,
-    });
-  }
-  return expectReport(output, problems, [1, 2]);
-}
-
-/** A file outside src that imports one from src must not report it a second time. */
-async function tscNode(): Promise<Problem[]> {
-  return (await tsc("node")).filter(({ files }) => !/^(src|supabase)[/]/.test(files[0]));
-}
-
-async function denoCheck(): Promise<Problem[]> {
-  const output = await run("deno", ["check", "--no-lock", "--config", "strict/deno.json", "supabase/functions"]);
-  const text = output.stderr + output.stdout;
-  if (text.includes("Unsupported compiler options")) throw new Error(text);
-  const problems: Problem[] = [];
-  for (const report of text.split(/^(?=TS\d+ \[ERROR\])/m)) {
-    const [, rule, message] = /^(TS\d+) \[ERROR\]: (.*)/.exec(report) ?? [];
-    const [, url, line, column] = /^ {4}at (file:\S+):(\d+):(\d+)/m.exec(report) ?? [];
-    if (rule === undefined || message === undefined || url === undefined) continue;
-    problems.push({
-      files: [repoPath(fileURLToPath(url))],
-      line: Number(line),
-      column: Number(column),
-      rule,
-      message,
-    });
-  }
-  const found = Number(/^Found (\d+) errors/m.exec(text)?.[1] ?? problems.length);
-  if (found !== problems.length) {
-    throw new Error(`deno found ${String(found)} errors, read ${String(problems.length)}\n${text}`);
-  }
-  return expectReport(output, problems, [1]);
-}
-
-async function denoLint(): Promise<Problem[]> {
-  const output = await run("deno", ["lint", "--config", "strict/deno.json", "--json", "supabase/functions"]);
-  const report = parseJson(output) as {
-    diagnostics: { filename: string; range: { start: { line: number; col: number } }; message: string; code: string }[];
-    errors: { file_path: string; message: string }[];
-  };
-  const problems = [
-    ...report.diagnostics.map(
-      ({ filename, range, message, code }): Problem => ({
-        files: [repoPath(fileURLToPath(filename))],
-        line: range.start.line,
-        column: range.start.col + 1,
-        rule: code,
-        message,
-      }),
-    ),
-    ...report.errors.map(
-      ({ file_path, message }): Problem => ({
-        files: [repoPath(file_path.startsWith("file:") ? fileURLToPath(file_path) : file_path)],
-        rule: "parse-error",
-        message,
-      }),
-    ),
-  ];
-  return expectReport(output, problems, [1]);
 }
 
 const denoTypes = writeDenoTypes();
@@ -138,50 +35,7 @@ async function eslintProblems(): Promise<Problem[]> {
   );
 }
 
-async function dependencyCruiser(tsConfig: string, paths: string[]): Promise<Problem[]> {
-  const output = await runPackage("dependency-cruiser/bin/dependency-cruiser.mjs", [
-    ...["--config", "strict/dependency-cruiser.js", "--ts-config", tsConfig, "--output-type", "json"],
-    ...paths,
-  ]);
-  const report = parseJson(output) as {
-    summary: {
-      totalCruised: number;
-      violations: { rule: { name: string }; from: string; to: string; cycle?: { name: string }[] }[];
-    };
-  };
-  if (report.summary.totalCruised === 0) throw new Error("no files were read");
-  return expectReport(
-    output,
-    report.summary.violations.map(({ rule, from, to, cycle }) => ({
-      files: [from, ...(cycle ?? []).map(({ name }) => name)],
-      rule: rule.name,
-      message: [from, ...(cycle?.map(({ name }) => name) ?? [to])].join(" -> "),
-    })),
-    [],
-  );
-}
-
-async function imports(): Promise<Problem[]> {
-  const rootFiles = readdirSync(root).filter((file) => sourceFile.test(file));
-  const [app, functions] = await Promise.all([
-    // dependency-cruiser cannot read the list of extends in strict/tsconfig.app.json. The paths are the same.
-    dependencyCruiser("tsconfig.app.json", ["src", "e2e", "strict", ...rootFiles]),
-    dependencyCruiser("strict/tsconfig.functions.json", ["supabase/functions"]),
-  ]);
-  return [...app, ...functions];
-}
-
-const checkedByDeno = denoCheck();
-
-/** deno check decides. This adds only what tsc alone sees, such as a URL import with no types. */
-async function tscFunctions(): Promise<Problem[]> {
-  const key = ({ files, line, column, rule }: Problem) => [files[0], line, column, rule].join(":");
-  const known = checkedByDeno.catch((): Problem[] => []);
-  await denoTypes;
-  const problems = await tsc("functions");
-  const knownKeys = new Set((await known).map(key));
-  return problems.filter((problem) => !knownKeys.has(key(problem)));
-}
+const checkedByDeno = denoCheck("strict/deno.json");
 
 let neverAllowed: Excess[] = [];
 let exceeded: Excess[] = [];
@@ -206,14 +60,14 @@ async function baselineProblems(): Promise<Problem[]> {
 }
 
 const tools: [string, Promise<Problem[]>][] = [
-  ["tsc src", tsc("app")],
-  ["tsc config, e2e, strict", tscNode()],
+  ["tsc src", tsc("strict/tsconfig.app.json")],
+  ["tsc config, e2e, strict", tscNode("strict/tsconfig.node.json")],
   ["deno check", checkedByDeno],
-  ["tsc functions, beyond deno check", tscFunctions()],
+  ["tsc functions, beyond deno check", denoTypes.then(() => tscFunctions("strict/tsconfig.functions.json", checkedByDeno))],
   ["eslint", eslintProblems()],
   ["baseline", baselineProblems()],
-  ["deno lint", denoLint()],
-  ["dependency-cruiser", imports()],
+  ["deno lint", denoLint("strict/deno.json")],
+  ["dependency-cruiser", imports("strict/dependency-cruiser.js")],
 ];
 const results = await Promise.allSettled(tools.map(([, problems]) => problems));
 
@@ -230,8 +84,7 @@ for (const [index, result] of results.entries()) {
     summary.push(`${"broken".padStart(6)}  ${tool}`);
     continue;
   }
-  // A cycle through a generated file is also a problem of the others in it.
-  const problems = result.value.filter(({ files }) => !files.every((file) => generated.includes(file)));
+  const problems = withoutGenerated(result.value);
   total += problems.length;
   summary.push(`${String(problems.length).padStart(6)}  ${tool}`);
   const rules = new Map<string, number>();
