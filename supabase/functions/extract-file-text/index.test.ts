@@ -153,9 +153,9 @@ function updateOf(requests: RecordedRequest[]): unknown {
   return bodyOf(requests.find((r) => r.method === "PATCH"));
 }
 
-/** One column of the row update, read without trusting its shape. */
-function written(update: unknown, column: string): unknown {
-  return typeof update === "object" && update !== null && column in update ? Reflect.get(update, column) : undefined;
+/** One key of a JSON body, read without trusting its shape. */
+function field(body: unknown, key: string): unknown {
+  return typeof body === "object" && body !== null && key in body ? Reflect.get(body, key) : undefined;
 }
 
 const AUTH = `GET ${URL_BASE}/auth/v1/user`;
@@ -170,13 +170,20 @@ function update(table: Table) {
 }
 
 /** Runs one extraction of a stored file with this name and type, and gives back the answer and the row update. */
-async function extract(file: Uint8Array | string, row: Record<string, unknown>) {
-  const path = `${USER_ID}/${String(row.file_name)}`;
+interface FileFacts {
+  file_name: string;
+  mime_type?: string | null;
+  size_bytes?: number | null;
+}
+
+async function extract(file: Uint8Array | string, row: FileFacts) {
+  const path = `${USER_ID}/${row.file_name}`;
   const { response, requests } = await fn.call(
     extractRequest({ ...DEFAULT_BODY, file_path: path }),
     routes({ row: fileRow("avatar_files", { ...row, file_path: path }), file, path }),
   );
-  return { status: response.status, answer: await response.json(), update: updateOf(requests) };
+  const answer: unknown = await response.json();
+  return { status: response.status, answer, update: updateOf(requests) };
 }
 
 /** A Word document whose body has these paragraphs. */
@@ -361,7 +368,7 @@ Deno.test("extract-file-text: text is cut at 8000 characters with a truncated ma
 });
 
 Deno.test("extract-file-text: a file is read as text by a text/ type, a listed type or a listed extension, in any case", async () => {
-  const cases: Array<Record<string, unknown>> = [
+  const cases: FileFacts[] = [
     { file_name: "page", mime_type: "TEXT/HTML" },
     { file_name: "data", mime_type: "application/json" },
     { file_name: "feed", mime_type: "application/x-yaml" },
@@ -395,7 +402,7 @@ Deno.test("extract-file-text: any other file gets a descriptor, unsupported, siz
 Deno.test("extract-file-text: every Word document, found by its type or by .docx, is failed with the descriptor, still 200", async () => {
   // The denonext build of mammoth takes only a path or a buffer, not the arrayBuffer the function
   // passes, so a readable document, an empty one and a broken one all fail the same way today.
-  const cases: Array<[Uint8Array | string, Record<string, unknown>]> = [
+  const cases: Array<[Uint8Array | string, FileFacts]> = [
     [docx(["Launch plan", "Second paragraph"]), {
       file_name: "plan",
       mime_type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -406,7 +413,7 @@ Deno.test("extract-file-text: every Word document, found by its type or by .docx
   ];
   for (const [file, row] of cases) {
     const { status, answer, update } = await extract(file, { ...row, size_bytes: 1048576 });
-    const descriptor = `[File: ${String(row.file_name)}, type: ${String(row.mime_type ?? "unknown")}, size: 1.00 MB]`;
+    const descriptor = `[File: ${row.file_name}, type: ${row.mime_type ?? "unknown"}, size: 1.00 MB]`;
     assertEquals(status, 200);
     assertEquals(answer, { success: true, status: "failed", length: descriptor.length });
     assertEquals(update, {
@@ -431,9 +438,9 @@ Deno.test("extract-file-text: a PDF with no text gets the descriptor, unsupporte
 
 Deno.test("extract-file-text: a PDF unpdf can't read is failed with its message and the descriptor", async () => {
   const { answer, update } = await extract("not a pdf", { file_name: "broken.pdf", mime_type: "application/pdf", size_bytes: 2097152 });
-  assertEquals(answer.status, "failed");
-  assertEquals(written(update, "extracted_text"), "[File: broken.pdf, type: application/pdf, size: 2.00 MB]");
-  assertMatch(String(written(update, "extraction_error")), /^PDF extraction failed: ./);
+  assertEquals(field(answer, "status"), "failed");
+  assertEquals(field(update, "extracted_text"), "[File: broken.pdf, type: application/pdf, size: 2.00 MB]");
+  assertMatch(String(field(update, "extraction_error")), /^PDF extraction failed: ./);
 });
 
 Deno.test("extract-file-text: a failed update is 500 with its message", async () => {
