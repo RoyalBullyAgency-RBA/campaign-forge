@@ -9,11 +9,6 @@
       "count": 3
     }
   },
-  "supabase/functions/_shared/peopleClonerSync.test.ts": {
-    "no-explicit-any": {
-      "count": 1
-    }
-  },
   "supabase/functions/_shared/peopleProfileContext.test.ts": {
     "no-explicit-any": {
       "count": 1
