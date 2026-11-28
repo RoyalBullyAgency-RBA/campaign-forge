@@ -106,8 +106,9 @@ Deno.test("social-media-cleanup: with nothing past retention it answers zero cou
   const read = new URL(requests[0]?.url ?? "");
   assertEquals(read.searchParams.get("select"), "id,social_post_id,bucket,path");
   assertEquals(read.searchParams.get("limit"), "100");
-  const before = Date.parse(read.searchParams.get("retention_until")?.replace(/^lt\./, "") ?? "");
-  assert(Math.abs(before - Date.now()) < 5_000, `retention_until ${read.searchParams.get("retention_until")}`);
+  const retention = read.searchParams.get("retention_until") ?? "";
+  const before = Date.parse(retention.replace(/^lt\./, ""));
+  assert(Math.abs(before - Date.now()) < 5_000, `retention_until ${retention}`);
   assertEquals(requests[0]?.headers.authorization, "Bearer service-role-key");
 });
 

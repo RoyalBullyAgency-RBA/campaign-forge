@@ -11,6 +11,8 @@ export declare function assertEquals<T>(
 
 export declare function assertNotEquals<T>(actual: T, expected: T, msg?: string): void;
 
+export declare function assertMatch(actual: string, expected: RegExp, msg?: string): void;
+
 export declare function assertStringIncludes(actual: string, expected: string, msg?: string): void;
 
 export declare function assertRejects(fn: () => PromiseLike<unknown>, msg?: string): Promise<unknown>;
