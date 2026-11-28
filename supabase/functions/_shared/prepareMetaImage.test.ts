@@ -4,16 +4,11 @@
 // fetch, behind a real Supabase client.
 //
 // imagescript fetches its WebAssembly codecs from deno.land when it is
-// imported, so this file fakes fetch before importing it: the codecs the
-// pipeline runs come from testdata/imagescript-1.2.17, the ones it never
-// runs (gif, svg, font, tiff) are answered with an empty module.
+// imported, so this file imports it through withImagescriptCodecs.
 
 import { assert, assertEquals, assertRejects } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import type { Image as ImageType } from "https://deno.land/x/imagescript@1.2.17/mod.ts";
-
-const CODEC_URL = /^https:\/\/deno\.land\/x\/imagescript@1\.2\.17\/utils\/wasm\/(\w+)\.wasm$/;
-const CODECS_RUN = ["jpeg", "png", "zlib"];
-const EMPTY_WASM = new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]);
+import { withImagescriptCodecs } from "./testing/imagescriptCodecs.ts";
 
 /** Sets `target[key]` to `value` and returns a function that puts the original back. */
 function replace<T extends object, K extends keyof T>(target: T, key: K, value: T[K]): () => void {
@@ -24,19 +19,12 @@ function replace<T extends object, K extends keyof T>(target: T, key: K, value: 
   };
 }
 
-const restoreFetch = replace(globalThis, "fetch", async (input: string | URL | Request) => {
-  const url = input instanceof Request ? input.url : String(input);
-  const name = CODEC_URL.exec(url)?.[1];
-  if (!name) throw new Error(`unexpected fetch while importing: ${url}`);
-  const bytes = CODECS_RUN.includes(name)
-    ? await Deno.readFile(new URL(`./testdata/imagescript-1.2.17/${name}.wasm`, import.meta.url))
-    : EMPTY_WASM;
-  return new Response(bytes);
-});
-const [{ Image }, media] = await Promise.all([
-  import("https://deno.land/x/imagescript@1.2.17/mod.ts"),
-  import("./prepareMetaImage.ts"),
-]).finally(restoreFetch);
+const [{ Image }, media] = await withImagescriptCodecs(() =>
+  Promise.all([
+    import("https://deno.land/x/imagescript@1.2.17/mod.ts"),
+    import("./prepareMetaImage.ts"),
+  ])
+);
 const { MediaPreparationError, PhaseLimitations, mintAndVerifySignedUrl, prepareMetaImage } = media;
 
 const SUPABASE_URL = "https://project.example";

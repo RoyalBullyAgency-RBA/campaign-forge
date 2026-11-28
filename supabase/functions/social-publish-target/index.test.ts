@@ -8,35 +8,18 @@
 // API are faked at fetch, behind the real Supabase client and metaFetch.
 //
 // imagescript fetches its WebAssembly codecs when it is imported, so this file
-// imports prepareMetaImage.ts with those fetches answered from testdata, as
-// _shared/prepareMetaImage.test.ts does, before loading the function.
+// imports prepareMetaImage.ts with those fetches answered from testdata before
+// loading the function.
 
 import { assert, assertEquals, assertMatch } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { loadFunction, type RecordedRequest, type Route } from "../_shared/testing/functionHarness.ts";
+import { withImagescriptCodecs } from "../_shared/testing/imagescriptCodecs.ts";
 import { encryptToken } from "../_shared/metaCrypto.ts";
 
-const CODEC_URL = /^https:\/\/deno\.land\/x\/imagescript@1\.2\.17\/utils\/wasm\/(\w+)\.wasm$/;
-const CODECS_RUN = ["jpeg", "png", "zlib"];
-const EMPTY_WASM = new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]);
-
-const realFetch = globalThis.fetch;
-globalThis.fetch = async (input: string | URL | Request) => {
-  const url = input instanceof Request ? input.url : String(input);
-  const name = CODEC_URL.exec(url)?.[1];
-  if (!name) throw new Error(`unexpected fetch while importing: ${url}`);
-  const bytes = CODECS_RUN.includes(name)
-    ? await Deno.readFile(new URL(`../_shared/testdata/imagescript-1.2.17/${name}.wasm`, import.meta.url))
-    : EMPTY_WASM;
-  return new Response(bytes);
-};
-const { Image } = await import("https://deno.land/x/imagescript@1.2.17/mod.ts")
-  .then(async (imagescript) => {
-    await import("../_shared/prepareMetaImage.ts");
-    return imagescript;
-  })
-  .finally(() => {
-    globalThis.fetch = realFetch;
-  });
+const { Image } = await withImagescriptCodecs(async () => {
+  await import("../_shared/prepareMetaImage.ts");
+  return await import("https://deno.land/x/imagescript@1.2.17/mod.ts");
+});
 
 const URL_BASE = "https://project.example";
 const GRAPH = "https://graph.facebook.com/v21.0";
