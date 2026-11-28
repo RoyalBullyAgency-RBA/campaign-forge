@@ -12,6 +12,7 @@ import {
   selectProfileFiles,
   truncateToBudget,
 } from "./peopleProfileContext.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 
 const SIX_FILES = [
   "00-start-here.md",
@@ -58,6 +59,18 @@ function makeDb(partial: Partial<FakeDb> = {}): FakeDb {
   };
 }
 
+function jsonRes(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+/**
+ * A real Supabase client whose fetch answers as PostgREST does: a select gets
+ * the table's rows that match every `eq` filter, and a PATCH records the
+ * update with its `eq` filter and gets 204.
+ */
 function fakeClient(db: FakeDb) {
   const tableRows: Record<string, () => Array<Record<string, unknown>>> = {
     people_profile_versions: () => db.versions,
@@ -69,30 +82,33 @@ function fakeClient(db: FakeDb) {
     campaigns: () => [],
   };
 
-  return {
-    from(table: string) {
-      let rows = [...(tableRows[table]?.() ?? [])];
-      let updatePayload: Record<string, unknown> | null = null;
-      const api: any = {
-        select: () => api,
-        update: (payload: Record<string, unknown>) => {
-          updatePayload = payload;
-          return api;
-        },
-        eq: (col: string, val: unknown) => {
-          if (updatePayload) {
-            db.updates.push({ table, ...updatePayload, [col]: val });
-            return Promise.resolve({ error: null });
-          }
-          rows = rows.filter((r) => r[col] === val);
-          return api;
-        },
-        maybeSingle: () => Promise.resolve({ data: rows[0] ?? null, error: null }),
-        then: (resolve: (v: unknown) => void) => resolve({ data: rows, error: null }),
-      };
-      return api;
-    },
+  const fakeFetch: typeof fetch = async (input, init) => {
+    const request = new Request(input, init);
+    const url = new URL(request.url);
+    const table = /^\/rest\/v1\/(.+)$/.exec(url.pathname)?.[1] ?? "";
+    const filters = [...url.searchParams]
+      .filter(([, value]) => value.startsWith("eq."))
+      .map(([col, value]) => [col, value.slice("eq.".length)] as const);
+    if (request.method === "PATCH") {
+      const payload: unknown = await request.json();
+      db.updates.push({ table, ...(isRecord(payload) ? payload : {}), ...Object.fromEntries(filters) });
+      return new Response(null, { status: 204 });
+    }
+    if (request.method !== "GET") throw new Error(`unexpected ${request.method} ${table}`);
+    const rows = (tableRows[table]?.() ?? []).filter((r) =>
+      filters.every(([col, val]) => String(r[col]) === val)
+    );
+    return jsonRes(rows);
   };
+
+  return createClient("https://db.example", "anon-key", {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: { fetch: fakeFetch },
+  });
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 const CAMPAIGN = {

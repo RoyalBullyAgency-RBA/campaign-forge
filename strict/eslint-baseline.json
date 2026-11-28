@@ -1931,14 +1931,6 @@
       "count": 1
     }
   },
-  "supabase/functions/_shared/peopleProfileContext.test.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 4
-    }
-  },
   "supabase/functions/_shared/peopleProfileContext.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
@@ -1959,38 +1951,6 @@
       "count": 31
     },
     "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
-  "supabase/functions/_shared/peopleProfileRevocation.test.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-argument": {
-      "count": 13
-    },
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 14
-    },
-    "@typescript-eslint/no-unsafe-call": {
-      "count": 3
-    },
-    "@typescript-eslint/no-unsafe-member-access": {
-      "count": 16
-    },
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 1
-    },
-    "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 1
-    },
-    "@typescript-eslint/restrict-template-expressions": {
       "count": 1
     }
   },
