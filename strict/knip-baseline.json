@@ -1,24 +1,4 @@
 {
-  "e2e/fake/rpc.ts": {
-    "exports": {
-      "count": 1
-    }
-  },
-  "e2e/fake/schema.ts": {
-    "types": {
-      "count": 1
-    }
-  },
-  "e2e/isolation/network.ts": {
-    "exports": {
-      "count": 1
-    }
-  },
-  "e2e/isolation/processes.ts": {
-    "exports": {
-      "count": 3
-    }
-  },
   "package.json": {
     "devDependencies": {
       "count": 8
@@ -133,16 +113,6 @@
   "src/lib/standaloneAssetsApi.ts": {
     "types": {
       "count": 2
-    }
-  },
-  "strict/baseline.ts": {
-    "exports": {
-      "count": 4
-    }
-  },
-  "strict/proof-branch.ts": {
-    "exports": {
-      "count": 1
     }
   },
   "supabase/functions/_shared/metaApi.ts": {

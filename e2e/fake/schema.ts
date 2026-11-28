@@ -14,7 +14,7 @@ export type FunctionArgs<F extends FunctionName> = Public["Functions"][F]["Args"
 export type FunctionReturns<F extends FunctionName> = Public["Functions"][F]["Returns"];
 export type { Json } from "../../src/integrations/supabase/types";
 
-export interface Relationship {
+interface Relationship {
   column: string;
   isOneToOne: boolean;
   references: string;

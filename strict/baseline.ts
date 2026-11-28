@@ -84,7 +84,7 @@ export interface Step {
 }
 
 export const baselinePath = "strict/eslint-baseline.json";
-export const pruneCommand = "bun run strict:prune";
+const pruneCommand = "bun run strict:prune";
 export const mergeFirst = "this branch is behind the default branch: run git merge origin/main first";
 const raisesPath = "strict/raises.json";
 const defaultBranch = "refs/remotes/origin/main";
@@ -249,7 +249,7 @@ export function equal(a: Counts, b: Counts): boolean {
  * A renamed file takes its limits, or none, to its new path. A file renamed over another drops the other's, and a new
  * file at a path another file left has none.
  */
-export function move(counts: Counts, moves: Map<string, string>): Counts {
+function move(counts: Counts, moves: Map<string, string>): Counts {
   const targets = new Set(moves.values());
   const moved: Counts = new Map();
   const kept: Counts = new Map();
@@ -266,7 +266,7 @@ export function move(counts: Counts, moves: Map<string, string>): Counts {
  * entry at the path the file there was renamed from, if that path is gone. `unused` has the entries it took for no path.
  * Its result only lowers limits or is compared with what a prune writes, so it never decides what a file may have.
  */
-export function read(committed: Counts, moves: Map<string, string>, present: Set<string>): { counts: Counts; unused: Counts } {
+function read(committed: Counts, moves: Map<string, string>, present: Set<string>): { counts: Counts; unused: Counts } {
   const counts: Counts = new Map();
   const used = new Set<string>();
   for (const [file, rules] of committed) {
@@ -382,7 +382,7 @@ export function printBaseline(
 }
 
 /** False for a path that differs only in case, which Windows and macOS would open. */
-export function isPresent(path: string): boolean {
+function isPresent(path: string): boolean {
   try {
     return realpathSync.native(join(root, path)) === join(realpathSync.native(root), path);
   } catch {

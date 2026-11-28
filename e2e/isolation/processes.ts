@@ -7,7 +7,7 @@ import { resolve } from "node:path";
 import workerThreads from "node:worker_threads";
 import { underPermission } from "./names.ts";
 
-export const REFUSED = "the fake run refuses";
+const REFUSED = "the fake run refuses";
 
 /**
  * What a child is allowed to be started with. Any other flag fails it. --allow-net is all-or-nothing, with no
@@ -23,7 +23,7 @@ function refused(what: string, why: string): Error {
 }
 
 /** Splits NODE_OPTIONS as Node does: on spaces, except inside double quotes. */
-export function splitOptions(options: string): string[] {
+function splitOptions(options: string): string[] {
   const tokens: string[] = [];
   let token: string | undefined;
   let quoted = false;
@@ -64,7 +64,7 @@ function flagsOf(args: readonly string[], env: readonly string[]): string[] | Er
 }
 
 /** Why Node may not be started with these arguments and environment, if it may not. */
-export function whyNot(args: readonly string[], env: readonly string[], guard: string): string | undefined {
+function whyNot(args: readonly string[], env: readonly string[], guard: string): string | undefined {
   const flags = flagsOf(args, env);
   if (flags instanceof Error) return flags.message;
   if (!flags.includes("--permission")) return "it must run under --permission, so that it can start nothing itself";

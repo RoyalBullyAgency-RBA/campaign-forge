@@ -416,7 +416,7 @@ const handlers: { [F in FunctionName]?: Handler<F> } = {
 };
 
 /** What anyone may call without signing in. */
-export const openFunctions: readonly string[] = ["get_invitation_preview", "get_public_app_setting"];
+const openFunctions: readonly string[] = ["get_invitation_preview", "get_public_app_setting"];
 
 function call<F extends FunctionName>(db: FakeDatabase, name: F, args: FunctionArgs<F>, caller: string): unknown {
   const handler = handlers[name];
