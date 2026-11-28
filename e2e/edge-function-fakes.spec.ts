@@ -9,9 +9,16 @@ const callFunction = (url: string) =>
 
 const functionUrl = (name: string) => `${FAKE_URL}/functions/v1/${name}`;
 
+// The shape ai-form-guide returns on success (supabase/functions/ai-form-guide/index.ts).
+const formGuideReply = {
+  message: "Your campaign needs a name first.",
+  suggestions: [{ field: "name", label: "Campaign name", value: "Spring launch" }],
+  welcomeMessage: "Hi! I'll help you fill in this form.",
+};
+
 test("a faked edge function answers with its fake", async ({ page, fakeFunction }) => {
-  await fakeFunction("ai-form-guide", { reply: "faked" });
-  expect(await page.evaluate(callFunction, functionUrl("ai-form-guide"))).toEqual({ reply: "faked" });
+  await fakeFunction("ai-form-guide", formGuideReply);
+  expect(await page.evaluate(callFunction, functionUrl("ai-form-guide"))).toEqual(formGuideReply);
 });
 
 test("an edge function without a fake is blocked and fails the test, though the test never asks for the fixture", async ({
