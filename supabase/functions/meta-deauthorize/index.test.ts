@@ -173,7 +173,7 @@ Deno.test("meta-deauthorize: the signed_request is read from JSON, multipart and
 });
 
 Deno.test("meta-deauthorize: a body without a signed_request, or that can't be read, is 400 and calls nothing", async () => {
-  const bodies: Array<[BodyInit | null, string | null]> = [
+  const bodies: Array<[string | null, string | null]> = [
     ["", "application/x-www-form-urlencoded"],
     ["user_id=1", "application/x-www-form-urlencoded"],
     [JSON.stringify({}), "application/json"],
@@ -183,7 +183,7 @@ Deno.test("meta-deauthorize: a body without a signed_request, or that can't be r
   ];
   for (const [body, contentType] of bodies) {
     const { response, requests, logs } = await fn.call(deauthorizeRequest(body, contentType), routes());
-    assertEquals(response.status, 400, `${String(contentType)} ${String(body)}`);
+    assertEquals(response.status, 400, `${String(contentType)} ${body ?? "no body"}`);
     assertEquals(await response.text(), "Bad Request");
     assertEquals(requests, []);
     assertEquals(logs, []);
@@ -191,14 +191,14 @@ Deno.test("meta-deauthorize: a body without a signed_request, or that can't be r
 });
 
 Deno.test("meta-deauthorize: a signed_request that doesn't verify, or has no user_id, is 400 'Invalid signature', logging the reason", async () => {
-  const [signature, payload] = SIGNED.split(".");
+  const [signature = "", payload = ""] = SIGNED.split(".");
   const cases: Array<[string, string | undefined]> = [
     [await signedRequest(PAYLOAD, "another-secret"), "bad_signature"],
     [`${signature}.${base64url(new TextEncoder().encode(JSON.stringify({ ...PAYLOAD, user_id: "999" })))}`, "bad_signature"],
     [await signedRequest({ ...PAYLOAD, algorithm: "HMAC-SHA1" }), "unsupported_algorithm"],
     [`${signature}.${base64url(new TextEncoder().encode("not json"))}`, "payload_not_json"],
     [`${signature}.${payload}.extra`, "malformed"],
-    [payload ?? "", "malformed"],
+    [payload, "malformed"],
     [`${signature}.a`, "decode_failed"],
     [await signedRequest({ algorithm: "HMAC-SHA256", issued_at: 1764417600 }), undefined],
   ];
