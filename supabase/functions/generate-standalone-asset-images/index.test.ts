@@ -301,6 +301,15 @@ Deno.test("generate-standalone-asset-images: a missing, non-uuid or unreadable s
   }
 });
 
+Deno.test("generate-standalone-asset-images: a JSON null body throws reading standalone_asset_id and answers 500, with no job to record it on", async () => {
+  const { response, requests, logs } = await run(imagesRequest(null));
+  assertEquals(response.status, 500);
+  const answer: unknown = await response.json();
+  assertEquals(isRecord(answer) && typeof answer.error === "string" && answer.error.includes("standalone_asset_id"), true, JSON.stringify(answer));
+  assertEquals(requests, []);
+  assertEquals(logs.map((line) => [line.level, line.args[0]]), [["error", "generate-standalone-asset-images error:"]]);
+});
+
 Deno.test("generate-standalone-asset-images: a missing asset is 404, and an internal call without job_id is 400", async () => {
   const missing = await run(imagesRequest(BODY), routes({ asset: null }));
   assertEquals(missing.response.status, 404);
