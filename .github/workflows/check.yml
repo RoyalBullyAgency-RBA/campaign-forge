@@ -1,14 +1,20 @@
-# Runs the check from .orchestrator.json on every push, so a commit has its result before its PR opens.
+# The backstop at the merge into main. Each ticket's trusted check is the orchestrator's run of
+# .orchestrator.json's check (ORCHESTRATOR_TRUSTED=1), which ticket PRs wait on instead of this.
+# So this runs only on PRs into main and on main itself, with CHECK_FULL=1: the full check, nothing
+# reused, once per version that reaches main. A push to a ticket or feature branch starts no run.
 name: Check
 
 on:
+  pull_request:
+    branches: [main]
   push:
-    branches-ignore: [proof]
+    branches: [main]
 
 permissions:
   contents: read
 
-# A newer push to the same branch replaces a run still going; main keeps every run.
+# A newer push to a PR replaces its run still going (a PR's ref is refs/pull/<n>/merge);
+# main keeps every run.
 concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -75,4 +81,6 @@ jobs:
       # On Linux, Chromium's system libraries need root, which the check does not have.
       - run: bun install --frozen-lockfile && bunx playwright install --with-deps chromium
       - name: Check
+        env:
+          CHECK_FULL: 1
         run: bash -c "$(node -p 'require("./.orchestrator.json").check')"
