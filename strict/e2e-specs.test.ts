@@ -67,20 +67,23 @@ class Repo {
     this.git("commit", "--quiet", "--allow-empty", "-m", "change");
   }
 
-  /** The e2e parts, by name. */
-  specs(specMap = map) {
+  /** Every part of the check, by name, in order. */
+  parts(specMap = map) {
     const check = checkOf(this.root, specMap);
     const keys = partKeys(this.root, check);
-    return new Map(
-      check.parts.flatMap((part, index) => (part.name.startsWith("e2e ") ? [[part.name, { ...part, key: keys[index] }]] : [])),
-    );
+    return new Map(check.parts.map((part, index) => [part.name, { ...part, key: keys[index] }]));
   }
 
-  /** The e2e parts whose keys change with `edit`. */
-  changedBy(edit: () => void): string[] {
-    const before = this.specs();
+  /** The e2e parts, by name. */
+  specs(specMap = map) {
+    return new Map([...this.parts(specMap)].filter(([name]) => name.startsWith("e2e ")));
+  }
+
+  /** The parts, the e2e ones unless `of` says otherwise, whose keys change with `edit`. */
+  changedBy(edit: () => void, of = (specMap: SpecMap) => this.specs(specMap), specMap = map): string[] {
+    const before = of(specMap);
     edit();
-    const after = this.specs();
+    const after = of(specMap);
     return [...before].filter(([name, { key }]) => after.get(name)?.key !== key).map(([name]) => name);
   }
 }
@@ -155,4 +158,41 @@ test.concurrent("the files are the worktree's as git would commit them", () => {
   expect(files).toContain("src/new.ts");
   expect(files).not.toContain("src/components/b/Lazy.tsx");
   expect(files).not.toContain("dist/out.js");
+});
+
+test.concurrent.each([
+  ["the page the smoke and proof specs open", "src/pages/A.tsx", true],
+  ["a file of the isolation tests", "e2e/isolation/run.test.ts", true],
+  ["the proof command", "strict/proof.ts", true],
+  ["what the proof command imports", "strict/proof-branch.ts", true],
+  ["a page neither spec opens", "src/pages/B.tsx", false],
+])("changing %s (%s) changes the isolation tests' key: %s", (_, path, changes) => {
+  const repo = new Repo();
+  const files: Record<string, string> = {
+    "e2e/smoke.spec.ts": 'import { test } from "./test";\n',
+    "e2e/proof.spec.ts": 'import { test } from "./test";\n',
+    "e2e/isolation/run.test.ts": "export {};\n",
+    "strict/proof.ts": 'import "./proof-branch.ts";\n',
+    "strict/proof-branch.ts": "export {};\n",
+  };
+  for (const [file, text] of Object.entries(files)) repo.write(file, text);
+  repo.commit();
+  const isolated: SpecMap = {
+    ...map,
+    specs: { ...map.specs, "e2e/smoke.spec.ts": ["src/pages/A.tsx"], "e2e/proof.spec.ts": ["src/pages/A.tsx"] },
+  };
+  const isolation = (specMap: SpecMap) => new Map([...repo.parts(specMap)].filter(([name]) => name === "isolation tests"));
+  const edit = () => repo.write(path, `${files[path] ?? app[path] ?? ""}export const changed = 1;\n`);
+  expect(repo.changedBy(edit, isolation, isolated)).toEqual(changes ? ["isolation tests"] : []);
+});
+
+test.concurrent("the map test runs after every e2e part, so a spec missing from the map runs before it fails", () => {
+  const repo = new Repo();
+  repo.write("e2e/c.spec.ts", "export {};\n");
+  const parts = [...repo.parts().values()];
+  const names = parts.map(({ name }) => name);
+  expect(names.at(-1)).toBe("spec map");
+  expect(names.indexOf("e2e c.spec.ts")).toBeLessThan(names.indexOf("spec map"));
+  expect(parts.at(-1)?.command).toContain("e2e/spec-map.test.ts");
+  expect(parts.find(({ name }) => name === "unit tests")?.command).toContain("--exclude e2e/spec-map.test.ts");
 });

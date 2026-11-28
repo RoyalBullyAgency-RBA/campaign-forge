@@ -1,5 +1,5 @@
 // What `bun run check` runs, part by part, and which tracked paths each part reads.
-import { e2eParts, runsInFakeRun, worktreeFiles, type SpecMap } from "./e2e-specs.ts";
+import { e2eSpecs, worktreeFiles, type E2eSpecs, type SpecMap } from "./e2e-specs.ts";
 import { gitOutput, type Check, type Part } from "./passes.ts";
 import { strictSuite } from "./strict-suite.ts";
 
@@ -32,8 +32,10 @@ function defaultBranch(root: string): string {
   return `default branch ${main}\nbases ${bases.split("\n").join(" ")}`;
 }
 
-/** The spec files' paths, not their contents: the unit tests check that each is in the map. */
-const specNames = (root: string) => worktreeFiles(root).filter(runsInFakeRun).join("\n");
+/** The paths a spec could read, not their contents: the map test checks each spec is in the map and each entry names one. */
+const browserFileNames = (root: string) => worktreeFiles(root).filter(browser).join("\n");
+
+const MAP_TEST = "e2e/spec-map.test.ts";
 
 const parts: Part[] = [
   {
@@ -66,18 +68,41 @@ const parts: Part[] = [
   { name: "build", command: "bun run build", reads: app },
   {
     name: "unit tests",
-    command: "bun run test --allowOnly=false",
-    reads: any(under("src"), oneOf("vitest.config.ts", ".env", "e2e/spec-map.ts", "e2e/spec-map.test.ts")),
-    inputs: specNames,
+    command: `bun run test --allowOnly=false --exclude ${MAP_TEST}`,
+    reads: any(under("src"), oneOf("vitest.config.ts", ".env")),
   },
   { ...strictSuite, reusedWhenFull: true },
   { name: "functions tests", command: "bun run test:functions", reads: under("supabase/functions") },
-  { name: "isolation tests", command: "bun run test:e2e:browser && bun run test:isolation", reads: browser },
 ];
 
-/** The check of the worktree at `root`: the parts above, then one per e2e spec there (strict/e2e-specs.ts). */
+/**
+ * The isolation tests run the runner on smoke.spec.ts and `bun run proof` on proof.spec.ts, so they read what those
+ * specs' parts read, besides their own folder and the proof command.
+ */
+function isolationTests(specs: E2eSpecs): Part {
+  const name = "isolation tests";
+  const command = "bun run test:e2e:browser && bun run test:isolation";
+  const own = specs.closureOf(["e2e/isolation/", "strict/proof.ts"]);
+  const runs = ["e2e/smoke.spec.ts", "e2e/proof.spec.ts"].map(specs.readsOf);
+  const known = runs.filter((reads) => reads !== undefined);
+  if (known.length < runs.length) return { name, command, reads: browser };
+  return { name, command, reads: (path) => own.has(path) || known.some((reads) => reads(path)) };
+}
+
+/** After the e2e parts, so that a spec missing from the map has run before this fails on it. */
+const mapTest: Part = {
+  name: "spec map",
+  command: `bun run test --allowOnly=false ${MAP_TEST}`,
+  reads: any(under("src/test"), oneOf("vitest.config.ts", "e2e/spec-map.ts", MAP_TEST)),
+  inputs: browserFileNames,
+};
+
+/** The parts above, the isolation tests, one part per e2e spec (strict/e2e-specs.ts), and the map test. */
+const partsWith = (specs: E2eSpecs): Part[] => [...parts, isolationTests(specs), ...specs.parts, mapTest];
+
+/** The check of the worktree at `root`. */
 export const checkOf = (root: string, map: SpecMap): Check => ({
-  parts: [...parts, ...e2eParts(root, map, browser)],
+  parts: partsWith(e2eSpecs(root, map, browser)),
   // The packages, the tsconfigs every tool reads, the toolchain pins (in the workflow) and the check itself.
   global: any(
     oneOf(

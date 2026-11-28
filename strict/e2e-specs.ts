@@ -12,7 +12,7 @@ export interface SpecMap {
 }
 
 /** The specs `bun run test:e2e` runs: playwright.config.ts leaves out the signed-in ones. */
-export const runsInFakeRun = (path: string) => /^e2e\/[^/]+\.spec\.ts$/.test(path) && !path.endsWith("signed-in.spec.ts");
+const runsInFakeRun = (path: string) => /^e2e\/[^/]+\.spec\.ts$/.test(path) && !path.endsWith("signed-in.spec.ts");
 
 /** Read by no spec in the fake run: other runners' tests and the signed-in run. */
 const readByNoSpec = (path: string) =>
@@ -87,37 +87,48 @@ function newOrEdited(root: string): (spec: string) => boolean {
   return (spec) => changed.has(spec);
 }
 
+/** The fake run's specs as the check sees them in one worktree. */
+export interface E2eSpecs {
+  /** One part per spec of the fake run. */
+  parts: Part[];
+  /** What a mapped spec reads, as its part does. Undefined for a spec that always runs. */
+  readsOf: (spec: string) => ((path: string) => boolean) | undefined;
+  /** The files these entries, written as in the map, name, with everything they import. */
+  closureOf: (entries: readonly string[]) => Set<string>;
+}
+
 /**
  * One part per spec of the fake run. A mapped spec reads its own file and imports, what the map says it covers and
  * all they import, the shared paths and what those import short of a page, and any path a spec could read that no
  * spec claims. A spec the map lacks, or whose entries name no file, runs on every check.
  */
-export function e2eParts(root: string, map: SpecMap, couldRead: (path: string) => boolean): Part[] {
+export function e2eSpecs(root: string, map: SpecMap, couldRead: (path: string) => boolean): E2eSpecs {
   const files = worktreeFiles(root);
   const fileSet = new Set(files);
   const isNew = newOrEdited(root);
-  const shared = importClosure(
-    root,
-    map.shared.flatMap((entry) => filesOf(entry, files)),
-    fileSet,
-    "src/pages/",
-  );
+  const closureOf = (entries: readonly string[], stopAt?: string) =>
+    importClosure(root, entries.flatMap((entry) => filesOf(entry, files)), fileSet, stopAt);
+  const shared = closureOf(map.shared, "src/pages/");
   const mapped = new Map<string, string[]>(Object.entries(map.specs));
   const reads = new Map<string, Set<string>>();
   for (const [spec, entries] of mapped) {
-    const roots = entries.map((entry) => filesOf(entry, files));
-    if (!fileSet.has(spec) || roots.some((matched) => matched.length === 0)) continue;
-    reads.set(spec, importClosure(root, [spec, ...roots.flat()], fileSet));
+    if (!fileSet.has(spec) || entries.some((entry) => filesOf(entry, files).length === 0)) continue;
+    reads.set(spec, closureOf([spec, ...entries]));
   }
   const claimed = new Set([...shared, ...[...reads.values()].flatMap((read) => [...read])]);
   const unclaimed = new Set(files.filter((path) => couldRead(path) && !readByNoSpec(path) && !claimed.has(path)));
+  const readsOf = (spec: string) => {
+    const read = reads.get(spec);
+    return read === undefined ? undefined : (path: string) => read.has(path) || shared.has(path) || unclaimed.has(path);
+  };
 
-  return files.filter(runsInFakeRun).map((spec): Part => {
+  const parts = files.filter(runsInFakeRun).map((spec): Part => {
     const repeat = isNew(spec) ? ` --repeat-each=${String(NEW_SPEC_RUNS)}` : "";
     const command = `bun run test:e2e:browser && bun run test:e2e --forbid-only ${spec}${repeat}`;
     const name = `e2e ${spec.slice("e2e/".length)}`;
-    const read = reads.get(spec);
-    if (read === undefined) return { name, command, reads: () => true, alwaysRuns: true };
-    return { name, command, reads: (path) => read.has(path) || shared.has(path) || unclaimed.has(path) };
+    const specReads = readsOf(spec);
+    if (specReads === undefined) return { name, command, reads: () => true, alwaysRuns: true };
+    return { name, command, reads: specReads };
   });
+  return { parts, readsOf, closureOf: (entries) => closureOf(entries) };
 }
