@@ -21,6 +21,9 @@
       "https://deno.land/std@0.224.0/assert/mod.ts": [
         "./types/std-0.224.0-assert.d.ts"
       ],
+      "https://deno.land/std@0.224.0/testing/time.ts": [
+        "./types/std-0.224.0-testing-time.d.ts"
+      ],
       "https://deno.land/x/imagescript@1.2.17/mod.ts": [
         "./types/imagescript-1.2.17.d.ts"
       ],
