@@ -150,6 +150,7 @@ interface World {
   insertConnection?: Route["respond"];
   updateConnection?: Route["respond"];
   storeSecret?: Route["respond"];
+  deleteSecret?: Route["respond"];
   secret?: Route["respond"];
   list?: Route["respond"];
   profile?: Route["respond"];
@@ -183,7 +184,7 @@ function routes(world: World = {}): Route[] {
       "people_profile_connection_secrets",
       world.secret ?? (() => Response.json([{ credential_ciphertext: storedSecret.ciphertext, credential_iv: storedSecret.iv }])),
     ),
-    rest("DELETE", "people_profile_connection_secrets", noContent),
+    rest("DELETE", "people_profile_connection_secrets", world.deleteSecret ?? noContent),
     rest("POST", "rpc/people_profile_import_snapshot", () => Response.json("f2a3b4c5-d6e7-4f8a-89b0-e1f2a3b4c5d6")),
     rest("POST", "rpc/people_profile_record_revocations", world.revocations ?? (() => Response.json(1))),
     rest("GET", "people_profile_revocation_events", () => Response.json([])),
@@ -627,7 +628,7 @@ Deno.test("people-cloner-connection: disconnect without a connection is 404", as
   assertEquals(summary(requests), [AUTH, MEMBER, MANAGER, LOAD]);
 });
 
-Deno.test("people-cloner-connection: a failed revocation, token delete or connection update during disconnect is not checked", async () => {
+Deno.test("people-cloner-connection: a failed revocation or connection update during disconnect is not checked", async () => {
   const { response, requests } = await fn.call(
     connectionRequest({ action: "disconnect", team_id: TEAM_ID }),
     routes({ revocations: postgrestError("boom", "P0001"), updateConnection: postgrestError("permission denied") }),
@@ -636,4 +637,26 @@ Deno.test("people-cloner-connection: a failed revocation, token delete or connec
   const body: unknown = await response.json();
   assertEquals(isRecord(body) ? [body.ok, body.people_marked_unavailable] : body, [true, 0]);
   assertEquals(requests.length, 9);
+});
+
+Deno.test("people-cloner-connection: a failed token delete during disconnect still marks the connection disconnected, runs the cleanup and answers 200", async () => {
+  const { response, requests, logs } = await fn.call(
+    connectionRequest({ action: "disconnect", team_id: TEAM_ID }),
+    routes({ deleteSecret: postgrestError("permission denied for table people_profile_connection_secrets") }),
+  );
+  assertEquals(response.status, 200);
+  const body: unknown = await response.json();
+  assertEquals(isRecord(body) ? [body.ok, body.people_marked_unavailable] : body, [true, 1]);
+  assertEquals(summary(requests).slice(-3), [
+    `DELETE ${REST}/people_profile_connection_secrets?connection_id=eq.${CONNECTION_ID}`,
+    UPDATE_CONNECTION,
+    CLEANUP,
+  ]);
+  assertEquals(bodyOf(requests[7]).status, "disconnected");
+  assertEquals(logged(logs), [event("disconnected", {
+    team_id: TEAM_ID,
+    connection_id: CONNECTION_ID,
+    people_marked_unavailable: 1,
+    cleanup: NO_CLEANUP,
+  })]);
 });

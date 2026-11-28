@@ -406,6 +406,15 @@ Deno.test("meta-connection-refresh: failed connection and account writes are not
   assertEquals(logs, []);
 });
 
+Deno.test("meta-connection-refresh: a failed revoke of the unseen accounts is not checked and still answers ok", async () => {
+  const { response, requests, logs } = await fn.call(refreshRequest(), routes({ revoke: postgrestError("permission denied") }));
+  assertEquals(response.status, 200);
+  assertEquals(await response.json(), { ok: true, reconnect_required: false });
+  assertEquals(summary(requests), [AUTH, LOAD, ...REFRESH]);
+  assertEquals(bodyOf(requests.at(-1)).status, "revoked");
+  assertEquals(logs, []);
+});
+
 Deno.test("meta-connection-refresh: a failed Pages read writes the scopes and skips the accounts", async () => {
   const { response, requests } = await fn.call(refreshRequest(), routes({ accounts: graphError(500, 2, "Service temporarily unavailable") }));
   assertEquals(response.status, 200);
