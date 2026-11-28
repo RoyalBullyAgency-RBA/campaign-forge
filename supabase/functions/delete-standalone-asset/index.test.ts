@@ -239,7 +239,7 @@ Deno.test("delete-standalone-asset: a failed storage remove is logged and the de
   assertEquals(logs.map((line) => [line.level, line.args[0]]), [["error", "storage cleanup failed (continuing):"]]);
 });
 
-Deno.test("delete-standalone-asset: a failed asset delete answers 500 with "[object Object]", and no job is deleted or logged", async () => {
+Deno.test(`delete-standalone-asset: a failed asset delete answers 500 with "[object Object]" as its error, and no job is deleted or logged`, async () => {
   const { response, requests } = await fn.call(
     deleteRequest({ asset_id: ASSET_ID }),
     routes({
