@@ -37,12 +37,17 @@ function deleteRequest(body: unknown = { avatar_id: AVATAR_ID }, authorization: 
   });
 }
 
-/** GoTrue's GET /auth/v1/user answer for a valid access token. */
+/** GoTrue's GET /auth/v1/user answer: its missing-Bearer error unless the header is a Bearer token, else the user. */
 const signedIn: Route = {
   method: "GET",
   url: `${URL_BASE}/auth/v1/user`,
-  respond: () =>
-    Response.json({
+  respond: (request) =>
+    !/^Bearer \S+$/i.test(request.headers.get("Authorization") ?? "")
+      ? Response.json(
+        { code: 401, error_code: "no_authorization", msg: "This endpoint requires a valid Bearer token" },
+        { status: 401 },
+      )
+      : Response.json({
       id: USER_ID,
       aud: "authenticated",
       role: "authenticated",
@@ -142,11 +147,16 @@ Deno.test("delete-avatar: without an Authorization header it is 401 and calls no
   assertEquals(requests, []);
 });
 
-Deno.test("delete-avatar: any Authorization header is sent to the auth server as it is", async () => {
-  for (const authorization of ["Bearer user-jwt", "Basic abc", "user-jwt"]) {
+Deno.test("delete-avatar: any Authorization header is sent to the auth server as it is, and one that isn't Bearer is 401 after it alone", async () => {
+  const bearer = await fn.call(deleteRequest(undefined, "Bearer user-jwt"), routes());
+  assertEquals(bearer.response.status, 200);
+  assertEquals(summary(bearer.requests)[0], AUTH);
+  assertEquals([bearer.requests[0]?.headers.authorization, bearer.requests[0]?.headers.apikey], ["Bearer user-jwt", "anon-key"]);
+  for (const authorization of ["Basic abc", "user-jwt"]) {
     const { response, requests } = await fn.call(deleteRequest(undefined, authorization), routes());
-    assertEquals(response.status, 200, authorization);
-    assertEquals(summary(requests)[0], AUTH);
+    assertEquals(response.status, 401, authorization);
+    assertEquals(await response.json(), { error: "Unauthorized" });
+    assertEquals(summary(requests), [AUTH], authorization);
     assertEquals([requests[0]?.headers.authorization, requests[0]?.headers.apikey], [authorization, "anon-key"]);
   }
 });

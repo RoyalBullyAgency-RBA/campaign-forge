@@ -415,12 +415,17 @@ Deno.test("accept-team-invitation: failed accept, active-team and notification w
   assertEquals(logs, []);
 });
 
-Deno.test("accept-team-invitation: a token without sub makes a member row without user_id", async () => {
+Deno.test("accept-team-invitation: a token without sub, which the auth server refuses, is 401 after the auth check alone", async () => {
   const token = accessToken({ email: EMAIL, role: "authenticated", aud: "authenticated", exp: 4102444800 });
-  const { response, requests } = await fn.call(acceptRequest(undefined, `Bearer ${token}`), routes());
-  assertEquals(response.status, 200);
-  assertEquals(sent(requests, "POST", "team_members"), { team_id: TEAM_ID, invited_by: INVITER_ID, status: "active" });
-  assertEquals(summary(requests)[6], `GET ${URL_BASE}/rest/v1/profiles?select=active_team_id,full_name,email&id=eq.undefined`);
+  const missingSub: Route = {
+    method: "GET",
+    url: `${URL_BASE}/auth/v1/user`,
+    respond: () => Response.json({ code: 403, error_code: "bad_jwt", msg: "invalid claim: missing sub claim" }, { status: 403 }),
+  };
+  const { response, requests } = await fn.call(acceptRequest(undefined, `Bearer ${token}`), [missingSub, ...routes().slice(1)]);
+  assertEquals(response.status, 401);
+  assertEquals(await response.json(), { error: "Unauthorized" });
+  assertEquals(summary(requests), [AUTH]);
 });
 
 Deno.test("accept-team-invitation: a database that can't be reached is 500 with fetch's error", async () => {

@@ -132,7 +132,8 @@ function routes(world: World = {}): Route[] {
     { method: "DELETE", url: `${GRAPH}/${META_USER_ID}/permissions`, respond: world.revoke ?? (() => Response.json({ success: true })) },
     rest("POST", "rpc/meta_disconnect_local", world.wipe ?? (() => new Response(null, { status: 204 }))),
     rest("HEAD", "meta_credentials", world.remaining ?? counted(0)),
-    { method: "DELETE", url: `${URL_BASE}/auth/v1/admin/users/${USER_ID}`, respond: world.deleteUser ?? (() => Response.json(AUTH_USER)) },
+    // GoTrue answers a successful admin delete with an empty object.
+    { method: "DELETE", url: `${URL_BASE}/auth/v1/admin/users/${USER_ID}`, respond: world.deleteUser ?? (() => Response.json({})) },
   ];
 }
 
@@ -190,7 +191,12 @@ Deno.test("delete-account: a token the auth server rejects, or one without a sub
   assertEquals([refused.requests[0]?.headers.authorization, refused.requests[0]?.headers.apikey], [`Bearer ${TOKEN}`, "anon-key"]);
 
   const noSub = accessToken({ email: "leaving@example.test", role: "authenticated", aud: "authenticated", exp: 4102444800 });
-  const anonymous = await fn.call(deleteRequest(`Bearer ${noSub}`), routes());
+  const missingSub: Route = {
+    method: "GET",
+    url: `${URL_BASE}/auth/v1/user`,
+    respond: () => Response.json({ code: 403, error_code: "bad_jwt", msg: "invalid claim: missing sub claim" }, { status: 403 }),
+  };
+  const anonymous = await fn.call(deleteRequest(`Bearer ${noSub}`), [missingSub, ...routes().slice(1)]);
   assertEquals(anonymous.response.status, 401);
   assertEquals(await anonymous.response.json(), { error: "Unauthorized" });
   assertEquals(summary(anonymous.requests), [AUTH]);
