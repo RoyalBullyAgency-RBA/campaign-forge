@@ -100,9 +100,6 @@
   "src/lib/peopleProfilesApi.ts": {
     "exports": {
       "count": 1
-    },
-    "types": {
-      "count": 1
     }
   },
   "src/lib/schemas/campaign.ts": {
