@@ -4,10 +4,14 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, expect, test } from "vitest";
-import { check } from "./parts.ts";
+import type { SpecMap } from "./e2e-specs.ts";
+import { checkOf } from "./parts.ts";
 import { partKeys, runCheck, type Check } from "./passes.ts";
 
 const created: string[] = [];
+
+/** The fixture's one spec, covering nothing but the shared app shell. */
+const map: SpecMap = { shared: ["src/main.tsx"], specs: { "e2e/smoke.spec.ts": [] } };
 
 afterAll(() => {
   for (const directory of created) rmSync(directory, { recursive: true, force: true, maxRetries: 5 });
@@ -62,6 +66,7 @@ class Repo {
 
   /** Each part's key, by name. */
   keys(): Map<string, string> {
+    const check = checkOf(this.root, map);
     const keys = partKeys(this.root, check);
     return new Map(check.parts.map(({ name }, index) => [name, keys[index] ?? ""]));
   }
@@ -106,8 +111,6 @@ function changed(before: Map<string, string>, after: Map<string, string>): strin
   return [...before].filter(([name, key]) => after.get(name) !== key).map(([name]) => name);
 }
 
-const names = check.parts.map(({ name }) => name);
-
 test.concurrent("changing a file under supabase/functions changes the keys of the parts that read it and no other", () => {
   const repo = new Repo();
   const before = repo.keys();
@@ -122,7 +125,7 @@ test.concurrent.each(["bun.lock", "package.json", "tsconfig.app.json", "strict/c
     const repo = new Repo();
     const before = repo.keys();
     repo.write(path, `${repo.read(path)} `);
-    expect(changed(before, repo.keys())).toEqual(names);
+    expect(changed(before, repo.keys())).toEqual([...before.keys()]);
   },
 );
 
@@ -134,7 +137,7 @@ test.concurrent("a file at the root that no part claims changes every part's key
   expect(changed(before, repo.keys())).toEqual([]);
 
   repo.write("unknown.config.ts", "export {};\n");
-  expect(changed(before, repo.keys())).toEqual(names);
+  expect(changed(before, repo.keys())).toEqual([...before.keys()]);
 });
 
 /** A node command that appends `line` to the file in RUNS_LOG. */
@@ -223,4 +226,20 @@ test.concurrent("a failing part stops the check, and the parts after it neither 
   expect(status).toBe(3);
   expect(readFileSync(log, "utf8")).toBe("passes ");
   expect(readdirSync(passes)).toHaveLength(1);
+});
+
+test.concurrent("a part that always runs is never skipped and never recorded", () => {
+  const repo = new Repo();
+  const log = join(makeDirectory(), "runs.log");
+  const passes = join(makeDirectory(), "passes");
+  const always: Check = {
+    parts: [{ name: "always", command: appendRun("always"), reads: () => true, alwaysRuns: true }],
+    global: () => false,
+    affectsNoCheck: () => false,
+  };
+  const options = { env: { ...process.env, ORCHESTRATOR_TRUSTED: "1", CHECK_FULL: undefined, RUNS_LOG: log }, passes, log: () => undefined };
+  expect(runCheck(repo.root, always, options)).toBe(0);
+  expect(runCheck(repo.root, always, options)).toBe(0);
+  expect(readFileSync(log, "utf8")).toBe("always always ");
+  expect(existsSync(passes) ? readdirSync(passes) : []).toEqual([]);
 });

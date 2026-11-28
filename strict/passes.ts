@@ -14,6 +14,8 @@ export interface Part {
   inputs?: (root: string) => string;
   /** Reused under CHECK_FULL=1 as well: Stefan decided the strict suite runs only when what it reads changes. */
   reusedWhenFull?: boolean;
+  /** Never skipped and never recorded, such as an e2e spec missing from the map, whose reads are unknown. */
+  alwaysRuns?: boolean;
 }
 
 export interface Check {
@@ -23,6 +25,16 @@ export interface Check {
   global: (path: string) => boolean;
   /** Read by no part, such as the docs. Any other path no part reads is in every part's key. */
   affectsNoCheck: (path: string) => boolean;
+}
+
+/** Without git's environment variables, which can point git at another repo. Undefined when git fails. */
+export function gitOutput(root: string, args: string[]): string | undefined {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^git_/i.test(name)));
+  try {
+    return execFileSync("git", args, { cwd: root, env, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    return undefined;
+  }
 }
 
 const git = (root: string, args: string[], env: NodeJS.ProcessEnv = process.env) =>
@@ -102,7 +114,7 @@ interface RunOptions {
 
 /**
  * Runs each part in order, unless its key has a pass, and stops at the first that fails. Under CHECK_FULL=1 only a
- * part reused when full may skip. Only the orchestrator's run (ORCHESTRATOR_TRUSTED=1) records a pass.
+ * part reused when full may skip, and a part that always runs never does. Only the orchestrator's run (ORCHESTRATOR_TRUSTED=1) records a pass.
  * Returns the exit status.
  */
 export function runCheck(root: string, check: Check, options: RunOptions = {}): number {
@@ -111,7 +123,8 @@ export function runCheck(root: string, check: Check, options: RunOptions = {}): 
   const keys = partKeys(root, check);
   for (const [index, part] of check.parts.entries()) {
     const key = keys[index] ?? "";
-    if ((!full || part.reusedWhenFull === true) && existsSync(join(passes, key))) {
+    const reusable = part.alwaysRuns !== true && (!full || part.reusedWhenFull === true);
+    if (reusable && existsSync(join(passes, key))) {
       log(`${part.name} skipped: it passed on this machine for exactly what it reads (${key})`);
       continue;
     }
@@ -121,7 +134,7 @@ export function runCheck(root: string, check: Check, options: RunOptions = {}): 
       log(`${part.name} failed`);
       return status ?? 1;
     }
-    if (env.ORCHESTRATOR_TRUSTED === "1") recordPass(passes, key);
+    if (env.ORCHESTRATOR_TRUSTED === "1" && part.alwaysRuns !== true) recordPass(passes, key);
   }
   return 0;
 }

@@ -1,6 +1,6 @@
 // What `bun run check` runs, part by part, and which tracked paths each part reads.
-import { execFileSync } from "node:child_process";
-import type { Check, Part } from "./passes.ts";
+import { e2eParts, runsInFakeRun, worktreeFiles, type SpecMap } from "./e2e-specs.ts";
+import { gitOutput, type Check, type Part } from "./passes.ts";
 import { strictSuite } from "./strict-suite.ts";
 
 const under =
@@ -21,16 +21,6 @@ const any =
 const app = any(under("src", "public"), oneOf("index.html", "vite.config.ts", "tailwind.config.ts", "postcss.config.js", ".env"));
 const browser = any(app, under("e2e"), oneOf("playwright.config.ts"));
 
-/** Without git's environment variables, which can point git at another repo. */
-function gitOutput(root: string, args: string[]): string | undefined {
-  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^git_/i.test(name)));
-  try {
-    return execFileSync("git", args, { cwd: root, env, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
-  } catch {
-    return undefined;
-  }
-}
-
 /**
  * The baselines are compared with the default branch: its tip gives the limits, and the common base the renames
  * (strict/baseline.ts). Each is a commit, so its ID stands for everything read from it.
@@ -41,6 +31,9 @@ function defaultBranch(root: string): string {
   const bases = gitOutput(root, ["merge-base", "--all", "HEAD", main]) ?? "";
   return `default branch ${main}\nbases ${bases.split("\n").join(" ")}`;
 }
+
+/** The spec files' paths, not their contents: the unit tests check that each is in the map. */
+const specNames = (root: string) => worktreeFiles(root).filter(runsInFakeRun).join("\n");
 
 const parts: Part[] = [
   {
@@ -74,16 +67,17 @@ const parts: Part[] = [
   {
     name: "unit tests",
     command: "bun run test --allowOnly=false",
-    reads: any(under("src"), oneOf("vitest.config.ts", ".env")),
+    reads: any(under("src"), oneOf("vitest.config.ts", ".env", "e2e/spec-map.ts", "e2e/spec-map.test.ts")),
+    inputs: specNames,
   },
   { ...strictSuite, reusedWhenFull: true },
   { name: "functions tests", command: "bun run test:functions", reads: under("supabase/functions") },
   { name: "isolation tests", command: "bun run test:e2e:browser && bun run test:isolation", reads: browser },
-  { name: "e2e", command: "bun run test:e2e:browser && bun run test:e2e --forbid-only", reads: browser },
 ];
 
-export const check: Check = {
-  parts,
+/** The check of the worktree at `root`: the parts above, then one per e2e spec there (strict/e2e-specs.ts). */
+export const checkOf = (root: string, map: SpecMap): Check => ({
+  parts: [...parts, ...e2eParts(root, map, browser)],
   // The packages, the tsconfigs every tool reads, the toolchain pins (in the workflow) and the check itself.
   global: any(
     oneOf(
@@ -96,6 +90,7 @@ export const check: Check = {
       "strict/passes.ts",
       "strict/process.ts",
       "strict/strict-suite.ts",
+      "strict/e2e-specs.ts",
     ),
     (path) => /^(strict\/)?tsconfig[^/]*\.json$/.test(path),
   ),
@@ -104,4 +99,4 @@ export const check: Check = {
     (path) => /^[^/]+\.md$/.test(path),
     oneOf("supabase/config.toml", ".github/dependabot.yml", ".env.example", ".gitignore", "components.json"),
   ),
-};
+});
