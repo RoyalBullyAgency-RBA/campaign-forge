@@ -474,7 +474,8 @@ Deno.test("generate-ai-chat-images: it reads each generation id shape, polls pas
   assertEquals(await polled.response.json(), { ok: true, processed: 1, success: 1, failure: 0 });
   assertEquals(find(polled.requests, "GET", `${LEONARDO}/v1/generations/gen-1`).length, 3);
 
-  for (const [contentType, extension] of [["image/jpeg", "jpg"], ["image/jpg", "jpg"], ["image/webp", "webp"], ["application/octet-stream", "png"]]) {
+  const formats: Array<[string, string]> = [["image/jpeg", "jpg"], ["image/jpg", "jpg"], ["image/webp", "webp"], ["application/octet-stream", "png"]];
+  for (const [contentType, extension] of formats) {
     const { requests } = await run(imagesRequest(BODY), routes({ contentType }));
     assertEquals(imageUpdates(requests)[1]?.[1], {
       status: "completed",

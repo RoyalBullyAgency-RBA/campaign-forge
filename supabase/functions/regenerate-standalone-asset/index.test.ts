@@ -197,7 +197,8 @@ function find(requests: RecordedRequest[], method: string, prefix: string) {
 function logRows(requests: RecordedRequest[]): unknown[] {
   return find(requests, "POST", `${URL_BASE}/rest/v1/generation_logs`).map((r) => {
     const body = bodyOf(r);
-    return Array.isArray(body) ? body[0] : body;
+    const row: unknown = Array.isArray(body) ? body[0] : body;
+    return row;
   });
 }
 
