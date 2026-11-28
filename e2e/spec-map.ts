@@ -59,9 +59,14 @@ export const specMap: SpecMap = {
       "src/pages/user/ProductsPage.tsx",
       "src/pages/user/ProductDetailPage.tsx",
       "src/pages/user/BrandKitPage.tsx",
+      "src/pages/user/CampaignDetailPage.tsx",
     ],
     "e2e/proof.spec.ts": ["src/pages/auth/LoginPage.tsx"],
-    "e2e/publishing.spec.ts": ["src/pages/user/PublishingPage.tsx", "src/pages/user/SettingsPage.tsx"],
+    "e2e/publishing.spec.ts": [
+      "src/pages/user/PublishingPage.tsx",
+      "src/pages/user/SettingsPage.tsx",
+      "src/pages/user/CampaignAssetDetailPage.tsx",
+    ],
     // It opens every route.
     "e2e/routes.spec.ts": ["src/pages/"],
     "e2e/smoke.spec.ts": ["src/pages/auth/LoginPage.tsx"],
@@ -72,6 +77,7 @@ export const specMap: SpecMap = {
       "src/pages/user/PeopleProfileDetailPage.tsx",
       "src/pages/user/CampaignDetailPage.tsx",
       "src/pages/user/DashboardPage.tsx",
+      "src/pages/auth/LoginPage.tsx",
     ],
   },
 };
