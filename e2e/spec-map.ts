@@ -49,6 +49,8 @@ export const specMap: SpecMap = {
       "src/pages/user/CampaignAssetDetailPage.tsx",
       "src/pages/user/CustomAssetDetailPage.tsx",
     ],
+    // The signed-in run's edge-function guard, on a page that opens no route.
+    "e2e/edge-function-fakes.spec.ts": [],
     "e2e/fake-backend.spec.ts": ["src/pages/user/AvatarsPage.tsx"],
     // Node's guard in the fake run, which opens no page.
     "e2e/isolation.spec.ts": [],

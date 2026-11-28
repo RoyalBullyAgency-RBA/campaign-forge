@@ -2,12 +2,13 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { expect, test as base, type Page } from "@playwright/test";
-import { loadEnv } from "vite";
 
 const ACCOUNT_FILE = join(homedir(), ".config", "campaign-forge", "test-account.json");
 
 /** Typing the password into the page would put it in Playwright's failure log. */
 async function signIn() {
+  // Vite loads a native addon, which the fake run refuses, so only a live sign-in loads it.
+  const { loadEnv } = await import("vite");
   const env = loadEnv("development", process.cwd(), "VITE_");
   const url = env.VITE_SUPABASE_URL;
   if (!url) throw new Error("VITE_SUPABASE_URL is not set");
