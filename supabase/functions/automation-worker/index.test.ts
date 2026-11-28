@@ -166,7 +166,7 @@ function jobUpdates(requests: RecordedRequest[]): unknown[] {
 function logEvents(requests: RecordedRequest[]): unknown[] {
   return find(requests, "POST", `${URL_BASE}/rest/v1/generation_logs`).map((r) => {
     const body = bodyOf(r);
-    const row = Array.isArray(body) ? body[0] : body;
+    const row: unknown = Array.isArray(body) ? body[0] : body;
     return isRecord(row) ? [row.event_type, row.level, row.message] : body;
   });
 }
