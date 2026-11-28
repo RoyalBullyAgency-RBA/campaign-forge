@@ -5,9 +5,11 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, expect, test } from "vitest";
+import { overListedTitle, unneededTitle } from "./baseline.ts";
 
 const strict = import.meta.dirname;
 const baselineFile = "strict/eslint-baseline.json";
+const raisesFile = "strict/raises.json";
 const anyRule = "@typescript-eslint/no-explicit-any";
 const suppressionRule = "@typescript-eslint/ban-ts-comment";
 const created: string[] = [];
@@ -56,6 +58,13 @@ class Repo {
       Object.fromEntries(Object.entries(rules).map(([rule, count]) => [rule, { count }])),
     ]);
     this.write(baselineFile, `${JSON.stringify(Object.fromEntries(entries), null, 2)}\n`);
+  }
+
+  /** `strict/raises.json` with one raise of `rule` in `file` for ESLint to each count. */
+  raises(...raises: { file: string; rule: string; count: number }[]): void {
+    const listed = raises.map((raise) => ({ tool: "eslint", ...raise, reason: "an upgrade raised it" }));
+    this.write(raisesFile, `${JSON.stringify(listed, null, 2)}
+`);
   }
 
   readBaseline(): unknown {
@@ -124,7 +133,7 @@ const anys = (count: number, from = 0) =>
 function makeRepo(): Repo {
   const repo = new Repo(makeDirectory());
   for (const name of [
-    ...["run.ts", "lint.ts", "prune.ts", "process.ts", "eslint.ts", "baseline.ts", "tools.ts"],
+    ...["run.ts", "lint.ts", "prune.ts", "process.ts", "eslint.ts", "baseline.ts", "tools.ts", "no-indirect-deprecated.ts"],
     ...["generated.js", "eslint.config.js", "dependency-cruiser.js", "dependency-cruiser.preset.js", "deno.json"],
     ...["tsconfig.app.json", "tsconfig.base.json", "tsconfig.functions.json", "tsconfig.functions.preset.json"],
     "tsconfig.node.json",
@@ -217,6 +226,7 @@ const exceeded = "More problems than the baseline allows";
 const neverAllowed = "Never allowed in the baseline";
 const stale = "Fewer problems than the baseline allows: run bun run strict:prune";
 const raised = "Baseline raised above what the default branch allows";
+const low = "Baseline below the problems found, within what the default branch allows";
 const mergeFirst = "run git merge origin/main first";
 const counts = (file: string, rule: string, allowed: number, actual: number) =>
   `${file}  ${rule}  allowed ${String(allowed)}  actual ${String(actual)}`;
@@ -445,6 +455,56 @@ test.concurrent("a raise committed on the default branch fails, also once pushed
   repo.commit();
   repo.push();
   expectLintPass(await repo.lint());
+});
+
+test.concurrent("a raise listed in strict/raises.json passes once pruned, and holds only while it is listed", async () => {
+  const repo = makeBaselinedRepo();
+  repo.write("src/lib/old.ts", header + anys(4));
+  const line = counts("src/lib/old.ts", anyRule, 3, 4);
+  expectCounts(await repo.lint(), exceeded, line);
+  repo.raises({ file: "src/lib/old.ts", rule: anyRule, count: 4 });
+  expectCounts(await repo.lint(), low, line);
+  expect((await repo.prune()).status).toBe(0);
+  expect(repo.readBaseline()).toEqual({ "src/lib/old.ts": { [anyRule]: { count: 4 } } });
+  expectLintPass(await repo.lint());
+  repo.commit();
+  expectLintPass(await repo.lint());
+  land(repo);
+  expectLintPass(await repo.lint());
+  // What the default branch allows never rose, so without the raise its own baseline no longer covers the file.
+  repo.remove(raisesFile);
+  expectCounts(await repo.lint(), exceeded, line);
+});
+
+test.concurrent("a listed raise above what is found, or no more than the default branch allows, fails", async () => {
+  const repo = makeBaselinedRepo();
+  repo.write("src/lib/old.ts", header + anys(4));
+  repo.baseline({ "src/lib/old.ts": { [anyRule]: 4 } });
+  repo.raises({ file: "src/lib/old.ts", rule: anyRule, count: 5 });
+  expectCounts(await repo.lint(), overListedTitle, counts("src/lib/old.ts", anyRule, 5, 4));
+  repo.write("src/lib/old.ts", header + anys(3));
+  repo.baseline({ "src/lib/old.ts": { [anyRule]: 3 } });
+  repo.raises({ file: "src/lib/old.ts", rule: anyRule, count: 3 });
+  expectCounts(await repo.lint(), unneededTitle, counts("src/lib/old.ts", anyRule, 3, 3));
+});
+
+test.concurrent.each([
+  ['[{ "tool": "eslint", "file": "src/lib/old.ts", "rule": "no-eval", "count": 1 }]', "entry 1 has no reason"],
+  ['[{ "tool": "eslint", "file": "src/lib/old.ts", "rule": "no-eval", "count": 1, "reason": " " }]', "entry 1 has no reason"],
+  ['[{ "tool": "eslint", "file": "src/lib/old.ts", "rule": "no-eval", "count": 0, "reason": "r" }]', "not a whole number above 0"],
+  ['[{ "tool": "eslnt", "file": "src/lib/old.ts", "rule": "no-eval", "count": 1, "reason": "r" }]', "eslnt has no baseline"],
+  ['[{ "tool": "eslint", "file": "a.ts", "rule": "r", "count": 1, "reason": "r", "until": "later" }]', "has until"],
+  ['{ "tool": "eslint" }', "is not a list"],
+  [
+    `[${Array(2).fill('{ "tool": "eslint", "file": "a.ts", "rule": "no-eval", "count": 1, "reason": "r" }').join(", ")}]`,
+    "entry 2 lists no-eval in a.ts for eslint again",
+  ],
+])("a malformed strict/raises.json fails: %s", async (text, message) => {
+  const repo = makeBaselinedRepo();
+  repo.write(raisesFile, text);
+  const { status, output } = await repo.lint();
+  expect(status).toBe(1);
+  expect(output).toContain(message);
 });
 
 test.concurrent("a branch behind a prune fails and is told to merge the default branch", async () => {

@@ -24,7 +24,17 @@ try {
 const args = process.argv.slice(2);
 const guard = new URL("preload.ts", import.meta.url).href;
 // The warning says that what is allowed below weakens the permission model: the guard takes it from there.
-const fs = ["--permission", "--allow-fs-read=*", "--allow-fs-write=*", "--disable-warning=SecurityWarning"];
+// Since Node 26 the permission model also controls the network, and each process here listens or connects.
+// --allow-net is all-or-nothing: Node can't limit it to a host or port. So blockNetwork(ports), which
+// preload.ts installs, stays the only network filter, as on Node 24, whose permission model left the
+// network alone.
+const permissions = [
+  "--permission",
+  "--allow-fs-read=*",
+  "--allow-fs-write=*",
+  "--allow-net",
+  "--disable-warning=SecurityWarning",
+];
 const children: ChildProcess[] = [];
 
 // An interrupted run leaves no server or runner behind.
@@ -95,7 +105,7 @@ function untilServed(server: ChildProcess): Promise<void> {
 function runner(extra: string[], ports: number[], env: NodeJS.ProcessEnv = {}): ChildProcess {
   const cli = createRequire(import.meta.url).resolve("@playwright/test/cli");
   return start([cli, "test", ...args, ...extra], {
-    NODE_OPTIONS: [...fs, "--allow-child-process", `--import=${guard}`].join(" "),
+    NODE_OPTIONS: [...permissions, "--allow-child-process", `--import=${guard}`].join(" "),
     [ALLOWED_PORTS]: ports.join(","),
     [LIVE_URL]: loadEnv("production", process.cwd(), "VITE_").VITE_SUPABASE_URL ?? "",
     E2E_PORT: String(port),
@@ -123,7 +133,7 @@ async function runTests(): Promise<number> {
   // Vite's bundler is a native addon, which the permission model refuses unless it is allowed. Vite also
   // starts a program on Windows, and goes on without it: the guard refuses it as if it were not there.
   const server = start(
-    [...fs, "--allow-addons", "--allow-child-process", `--import=${guard}`, "e2e/serve.ts", String(port)],
+    [...permissions, "--allow-addons", "--allow-child-process", `--import=${guard}`, "e2e/serve.ts", String(port)],
     {
       NODE_OPTIONS: "",
       [ALLOWED_PORTS]: "",
