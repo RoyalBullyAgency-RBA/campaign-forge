@@ -287,7 +287,7 @@ function find(requests: RecordedRequest[], method: string, prefix: string) {
 /** The streamed events, each `data:` line read as JSON. */
 async function events(response: Response): Promise<unknown[]> {
   const text = await response.text();
-  return text.split("\n\n").filter((frame) => frame.startsWith("data: ")).map((frame) => JSON.parse(frame.slice(6)));
+  return text.split("\n\n").filter((frame) => frame.startsWith("data: ")).map((frame): unknown => JSON.parse(frame.slice(6)));
 }
 
 /** The body of each gateway call. */

@@ -112,7 +112,7 @@ const WELCOME = {
 };
 
 /** Each built-in prompt's first and last lines, as the function has them. */
-const PROMPT_ENDS = {
+const PROMPT_ENDS: Record<"avatar" | "product" | "campaign", [first: string, last: string]> = {
   avatar: [
     "You are an expert marketing strategist helping a user build a detailed target audience avatar inside a web app.",
     "For array fields (pain_points, desires, objections, buying_triggers), value must be a string[]. For object fields (demographics, psychographics, tone_preferences), value must be a Record<string, string>. For string fields, value must be a string. Always include as many fields as you can confidently infer.",

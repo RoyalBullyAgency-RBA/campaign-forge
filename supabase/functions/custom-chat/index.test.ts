@@ -256,7 +256,7 @@ function find(requests: RecordedRequest[], method: string, prefix: string) {
 /** The streamed events, each `data:` line read as JSON. */
 async function events(response: Response): Promise<unknown[]> {
   const text = await response.text();
-  return text.split("\n\n").filter((frame) => frame.startsWith("data: ")).map((frame) => JSON.parse(frame.slice(6)));
+  return text.split("\n\n").filter((frame) => frame.startsWith("data: ")).map((frame): unknown => JSON.parse(frame.slice(6)));
 }
 
 /** The gateway call's messages. */
@@ -486,7 +486,7 @@ Deno.test("custom-chat: an existing conversation of the caller's and campaign's 
 
 Deno.test("custom-chat: an answer in a code fence, or wrapped in prose, is still read", async () => {
   const json = JSON.stringify(TEXT_ASSET);
-  for (const content of ["```json\n" + json + "\n```", "```\n" + json + "\n```", `Here you go: ${json} Enjoy!`, `﻿  ${json}  `]) {
+  for (const content of ["```json\n" + json + "\n```", "```\n" + json + "\n```", `Here you go: ${json} Enjoy!`, `${String.fromCharCode(0xfeff)}  ${json}  `]) {
     const { response } = await fn.call(chatRequest(BODY), routes({ ai: completion(content) }));
     assertEquals((await events(response)).at(-1), { custom_asset_created: { id: ASSET_ID, label: "Flyer", chat_message_id: MESSAGE_ID } }, content);
   }
