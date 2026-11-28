@@ -89,7 +89,23 @@ function imageRow(id: string, variation: number, overrides: Row = {}): Row {
 
 const JOB = { id: JOB_ID, user_id: OWNER_ID, job_type: "standalone_asset_image", payload: { standalone_asset_id: ASSET_ID } };
 
-/** Leonardo's poll answer for a generation in the given state, in the v1 `generations_by_pk` shape. */
+/** Leonardo's documented answer to POST /v2/generations. The function reads no id from it. */
+function v2Create(n: number) {
+  return Response.json({ generate: { generationId: `gen-${n}`, cost: { amount: 8 } } });
+}
+
+/**
+ * Synthetic: the legacy `sdGenerationJob` envelope, which Leonardo's v2 create
+ * doesn't answer with. Only the cases past the create use it, so they reach
+ * the poll, download and upload code the real answer never gets to.
+ */
+const SYNTHETIC_CREATE: World = { create: Array.from({ length: 6 }, () => (n: number) => Response.json({ sdGenerationJob: { generationId: `gen-${n}`, apiCreditCost: 8 } })) };
+
+/**
+ * Synthetic: Leonardo's poll answer for a generation in the given state, in
+ * the shape its v1 lookup documents (`generations_by_pk`). No answer for the
+ * GET /v2/generations/:id the function polls is verified.
+ */
 function generation(id: string, status: string, urls: string[] = []) {
   return Response.json({
     generations_by_pk: {
@@ -112,7 +128,7 @@ interface World {
   images?: Row[];
   /** app_settings' leonardo_style_id row, or null when it is missing. */
   styleSetting?: Row | null;
-  /** Leonardo's answer to each generation request, in order; the default answers an `sdGenerationJob` id. */
+  /** Leonardo's answer to each generation request, in order; the default is its real v2 answer, `{ generate: { generationId } }`. */
   create?: Array<(n: number) => Response>;
   /** Leonardo's answer to each poll, in order; the default answers COMPLETE with one PNG. */
   poll?: Array<(generationId: string) => Response>;
@@ -141,7 +157,7 @@ function routes(world: World = {}, caller = OWNER_ID): Route[] {
     respond: () => {
       creates += 1;
       const answer = world.create?.[creates - 1];
-      return answer ? answer(creates) : Response.json({ sdGenerationJob: { generationId: `gen-${creates}`, apiCreditCost: 8 } });
+      return answer ? answer(creates) : v2Create(creates);
     },
   }];
   for (let i = 1; i <= 6; i++) {
@@ -360,11 +376,11 @@ Deno.test("generate-standalone-asset-images: without a Leonardo key it answers 5
   assertEquals(bodyOf(requests[3]), { last_error: "Image generation is not configured" });
 });
 
-Deno.test("generate-standalone-asset-images: it generates each queued image, stores it under the owner and marks it completed", async () => {
+Deno.test("generate-standalone-asset-images: past a synthetic create answer, it generates each queued image, stores it under the owner and marks it completed", async () => {
   const images = [imageRow(IMAGE_0, 0), imageRow(IMAGE_1, 1, { status: "failed", prompt: "  " })];
   const first = storagePath(0, START + 3000);
   const second = storagePath(1, START + 7500);
-  const { response, requests } = await run(imagesRequest(BODY), routes({ images }));
+  const { response, requests } = await run(imagesRequest(BODY), routes({ ...SYNTHETIC_CREATE, images }));
   assertEquals(response.status, 200);
   assertEquals(await response.json(), { ok: true, processed: 2, success: 2, failure: 0 });
   assertEquals(summary(requests), [
@@ -425,13 +441,13 @@ Deno.test("generate-standalone-asset-images: it generates each queued image, sto
   }]);
 });
 
-Deno.test("generate-standalone-asset-images: a completed image is skipped unless only_index targets it", async () => {
+Deno.test("generate-standalone-asset-images: a completed image is skipped unless only_index targets it, past a synthetic create answer", async () => {
   const done = imageRow(IMAGE_0, 0, { status: "completed", file_path: storagePath(0, START - 1) });
   const skipped = await run(imagesRequest(BODY), routes({ images: [done] }));
   assertEquals(await skipped.response.json(), { ok: true, processed: 0, success: 1, failure: 0 });
   assertEquals(summary(skipped.requests), [ASSET_READ, JOB_READ, IMAGES_READ, STYLE_READ, LOG]);
 
-  const targeted = await run(imagesRequest({ ...BODY, only_index: 0 }), routes({ images: [done, imageRow(IMAGE_1, 1)] }));
+  const targeted = await run(imagesRequest({ ...BODY, only_index: 0 }), routes({ ...SYNTHETIC_CREATE, images: [done, imageRow(IMAGE_1, 1)] }));
   assertEquals(await targeted.response.json(), { ok: true, processed: 1, success: 1, failure: 0 });
   assertEquals(summary(targeted.requests)[2], `${IMAGES_READ}&variation_index=eq.0`);
   assertEquals(imageUpdates(targeted.requests).map(([query]) => query), [`?id=eq.${IMAGE_0}`, `?id=eq.${IMAGE_0}`]);
@@ -450,7 +466,7 @@ Deno.test("generate-standalone-asset-images: the style comes from app_settings a
   }
 });
 
-Deno.test("generate-standalone-asset-images: it reads a top-level id or generation_id, polls past a non-OK and a pending answer, and takes a .jpg URL as jpg", async () => {
+Deno.test("generate-standalone-asset-images: it reads a synthetic top-level id or generation_id, polls past a non-OK and a pending answer, and takes a .jpg URL as jpg", async () => {
   const path = storagePath(0, START + 9000, "jpg");
   const { response, requests } = await run(
     imagesRequest(BODY),
@@ -473,11 +489,8 @@ Deno.test("generate-standalone-asset-images: it reads a top-level id or generati
   assertEquals(await byId.response.json(), { ok: true, processed: 1, success: 1, failure: 0 });
 });
 
-Deno.test("generate-standalone-asset-images: Leonardo's v2 answer, { generate: { generationId } }, is not read, so every image fails and the call is 500", async () => {
-  const { response, requests } = await run(
-    imagesRequest(BODY),
-    routes({ create: [() => Response.json({ generate: { generationId: "gen-1", cost: { amount: 8 } } })] }),
-  );
+Deno.test("generate-standalone-asset-images: Leonardo's real v2 answer, { generate: { generationId } }, is not read, so every image fails and the call is 500", async () => {
+  const { response, requests } = await run(imagesRequest(BODY), routes());
   assertEquals(response.status, 500);
   assertEquals(await response.json(), { error: "All image generations failed", success: 0, failure: 1 });
   assertEquals(find(requests, "GET", `${LEONARDO}/v2/generations/`), []);
@@ -487,7 +500,7 @@ Deno.test("generate-standalone-asset-images: Leonardo's v2 answer, { generate: {
   ]);
 });
 
-Deno.test("generate-standalone-asset-images: each image failure is marked and logged; one success keeps the call 200", async () => {
+Deno.test("generate-standalone-asset-images: each image failure is marked and logged; one success past a synthetic create answer keeps the call 200", async () => {
   const images = [imageRow(IMAGE_0, 0), imageRow(IMAGE_1, 1)];
   const { response, requests } = await run(
     imagesRequest(BODY),
@@ -526,7 +539,7 @@ Deno.test("generate-standalone-asset-images: each image failure is marked and lo
   ]);
 });
 
-Deno.test("generate-standalone-asset-images: a FAILED generation, a timeout, a failed download and a failed upload each fail the image", async () => {
+Deno.test("generate-standalone-asset-images: past a synthetic create answer, a FAILED generation, a timeout, a failed download and a failed upload each fail the image", async () => {
   const cases: Array<[World, string]> = [
     [{ poll: [(id) => generation(id, "FAILED")] }, "Image provider reported a failed generation"],
     [{ poll: [(id) => generation(id, "PENDING")] }, "Timed out waiting for the generated image"],
@@ -536,7 +549,7 @@ Deno.test("generate-standalone-asset-images: a FAILED generation, a timeout, a f
   // Storage's upload error is a plain object, not an Error, so the image's error_message is "[object Object]".
   const missingImage: Route = { method: "GET", url: `${CDN}/gen-1/missing.png`, respond: () => new Response("gone", { status: 404 }) };
   for (const [world, error] of cases) {
-    const { response, requests } = await run(imagesRequest(BODY), [missingImage, ...routes(world)]);
+    const { response, requests } = await run(imagesRequest(BODY), [missingImage, ...routes({ ...SYNTHETIC_CREATE, ...world })]);
     assertEquals(response.status, 500, error);
     assertEquals(await response.json(), { error: "All image generations failed", success: 0, failure: 1 });
     assertEquals(imageUpdates(requests)[1], [`?id=eq.${IMAGE_0}`, { status: "failed", error_message: error }]);
@@ -546,7 +559,7 @@ Deno.test("generate-standalone-asset-images: a FAILED generation, a timeout, a f
   }
 });
 
-Deno.test("generate-standalone-asset-images: polling gives up after 40 tries, three seconds apart", async () => {
-  const { requests } = await run(imagesRequest(BODY), routes({ poll: [(id) => generation(id, "PENDING")] }));
+Deno.test("generate-standalone-asset-images: past a synthetic create answer, polling gives up after 40 tries, three seconds apart", async () => {
+  const { requests } = await run(imagesRequest(BODY), routes({ ...SYNTHETIC_CREATE, poll: [(id) => generation(id, "PENDING")] }));
   assertEquals(find(requests, "GET", `${LEONARDO}/v2/generations/gen-1`).length, 40);
 });

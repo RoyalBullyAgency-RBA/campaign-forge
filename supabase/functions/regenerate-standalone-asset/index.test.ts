@@ -520,7 +520,18 @@ Deno.test("regenerate-standalone-asset: a failed image insert queues no job and 
 });
 
 Deno.test("regenerate-standalone-asset: a duplicate job the upsert ignores still kicks the worker, with no job id", async () => {
-  const { response, requests } = await fn.call(regenerateRequest({ asset_id: ASSET_ID }), routes({ jobUpsert: () => Response.json([], { status: 201 }) }));
+  // maybeSingle() on a POST asks for one object, so PostgREST answers an
+  // ignored duplicate, which returns no row, with 406 PGRST116; the client
+  // reads that as no data and no error.
+  const ignoredDuplicate = () =>
+    Response.json({
+      code: "PGRST116",
+      details: "The result contains 0 rows",
+      hint: null,
+      message: "JSON object requested, multiple (or no) rows returned",
+    }, { status: 406 });
+  const { response, requests } = await fn.call(regenerateRequest({ asset_id: ASSET_ID }), routes({ jobUpsert: ignoredDuplicate }));
+  assertEquals(find(requests, "POST", `${URL_BASE}/rest/v1/automation_jobs`)[0]?.headers.accept, "application/vnd.pgrst.object+json");
   assertEquals(await response.json(), { ok: true, asset_id: ASSET_ID, version_number: 4, images_queued: 2 });
   assertEquals(find(requests, "POST", `${URL_BASE}/functions/`).length, 1);
   const kickLog = logRows(requests).find((row) => isRecord(row) && row.event_type === "worker_kicked");
