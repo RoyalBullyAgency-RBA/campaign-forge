@@ -1,5 +1,5 @@
 // A check's passes on this machine, each named by a key of exactly what the check read and ran.
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -10,6 +10,19 @@ export interface Part {
   name: string;
   command: string;
   reads: (path: string) => boolean;
+  /** What it reads from outside the worktree, such as another commit. */
+  inputs?: (root: string) => string;
+  /** Reused under CHECK_FULL=1 as well: Stefan decided the strict suite runs only when what it reads changes. */
+  reusedWhenFull?: boolean;
+}
+
+export interface Check {
+  /** In the order they run. */
+  parts: Part[];
+  /** In every part's key. */
+  global: (path: string) => boolean;
+  /** Read by no part, such as the docs. Any other path no part reads is in every part's key. */
+  affectsNoCheck: (path: string) => boolean;
 }
 
 const git = (root: string, args: string[], env: NodeJS.ProcessEnv = process.env) =>
@@ -54,24 +67,61 @@ function toolVersions(): string {
   ].join("\n");
 }
 
-export function partKey(root: string, part: Part): string {
-  const read = objectIds(root)
-    .filter(({ path }) => part.reads(path))
-    .map(({ entry }) => entry);
-  return createHash("sha256")
-    .update(`part ${part.name}\ncommand ${part.command}\n${toolVersions()}\n${read.join("\n")}\n`)
-    .digest("hex")
-    .slice(0, 16);
+/** Each part's key, in the order of `check.parts`. */
+export function partKeys(root: string, check: Check): string[] {
+  const entries = objectIds(root);
+  const tools = toolVersions();
+  const unclaimed = entries.some(
+    ({ path }) => !check.global(path) && !check.affectsNoCheck(path) && !check.parts.some((part) => part.reads(path)),
+  );
+  return check.parts.map((part) => {
+    // A path no part claims could change what any part does, so then each reads the whole tree.
+    const read = entries.filter(({ path }) => unclaimed || check.global(path) || part.reads(path)).map(({ entry }) => entry);
+    return createHash("sha256")
+      .update(`part ${part.name}\ncommand ${part.command}\n${tools}\n${part.inputs?.(root) ?? ""}\n${read.join("\n")}\n`)
+      .digest("hex")
+      .slice(0, 16);
+  });
 }
 
-const passes = () => join(homedir(), ".cache", "campaign-forge", "passes");
-
-export const hasPass = (key: string) => existsSync(join(passes(), key));
+const defaultPasses = () => join(homedir(), ".cache", "campaign-forge", "passes");
 
 /** Written to a temporary file and renamed, so another checkout running the check never sees half a pass. */
-export function recordPass(key: string): void {
-  mkdirSync(passes(), { recursive: true });
-  const temporary = join(passes(), `.${key}.${String(process.pid)}`);
+function recordPass(passes: string, key: string): void {
+  mkdirSync(passes, { recursive: true });
+  const temporary = join(passes, `.${key}.${String(process.pid)}`);
   writeFileSync(temporary, `${new Date().toISOString()}\n`);
-  renameSync(temporary, join(passes(), key));
+  renameSync(temporary, join(passes, key));
+}
+
+interface RunOptions {
+  env?: NodeJS.ProcessEnv;
+  passes?: string;
+  log?: (line: string) => void;
+}
+
+/**
+ * Runs each part in order, unless its key has a pass, and stops at the first that fails. Under CHECK_FULL=1 only a
+ * part reused when full may skip. Only the orchestrator's run (ORCHESTRATOR_TRUSTED=1) records a pass.
+ * Returns the exit status.
+ */
+export function runCheck(root: string, check: Check, options: RunOptions = {}): number {
+  const { env = process.env, passes = defaultPasses(), log = console.log } = options;
+  const full = env.CHECK_FULL === "1";
+  const keys = partKeys(root, check);
+  for (const [index, part] of check.parts.entries()) {
+    const key = keys[index] ?? "";
+    if ((!full || part.reusedWhenFull === true) && existsSync(join(passes, key))) {
+      log(`${part.name} skipped: it passed on this machine for exactly what it reads (${key})`);
+      continue;
+    }
+    log(`${part.name}: ${part.command}`);
+    const { status } = spawnSync(part.command, { cwd: root, env, stdio: "inherit", shell: true });
+    if (status !== 0) {
+      log(`${part.name} failed`);
+      return status ?? 1;
+    }
+    if (env.ORCHESTRATOR_TRUSTED === "1") recordPass(passes, key);
+  }
+  return 0;
 }

@@ -1,13 +1,12 @@
-// Keys the strict suite in throwaway repos, and runs test-once there with a fake suite and its own home folder.
-import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+// Keys the check's parts in throwaway repos, and runs a check of fake parts there with its own passes folder.
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, expect, test } from "vitest";
-import { partKey } from "./passes.ts";
-import { strictSuite } from "./strict-suite.ts";
+import { check } from "./parts.ts";
+import { partKeys, runCheck, type Check } from "./passes.ts";
 
-const strict = import.meta.dirname;
 const created: string[] = [];
 
 afterAll(() => {
@@ -31,6 +30,11 @@ class Repo {
     this.write("strict/raises.json", "[]\n");
     this.write("strict/eslint-baseline.json", "{}\n");
     this.write("strict/knip-baseline.json", "{}\n");
+    this.write("strict/check.ts", "// the check\n");
+    this.write("tsconfig.app.json", "{}\n");
+    this.write("src/main.tsx", "export {};\n");
+    this.write("supabase/functions/hello/index.ts", "export {};\n");
+    this.write("e2e/smoke.spec.ts", "export {};\n");
     this.commit();
   }
 
@@ -56,8 +60,14 @@ class Repo {
     this.git("commit", "--quiet", "--allow-empty", "-m", "change");
   }
 
+  /** Each part's key, by name. */
+  keys(): Map<string, string> {
+    const keys = partKeys(this.root, check);
+    return new Map(check.parts.map(({ name }, index) => [name, keys[index] ?? ""]));
+  }
+
   key(): string {
-    return partKey(this.root, strictSuite);
+    return this.keys().get("strict suite") ?? "";
   }
 }
 
@@ -91,49 +101,126 @@ test.concurrent("editing raises or a baseline keeps the key, editing the scripts
   expect(repo.key()).not.toBe(scriptEdited);
 });
 
-/** A repo whose strict suite only counts its runs, in a log outside the repo. */
-function makeSuiteRepo(): { repo: Repo; home: string; once: (env?: NodeJS.ProcessEnv) => string; runs: () => number } {
-  const repo = new Repo();
-  for (const name of ["test-once.ts", "passes.ts", "process.ts", "strict-suite.ts"]) {
-    cpSync(join(strict, name), join(repo.root, "strict", name));
-  }
-  repo.write("package.json", '{ "name": "fixture", "type": "module", "scripts": { "test:strict": "node suite.js" } }\n');
-  repo.write("suite.js", 'import { appendFileSync } from "node:fs";\n\nappendFileSync(process.env.SUITE_LOG, "ran\\n");\n');
-  repo.commit();
-  const home = makeDirectory();
-  const log = join(makeDirectory(), "runs.log");
-  const once = (env: NodeJS.ProcessEnv = {}) => {
-    const output = spawnSync(process.execPath, ["strict/test-once.ts"], {
-      cwd: repo.root,
-      encoding: "utf8",
-      // The orchestrator may be running these tests trusted; each run here is trusted only if it says so.
-      env: { ...process.env, ORCHESTRATOR_TRUSTED: undefined, HOME: home, USERPROFILE: home, SUITE_LOG: log, ...env },
-    });
-    expect(output.status, output.stderr).toBe(0);
-    return output.stdout;
-  };
-  const runs = () => (existsSync(log) ? readFileSync(log, "utf8").split("\n").filter(Boolean).length : 0);
-  return { repo, home, once, runs };
+/** The names of the parts whose keys differ. */
+function changed(before: Map<string, string>, after: Map<string, string>): string[] {
+  return [...before].filter(([name, key]) => after.get(name) !== key).map(([name]) => name);
 }
 
-const passesIn = (home: string) => {
-  const directory = join(home, ".cache", "campaign-forge", "passes");
-  return existsSync(directory) ? readdirSync(directory) : [];
-};
+const names = check.parts.map(({ name }) => name);
 
-test.concurrent("without ORCHESTRATOR_TRUSTED=1 a passing run records no pass, so the next run runs the suite again", () => {
-  const { home, once, runs } = makeSuiteRepo();
-  once();
-  expect(passesIn(home)).toEqual([]);
-  expect(once()).not.toContain("skipped");
-  expect(runs()).toBe(2);
+test.concurrent("changing a file under supabase/functions changes the keys of the parts that read it and no other", () => {
+  const repo = new Repo();
+  const before = repo.keys();
+  repo.write("supabase/functions/hello/index.ts", "export const hello = 1;\n");
+  // deno lint and the baselines read the functions too.
+  expect(changed(before, repo.keys())).toEqual(["types", "lint and presets", "functions tests"]);
 });
 
-test.concurrent("with ORCHESTRATOR_TRUSTED=1 a passing run records a pass, and the next run skips the suite", () => {
-  const { home, once, runs } = makeSuiteRepo();
-  once({ ORCHESTRATOR_TRUSTED: "1" });
-  expect(passesIn(home)).toHaveLength(1);
-  expect(once({ ORCHESTRATOR_TRUSTED: "1" })).toMatch(/^test:strict skipped: /);
-  expect(once()).toMatch(/^test:strict skipped: /);
-  expect(runs()).toBe(1);
+test.concurrent.each(["bun.lock", "package.json", "tsconfig.app.json", "strict/check.ts"])(
+  "changing %s changes every part's key",
+  (path) => {
+    const repo = new Repo();
+    const before = repo.keys();
+    repo.write(path, `${repo.read(path)} `);
+    expect(changed(before, repo.keys())).toEqual(names);
+  },
+);
+
+test.concurrent("a file at the root that no part claims changes every part's key, one under docs none", () => {
+  const repo = new Repo();
+  const before = repo.keys();
+  repo.write("docs/notes.md", "# Notes\n");
+  repo.commit();
+  expect(changed(before, repo.keys())).toEqual([]);
+
+  repo.write("unknown.config.ts", "export {};\n");
+  expect(changed(before, repo.keys())).toEqual(names);
+});
+
+/** A node command that appends `line` to the file in RUNS_LOG. */
+const appendRun = (line: string) => `node -e "require('fs').appendFileSync(process.env.RUNS_LOG, '${line} ')"`;
+
+/** A check of two fake parts that only count their runs, in a log outside the repo. */
+function makeCheckRepo() {
+  const repo = new Repo();
+  const log = join(makeDirectory(), "runs.log");
+  const passes = join(makeDirectory(), "passes");
+  const fake: Check = {
+    parts: [
+      { name: "app", command: appendRun("app"), reads: (path) => path.startsWith("src/") },
+      { name: "suite", command: appendRun("suite"), reads: (path) => path.startsWith("strict/"), reusedWhenFull: true },
+    ],
+    global: (path) => ["package.json", "bun.lock", "tsconfig.app.json"].includes(path),
+    affectsNoCheck: (path) => path.startsWith("supabase/") || path.startsWith("e2e/"),
+  };
+  const lines: string[] = [];
+  const run = (env: NodeJS.ProcessEnv = {}) => {
+    // The orchestrator may be running these tests trusted or full; each run here is only if it says so.
+    const status = runCheck(repo.root, fake, {
+      env: { ...process.env, ORCHESTRATOR_TRUSTED: undefined, CHECK_FULL: undefined, RUNS_LOG: log, ...env },
+      passes,
+      log: (line) => lines.push(line),
+    });
+    expect(status).toBe(0);
+  };
+  const runs = () => (existsSync(log) ? readFileSync(log, "utf8").split(" ").filter(Boolean) : []);
+  const recorded = () => (existsSync(passes) ? readdirSync(passes) : []);
+  return { repo, run, runs, recorded, lines };
+}
+
+test.concurrent("without ORCHESTRATOR_TRUSTED=1 a passing run records no pass, so the next run runs every part again", () => {
+  const { run, runs, recorded } = makeCheckRepo();
+  run();
+  expect(recorded()).toEqual([]);
+  run();
+  expect(runs()).toEqual(["app", "suite", "app", "suite"]);
+});
+
+test.concurrent("a trusted run records each part's pass; the next run skips each part in one line with its key", () => {
+  const { run, runs, recorded, lines } = makeCheckRepo();
+  run({ ORCHESTRATOR_TRUSTED: "1" });
+  expect(recorded()).toHaveLength(2);
+  lines.length = 0;
+  run({ ORCHESTRATOR_TRUSTED: "1" });
+  run();
+  expect(runs()).toEqual(["app", "suite"]);
+  expect(lines).toHaveLength(4);
+  for (const line of lines) expect(line).toMatch(/^(app|suite) skipped: .* \([0-9a-f]{16}\)$/);
+});
+
+test.concurrent("a change runs again only the parts that read it", () => {
+  const { repo, run, runs } = makeCheckRepo();
+  run({ ORCHESTRATOR_TRUSTED: "1" });
+  repo.write("src/main.tsx", "export const main = 1;\n");
+  run({ ORCHESTRATOR_TRUSTED: "1" });
+  expect(runs()).toEqual(["app", "suite", "app"]);
+});
+
+test.concurrent("with CHECK_FULL=1 every part runs except one reused when full whose key passed", () => {
+  const { run, runs } = makeCheckRepo();
+  run({ ORCHESTRATOR_TRUSTED: "1" });
+  run({ CHECK_FULL: "1" });
+  expect(runs()).toEqual(["app", "suite", "app"]);
+});
+
+test.concurrent("a failing part stops the check, and the parts after it neither run nor record a pass", () => {
+  const repo = new Repo();
+  const log = join(makeDirectory(), "runs.log");
+  const passes = join(makeDirectory(), "passes");
+  const status = runCheck(
+    repo.root,
+    {
+      parts: [
+        { name: "passes", command: appendRun("passes"), reads: () => true },
+        { name: "fails", command: "node -e process.exit(3)", reads: () => true },
+        { name: "after", command: appendRun("after"), reads: () => true },
+      ],
+      global: () => false,
+      affectsNoCheck: () => false,
+    },
+    { env: { ...process.env, ORCHESTRATOR_TRUSTED: "1", RUNS_LOG: log }, passes, log: () => undefined },
+  );
+  expect(status).toBe(3);
+  expect(readFileSync(log, "utf8")).toBe("passes ");
+  expect(readdirSync(passes)).toHaveLength(1);
 });
