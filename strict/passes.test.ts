@@ -160,9 +160,9 @@ function makeCheckRepo() {
   };
   const lines: string[] = [];
   const run = (env: NodeJS.ProcessEnv = {}) => {
-    // The orchestrator may be running these tests trusted or full; each run here is only if it says so.
+    // The orchestrator may be running these tests trusted, full or as one part; each run here is only if it says so.
     const status = runCheck(repo.root, fake, {
-      env: { ...process.env, ORCHESTRATOR_TRUSTED: undefined, CHECK_FULL: undefined, RUNS_LOG: log, ...env },
+      env: { ...process.env, ORCHESTRATOR_TRUSTED: undefined, CHECK_FULL: undefined, CHECK_PART: undefined, RUNS_LOG: log, ...env },
       passes,
       log: (line) => lines.push(line),
     });
@@ -223,7 +223,7 @@ test.concurrent("a failing part stops the check, and the parts after it neither 
       global: () => false,
       affectsNoCheck: () => false,
     },
-    { env: { ...process.env, ORCHESTRATOR_TRUSTED: "1", RUNS_LOG: log }, passes, log: () => undefined },
+    { env: { ...process.env, ORCHESTRATOR_TRUSTED: "1", CHECK_PART: undefined, RUNS_LOG: log }, passes, log: () => undefined },
   );
   expect(status).toBe(3);
   expect(readFileSync(log, "utf8")).toBe("passes ");
@@ -239,7 +239,7 @@ test.concurrent("a part that always runs is never skipped and never recorded", (
     global: () => false,
     affectsNoCheck: () => false,
   };
-  const options = { env: { ...process.env, ORCHESTRATOR_TRUSTED: "1", CHECK_FULL: undefined, RUNS_LOG: log }, passes, log: () => undefined };
+  const options = { env: { ...process.env, ORCHESTRATOR_TRUSTED: "1", CHECK_FULL: undefined, CHECK_PART: undefined, RUNS_LOG: log }, passes, log: () => undefined };
   expect(runCheck(repo.root, always, options)).toBe(0);
   expect(runCheck(repo.root, always, options)).toBe(0);
   expect(readFileSync(log, "utf8")).toBe("always always ");
@@ -300,4 +300,27 @@ test.concurrent("`node strict/check.ts --list` prints, as JSON, each part of the
   const names = checkOf(root, specMap).parts.map(({ name }) => name);
   expect(listed).toEqual(names);
   expect(new Set(names).size).toBe(names.length);
+});
+
+test.concurrent("a part's command runs without CHECK_PART, so a check it runs inside, such as the strict suite's tests, runs whole", () => {
+  const repo = new Repo();
+  const log = join(makeDirectory(), "runs.log");
+  const check: Check = {
+    parts: [
+      {
+        name: "suite",
+        command: `node -e "require('fs').appendFileSync(process.env.RUNS_LOG, String(process.env.CHECK_PART))"`,
+        reads: () => true,
+      },
+    ],
+    global: () => false,
+    affectsNoCheck: () => false,
+  };
+  const status = runCheck(repo.root, check, {
+    env: { ...process.env, ORCHESTRATOR_TRUSTED: undefined, CHECK_FULL: "1", CHECK_PART: "suite", RUNS_LOG: log },
+    passes: join(makeDirectory(), "passes"),
+    log: () => undefined,
+  });
+  expect(status).toBe(0);
+  expect(readFileSync(log, "utf8")).toBe("undefined");
 });

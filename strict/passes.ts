@@ -123,12 +123,13 @@ export function partNames(check: Check): string[] {
 /**
  * Runs each part in order, unless its key has a pass, and stops at the first that fails. Under CHECK_FULL=1 only a
  * part reused when full may skip, and a part that always runs never does. Only the orchestrator's run (ORCHESTRATOR_TRUSTED=1) records a pass.
- * CHECK_PART=<name> runs only that part, with the key it has in the whole check. Returns the exit status.
+ * CHECK_PART=<name> runs only that part, with the key it has in the whole check, and isn't passed on to it, so a check
+ * the part runs inside runs whole. Returns the exit status.
  */
 export function runCheck(root: string, check: Check, options: RunOptions = {}): number {
   const { env = process.env, passes = defaultPasses(), log = console.log } = options;
   const full = env.CHECK_FULL === "1";
-  const only = env.CHECK_PART;
+  const { CHECK_PART: only, ...partEnv } = env;
   if (only !== undefined && !partNames(check).includes(only)) {
     log(`no part is named ${only}`);
     return 1;
@@ -143,7 +144,7 @@ export function runCheck(root: string, check: Check, options: RunOptions = {}): 
       continue;
     }
     log(`${part.name}: ${part.command}`);
-    const { status } = spawnSync(part.command, { cwd: root, env, stdio: "inherit", shell: true });
+    const { status } = spawnSync(part.command, { cwd: root, env: partEnv, stdio: "inherit", shell: true });
     if (status !== 0) {
       log(`${part.name} failed`);
       return status ?? 1;
