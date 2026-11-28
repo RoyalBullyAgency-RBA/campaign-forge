@@ -64,7 +64,12 @@ type Fetch = (input: string | URL | Request, init?: RequestInit) => Promise<Resp
 
 let loads = 0;
 
-function isFunction<T>(value: unknown): value is T {
+/** A server handler can only be checked to be a function; its answer is checked when it comes. */
+function isHandler(value: unknown): value is Handler {
+  return typeof value === "function";
+}
+
+function isErrorHandler(value: unknown): value is ErrorHandler {
   return typeof value === "function";
 }
 
@@ -129,12 +134,14 @@ function captureServer(): { served: Promise<(request: Request) => Promise<Respon
 
   const denoServe = (...args: unknown[]) => {
     const options = args.find(isRecord);
-    const handler = args.find(isFunction<Handler>) ?? (isFunction<Handler>(options?.handler) ? options.handler : undefined);
+    const handler = args.find(isHandler) ?? (isHandler(options?.handler) ? options.handler : undefined);
     if (!handler) throw new Error("Deno.serve was called without a handler");
-    const onError = isFunction<ErrorHandler>(options?.onError) ? options.onError : defaultOnError;
+    const onError = isErrorHandler(options?.onError) ? options.onError : defaultOnError;
     resolveServed(async (request) => {
       try {
-        return await handler(request, { remoteAddr: ADDR, completed: Promise.resolve() });
+        const response: unknown = await handler(request, { remoteAddr: ADDR, completed: Promise.resolve() });
+        if (!(response instanceof Response)) throw new TypeError("the handler did not return a Response");
+        return response;
       } catch (error) {
         return await onError(error);
       }
