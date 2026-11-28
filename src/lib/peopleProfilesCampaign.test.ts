@@ -1,37 +1,53 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-type Row = Record<string, any>;
+type Row = Record<string, unknown>;
+
+interface Result<T> {
+  data: T;
+  error: null;
+}
+
+/** The part of Supabase's query builder that peopleProfilesApi calls, over in-memory tables. */
+interface FakeQuery extends PromiseLike<Result<Row[]>> {
+  select: () => FakeQuery;
+  order: () => FakeQuery;
+  eq: (col: string, val: unknown) => FakeQuery;
+  in: (col: string, vals: unknown[]) => FakeQuery;
+  maybeSingle: () => Promise<Result<Row | null>>;
+}
 
 const tables: Record<string, Row[]> = {
   people_profiles: [],
   people_profile_versions: [],
 };
 
-function builder(table: string) {
+function builder(table: string): FakeQuery {
   let rows = [...(tables[table] ?? [])];
-  const api: any = {
+  const api: FakeQuery = {
     select: () => api,
     order: () => api,
-    eq: (col: string, val: unknown) => {
+    eq: (col, val) => {
       rows = rows.filter((r) => r[col] === val);
       return api;
     },
-    in: (col: string, vals: unknown[]) => {
+    in: (col, vals) => {
       rows = rows.filter((r) => vals.includes(r[col]));
       return api;
     },
     maybeSingle: () => Promise.resolve({ data: rows[0] ?? null, error: null }),
-    then: (resolve: (v: any) => void) => resolve({ data: rows, error: null }),
+    then: (onfulfilled, onrejected) => Promise.resolve({ data: rows, error: null }).then(onfulfilled, onrejected),
   };
   return api;
 }
 
-const rpcMock = vi.fn().mockResolvedValue({ error: null });
+const rpcMock = vi.fn<(fn: string, args: Record<string, unknown>) => Promise<{ error: null }>>().mockResolvedValue({
+  error: null,
+});
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: (table: string) => builder(table),
-    rpc: (...args: unknown[]) => rpcMock(...args),
+    rpc: (fn: string, args: Record<string, unknown>) => rpcMock(fn, args),
   },
 }));
 
