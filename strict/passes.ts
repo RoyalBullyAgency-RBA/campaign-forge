@@ -112,16 +112,30 @@ interface RunOptions {
   log?: (line: string) => void;
 }
 
+/** Each part's name, in order: what CI's jobs run one each, by CHECK_PART. Throws on a name two parts share. */
+export function partNames(check: Check): string[] {
+  const names = check.parts.map(({ name }) => name);
+  const shared = names.filter((name, index) => names.indexOf(name) !== index);
+  if (shared.length > 0) throw new Error(`more than one part is named ${shared.join(", ")}`);
+  return names;
+}
+
 /**
  * Runs each part in order, unless its key has a pass, and stops at the first that fails. Under CHECK_FULL=1 only a
  * part reused when full may skip, and a part that always runs never does. Only the orchestrator's run (ORCHESTRATOR_TRUSTED=1) records a pass.
- * Returns the exit status.
+ * CHECK_PART=<name> runs only that part, with the key it has in the whole check. Returns the exit status.
  */
 export function runCheck(root: string, check: Check, options: RunOptions = {}): number {
   const { env = process.env, passes = defaultPasses(), log = console.log } = options;
   const full = env.CHECK_FULL === "1";
+  const only = env.CHECK_PART;
+  if (only !== undefined && !partNames(check).includes(only)) {
+    log(`no part is named ${only}`);
+    return 1;
+  }
   const keys = partKeys(root, check);
   for (const [index, part] of check.parts.entries()) {
+    if (only !== undefined && part.name !== only) continue;
     const key = keys[index] ?? "";
     const reusable = part.alwaysRuns !== true && (!full || part.reusedWhenFull === true);
     if (reusable && existsSync(join(passes, key))) {

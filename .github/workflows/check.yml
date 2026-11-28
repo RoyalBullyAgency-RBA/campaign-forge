@@ -20,18 +20,46 @@ concurrency:
   group: check-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
+# The toolchain pins, for every job.
+env:
+  NODE_VERSION: 26.13.1
+  BUN_VERSION: 1.4.5
+  DENO_VERSION: 2.9.7
+
 jobs:
-  check:
+  # The check's parts by name (strict/parts.ts), one job each below, so they run side by side.
+  parts:
+    runs-on: ${{ vars.CI_RUNNER || 'pc' }}
+    timeout-minutes: 10
+    outputs:
+      names: ${{ steps.list.outputs.names }}
+    steps:
+      # The e2e parts' commands depend on what the branch changed since origin/main.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - if: runner.environment == 'github-hosted'
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - id: list
+        shell: bash
+        run: echo "names=$(node strict/check.ts --list)" >> "$GITHUB_OUTPUT"
+
+  part:
+    needs: parts
+    name: ${{ matrix.part }}
+    strategy:
+      # Every part reports, as the whole check would only if each passed.
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.parts.outputs.names) }}
     # Stefan's PC (label `pc`) unless the CI_RUNNER variable names a GitHub runner, such as
     # ubuntu-24.04. The PC is faster and spends none of the org's free minutes (Code/tools/ci-runner).
     runs-on: ${{ vars.CI_RUNNER || 'pc' }}
     # The strict tools' own tests take about 25 minutes on a GitHub runner whenever strict/ changes
-    # (otherwise a cached pass skips them), and the rest of the check about 6.
+    # (otherwise a cached pass skips them); each other part takes a few.
     timeout-minutes: 50
-    env:
-      NODE_VERSION: 26.13.1
-      BUN_VERSION: 1.4.5
-      DENO_VERSION: 2.9.7
     defaults:
       run:
         shell: bash
@@ -73,15 +101,31 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
       # A pass of the strict tools' own tests, kept for what they read (strict/strict-suite.ts), so the
-      # check skips them when none of it changed. Saved only when the job passes.
+      # check skips them when none of it changed. Saved only when the job passes, by each part's job.
       - if: runner.environment == 'github-hosted'
         uses: actions/cache@v6
         with:
           path: ~/.cache/campaign-forge/passes
-          key: strict-tests-${{ runner.os }}-${{ hashFiles('strict/**', '!strict/*-baseline.json', '!strict/raises.json', '!strict/proof.ts', '!strict/types/**', 'package.json', 'bun.lock', 'tsconfig.json', 'tsconfig.app.json', 'tsconfig.node.json') }}
+          key: strict-tests-${{ runner.os }}-${{ matrix.part }}-${{ hashFiles('strict/**', '!strict/*-baseline.json', '!strict/raises.json', '!strict/proof.ts', '!strict/types/**', 'package.json', 'bun.lock', 'tsconfig.json', 'tsconfig.app.json', 'tsconfig.node.json') }}
       # On Linux, Chromium's system libraries need root, which the check does not have.
       - run: bun install --frozen-lockfile && bunx playwright install --with-deps chromium
       - name: Check
         env:
           CHECK_FULL: 1
+          CHECK_PART: ${{ matrix.part }}
         run: bash -c "$(node -p 'require("./.orchestrator.json").check')"
+
+  # One status to require: it passes only when the list and every part's job passed.
+  check:
+    needs: [parts, part]
+    if: always()
+    runs-on: ${{ vars.CI_RUNNER || 'pc' }}
+    timeout-minutes: 5
+    steps:
+      - shell: bash
+        env:
+          PARTS: ${{ needs.parts.result }}
+          PART: ${{ needs.part.result }}
+        run: |
+          echo "listing the parts: $PARTS; the parts' jobs: $PART"
+          [ "$PARTS" = success ] && [ "$PART" = success ]
