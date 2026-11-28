@@ -163,11 +163,6 @@
       "count": 3
     }
   },
-  "supabase/functions/_shared/prepareMetaImage.ts": {
-    "exports": {
-      "count": 7
-    }
-  },
   "supabase/functions/_shared/tokenBudget.ts": {
     "exports": {
       "count": 1
