@@ -33,12 +33,12 @@ export interface RecordedRequest {
   body: string;
 }
 
-export interface LogLine {
+interface LogLine {
   level: "log" | "info" | "warn" | "error";
   args: unknown[];
 }
 
-export interface CallResult {
+interface CallResult {
   response: Response;
   requests: RecordedRequest[];
   logs: LogLine[];
