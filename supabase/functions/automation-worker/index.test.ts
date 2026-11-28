@@ -333,10 +333,18 @@ Deno.test("automation-worker: each job type goes to its function with the servic
   }
 });
 
-Deno.test("automation-worker: a job of another feature without a payload is sent just its job id", async () => {
-  const job = jobRow({ job_type: "ai_chat_image", campaign_id: null, payload: null });
-  const { requests } = await fn.call(workerRequest(), routes({ picks: [[job]] }));
+Deno.test("automation-worker: a job of another feature without a payload is sent just its job id, and retries on the target's rejection", async () => {
+  const job = jobRow({ job_type: "ai_chat_image", campaign_id: null, payload: null, attempts: 0, max_attempts: 3 });
+  const { response, requests } = await fn.call(
+    workerRequest(),
+    // generate-ai-chat-images' answer to a body without a message_id.
+    routes({ picks: [[job]], target: () => Response.json({ error: "message_id is required" }, { status: 400 }) }),
+  );
   assertEquals(bodyOf(find(requests, "POST", `${URL_BASE}/functions/v1/generate-ai-chat-images`)[0]), { job_id: JOB_ID });
+  assertEquals(await answerOf(response), {
+    processed: 1,
+    results: [{ jobId: JOB_ID, status: "retry", error: "message_id is required" }],
+  });
 });
 
 Deno.test("automation-worker: a campaign job without a campaign id, or whose campaign is gone, is skipped as succeeded without a call", async () => {
