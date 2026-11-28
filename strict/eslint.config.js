@@ -5,6 +5,7 @@ import { defineConfig } from "eslint/config";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 import { generated } from "./generated.js";
+import { noFixedWaits } from "./no-fixed-waits.ts";
 import { plugin as strict } from "./no-indirect-deprecated.ts";
 
 export default defineConfig(
@@ -38,6 +39,7 @@ export default defineConfig(
     plugins: { strict },
     rules: {
       "strict/no-indirect-deprecated": "error",
+      "no-restricted-syntax": ["error", ...noFixedWaits],
       "@typescript-eslint/no-confusing-void-expression": "off",
       "@typescript-eslint/array-type": "off",
       "@typescript-eslint/prefer-optional-chain": "off",
