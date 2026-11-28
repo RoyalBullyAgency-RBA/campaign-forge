@@ -12,8 +12,10 @@
 // handler it gives `Deno.serve` or std's `serve`, without opening a port. `call`
 // sends one request through that handler with the env set, `fetch` answered only
 // by the given routes, and `EdgeRuntime.waitUntil` collected; it waits for the
-// background work, then returns the response with every outgoing request and
-// console line in order. Each route answers in the exact shape the real service
+// background work and for the whole body, so a streamed answer written by work
+// the function keeps running after it answers is read while `fetch` is still
+// faked, then returns the response, its body read in full, with every outgoing
+// request and console line in order. Each route answers in the exact shape the real service
 // returns (Supabase REST, auth and storage, AI or publishing APIs), read from
 // that service's client code. A request no route matches rejects inside the
 // function and makes `call` throw, even when the function catches the error,
@@ -204,6 +206,16 @@ function captureServer(): { served: Promise<(request: Request) => Promise<Respon
   };
 }
 
+/**
+ * Reads the whole body, so work that writes a streamed body after the handler
+ * answers runs while the call's fakes are in place, and gives it back unread.
+ */
+async function readWhole(response: Response): Promise<Response> {
+  if (response.body === null) return response;
+  const body = await response.arrayBuffer();
+  return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers });
+}
+
 /** Waits for a timer tick, so work started without `await` gets to run. */
 function tick(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
@@ -278,7 +290,7 @@ export async function loadFunction(name: string, env: Record<string, string>): P
       const restoreConsole = captureConsole(callLogs);
       let response: Response;
       try {
-        response = await serve(request);
+        response = await readWhole(await serve(request));
         await tick();
         while (background.length > 0) {
           await Promise.allSettled(background.splice(0));
