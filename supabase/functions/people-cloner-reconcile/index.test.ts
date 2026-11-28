@@ -56,6 +56,8 @@ const noContent = () => new Response(null, { status: 204 });
 
 interface World {
   connections?: Row[];
+  /** Replaces the connection-list read, for its failures. */
+  connectionsRead?: Route["respond"];
   /** The stored token of a connection, by id. */
   secret?: (connectionId: string) => Response;
   list?: Route["respond"];
@@ -66,7 +68,11 @@ interface World {
 function routes(world: World = {}): Route[] {
   const rest = (method: string, path: string, respond: Route["respond"]): Route => ({ method, url: `${REST}/${path}`, respond });
   return [
-    rest("GET", "people_profile_connections", () => Response.json(world.connections ?? [{ id: CONNECTION_ID, status: "connected" }])),
+    rest(
+      "GET",
+      "people_profile_connections",
+      world.connectionsRead ?? (() => Response.json(world.connections ?? [{ id: CONNECTION_ID, status: "connected" }])),
+    ),
     rest("GET", "people_profile_connection_secrets", (request) => {
       const id = (new URL(request.url).searchParams.get("connection_id") ?? "").replace(/^eq\./, "");
       const respond = world.secret ?? (() => Response.json([{ credential_ciphertext: secret.ciphertext, credential_iv: secret.iv }]));
@@ -290,6 +296,20 @@ Deno.test("people-cloner-reconcile: each connection is checked in turn with its 
   const none = await fn.call(reconcileRequest(), routes({ connections: [] }));
   assertEquals(await none.response.json(), { reconcile: result([], {}), cleanup: NO_CLEANUP });
   assertEquals(summary(none.requests), [CONNECTIONS, CLEANUP]);
+});
+
+Deno.test("people-cloner-reconcile: a failed connection-list read checks nothing, still runs the cleanup and answers 200 with an empty summary", async () => {
+  const connectionsRead = () =>
+    Response.json({ code: "PGRST000", message: "Could not connect to the database", details: null, hint: null }, { status: 503 });
+  const { response, requests, logs } = await fn.call(reconcileRequest(), routes({ connectionsRead }));
+  assertEquals(response.status, 200);
+  const reconcile = result([], {});
+  assertEquals(await response.json(), { reconcile, cleanup: NO_CLEANUP });
+  assertEquals(summary(requests), [CONNECTIONS, CLEANUP]);
+  assertEquals(logs, [{
+    level: "log",
+    args: ["[people-cloner-reconcile]", JSON.stringify({ reconcile: { ...reconcile, results: undefined }, cleanup: NO_CLEANUP })],
+  }]);
 });
 
 Deno.test("people-cloner-reconcile: a GET runs it too", async () => {
