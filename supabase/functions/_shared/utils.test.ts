@@ -4,8 +4,6 @@
 // The database is a real Supabase client whose fetch answers as PostgREST does.
 
 import { assert, assertEquals, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { stub } from "https://deno.land/std@0.224.0/testing/mock.ts";
-import { FakeTime } from "https://deno.land/std@0.224.0/testing/time.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import {
   ASSET_TITLES,
@@ -78,8 +76,21 @@ function fakeDb(tables: Record<string, Row[]>, failing: string[] = []) {
   return { client, requests };
 }
 
-function quietConsoleError() {
-  return stub(console, "error");
+/** Sets `target[key]` to `value` and returns a function that puts the original back. */
+function replace<T extends object, K extends keyof T>(target: T, key: K, value: T[K]): () => void {
+  const original = target[key];
+  target[key] = value;
+  return () => {
+    target[key] = original;
+  };
+}
+/** Collects console.error's arguments instead of printing them, until `restore`. */
+function captureConsoleError() {
+  const calls: unknown[][] = [];
+  const restore = replace(console, "error", (...args: unknown[]) => {
+    calls.push(args);
+  });
+  return { calls, restore };
 }
 
 Deno.test("jsonResponse and errorResponse: JSON body, status and CORS headers", async () => {
@@ -124,16 +135,31 @@ Deno.test("sanitizeUpstreamError: prefixes and tags are stripped, empty text use
   assertEquals(sanitizeUpstreamError(400, '{"error":""}', "Custom fallback"), "Custom fallback");
 });
 
+/** Sets each variable, deleting those given as undefined, and returns a function that puts the old values back. */
+function setEnv(values: Record<string, string | undefined>): () => void {
+  const apply = (name: string, value: string | undefined) => {
+    if (value === undefined) Deno.env.delete(name);
+    else Deno.env.set(name, value);
+  };
+  const before = Object.keys(values).map((name) => ({ name, value: Deno.env.get(name) }));
+  for (const [name, value] of Object.entries(values)) apply(name, value);
+  return () => {
+    for (const { name, value } of before) apply(name, value);
+  };
+}
+
 function headerOf(init: RequestInit | undefined, input: string | URL | Request, name: string): string | null {
   return new Request(input, init).headers.get(name);
 }
 
 Deno.test("createServiceClient and createUserClient: keys and Authorization from the environment", async () => {
-  const env = { SUPABASE_URL: "https://project.example", SUPABASE_SERVICE_ROLE_KEY: "service-key", SUPABASE_ANON_KEY: "anon-key" };
-  const before = Object.fromEntries(Object.keys(env).map((k) => [k, Deno.env.get(k)]));
-  for (const [k, v] of Object.entries(env)) Deno.env.set(k, v);
+  const restoreEnv = setEnv({
+    SUPABASE_URL: "https://project.example",
+    SUPABASE_SERVICE_ROLE_KEY: "service-key",
+    SUPABASE_ANON_KEY: "anon-key",
+  });
   const seen: Array<{ url: string; apikey: string | null; authorization: string | null }> = [];
-  const fetchStub = stub(globalThis, "fetch", (input, init) => {
+  const restoreFetch = replace(globalThis, "fetch", (input: string | URL | Request, init?: RequestInit) => {
     seen.push({
       url: new Request(input, init).url,
       apikey: headerOf(init, input, "apikey"),
@@ -145,8 +171,8 @@ Deno.test("createServiceClient and createUserClient: keys and Authorization from
     await createServiceClient().from("campaigns").select("id");
     await createUserClient("Bearer user-jwt").from("campaigns").select("id");
   } finally {
-    fetchStub.restore();
-    for (const [k, v] of Object.entries(before)) v === undefined ? Deno.env.delete(k) : Deno.env.set(k, v);
+    restoreFetch();
+    restoreEnv();
   }
   assertEquals(seen, [
     { url: "https://project.example/rest/v1/campaigns?select=id", apikey: "service-key", authorization: "Bearer service-key" },
@@ -172,9 +198,9 @@ Deno.test("getAssetTypesForChannels: keeps known asset types in canonical order 
 });
 
 Deno.test("nextRunAfter: 30s doubling per attempt, capped at an hour, plus up to 30% jitter", () => {
-  const time = new FakeTime(new Date("2026-01-01T00:00:00.000Z"));
+  const restoreNow = replace(Date, "now", () => Date.parse("2026-01-01T00:00:00.000Z"));
   let random = 0;
-  const randomStub = stub(Math, "random", () => random);
+  const restoreRandom = replace(Math, "random", () => random);
   try {
     assertEquals(nextRunAfter(0), "2026-01-01T00:00:30.000Z");
     assertEquals(nextRunAfter(3), "2026-01-01T00:04:00.000Z");
@@ -183,8 +209,8 @@ Deno.test("nextRunAfter: 30s doubling per attempt, capped at an hour, plus up to
     assertEquals(nextRunAfter(0), "2026-01-01T00:00:39.000Z");
     assertEquals(nextRunAfter(20), "2026-01-01T01:18:00.000Z");
   } finally {
-    randomStub.restore();
-    time.restore();
+    restoreRandom();
+    restoreNow();
   }
 });
 
@@ -197,11 +223,11 @@ async function reconcile(jobs: Row[], images: Row[] = []) {
     automation_jobs: jobs.map((j) => ({ campaign_id: "camp-1", status: "queued", locked_at: null, ...j })),
     campaign_asset_images: images.map((i) => ({ campaign_id: "camp-1", ...i })),
   });
-  const time = new FakeTime(NOW);
+  const restoreNow = replace(Date, "now", () => NOW.getTime());
   try {
     return { status: await reconcileCampaignStatus(db.client, "camp-1"), requests: db.requests };
   } finally {
-    time.restore();
+    restoreNow();
   }
 }
 
@@ -273,7 +299,7 @@ Deno.test("fetchPrompts: active prompts keyed by prompt_key; a read error gives 
   });
   assertEquals(requests[0].params.toString(), "select=prompt_key%2Csystem_prompt%2Cuser_prompt%2Cis_active&is_active=eq.true");
 
-  const consoleError = quietConsoleError();
+  const consoleError = captureConsoleError();
   try {
     assertEquals(await fetchPrompts(fakeDb({}, ["ai_prompts"]).client), {});
   } finally {
@@ -378,7 +404,7 @@ Deno.test("loadBrandKit: no id reads nothing; otherwise the row, or null when mi
   assertEquals(db.requests[0].params.toString(), "select=id%2Cname%2Ctagline%2Cvoice_tone%2Ccolors%2Cfonts%2Cbanned_words&id=eq.kit-1");
   assertEquals(await loadBrandKit(db.client, "kit-2"), null);
 
-  const consoleError = quietConsoleError();
+  const consoleError = captureConsoleError();
   try {
     assertEquals(await loadBrandKit(fakeDb({}, ["brand_kits"]).client, "kit-1"), null);
   } finally {

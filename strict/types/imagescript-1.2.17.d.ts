@@ -1,4 +1,4 @@
-// The parts of https://deno.land/x/imagescript@1.2.17/mod.ts the functions use,
+// The parts of https://deno.land/x/imagescript@1.2.17/mod.ts the functions and their tests use,
 // as TypeScript infers them from that file's JavaScript.
 
 export declare class Image {
@@ -12,4 +12,5 @@ export declare class Image {
   resize(width: number, height: number, mode?: string): Image;
   composite(source: Image, x?: number, y?: number): Image;
   encodeJPEG(quality?: number): Promise<Uint8Array>;
+  encode(compression?: number): Promise<Uint8Array>;
 }

@@ -3,7 +3,6 @@
 // chat event log. The database is a real Supabase client over a fake fetch.
 
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { stub } from "https://deno.land/std@0.224.0/testing/mock.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import {
   buildHistoryMessages,
@@ -224,6 +223,24 @@ Deno.test("buildHistoryMessages: newest twenty, each truncated, total budget fil
   assert(budgeted.every((m) => m.content.length === LIMITS.HISTORY_PER_MESSAGE_CHARS));
 });
 
+/** Sets `target[key]` to `value` and returns a function that puts the original back. */
+function replace<T extends object, K extends keyof T>(target: T, key: K, value: T[K]): () => void {
+  const original = target[key];
+  target[key] = value;
+  return () => {
+    target[key] = original;
+  };
+}
+
+/** Collects console.error's arguments instead of printing them, until `restore`. */
+function captureConsoleError() {
+  const calls: unknown[][] = [];
+  const restore = replace(console, "error", (...args: unknown[]) => {
+    calls.push(args);
+  });
+  return { calls, restore };
+}
+
 function recordingClient() {
   const inserts: Array<{ table: string; body: unknown }> = [];
   const fakeFetch: typeof fetch = async (input, init) => {
@@ -261,7 +278,7 @@ Deno.test("logChatEvent: a failed insert comes back as an error result, so nothi
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     global: { fetch: () => Promise.reject(new TypeError("network down")) },
   });
-  const consoleError = stub(console, "error");
+  const consoleError = captureConsoleError();
   try {
     await logChatEvent(failing, { userId: "user-1", eventType: "e", message: "m" });
   } finally {

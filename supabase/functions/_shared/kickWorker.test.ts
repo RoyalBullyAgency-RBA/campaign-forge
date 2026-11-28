@@ -4,9 +4,39 @@
 // fetch is faked, and EdgeRuntime is faked to capture the background task.
 
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { stub } from "https://deno.land/std@0.224.0/testing/mock.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { kickWorker } from "./kickWorker.ts";
+
+/** Sets `target[key]` to `value` and returns a function that puts the original back. */
+function replace<T extends object, K extends keyof T>(target: T, key: K, value: T[K]): () => void {
+  const original = target[key];
+  target[key] = value;
+  return () => {
+    target[key] = original;
+  };
+}
+
+/** Collects console.error's arguments instead of printing them, until `restore`. */
+function captureConsoleError() {
+  const calls: unknown[][] = [];
+  const restore = replace(console, "error", (...args: unknown[]) => {
+    calls.push(args);
+  });
+  return { calls, restore };
+}
+
+/** Sets each variable, deleting those given as undefined, and returns a function that puts the old values back. */
+function setEnv(values: Record<string, string | undefined>): () => void {
+  const apply = (name: string, value: string | undefined) => {
+    if (value === undefined) Deno.env.delete(name);
+    else Deno.env.set(name, value);
+  };
+  const before = Object.keys(values).map((name) => ({ name, value: Deno.env.get(name) }));
+  for (const [name, value] of Object.entries(values)) apply(name, value);
+  return () => {
+    for (const { name, value } of before) apply(name, value);
+  };
+}
 
 /** A real Supabase client whose fetch records each insert body. */
 function recordingClient(inserts: unknown[]) {
@@ -42,12 +72,10 @@ async function run(
   answer: () => Promise<Response>,
   kick: (supabase: ReturnType<typeof recordingClient>) => void,
 ) {
-  const before = new Map(ENV_KEYS.map((k) => [k, Deno.env.get(k)]));
-  for (const k of ENV_KEYS) Deno.env.delete(k);
-  for (const [k, v] of Object.entries(env)) Deno.env.set(k, v);
+  const restoreEnv = setEnv({ ...Object.fromEntries(ENV_KEYS.map((k) => [k, undefined])), ...env });
 
   const calls: WorkerCall[] = [];
-  const fetchStub = stub(globalThis, "fetch", async (input, init) => {
+  const restoreFetch = replace(globalThis, "fetch", async (input: string | URL | Request, init?: RequestInit) => {
     const request = new Request(input, init);
     calls.push({
       url: request.url,
@@ -64,7 +92,7 @@ async function run(
 
   const tasks: Promise<unknown>[] = [];
   Reflect.set(globalThis, "EdgeRuntime", { waitUntil: (task: Promise<unknown>) => tasks.push(task) });
-  const consoleError = stub(console, "error");
+  const consoleError = captureConsoleError();
   try {
     kick(supabase);
     await Promise.all(tasks);
@@ -73,10 +101,10 @@ async function run(
   } finally {
     consoleError.restore();
     Reflect.deleteProperty(globalThis, "EdgeRuntime");
-    fetchStub.restore();
-    for (const [k, v] of before) v === undefined ? Deno.env.delete(k) : Deno.env.set(k, v);
+    restoreFetch();
+    restoreEnv();
   }
-  return { calls, inserts, tasks, errors: consoleError.calls.map((c) => c.args) };
+  return { calls, inserts, tasks, errors: consoleError.calls };
 }
 
 const ENV = { SUPABASE_URL: "https://project.example", SUPABASE_SERVICE_ROLE_KEY: "service-role-key" };
