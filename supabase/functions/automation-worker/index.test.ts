@@ -78,21 +78,23 @@ function rest(method: string, table: string, respond: Route["respond"]): Route {
   return { method, url: `${URL_BASE}/rest/v1/${table}`, respond };
 }
 
-const TARGETS = [
-  "generate-campaign-asset",
-  "generate-campaign-images",
-  "build-campaign-zip",
-  "generate-custom-asset-images",
-  "generate-ai-chat-images",
-  "generate-standalone-asset-images",
-];
+/** Each target function's success answer, as its code sends it. */
+const TARGETS: Record<string, () => Response> = {
+  "generate-campaign-asset": () => Response.json({ success: true, assets_generated: 12 }),
+  "generate-campaign-images": () => Response.json({ success: true, images_generated: 3 }),
+  "build-campaign-zip": () =>
+    Response.json({ success: true, zip_path: `${USER_ID}/${CAMPAIGN_ID}/v1/campaign.zip`, file_count: 14, size_bytes: 20480 }),
+  "generate-custom-asset-images": () => Response.json({ ok: true, status: "ready", success: 2, failure: 0 }),
+  "generate-ai-chat-images": () => Response.json({ ok: true, processed: 2, success: 2, failure: 0 }),
+  "generate-standalone-asset-images": () => Response.json({ ok: true, processed: 2, success: 2, failure: 0 }),
+};
 
 interface World {
   /** What each pick_next_job call answers, in order; after the last, nothing is due. */
   picks?: unknown[];
   /** The job's campaign status, or null when the campaign is gone. */
   campaignStatus?: string | null;
-  /** Every target function's answer. */
+  /** Every target function's answer, in place of its own success answer. */
   target?: () => Response;
   /** How many jobs are queued and due, for the closing count. */
   queuedCount?: number;
@@ -115,10 +117,10 @@ function routes(world: World = {}): Route[] {
       new Response(null, { status: 200, headers: { "Content-Range": `*/${world.queuedCount ?? 0}` } })),
     rest("GET", "campaign_asset_images", () => Response.json([])),
     rest("POST", "generation_logs", created),
-    ...TARGETS.map((name): Route => ({
+    ...Object.entries(TARGETS).map(([name, succeed]): Route => ({
       method: "POST",
       url: `${URL_BASE}/functions/v1/${name}`,
-      respond: world.target ?? (() => Response.json({ success: true })),
+      respond: world.target ?? succeed,
     })),
     {
       method: "POST",
@@ -293,30 +295,41 @@ Deno.test("automation-worker: pick_next_job answering a single row instead of a 
   assertEquals(await answerOf(response), { processed: 1, results: [{ jobId: JOB_ID, status: "succeeded" }] });
 });
 
-Deno.test("automation-worker: each job type goes to its function, the image jobs of other features with their payload and the job id", async () => {
-  const payload = { asset_id: "asset-1", image_index: 2 };
-  const cases: Array<[string, string, (job: Row) => unknown]> = [
-    ["campaign_generate_full", "generate-campaign-asset", (job) => ({ job_id: JOB_ID, job })],
-    ["campaign_generate_asset", "generate-campaign-asset", (job) => ({ job_id: JOB_ID, job })],
-    ["campaign_regenerate_asset", "generate-campaign-asset", (job) => ({ job_id: JOB_ID, job })],
-    ["campaign_generate_images", "generate-campaign-images", (job) => ({ job_id: JOB_ID, job })],
-    ["campaign_regenerate_image", "generate-campaign-images", (job) => ({ job_id: JOB_ID, job })],
-    ["campaign_build_zip", "build-campaign-zip", (job) => ({ job_id: JOB_ID, job })],
-    ["custom_asset_image", "generate-custom-asset-images", () => ({ ...payload, job_id: JOB_ID })],
-    ["ai_chat_image", "generate-ai-chat-images", () => ({ ...payload, job_id: JOB_ID })],
-    ["standalone_asset_image", "generate-standalone-asset-images", () => ({ ...payload, job_id: JOB_ID })],
+Deno.test("automation-worker: each job type goes to its function with the service-role key, the image jobs of other features with their payload and the job id", async () => {
+  const campaignPayload = { campaign_id: CAMPAIGN_ID, version_number: 1 };
+  // The payloads custom-chat, ai-chat and regenerate-standalone-asset queue these jobs with.
+  const customAsset = { custom_asset_id: "f4d9e2a7-1695-4344-9b7c-d9eafb0c1d2e" };
+  const chatMessage = { message_id: "a5eaf3b8-27a6-4455-8c8d-eafb0c1d2e3f" };
+  const standaloneAsset = { standalone_asset_id: "b6fb04c9-38b7-4566-9d9e-fb0c1d2e3f40" };
+  const cases: Array<[string, string, Row, (job: Row) => unknown]> = [
+    ["campaign_generate_full", "generate-campaign-asset", campaignPayload, (job) => ({ job_id: JOB_ID, job })],
+    ["campaign_generate_asset", "generate-campaign-asset", campaignPayload, (job) => ({ job_id: JOB_ID, job })],
+    ["campaign_regenerate_asset", "generate-campaign-asset", campaignPayload, (job) => ({ job_id: JOB_ID, job })],
+    ["campaign_generate_images", "generate-campaign-images", campaignPayload, (job) => ({ job_id: JOB_ID, job })],
+    ["campaign_regenerate_image", "generate-campaign-images", campaignPayload, (job) => ({ job_id: JOB_ID, job })],
+    ["campaign_build_zip", "build-campaign-zip", campaignPayload, (job) => ({ job_id: JOB_ID, job })],
+    ["custom_asset_image", "generate-custom-asset-images", customAsset, () => ({ ...customAsset, job_id: JOB_ID })],
+    ["ai_chat_image", "generate-ai-chat-images", chatMessage, () => ({ ...chatMessage, job_id: JOB_ID })],
+    [
+      "standalone_asset_image",
+      "generate-standalone-asset-images",
+      standaloneAsset,
+      () => ({ ...standaloneAsset, job_id: JOB_ID }),
+    ],
   ];
-  for (const [jobType, target, expectedBody] of cases) {
-    const isCampaignJob = jobType.startsWith("campaign_");
-    const job = jobRow({ job_type: jobType, payload, campaign_id: isCampaignJob ? CAMPAIGN_ID : null });
+  for (const [jobType, target, payload, expectedBody] of cases) {
+    // custom-chat queues its image job under the chat's campaign; ai-chat and standalone jobs have none.
+    const hasCampaign = jobType.startsWith("campaign_") || jobType === "custom_asset_image";
+    const job = jobRow({ job_type: jobType, payload, campaign_id: hasCampaign ? CAMPAIGN_ID : null });
     const { response, requests } = await fn.call(workerRequest(), routes({ picks: [[job]] }));
     assertEquals(await answerOf(response), { processed: 1, results: [{ jobId: JOB_ID, status: "succeeded" }] }, jobType);
     const calls = find(requests, "POST", `${URL_BASE}/functions/v1/`);
     assertEquals(calls.map((r) => r.url), [`${URL_BASE}/functions/v1/${target}`], jobType);
+    assertEquals(calls[0]?.headers.authorization, "Bearer service-role-key", jobType);
     assertEquals(bodyOf(calls[0]), expectedBody(job), jobType);
     // Only a campaign job reads its campaign first, and only a job with a campaign reconciles it.
-    assertEquals(summary(requests).includes(CAMPAIGN_READ), isCampaignJob, jobType);
-    assertEquals(summary(requests).includes(RECONCILE[0] ?? ""), isCampaignJob, jobType);
+    assertEquals(summary(requests).includes(CAMPAIGN_READ), jobType.startsWith("campaign_"), jobType);
+    assertEquals(summary(requests).includes(RECONCILE[0] ?? ""), hasCampaign, jobType);
   }
 });
 
@@ -368,7 +381,8 @@ Deno.test("automation-worker: a 202 from the function re-queues the job to run n
   const before = Date.now();
   const { response, requests } = await fn.call(
     workerRequest(),
-    routes({ picks: [[jobRow()]], target: () => Response.json({ success: true, partial: true }, { status: 202 }) }),
+    routes({ picks: [[jobRow()]], target: () =>
+        Response.json({ success: true, partial: true, completed: "blog_post", remaining: 11 }, { status: 202 }) }),
   );
   const after = Date.now();
   assertEquals(await answerOf(response), { processed: 1, results: [{ jobId: JOB_ID, status: "partial_requeued" }] });
