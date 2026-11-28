@@ -1,0 +1,245 @@
+// Keys the check's parts in throwaway repos, and runs a check of fake parts there with its own passes folder.
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { afterAll, expect, test } from "vitest";
+import type { SpecMap } from "./e2e-specs.ts";
+import { checkOf } from "./parts.ts";
+import { partKeys, runCheck, type Check } from "./passes.ts";
+
+const created: string[] = [];
+
+/** The fixture's one spec, covering nothing but the shared app shell. */
+const map: SpecMap = { shared: ["src/main.tsx"], specs: { "e2e/smoke.spec.ts": [] } };
+
+afterAll(() => {
+  for (const directory of created) rmSync(directory, { recursive: true, force: true, maxRetries: 5 });
+});
+
+function makeDirectory(): string {
+  const directory = mkdtempSync(join(tmpdir(), "passes-test-"));
+  created.push(directory);
+  return directory;
+}
+
+class Repo {
+  readonly root = makeDirectory();
+
+  constructor() {
+    this.git("init", "--quiet");
+    this.write("package.json", '{ "name": "fixture", "type": "module" }\n');
+    this.write("bun.lock", "{ lockfileVersion: 1 }\n");
+    this.write("strict/baseline.ts", "export const baseline = 1;\nexport const other = 2;\n");
+    this.write("strict/raises.json", "[]\n");
+    this.write("strict/eslint-baseline.json", "{}\n");
+    this.write("strict/knip-baseline.json", "{}\n");
+    this.write("strict/check.ts", "// the check\n");
+    this.write("tsconfig.app.json", "{}\n");
+    this.write("src/main.tsx", "export {};\n");
+    this.write("supabase/functions/hello/index.ts", "export {};\n");
+    this.write("e2e/smoke.spec.ts", "export {};\n");
+    this.commit();
+  }
+
+  git(...args: string[]): string {
+    return execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], {
+      cwd: this.root,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+  }
+
+  write(path: string, text: string): void {
+    mkdirSync(dirname(join(this.root, path)), { recursive: true });
+    writeFileSync(join(this.root, path), text);
+  }
+
+  read(path: string): string {
+    return readFileSync(join(this.root, path), "utf8");
+  }
+
+  commit(): void {
+    this.git("add", "--all");
+    this.git("commit", "--quiet", "--allow-empty", "-m", "change");
+  }
+
+  /** Each part's key, by name. */
+  keys(): Map<string, string> {
+    const check = checkOf(this.root, map);
+    const keys = partKeys(this.root, check);
+    return new Map(check.parts.map(({ name }, index) => [name, keys[index] ?? ""]));
+  }
+
+  key(): string {
+    return this.keys().get("strict suite") ?? "";
+  }
+}
+
+test.concurrent("a file checked out with CRLF and the same file written with LF give the same key", () => {
+  const repo = new Repo();
+  repo.git("config", "core.autocrlf", "true");
+  rmSync(join(repo.root, "strict/baseline.ts"));
+  repo.git("checkout", "--", "strict/baseline.ts");
+  expect(repo.read("strict/baseline.ts")).toBe("export const baseline = 1;\r\nexport const other = 2;\r\n");
+  const checkedOut = repo.key();
+
+  repo.write("strict/baseline.ts", "export const baseline = 1;\nexport const other = 2;\n");
+  expect(repo.key()).toBe(checkedOut);
+});
+
+test.concurrent("editing raises or a baseline keeps the key, editing the scripts or the lockfile changes it", () => {
+  const repo = new Repo();
+  const committed = repo.key();
+  repo.write("strict/raises.json", '[{ "tool": "eslint" }]\n');
+  repo.write("strict/eslint-baseline.json", '{ "src/a.ts": {} }\n');
+  repo.write("strict/knip-baseline.json", '{ "src/b.ts": {} }\n');
+  expect(repo.key()).toBe(committed);
+  repo.commit();
+  expect(repo.key()).toBe(committed);
+
+  repo.write("strict/baseline.ts", "export const baseline = 2;\n");
+  const scriptEdited = repo.key();
+  expect(scriptEdited).not.toBe(committed);
+
+  repo.write("bun.lock", "{ lockfileVersion: 2 }\n");
+  expect(repo.key()).not.toBe(scriptEdited);
+});
+
+/** The names of the parts whose keys differ. */
+function changed(before: Map<string, string>, after: Map<string, string>): string[] {
+  return [...before].filter(([name, key]) => after.get(name) !== key).map(([name]) => name);
+}
+
+test.concurrent("changing a file under supabase/functions changes the keys of the parts that read it and no other", () => {
+  const repo = new Repo();
+  const before = repo.keys();
+  repo.write("supabase/functions/hello/index.ts", "export const hello = 1;\n");
+  // deno lint and the baselines read the functions too.
+  expect(changed(before, repo.keys())).toEqual(["types", "lint and presets", "functions tests"]);
+});
+
+test.concurrent.each(["bun.lock", "package.json", "tsconfig.app.json", "strict/check.ts"])(
+  "changing %s changes every part's key",
+  (path) => {
+    const repo = new Repo();
+    const before = repo.keys();
+    repo.write(path, `${repo.read(path)} `);
+    expect(changed(before, repo.keys())).toEqual([...before.keys()]);
+  },
+);
+
+test.concurrent("a file at the root that no part claims changes every part's key, one under docs none", () => {
+  const repo = new Repo();
+  const before = repo.keys();
+  repo.write("docs/notes.md", "# Notes\n");
+  repo.commit();
+  expect(changed(before, repo.keys())).toEqual([]);
+
+  repo.write("unknown.config.ts", "export {};\n");
+  expect(changed(before, repo.keys())).toEqual([...before.keys()]);
+});
+
+/** A node command that appends `line` to the file in RUNS_LOG. */
+const appendRun = (line: string) => `node -e "require('fs').appendFileSync(process.env.RUNS_LOG, '${line} ')"`;
+
+/** A check of two fake parts that only count their runs, in a log outside the repo. */
+function makeCheckRepo() {
+  const repo = new Repo();
+  const log = join(makeDirectory(), "runs.log");
+  const passes = join(makeDirectory(), "passes");
+  const fake: Check = {
+    parts: [
+      { name: "app", command: appendRun("app"), reads: (path) => path.startsWith("src/") },
+      { name: "suite", command: appendRun("suite"), reads: (path) => path.startsWith("strict/"), reusedWhenFull: true },
+    ],
+    global: (path) => ["package.json", "bun.lock", "tsconfig.app.json"].includes(path),
+    affectsNoCheck: (path) => path.startsWith("supabase/") || path.startsWith("e2e/"),
+  };
+  const lines: string[] = [];
+  const run = (env: NodeJS.ProcessEnv = {}) => {
+    // The orchestrator may be running these tests trusted or full; each run here is only if it says so.
+    const status = runCheck(repo.root, fake, {
+      env: { ...process.env, ORCHESTRATOR_TRUSTED: undefined, CHECK_FULL: undefined, RUNS_LOG: log, ...env },
+      passes,
+      log: (line) => lines.push(line),
+    });
+    expect(status).toBe(0);
+  };
+  const runs = () => (existsSync(log) ? readFileSync(log, "utf8").split(" ").filter(Boolean) : []);
+  const recorded = () => (existsSync(passes) ? readdirSync(passes) : []);
+  return { repo, run, runs, recorded, lines };
+}
+
+test.concurrent("without ORCHESTRATOR_TRUSTED=1 a passing run records no pass, so the next run runs every part again", () => {
+  const { run, runs, recorded } = makeCheckRepo();
+  run();
+  expect(recorded()).toEqual([]);
+  run();
+  expect(runs()).toEqual(["app", "suite", "app", "suite"]);
+});
+
+test.concurrent("a trusted run records each part's pass; the next run skips each part in one line with its key", () => {
+  const { run, runs, recorded, lines } = makeCheckRepo();
+  run({ ORCHESTRATOR_TRUSTED: "1" });
+  expect(recorded()).toHaveLength(2);
+  lines.length = 0;
+  run({ ORCHESTRATOR_TRUSTED: "1" });
+  run();
+  expect(runs()).toEqual(["app", "suite"]);
+  expect(lines).toHaveLength(4);
+  for (const line of lines) expect(line).toMatch(/^(app|suite) skipped: .* \([0-9a-f]{16}\)$/);
+});
+
+test.concurrent("a change runs again only the parts that read it", () => {
+  const { repo, run, runs } = makeCheckRepo();
+  run({ ORCHESTRATOR_TRUSTED: "1" });
+  repo.write("src/main.tsx", "export const main = 1;\n");
+  run({ ORCHESTRATOR_TRUSTED: "1" });
+  expect(runs()).toEqual(["app", "suite", "app"]);
+});
+
+test.concurrent("with CHECK_FULL=1 every part runs except one reused when full whose key passed", () => {
+  const { run, runs } = makeCheckRepo();
+  run({ ORCHESTRATOR_TRUSTED: "1" });
+  run({ CHECK_FULL: "1" });
+  expect(runs()).toEqual(["app", "suite", "app"]);
+});
+
+test.concurrent("a failing part stops the check, and the parts after it neither run nor record a pass", () => {
+  const repo = new Repo();
+  const log = join(makeDirectory(), "runs.log");
+  const passes = join(makeDirectory(), "passes");
+  const status = runCheck(
+    repo.root,
+    {
+      parts: [
+        { name: "passes", command: appendRun("passes"), reads: () => true },
+        { name: "fails", command: "node -e process.exit(3)", reads: () => true },
+        { name: "after", command: appendRun("after"), reads: () => true },
+      ],
+      global: () => false,
+      affectsNoCheck: () => false,
+    },
+    { env: { ...process.env, ORCHESTRATOR_TRUSTED: "1", RUNS_LOG: log }, passes, log: () => undefined },
+  );
+  expect(status).toBe(3);
+  expect(readFileSync(log, "utf8")).toBe("passes ");
+  expect(readdirSync(passes)).toHaveLength(1);
+});
+
+test.concurrent("a part that always runs is never skipped and never recorded", () => {
+  const repo = new Repo();
+  const log = join(makeDirectory(), "runs.log");
+  const passes = join(makeDirectory(), "passes");
+  const always: Check = {
+    parts: [{ name: "always", command: appendRun("always"), reads: () => true, alwaysRuns: true }],
+    global: () => false,
+    affectsNoCheck: () => false,
+  };
+  const options = { env: { ...process.env, ORCHESTRATOR_TRUSTED: "1", CHECK_FULL: undefined, RUNS_LOG: log }, passes, log: () => undefined };
+  expect(runCheck(repo.root, always, options)).toBe(0);
+  expect(runCheck(repo.root, always, options)).toBe(0);
+  expect(readFileSync(log, "utf8")).toBe("always always ");
+  expect(existsSync(passes) ? readdirSync(passes) : []).toEqual([]);
+});

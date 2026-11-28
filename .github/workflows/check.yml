@@ -1,16 +1,23 @@
-# Runs the check from .orchestrator.json on every push, so a commit has its result before its PR opens.
+# The backstop at the merge into main. Each ticket's trusted check is the orchestrator's run of
+# .orchestrator.json's check (ORCHESTRATOR_TRUSTED=1), which ticket PRs wait on instead of this.
+# So this runs only on PRs into main and on main itself, with CHECK_FULL=1: the full check, nothing
+# reused, once per version that reaches main. A push to a ticket or feature branch starts no run.
 name: Check
 
 on:
+  pull_request:
+    branches: [main]
   push:
-    branches-ignore: [proof]
+    branches: [main]
 
 permissions:
   contents: read
 
-# A newer push to the same branch replaces a run still going; main keeps every run.
+# A newer push to a PR replaces its run still going (a PR's ref is refs/pull/<n>/merge).
+# Each run on main gets its own group: a group keeps only one pending run and cancels the older
+# one, which would skip the backstop for a version that reached main.
 concurrency:
-  group: check-${{ github.ref }}
+  group: check-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
@@ -65,14 +72,16 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-      # A pass of the strict tools' own tests, kept for exactly these inputs, so the check skips them
-      # when nothing they read changed. Saved only when the job passes.
+      # A pass of the strict tools' own tests, kept for what they read (strict/strict-suite.ts), so the
+      # check skips them when none of it changed. Saved only when the job passes.
       - if: runner.environment == 'github-hosted'
         uses: actions/cache@v6
         with:
-          path: ~/.cache/campaign-forge/strict-tests
-          key: strict-tests-${{ runner.os }}-${{ hashFiles('strict/**', '!strict/eslint-baseline.json', 'package.json', 'bun.lock', 'tsconfig.app.json', 'tsconfig.node.json') }}
+          path: ~/.cache/campaign-forge/passes
+          key: strict-tests-${{ runner.os }}-${{ hashFiles('strict/**', '!strict/*-baseline.json', '!strict/raises.json', '!strict/proof.ts', '!strict/types/**', 'package.json', 'bun.lock', 'tsconfig.json', 'tsconfig.app.json', 'tsconfig.node.json') }}
       # On Linux, Chromium's system libraries need root, which the check does not have.
       - run: bun install --frozen-lockfile && bunx playwright install --with-deps chromium
       - name: Check
+        env:
+          CHECK_FULL: 1
         run: bash -c "$(node -p 'require("./.orchestrator.json").check')"
