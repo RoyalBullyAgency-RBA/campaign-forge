@@ -46,20 +46,38 @@ function storedObject(name: string, bucket: string) {
   };
 }
 
-/** One pending event with a single file and a folder of one file, all deleted on the first try. */
+const CUSTOM_ASSET_PREFIX = "user-1/custom/7d2c4b1a-9e8f-4a3b-8c6d-5e4f3a2b1c0d";
+
+/**
+ * people_profile_purge_event's answer for the pending event below: one campaign whose asset file
+ * and custom asset are gone and both queued for storage, as the migration's `v_counts` builds it.
+ */
+const purgeCounts = {
+  campaigns: 1,
+  assets_deleted: 1,
+  asset_versions_deleted: 0,
+  images_deleted: 0,
+  custom_assets_deleted: 1,
+  chat_conversations_deleted: 0,
+  storage_objects_queued: 2,
+  retention_allowed: false,
+};
+
+/** One pending event with an asset file and a custom asset's folder of one file, all deleted on the first try. */
 const pendingEventRoutes: Route[] = [
   rest("GET", "/rest/v1/people_profile_revocation_events", () =>
     Response.json([{ id: EVENT_ID, state: "pending", retention_allowed: false, attempts: 0 }])),
-  rest("POST", "/rest/v1/rpc/people_profile_purge_event", () => Response.json({ assets_deleted: 2 })),
+  rest("POST", "/rest/v1/rpc/people_profile_purge_event", () => Response.json(purgeCounts)),
   rest("GET", "/rest/v1/people_profile_purge_objects", () =>
     Response.json([
       { id: "obj-1", bucket: "campaign-assets", path: "user-1/hero.png", is_prefix: false, attempts: 0 },
-      { id: "obj-2", bucket: "people-profiles", path: "user-1/person-a", is_prefix: true, attempts: 0 },
+      { id: "obj-2", bucket: "campaign-assets", path: CUSTOM_ASSET_PREFIX, is_prefix: true, attempts: 0 },
     ])),
-  rest("DELETE", "/storage/v1/object/campaign-assets", () => Response.json([storedObject("user-1/hero.png", "campaign-assets")])),
-  rest("POST", "/storage/v1/object/list/people-profiles", () => Response.json([storedObject("profile.md", "people-profiles")])),
-  rest("DELETE", "/storage/v1/object/people-profiles", () =>
-    Response.json([storedObject("user-1/person-a/profile.md", "people-profiles")])),
+  rest("POST", "/storage/v1/object/list/campaign-assets", () => Response.json([storedObject("image.png", "campaign-assets")])),
+  rest("DELETE", "/storage/v1/object/campaign-assets", async (request) => {
+    const { prefixes } = await request.json() as { prefixes: string[] };
+    return Response.json(prefixes.map((name) => storedObject(name, "campaign-assets")));
+  }),
   rest("PATCH", "/rest/v1/people_profile_purge_objects", noContent),
   rest("POST", "/rest/v1/rpc/people_profile_complete_event", () => Response.json(true)),
 ];
@@ -111,8 +129,8 @@ Deno.test("people-profile-cleanup: a run purges a pending event, deletes its obj
     `POST ${URL_BASE}/rest/v1/rpc/people_profile_purge_event {"p_event_id":"${EVENT_ID}"}`,
     `GET ${URL_BASE}/rest/v1/people_profile_purge_objects?select=id,bucket,path,is_prefix,attempts&event_id=eq.${EVENT_ID}&deleted_at=is.null&limit=500 `,
     `DELETE ${URL_BASE}/storage/v1/object/campaign-assets {"prefixes":["user-1/hero.png"]}`,
-    `POST ${URL_BASE}/storage/v1/object/list/people-profiles {"limit":1000,"offset":0,"sortBy":{"column":"name","order":"asc"},"prefix":"user-1/person-a"}`,
-    `DELETE ${URL_BASE}/storage/v1/object/people-profiles {"prefixes":["user-1/person-a/profile.md"]}`,
+    `POST ${URL_BASE}/storage/v1/object/list/campaign-assets {"limit":1000,"offset":0,"sortBy":{"column":"name","order":"asc"},"prefix":"${CUSTOM_ASSET_PREFIX}"}`,
+    `DELETE ${URL_BASE}/storage/v1/object/campaign-assets {"prefixes":["${CUSTOM_ASSET_PREFIX}/image.png"]}`,
     `POST ${URL_BASE}/rest/v1/rpc/people_profile_complete_event {"p_event_id":"${EVENT_ID}"}`,
   ]);
   assertEquals(
@@ -120,6 +138,15 @@ Deno.test("people-profile-cleanup: a run purges a pending event, deletes its obj
     requests.map(() => "Bearer service-role-key"),
   );
   assertEquals(logs, [{ level: "log", args: ["[people-profile-cleanup]", JSON.stringify(result)] }]);
+});
+
+Deno.test("people-profile-cleanup: the faked purge answers every count the migration's people_profile_purge_event returns", async () => {
+  const migration = await Deno.readTextFile(
+    new URL("../../migrations/20260907170238_98d5725f-2cda-4064-9ce2-4bac782029b7.sql", import.meta.url),
+  );
+  const build = /v_counts := jsonb_build_object\(([\s\S]*?)\);/.exec(migration)?.[1] ?? "";
+  const keys = [...build.matchAll(/'(\w+)',/g)].map((m) => m[1]);
+  assertEquals(Object.keys(purgeCounts), keys);
 });
 
 Deno.test("people-profile-cleanup: the internal secret may run it, and with nothing to clean the counts are zero", async () => {
