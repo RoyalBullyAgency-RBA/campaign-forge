@@ -1,4 +1,4 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { createClient } from "@supabase/supabase-js";
 import { canDisconnect, loadConnection } from "../_shared/metaAuthorization.ts";
 import { performDisconnect } from "../_shared/metaDisconnect.ts";
 

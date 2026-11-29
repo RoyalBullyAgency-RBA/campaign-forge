@@ -14,7 +14,7 @@
 // interrupted run simply resumes on the next pass. Everything here is safe to
 // run twice.
 
-import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 export interface CleanupResult {
   eventsProcessed: number;

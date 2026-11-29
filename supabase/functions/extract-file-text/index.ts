@@ -1,4 +1,4 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
+import { createClient } from "@supabase/supabase-js";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -62,13 +62,13 @@ function isPdf(mime: string | null, name: string): boolean {
 }
 
 async function extractDocxText(buf: Uint8Array): Promise<string> {
-  const mammoth: any = await import("https://esm.sh/mammoth@1.8.0?target=denonext");
+  const mammoth: any = await import("mammoth");
   const result = await mammoth.extractRawText({ arrayBuffer: buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) });
   return String(result?.value ?? "");
 }
 
 async function extractPdfText(buf: Uint8Array): Promise<string> {
-  const { extractText } = await import("https://esm.sh/unpdf@0.12.1");
+  const { extractText } = await import("unpdf");
   const { text } = await extractText(buf, { mergePages: true });
   return Array.isArray(text) ? text.join("\n") : String(text ?? "");
 }

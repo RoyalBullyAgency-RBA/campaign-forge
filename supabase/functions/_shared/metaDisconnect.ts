@@ -4,7 +4,7 @@
 // delete-account, meta-deauthorize, meta-data-deletion). Any top-level side effect
 // would cause them to double-register handlers at import time.
 
-import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { getMetaConfig } from "./metaConfig.ts";
 import { decryptToken } from "./metaCrypto.ts";
 import { revokePermissions } from "./metaApi.ts";

@@ -131,11 +131,15 @@ test.concurrent("a spec missing from the map, or whose entry names no file, alwa
 
 test.concurrent(`a spec the branch adds or edits runs ${String(NEW_SPEC_RUNS)} times, an unchanged one once`, () => {
   const repo = new Repo();
-  const once = (spec: string) => `bun run test:e2e:browser && bun run test:e2e --forbid-only ${spec}`;
-  const repeated = (spec: string) => `${once(spec)} --repeat-each=3`;
+  const run = (spec: string, ...repeat: string[]) => [
+    ["bun", "run", "test:e2e:browser"],
+    ["bun", "run", "test:e2e", "--forbid-only", spec, ...repeat],
+  ];
+  const once = (spec: string) => run(spec);
+  const repeated = (spec: string) => run(spec, "--repeat-each=3");
   repo.write("e2e/c.spec.ts", "export {};\n");
   // Untracked, then committed on the branch.
-  expect(repo.specs({ ...map, specs: { ...map.specs, "e2e/c.spec.ts": [] } }).get("e2e c.spec.ts")?.command).toBe(
+  expect(repo.specs({ ...map, specs: { ...map.specs, "e2e/c.spec.ts": [] } }).get("e2e c.spec.ts")?.command).toEqual(
     repeated("e2e/c.spec.ts"),
   );
   repo.commit();
@@ -193,6 +197,8 @@ test.concurrent("the map test runs after every e2e part, so a spec missing from 
   const names = parts.map(({ name }) => name);
   expect(names.at(-1)).toBe("spec map");
   expect(names.indexOf("e2e c.spec.ts")).toBeLessThan(names.indexOf("spec map"));
-  expect(parts.at(-1)?.command).toContain("e2e/spec-map.test.ts");
-  expect(parts.find(({ name }) => name === "unit tests")?.command).toContain("--exclude e2e/spec-map.test.ts");
+  expect(parts.at(-1)?.command).toEqual([["bun", "run", "test", "--allowOnly=false", "e2e/spec-map.test.ts"]]);
+  expect(parts.find(({ name }) => name === "unit tests")?.command).toEqual([
+    ["bun", "run", "test", "--allowOnly=false", "--exclude", "e2e/spec-map.test.ts"],
+  ]);
 });

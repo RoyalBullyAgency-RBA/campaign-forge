@@ -3,7 +3,7 @@
 // The OAuth `state` we minted at start is validated for authenticity and
 // consumed atomically via the service-role-only RPC public.consume_meta_oauth_state.
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { createClient } from "@supabase/supabase-js";
 import {
   getMetaConfig,
   REQUIRED_META_SCOPES,

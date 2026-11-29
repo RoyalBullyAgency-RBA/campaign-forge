@@ -13,7 +13,7 @@
 // Returns a sanitized batch summary. No tokens, signed URLs, captions or raw
 // Meta responses are ever included in the response body or console logs.
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
+import { createClient } from "@supabase/supabase-js";
 import { assertInternalAuth, getInternalCallToken } from "../_shared/internalAuth.ts";
 
 const corsHeaders = {
