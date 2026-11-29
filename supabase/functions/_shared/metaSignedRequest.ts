@@ -17,7 +17,7 @@ function constantTimeEqual(a: Uint8Array, b: Uint8Array): boolean {
   return diff === 0;
 }
 
-export interface SignedRequestPayload {
+interface SignedRequestPayload {
   user_id?: string;
   algorithm?: string;
   issued_at?: number;

@@ -6,8 +6,6 @@ export const REQUIRED_META_SCOPES = [
   "instagram_content_publish",
 ] as const;
 
-export type MetaScope = (typeof REQUIRED_META_SCOPES)[number];
-
 export interface MetaConfig {
   appId: string;
   appSecret: string;

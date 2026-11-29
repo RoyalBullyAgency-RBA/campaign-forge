@@ -18,8 +18,8 @@ import {
   sha256Hex,
 } from "./peopleClonerAdapter.ts";
 
-export const MAX_PEOPLE_PER_SYNC = 500;
-export const SYNC_CONCURRENCY = 4;
+const MAX_PEOPLE_PER_SYNC = 500;
+const SYNC_CONCURRENCY = 4;
 
 export interface SyncOutcome {
   status: "connected" | "error" | "revoked";

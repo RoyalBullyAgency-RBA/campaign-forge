@@ -1,7 +1,7 @@
 // Normalize Meta Graph API errors into safe categories our publisher can
 // react to. Nothing here logs raw tokens, headers, or full response bodies.
 
-export type MetaErrorCategory =
+type MetaErrorCategory =
   | "reconnect_required"
   | "permission_missing"
   | "rate_limited"

@@ -21,7 +21,7 @@ export async function loadConnection(
   return data as ConnectionContext;
 }
 
-export async function isTeamOwner(
+async function isTeamOwner(
   admin: SupabaseClient,
   userId: string,
   teamId: string,
@@ -34,7 +34,7 @@ export async function isTeamOwner(
   return !!data && data.owner_id === userId;
 }
 
-export async function isActiveTeamAdmin(
+async function isActiveTeamAdmin(
   admin: SupabaseClient,
   userId: string,
   teamId: string,

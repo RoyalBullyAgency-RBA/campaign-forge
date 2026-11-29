@@ -15,7 +15,7 @@
 //   * signature mismatch        -> rejected, constant-time comparison.
 //   * event id required         -> the caller deduplicates on it.
 
-export const WEBHOOK_TOLERANCE_SECONDS = 300;
+const WEBHOOK_TOLERANCE_SECONDS = 300;
 
 export type WebhookVerdict =
   | { ok: true; eventId: string }

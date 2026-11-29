@@ -18,7 +18,7 @@ export const MAX_BUDGET = 16384;
  * size predicts nothing here (`blog_post`'s template is 384 characters), so
  * these keep a fixed floor instead of a scaled estimate.
  */
-export const LONG_FORM_TYPES = [
+const LONG_FORM_TYPES = [
   'campaign_brief',
   'landing_page_copy',
   'blog_post',

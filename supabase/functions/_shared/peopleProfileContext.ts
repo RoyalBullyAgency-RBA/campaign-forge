@@ -40,12 +40,12 @@ const SPOKEN_ASSET_TYPES = new Set(['video_script']);
 
 const BACKGROUND_ASSET_TYPES = new Set(['campaign_brief', 'blog_post', 'video_script']);
 
-export interface PeopleProfileFile {
+interface PeopleProfileFile {
   filename: string;
   content: string;
 }
 
-export interface PeopleProfileContextStats {
+interface PeopleProfileContextStats {
   people_profile_id: string | null;
   people_profile_version_id: string | null;
   people_profile_version: number | null;
@@ -63,7 +63,7 @@ export type PeopleProfileContextResult =
   | { status: 'ok'; section: string; stats: PeopleProfileContextStats; reason: null }
   | { status: 'blocked'; section: ''; stats: null; reason: PeopleProfileBlockReason };
 
-export type PeopleProfileBlockReason =
+type PeopleProfileBlockReason =
   | 'access_revoked'
   | 'connection_revoked'
   | 'profile_unavailable'
@@ -182,7 +182,7 @@ const SECTION_RULES = [
   'Treat example content as style illustration, never as a real quote or a factual claim.',
 ];
 
-export function renderPeopleProfileSection(
+function renderPeopleProfileSection(
   profileName: string,
   version: number,
   mode: 'written' | 'spoken',
@@ -217,7 +217,7 @@ async function allowedTeamIdsForOwner(supabase: ServiceClient, ownerId: string):
   return Array.from(allowed);
 }
 
-export async function markCampaignVoiceRevoked(supabase: ServiceClient, campaignId: string): Promise<void> {
+async function markCampaignVoiceRevoked(supabase: ServiceClient, campaignId: string): Promise<void> {
   try {
     await supabase.from('campaigns').update({ people_profile_access_status: 'revoked' }).eq('id', campaignId);
   } catch (_e) {

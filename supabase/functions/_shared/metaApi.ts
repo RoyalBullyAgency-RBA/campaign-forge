@@ -132,14 +132,14 @@ export async function fetchMe(cfg: MetaConfig, token: string): Promise<MetaApiRe
   return await metaFetch<MetaMe>("/me", { accessToken: token, query: { fields: "id,name" } }, cfg);
 }
 
-export interface MetaPermission { permission: string; status: string }
+interface MetaPermission { permission: string; status: string }
 export interface MetaPermissionsResponse { data: MetaPermission[] }
 
 export async function fetchPermissions(cfg: MetaConfig, token: string): Promise<MetaApiResult<MetaPermissionsResponse>> {
   return await metaFetch<MetaPermissionsResponse>("/me/permissions", { accessToken: token }, cfg);
 }
 
-export interface MetaPage {
+interface MetaPage {
   id: string;
   name: string;
   access_token: string;

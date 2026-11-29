@@ -10,8 +10,8 @@
 //
 // It never logs the bearer credential or any Markdown content.
 
-export const REQUEST_TIMEOUT_MS = 15_000;
-export const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
+const REQUEST_TIMEOUT_MS = 15_000;
+const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 
 export type ProviderErrorKind =
   | "unauthorized"
@@ -32,13 +32,13 @@ export class ProviderError extends Error {
   }
 }
 
-export interface ProviderPersonSummary {
+interface ProviderPersonSummary {
   externalPersonId: string;
   displayName: string;
   availability?: string;
 }
 
-export interface ProviderProfileFile {
+interface ProviderProfileFile {
   filename: string;
   content: string;
 }
@@ -70,7 +70,7 @@ export const REQUIRED_FILENAMES = [
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function isUuid(value: unknown): value is string {
+function isUuid(value: unknown): value is string {
   return typeof value === "string" && UUID_RE.test(value);
 }
 
@@ -85,7 +85,7 @@ function pick(obj: Record<string, unknown>, keys: string[]): unknown {
   return undefined;
 }
 
-export function parsePersonSummary(raw: unknown): ProviderPersonSummary {
+function parsePersonSummary(raw: unknown): ProviderPersonSummary {
   if (!raw || typeof raw !== "object") {
     throw new ProviderError("validation", "invalid_person_shape");
   }
