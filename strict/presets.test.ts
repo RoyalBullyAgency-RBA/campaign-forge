@@ -7,6 +7,8 @@ import { dirname, join } from "node:path";
 import { afterAll, expect, test } from "vitest";
 
 const strict = import.meta.dirname;
+/** The edge functions' import list, which the deno configs read. */
+const importList = "supabase/functions/deno.json";
 const created: string[] = [];
 
 afterAll(() => {
@@ -205,6 +207,7 @@ function makeRepo(): Repo {
   ]) {
     cpSync(join(strict, name), join(repo.root, "strict", name));
   }
+  cpSync(join(dirname(strict), importList), join(repo.root, importList));
   for (const name of ["tsconfig.app.json", "tsconfig.node.json"]) {
     cpSync(join(dirname(strict), name), join(repo.root, name));
   }
@@ -381,31 +384,33 @@ test.concurrent("a tool that cannot run fails, and the prune then writes no base
   expect(repo.read(tool.baseline)).toBe(before);
 });
 
-test.concurrent("dependency-cruiser: a new edge function's URL import passes, an app import missing from package.json fails", () => {
+test.concurrent("dependency-cruiser: an import missing from package.json fails, in an edge function as in the app", () => {
   const repo = new Repo();
-  for (const name of ["tools.ts", "process.ts", "generated.js", "dependency-cruiser.preset.js"]) {
+  for (const name of ["tools.ts", "process.ts", "generated.js", "dependency-cruiser.preset.js", "tsconfig.functions.preset.json"]) {
     cpSync(join(strict, name), join(repo.root, "strict", name));
   }
   cpSync(join(dirname(strict), "tsconfig.app.json"), join(repo.root, "tsconfig.app.json"));
-  // Every URL import's types are mapped, or tsc fails it. The new function's URL is mapped as the others are.
-  const url = "https://esm.sh/@supabase/supabase-js@2";
-  const functions = JSON.parse(readFileSync(join(strict, "tsconfig.functions.preset.json"), "utf8")) as {
-    compilerOptions: { paths: Record<string, string[]> };
-  };
-  functions.compilerOptions.paths[url] = ["../node_modules/functions-supabase-js-2.57.4/dist/module/index.d.ts"];
-  repo.write("strict/tsconfig.functions.preset.json", JSON.stringify(functions));
   repo.write("strict/imports.ts", 'import { imports } from "./tools.ts";\n\nconsole.log(JSON.stringify(await imports("strict/dependency-cruiser.preset.js")));\n');
-  repo.write("package.json", '{ "name": "fixture", "type": "module" }\n');
+  repo.write("package.json", '{ "name": "fixture", "type": "module", "devDependencies": { "@supabase/supabase-js": "*" } }\n');
+  // The function imports a library package.json lists, and one it doesn't.
   const edgeFunction = "supabase/functions/new-function/index.ts";
-  repo.write(edgeFunction, `import { createClient } from "${url}";\n\nDeno.serve(() => new Response(typeof createClient));\n`);
+  repo.write(
+    edgeFunction,
+    'import { createClient } from "@supabase/supabase-js";\nimport { zipSync } from "fflate";\n\nDeno.serve(() => new Response(typeof createClient + typeof zipSync));\n',
+  );
   repo.write("src/main.ts", 'import { clsx } from "clsx";\n\ndocument.title = clsx("app");\n');
   repo.write("e2e/example.ts", "export const example = 1;\n");
   const { status, stdout, stderr } = spawnSync(process.execPath, ["strict/imports.ts"], { cwd: repo.root, encoding: "utf8" });
   expect(stderr).toBe("");
   expect(status).toBe(0);
-  const problems = (JSON.parse(stdout) as { files: string[]; rule: string }[]).map(({ files, rule }) => [files[0], rule]);
-  expect(problems.filter(([file]) => file === edgeFunction)).toEqual([]);
-  expect(problems.filter(([file]) => file === "src/main.ts")).toEqual([["src/main.ts", "no-non-package-json"]]);
+  // The fixture's node_modules links to the repo's, so a package's path is the repo's.
+  const problems = (JSON.parse(stdout) as { files: string[]; rule: string; message: string }[]).map(({ files, rule, message }) => [
+    files[0],
+    rule,
+    message.replace(/ -> .*node_modules[/]([^/]+)[/].*$/, " -> $1"),
+  ]);
+  expect(problems.filter(([file]) => file === edgeFunction)).toEqual([[edgeFunction, "no-non-package-json", `${edgeFunction} -> fflate`]]);
+  expect(problems.filter(([file]) => file === "src/main.ts")).toEqual([["src/main.ts", "no-non-package-json", "src/main.ts -> clsx"]]);
 });
 
 test.concurrent("knip: a new file that nothing imports fails", async () => {

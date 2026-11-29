@@ -5,7 +5,7 @@
 // matching sender. Scheduled reconciliation and just-in-time validation remain
 // the required recovery paths regardless.
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { createClient } from "@supabase/supabase-js";
 import { corsHeaders } from "../_shared/utils.ts";
 import { verifyWebhook } from "../_shared/peopleClonerWebhookAuth.ts";
 import { runRevocationCleanup } from "../_shared/peopleProfileRevocation.ts";

@@ -3,7 +3,7 @@
 // The confirmation_code is only marked "completed" iff local credentials were
 // verifiably removed.
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { createClient } from "@supabase/supabase-js";
 import { verifySignedRequest } from "../_shared/metaSignedRequest.ts";
 import { performDisconnectForMetaUser } from "../_shared/metaDisconnect.ts";
 

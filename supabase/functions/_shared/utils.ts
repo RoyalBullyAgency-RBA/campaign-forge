@@ -67,7 +67,7 @@ export function sanitizeUpstreamError(status: number, rawText: string, fallback 
   return text || fallback;
 }
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
+import { createClient } from '@supabase/supabase-js';
 
 export function createServiceClient() {
   return createClient(
