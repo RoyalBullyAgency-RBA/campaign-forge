@@ -257,6 +257,14 @@ test.concurrent("a part's steps run in order without a shell, and the first that
   expect(readFileSync(log, "utf8")).toBe(`${argument}|`);
 });
 
+test.concurrent("a part's key tells apart commands whose arguments join to the same text", () => {
+  const repo = new Repo();
+  const keyOf = (command: Part["command"]) =>
+    partKeys(repo.root, { parts: [{ name: "part", command, reads: () => true }], global: () => false, affectsNoCheck: () => false })[0];
+  const keys = [[["bun", "run", "a"]], [["bun", "run a"]], [["bun"], ["run", "a"]]] satisfies Part["command"][];
+  expect(new Set(keys.map(keyOf)).size).toBe(keys.length);
+});
+
 test.concurrent("a step whose program cannot start fails the part", () => {
   const repo = new Repo();
   const lines: string[] = [];

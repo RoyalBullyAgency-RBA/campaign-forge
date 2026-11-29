@@ -94,7 +94,7 @@ export function partKeys(root: string, check: Check): string[] {
     // A path no part claims could change what any part does, so then each reads the whole tree.
     const read = entries.filter(({ path }) => unclaimed || check.global(path) || part.reads(path)).map(({ entry }) => entry);
     return createHash("sha256")
-      .update(`part ${part.name}\ncommand ${part.command}\n${tools}\n${part.inputs?.(root) ?? ""}\n${read.join("\n")}\n`)
+      .update(`part ${part.name}\ncommand ${JSON.stringify(part.command)}\n${tools}\n${part.inputs?.(root) ?? ""}\n${read.join("\n")}\n`)
       .digest("hex")
       .slice(0, 16);
   });
