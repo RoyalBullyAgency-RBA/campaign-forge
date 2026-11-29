@@ -17,6 +17,6 @@ const unread = (path: string) =>
 
 export const strictSuite: Part = {
   name: "strict suite",
-  command: "bun run test:strict --allowOnly=false",
+  command: [["bun", "run", "test:strict", "--allowOnly=false"]],
   reads: (path) => inputs.has(path) || (path.startsWith("strict/") && !unread(path)),
 };

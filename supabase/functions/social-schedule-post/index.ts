@@ -2,7 +2,7 @@
 // in a single authenticated call. Reads use the caller's JWT so RLS applies;
 // writes use service_role after an explicit authorization check. If any target
 // insert fails, the parent post is deleted so no partial state is left behind.
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
+import { createClient } from "@supabase/supabase-js";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",

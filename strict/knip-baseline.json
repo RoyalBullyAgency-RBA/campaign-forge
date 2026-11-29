@@ -21,7 +21,7 @@
   },
   "package.json": {
     "devDependencies": {
-      "count": 8
+      "count": 2
     }
   },
   "src/components/files/FilePreviewDialog.tsx": {

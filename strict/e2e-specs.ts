@@ -123,8 +123,11 @@ export function e2eSpecs(root: string, map: SpecMap, couldRead: (path: string) =
   };
 
   const parts = files.filter(runsInFakeRun).map((spec): Part => {
-    const repeat = isNew(spec) ? ` --repeat-each=${String(NEW_SPEC_RUNS)}` : "";
-    const command = `bun run test:e2e:browser && bun run test:e2e --forbid-only ${spec}${repeat}`;
+    const repeat = isNew(spec) ? [`--repeat-each=${String(NEW_SPEC_RUNS)}`] : [];
+    const command: Part["command"] = [
+      ["bun", "run", "test:e2e:browser"],
+      ["bun", "run", "test:e2e", "--forbid-only", spec, ...repeat],
+    ];
     const name = `e2e ${spec.slice("e2e/".length)}`;
     const specReads = readsOf(spec);
     if (specReads === undefined) return { name, command, reads: () => true, alwaysRuns: true };

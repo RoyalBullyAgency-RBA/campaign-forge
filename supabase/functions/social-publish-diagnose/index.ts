@@ -2,7 +2,7 @@
 // last publish attempt's sanitized message for a target. Never returns tokens,
 // signed URLs, or full Meta response bodies. Not a generic Meta proxy.
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
+import { createClient } from "@supabase/supabase-js";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",

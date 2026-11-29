@@ -3,7 +3,7 @@
 // Idempotent: repeated calls for the same Meta user return success only when
 // every local credential is verified deleted.
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { createClient } from "@supabase/supabase-js";
 import { verifySignedRequest } from "../_shared/metaSignedRequest.ts";
 import { performDisconnectForMetaUser } from "../_shared/metaDisconnect.ts";
 

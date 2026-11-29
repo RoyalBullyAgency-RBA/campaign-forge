@@ -1,7 +1,7 @@
 // Internal worker: finishes outstanding People Profile revocation cleanups.
 // Safe to call repeatedly; it resumes anything left incomplete.
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { createClient } from "@supabase/supabase-js";
 import { corsHeaders } from "../_shared/utils.ts";
 import { assertInternalAuth } from "../_shared/internalAuth.ts";
 import { runRevocationCleanup } from "../_shared/peopleProfileRevocation.ts";

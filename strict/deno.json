@@ -1,5 +1,6 @@
 {
   "lock": false,
+  "importMap": "../supabase/functions/deno.json",
   "compilerOptions": {
     "strict": true,
     "noUnusedLocals": true,
@@ -13,6 +14,14 @@
     "verbatimModuleSyntax": true
   },
   "lint": {
-    "rules": { "tags": ["recommended"], "exclude": ["no-import-prefix", "no-explicit-any"] }
+    "rules": {
+      "tags": [
+        "recommended"
+      ],
+      "exclude": [
+        "no-import-prefix",
+        "no-explicit-any"
+      ]
+    }
   }
 }

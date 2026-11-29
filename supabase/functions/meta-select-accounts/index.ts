@@ -1,4 +1,4 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { createClient } from "@supabase/supabase-js";
 import { canManageConnection, loadConnection } from "../_shared/metaAuthorization.ts";
 
 const APP_ORIGIN = Deno.env.get("APP_URL") ?? "*";

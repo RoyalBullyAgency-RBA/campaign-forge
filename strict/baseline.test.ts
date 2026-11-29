@@ -140,7 +140,8 @@ function makeRepo(): Repo {
   ]) {
     cpSync(join(strict, name), join(repo.root, "strict", name));
   }
-  for (const name of ["tsconfig.app.json", "tsconfig.node.json"]) {
+  // strict/deno.json reads the edge functions' import list.
+  for (const name of ["tsconfig.app.json", "tsconfig.node.json", "supabase/functions/deno.json"]) {
     cpSync(join(dirname(strict), name), join(repo.root, name));
   }
   repo.write("package.json", '{ "name": "fixture", "type": "module" }\n');

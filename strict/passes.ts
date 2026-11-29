@@ -5,10 +5,14 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, w
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
+/** A program and its arguments, run with no shell, so Windows and Linux read them alike. */
+export type Step = readonly [program: string, ...args: string[]];
+
 /** One part of the check: what it runs, and which tracked paths it reads. */
 export interface Part {
   name: string;
-  command: string;
+  /** Run in order, stopping at the first step that fails. */
+  command: readonly [Step, ...Step[]];
   reads: (path: string) => boolean;
   /** What it reads from outside the worktree, such as another commit. */
   inputs?: (root: string) => string;
@@ -90,7 +94,7 @@ export function partKeys(root: string, check: Check): string[] {
     // A path no part claims could change what any part does, so then each reads the whole tree.
     const read = entries.filter(({ path }) => unclaimed || check.global(path) || part.reads(path)).map(({ entry }) => entry);
     return createHash("sha256")
-      .update(`part ${part.name}\ncommand ${part.command}\n${tools}\n${part.inputs?.(root) ?? ""}\n${read.join("\n")}\n`)
+      .update(`part ${part.name}\ncommand ${JSON.stringify(part.command)}\n${tools}\n${part.inputs?.(root) ?? ""}\n${read.join("\n")}\n`)
       .digest("hex")
       .slice(0, 16);
   });
@@ -104,6 +108,22 @@ function recordPass(passes: string, key: string): void {
   const temporary = join(passes, `.${key}.${String(process.pid)}`);
   writeFileSync(temporary, `${new Date().toISOString()}\n`);
   renameSync(temporary, join(passes, key));
+}
+
+const shown = (steps: readonly Step[]) => steps.map((step) => step.join(" ")).join(" && ");
+
+/**
+ * Each step in order, until one fails; returns its exit status, or 1 when it could not start or was killed. Without a
+ * shell, Windows finds a program on PATH only as a `.com` or `.exe`, such as `bun.exe` and `node.exe`, never a `.cmd`
+ * shim.
+ */
+function runSteps(root: string, steps: readonly Step[], env: NodeJS.ProcessEnv, log: (line: string) => void): number {
+  for (const [program, ...args] of steps) {
+    const { status, error } = spawnSync(program, args, { cwd: root, env, stdio: "inherit" });
+    if (error !== undefined) log(`${program} did not start: ${error.message}`);
+    if (status !== 0) return status ?? 1;
+  }
+  return 0;
 }
 
 interface RunOptions {
@@ -128,11 +148,11 @@ export function runCheck(root: string, check: Check, options: RunOptions = {}): 
       log(`${part.name} skipped: it passed on this machine for exactly what it reads (${key})`);
       continue;
     }
-    log(`${part.name}: ${part.command}`);
-    const { status } = spawnSync(part.command, { cwd: root, env, stdio: "inherit", shell: true });
+    log(`${part.name}: ${shown(part.command)}`);
+    const status = runSteps(root, part.command, env, log);
     if (status !== 0) {
       log(`${part.name} failed`);
-      return status ?? 1;
+      return status;
     }
     if (env.ORCHESTRATOR_TRUSTED === "1" && part.alwaysRuns !== true) recordPass(passes, key);
   }
