@@ -5,14 +5,14 @@
 // version's safe metadata; it zips a summary, each asset's text and _meta.json,
 // each asset's and input's stored file (skipping ones that fail to download)
 // and a manifest, uploads the ZIP to campaign-zips, marks the campaign ready,
-// and logs the export. A failure is a 500 with its message (an upload error,
-// not being an Error, as "Internal error"); the campaign is
+// and logs the export. A failure is a 500 with its message (an upload error
+// too, as supabase-js 2.57 throws it as an Error); the campaign is
 // never marked failed, because the request body can't be read a second time.
 // The database and storage are faked at fetch, behind the real Supabase client;
 // the uploaded ZIP is unzipped here to check what it holds.
 
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { strFromU8, unzipSync } from "https://esm.sh/fflate@0.8.2";
+import { strFromU8, unzipSync } from "fflate";
 import { loadFunction, type RecordedRequest, type Route } from "../_shared/testing/functionHarness.ts";
 
 const URL_BASE = "https://project.example";
@@ -621,13 +621,13 @@ Deno.test("build-campaign-zip: a campaign with no completed assets is 500 and no
   assertEquals(bodiesOf(requests, "PATCH", "campaigns"), [{ latest_zip_status: "building" }]);
 });
 
-Deno.test("build-campaign-zip: a failed upload is 500 \"Internal error\" and the campaign is not marked ready", async () => {
-  // Storage's upload error is thrown as it is, and it isn't an Error, so its message is not used.
+Deno.test("build-campaign-zip: a failed upload is 500 with storage's message and the campaign is not marked ready", async () => {
+  // Storage's upload error is an Error since supabase-js 2.57, so its message reaches the response.
   const { response, requests } = await run(zipRequest(), {
     upload: () => Response.json({ statusCode: "403", error: "Unauthorized", message: "new row violates row-level security policy" }, { status: 400 }),
   });
   assertEquals(response.status, 500);
-  assertEquals(await response.json(), { error: "Internal error" });
+  assertEquals(await response.json(), { error: "new row violates row-level security policy" });
   assertEquals(summary(requests), [BUILDING, LOG, CAMPAIGN, ASSETS, INPUTS, UPLOAD]);
   assertEquals(bodiesOf(requests, "PATCH", "campaigns"), [{ latest_zip_status: "building" }]);
 });

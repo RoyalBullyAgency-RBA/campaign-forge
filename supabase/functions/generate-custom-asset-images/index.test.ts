@@ -558,8 +558,8 @@ Deno.test("generate-custom-asset-images: no generation id, a FAILED generation, 
     [{ poll: [(id) => generation(id, "FAILED")] }, "LeonardoAI generation failed"],
     [{ poll: [(id) => generation(id, "PENDING")] }, "LeonardoAI generation timed out after 60 seconds"],
     [{ poll: [(id) => generation(id, "COMPLETE", [`${CDN}/gen-1/missing`])] }, "Failed to download generated image: 404"],
-    // Storage's upload error is a plain object, not an Error, so the log's error is "[object Object]".
-    [{ upload: () => Response.json({ statusCode: "403", error: "Unauthorized", message: "new row violates row-level security policy" }, { status: 400 }) }, "[object Object]"],
+    // Storage's upload error is an Error since supabase-js 2.57, so its message is the log's error.
+    [{ upload: () => Response.json({ statusCode: "403", error: "Unauthorized", message: "new row violates row-level security policy" }, { status: 400 }) }, "new row violates row-level security policy"],
   ];
   for (const [world, error] of cases) {
     const { response, requests } = await run(imagesRequest(BODY), [missingImage, ...routes(world)]);

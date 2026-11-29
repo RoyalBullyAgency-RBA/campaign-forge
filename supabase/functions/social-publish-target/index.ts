@@ -15,7 +15,7 @@
 // caption from the caller — every value is loaded from authorized DB rows.
 
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
+import { createClient } from "@supabase/supabase-js";
 import { assertInternalAuth } from "../_shared/internalAuth.ts";
 import { getMetaConfig, graphUrl } from "../_shared/metaConfig.ts";
 import { decryptToken } from "../_shared/metaCrypto.ts";

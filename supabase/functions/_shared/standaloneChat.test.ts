@@ -3,7 +3,7 @@
 // chat event log. The database is a real Supabase client over a fake fetch.
 
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { createClient } from "@supabase/supabase-js";
 import {
   buildHistoryMessages,
   buildStandaloneContext,

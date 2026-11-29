@@ -4,7 +4,7 @@
 // fetch is faked, and EdgeRuntime is faked to capture the background task.
 
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { createClient } from "@supabase/supabase-js";
 import { kickWorker } from "./kickWorker.ts";
 
 /** Sets `target[key]` to `value` and returns a function that puts the original back. */

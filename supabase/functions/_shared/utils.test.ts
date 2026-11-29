@@ -4,7 +4,7 @@
 // The database is a real Supabase client whose fetch answers as PostgREST does.
 
 import { assert, assertEquals, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { createClient } from "@supabase/supabase-js";
 import {
   ASSET_TITLES,
   ASSET_TYPES,

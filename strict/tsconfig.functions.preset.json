@@ -26,30 +26,6 @@
       ],
       "https://deno.land/x/imagescript@1.2.17/mod.ts": [
         "./types/imagescript-1.2.17.d.ts"
-      ],
-      "https://esm.sh/@jsquash/webp@1.4.0/decode.js?bundle": [
-        "../node_modules/functions-jsquash-webp/decode.d.ts"
-      ],
-      "https://esm.sh/@jsquash/webp@1.4.0/decode.js": [
-        "../node_modules/functions-jsquash-webp/decode.d.ts"
-      ],
-      "https://esm.sh/@supabase/supabase-js@2.49.4": [
-        "../node_modules/functions-supabase-js-2.49.4/dist/module/index.d.ts"
-      ],
-      "https://esm.sh/@supabase/supabase-js@2.57.4": [
-        "../node_modules/functions-supabase-js-2.57.4/dist/module/index.d.ts"
-      ],
-      "https://esm.sh/fflate@0.8.2": [
-        "../node_modules/functions-fflate/esm/browser.d.ts"
-      ],
-      "https://esm.sh/mammoth@1.8.0?target=denonext": [
-        "../node_modules/functions-mammoth/lib/index.d.ts"
-      ],
-      "https://esm.sh/mammoth@1.8.0": [
-        "../node_modules/functions-mammoth/lib/index.d.ts"
-      ],
-      "https://esm.sh/unpdf@0.12.1": [
-        "../node_modules/functions-unpdf/dist/index.d.mts"
       ]
     }
   },

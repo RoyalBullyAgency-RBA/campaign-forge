@@ -544,9 +544,9 @@ Deno.test("generate-standalone-asset-images: past a synthetic create answer, a F
     [{ poll: [(id) => generation(id, "FAILED")] }, "Image provider reported a failed generation"],
     [{ poll: [(id) => generation(id, "PENDING")] }, "Timed out waiting for the generated image"],
     [{ poll: [() => Response.json({ status: "COMPLETE", images: [{ url: `${CDN}/gen-1/missing.png` }] })] }, "Could not download the generated image (404)"],
-    [{ upload: () => Response.json({ statusCode: "403", error: "Unauthorized", message: "new row violates row-level security policy" }, { status: 400 }) }, "[object Object]"],
+    [{ upload: () => Response.json({ statusCode: "403", error: "Unauthorized", message: "new row violates row-level security policy" }, { status: 400 }) }, "new row violates row-level security policy"],
   ];
-  // Storage's upload error is a plain object, not an Error, so the image's error_message is "[object Object]".
+  // Storage's upload error is an Error since supabase-js 2.57, so its message is the image's error_message.
   const missingImage: Route = { method: "GET", url: `${CDN}/gen-1/missing.png`, respond: () => new Response("gone", { status: 404 }) };
   for (const [world, error] of cases) {
     const { response, requests } = await run(imagesRequest(BODY), [missingImage, ...routes({ ...SYNTHETIC_CREATE, ...world })]);

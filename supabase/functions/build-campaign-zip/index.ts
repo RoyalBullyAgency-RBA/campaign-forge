@@ -1,5 +1,5 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
-import { zipSync } from 'https://esm.sh/fflate@0.8.2';
+import { zipSync } from 'fflate';
 import {
   corsHeaders, jsonResponse, errorResponse,
   createServiceClient, writeLog, logActivity,

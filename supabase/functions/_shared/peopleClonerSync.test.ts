@@ -20,7 +20,7 @@ import {
   tokenPrefix,
 } from "./peopleClonerCrypto.ts";
 import { runSync } from "./peopleClonerSync.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { createClient } from "@supabase/supabase-js";
 
 const KEY = "dGVzdC1rZXktbWF0ZXJpYWwtZm9yLXVuaXQtdGVzdHMtMzJiIQ==";
 const PERSON_A = "11111111-1111-4111-8111-111111111111";

@@ -1,0 +1,21 @@
+# Dependabot's PRs merge themselves once the required `check` passes (the "main needs a green
+# check" ruleset). Its config allows only dev tooling, with a cooldown, so nothing that ships
+# changes without a person choosing it. A red check leaves the PR open.
+name: Dependabot auto-merge
+
+on: pull_request
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  automerge:
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    # A few seconds of work, so it takes no slot on the PC runner. Free on a public repo.
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh pr merge --auto --merge "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

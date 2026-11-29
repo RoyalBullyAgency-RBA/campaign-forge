@@ -11,7 +11,7 @@
 //     required per-person call resolved without a retryable failure;
 //   * no Markdown content and no credential ever reaches a log line.
 
-import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   type PeopleClonerAdapter,
   ProviderError,

@@ -107,15 +107,25 @@ test("a request it does not know fails the test", async ({ app }) => {
   expect(await ask(app, "/rest/v1/invoices")).toBeNull();
 });
 
-test("an error in the page fails the test", async ({ app }) => {
-  test.fail();
-  await app.goto("/avatars");
+/** Throws in the page once the test has moved on, as an error from a callback does. */
+async function throwLater(app: Page): Promise<void> {
   await app.evaluate(() => {
     setTimeout(() => {
       throw new Error("thrown in the page");
     });
   });
-  await app.waitForTimeout(50);
+}
+
+test("an error in the page fails the test", async ({ app }) => {
+  test.fail();
+  await app.goto("/avatars");
+  await throwLater(app);
+});
+
+test("an error in the page the test expects is let through", async ({ app, pageErrors }) => {
+  pageErrors.push("Error: thrown in the page");
+  await app.goto("/avatars");
+  await throwLater(app);
 });
 
 test("an error on the console fails the test", async ({ app }) => {

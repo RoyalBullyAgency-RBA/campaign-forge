@@ -133,14 +133,15 @@ const anys = (count: number, from = 0) =>
 function makeRepo(): Repo {
   const repo = new Repo(makeDirectory());
   for (const name of [
-    ...["run.ts", "lint.ts", "prune.ts", "process.ts", "eslint.ts", "baseline.ts", "tools.ts", "no-indirect-deprecated.ts"],
+    ...["run.ts", "lint.ts", "prune.ts", "process.ts", "eslint.ts", "baseline.ts", "tools.ts", "no-indirect-deprecated.ts", "no-fixed-waits.ts"],
     ...["generated.js", "eslint.config.js", "dependency-cruiser.js", "dependency-cruiser.preset.js", "deno.json"],
     ...["tsconfig.app.json", "tsconfig.base.json", "tsconfig.functions.json", "tsconfig.functions.preset.json"],
     "tsconfig.node.json",
   ]) {
     cpSync(join(strict, name), join(repo.root, "strict", name));
   }
-  for (const name of ["tsconfig.app.json", "tsconfig.node.json"]) {
+  // strict/deno.json reads the edge functions' import list.
+  for (const name of ["tsconfig.app.json", "tsconfig.node.json", "supabase/functions/deno.json"]) {
     cpSync(join(dirname(strict), name), join(repo.root, name));
   }
   repo.write("package.json", '{ "name": "fixture", "type": "module" }\n');

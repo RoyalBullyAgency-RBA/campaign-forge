@@ -1,4 +1,4 @@
-import { expect, test as base, type ConsoleMessage, type Page } from "@playwright/test";
+import { expect, test as base, type BrowserContext, type ConsoleMessage, type Page } from "@playwright/test";
 import { FakeBackend } from "./fake/backend";
 import { FAKE_SESSION_KEY } from "./fake/host";
 import { asAccount, type SeedUser } from "./seed";
@@ -23,6 +23,27 @@ function counted(messages: string[]): string[] {
   const counts = new Map<string, number>();
   for (const message of messages) counts.set(message, (counts.get(message) ?? 0) + 1);
   return [...counts].map(([message, count]) => (count === 1 ? message : `${message} (${String(count)} times)`));
+}
+
+/**
+ * Lets each open page run what it already queued, such as a callback that throws, so that its error
+ * reaches the listeners before the test is judged: a page answers only after the timers queued first.
+ */
+async function drain(context: BrowserContext): Promise<void> {
+  await Promise.all(
+    context.pages().map(async (page) => {
+      try {
+        await page.evaluate(
+          () =>
+            new Promise<void>((done) => {
+              setTimeout(done);
+            }),
+        );
+      } catch {
+        // A page that closed or went away has nothing left to report.
+      }
+    }),
+  );
 }
 
 function unexpected(kind: string, happened: string[], expected: string[]): string[] {
@@ -56,6 +77,7 @@ export const test = base.extend<Fixtures>({
 
       await provide(backend);
       await backend.settle();
+      await drain(context);
 
       // What the fake does not know comes first: the errors in the page only follow from it.
       const problems =

@@ -60,8 +60,9 @@ export async function writeDenoTypes(): Promise<void> {
   if (output.status !== 0) throw failure(output);
   const directory = join(root, "node_modules/.cache/strict");
   const file = join(directory, "deno.d.ts");
-  // tsc does not have the libs Deno names, and their contents follow in the same output.
-  const types = output.stdout.replaceAll(/^\/\/\/ <reference (no-default-lib|lib="(deno|node)).*$/gm, "");
+  // tsc does not have the libs Deno names. The deno ones' contents follow in the same output; the node one's, which
+  // declare globals such as setTimeout, do not, so @types/node stands in for them. A reference counts only at the top.
+  const types = `/// <reference types="node" />\n${output.stdout.replaceAll(/^\/\/\/ <reference (no-default-lib|lib="(deno|node)).*$/gm, "")}`;
   mkdirSync(directory, { recursive: true });
   // Another run may be reading it.
   if (readIfPresent(file) !== types) writeFileSync(file, types);

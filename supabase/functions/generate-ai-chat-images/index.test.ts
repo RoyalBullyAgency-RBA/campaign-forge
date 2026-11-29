@@ -536,8 +536,8 @@ Deno.test("generate-ai-chat-images: no generation id, a FAILED generation, a tim
     // COMPLETE without images keeps polling until it times out.
     [{ poll: [(id) => generation(id, "COMPLETE")] }, "Image generation timed out"],
     [{ poll: [(id) => generation(id, "COMPLETE", [`${CDN}/gen-1/missing`])] }, "Failed to download generated image: 404"],
-    // Storage's upload error is a plain object, not an Error, so the image's error_message is "[object Object]".
-    [{ upload: () => Response.json({ statusCode: "403", error: "Unauthorized", message: "new row violates row-level security policy" }, { status: 400 }) }, "[object Object]"],
+    // Storage's upload error is an Error since supabase-js 2.57, so its message is the image's error_message.
+    [{ upload: () => Response.json({ statusCode: "403", error: "Unauthorized", message: "new row violates row-level security policy" }, { status: 400 }) }, "new row violates row-level security policy"],
   ];
   for (const [world, error] of cases) {
     const { response, requests } = await run(imagesRequest(BODY), [missingImage, ...routes(world)]);

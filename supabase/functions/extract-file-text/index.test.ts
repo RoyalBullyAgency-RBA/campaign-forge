@@ -11,7 +11,7 @@
 // are made here, so mammoth and unpdf run for real.
 
 import { assertEquals, assertMatch } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { strToU8, zipSync } from "https://esm.sh/fflate@0.8.2";
+import { strToU8, zipSync } from "fflate";
 import { loadFunction, type RecordedRequest, type Route } from "../_shared/testing/functionHarness.ts";
 
 const URL_BASE = "https://project.example";

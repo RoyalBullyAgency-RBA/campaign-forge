@@ -9,7 +9,7 @@ import { ProviderError } from "./peopleClonerAdapter.ts";
 import { checkConnection, reconcileAll } from "./peopleClonerReconcile.ts";
 import { runRevocationCleanup } from "./peopleProfileRevocation.ts";
 import { signPayload, verifyWebhook } from "./peopleClonerWebhookAuth.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { createClient } from "@supabase/supabase-js";
 
 const CONN = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const PERSON_A = "11111111-1111-4111-8111-111111111111";

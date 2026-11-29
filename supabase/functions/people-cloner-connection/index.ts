@@ -11,7 +11,7 @@
 // against the provider, is stored AES-256-GCM encrypted in the server-only
 // secrets table, and is never returned or logged.
 
-import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import {
   createHttpAdapter,
   ProviderError,

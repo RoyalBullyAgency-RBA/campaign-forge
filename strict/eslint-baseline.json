@@ -1956,7 +1956,7 @@
   },
   "supabase/functions/_shared/peopleProfileRevocation.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 3
+      "count": 2
     },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
@@ -2048,7 +2048,7 @@
       "count": 1
     },
     "@typescript-eslint/no-unsafe-assignment": {
-      "count": 10
+      "count": 6
     },
     "@typescript-eslint/no-unsafe-call": {
       "count": 1
@@ -2086,7 +2086,7 @@
       "count": 3
     },
     "@typescript-eslint/no-unsafe-assignment": {
-      "count": 32
+      "count": 29
     },
     "@typescript-eslint/no-unsafe-call": {
       "count": 10
@@ -2141,7 +2141,7 @@
       "count": 4
     },
     "@typescript-eslint/no-unsafe-assignment": {
-      "count": 35
+      "count": 29
     },
     "@typescript-eslint/no-unsafe-call": {
       "count": 2
@@ -2193,7 +2193,7 @@
       "count": 1
     },
     "@typescript-eslint/no-unsafe-assignment": {
-      "count": 3
+      "count": 2
     },
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 1
@@ -2222,7 +2222,7 @@
       "count": 2
     },
     "@typescript-eslint/no-unsafe-assignment": {
-      "count": 42
+      "count": 25
     },
     "@typescript-eslint/no-unsafe-call": {
       "count": 3
@@ -2302,7 +2302,7 @@
       "count": 1
     },
     "@typescript-eslint/no-unsafe-assignment": {
-      "count": 18
+      "count": 17
     },
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 11
@@ -2380,7 +2380,7 @@
       "count": 6
     },
     "@typescript-eslint/no-unsafe-assignment": {
-      "count": 63
+      "count": 57
     },
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 36
@@ -2409,7 +2409,7 @@
       "count": 27
     },
     "@typescript-eslint/no-unsafe-assignment": {
-      "count": 50
+      "count": 49
     },
     "@typescript-eslint/no-unsafe-call": {
       "count": 6
@@ -2447,7 +2447,7 @@
       "count": 2
     },
     "@typescript-eslint/no-unsafe-assignment": {
-      "count": 44
+      "count": 27
     },
     "@typescript-eslint/no-unsafe-call": {
       "count": 1
@@ -2531,7 +2531,7 @@
       "count": 1
     },
     "@typescript-eslint/no-unsafe-assignment": {
-      "count": 6
+      "count": 4
     },
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 1
@@ -2724,7 +2724,7 @@
       "count": 1
     },
     "@typescript-eslint/no-unsafe-assignment": {
-      "count": 19
+      "count": 16
     },
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 8
@@ -2819,7 +2819,7 @@
       "count": 15
     },
     "@typescript-eslint/no-unsafe-assignment": {
-      "count": 41
+      "count": 32
     },
     "@typescript-eslint/no-unsafe-call": {
       "count": 3

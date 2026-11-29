@@ -2,7 +2,7 @@
 // Returns minimum data: confirmation_code, status, requested_at, completed_at.
 // Basic in-memory rate limit per IP.
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { createClient } from "@supabase/supabase-js";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",

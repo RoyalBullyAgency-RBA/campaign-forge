@@ -3,7 +3,7 @@
 // Re-validates every usable connection against the provider and records
 // authoritative revocations, then finishes any outstanding cleanup.
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { createClient } from "@supabase/supabase-js";
 import { corsHeaders } from "../_shared/utils.ts";
 import { assertInternalAuth } from "../_shared/internalAuth.ts";
 import { createHttpAdapter } from "../_shared/peopleClonerAdapter.ts";
