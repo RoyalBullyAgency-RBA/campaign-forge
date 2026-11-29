@@ -40,7 +40,7 @@ const MAP_TEST = "e2e/spec-map.test.ts";
 const parts: Part[] = [
   {
     name: "types",
-    command: "bun run typecheck",
+    command: [["bun", "run", "typecheck"]],
     reads: any(
       under("src", "e2e", "supabase/functions"),
       oneOf("vite.config.ts", "vitest.config.ts", "playwright.config.ts", "playwright.signed-in.config.ts"),
@@ -48,7 +48,10 @@ const parts: Part[] = [
   },
   {
     name: "lint and presets",
-    command: "bun run lint && bun run strict:presets",
+    command: [
+      ["bun", "run", "lint"],
+      ["bun", "run", "strict:presets"],
+    ],
     // ESLint, deno lint, dependency-cruiser and knip read every source file, and the baselines say what may stay.
     reads: any(
       under("src", "e2e", "strict", "supabase/functions"),
@@ -65,14 +68,14 @@ const parts: Part[] = [
     ),
     inputs: defaultBranch,
   },
-  { name: "build", command: "bun run build", reads: app },
+  { name: "build", command: [["bun", "run", "build"]], reads: app },
   {
     name: "unit tests",
-    command: `bun run test --allowOnly=false --exclude ${MAP_TEST}`,
+    command: [["bun", "run", "test", "--allowOnly=false", "--exclude", MAP_TEST]],
     reads: any(under("src"), oneOf("vitest.config.ts", ".env")),
   },
   { ...strictSuite, reusedWhenFull: true },
-  { name: "functions tests", command: "bun run test:functions", reads: under("supabase/functions") },
+  { name: "functions tests", command: [["bun", "run", "test:functions"]], reads: under("supabase/functions") },
 ];
 
 /**
@@ -81,7 +84,10 @@ const parts: Part[] = [
  */
 function isolationTests(specs: E2eSpecs): Part {
   const name = "isolation tests";
-  const command = "bun run test:e2e:browser && bun run test:isolation";
+  const command: Part["command"] = [
+    ["bun", "run", "test:e2e:browser"],
+    ["bun", "run", "test:isolation"],
+  ];
   const own = specs.closureOf(["e2e/isolation/", "strict/proof.ts"]);
   const runs = ["e2e/smoke.spec.ts", "e2e/proof.spec.ts"].map(specs.readsOf);
   const known = runs.filter((reads) => reads !== undefined);
@@ -92,7 +98,7 @@ function isolationTests(specs: E2eSpecs): Part {
 /** After the e2e parts, so that a spec missing from the map has run before this fails on it. */
 const mapTest: Part = {
   name: "spec map",
-  command: `bun run test --allowOnly=false ${MAP_TEST}`,
+  command: [["bun", "run", "test", "--allowOnly=false", MAP_TEST]],
   reads: any(under("src/test"), oneOf("vitest.config.ts", "e2e/spec-map.ts", MAP_TEST)),
   inputs: browserFileNames,
 };

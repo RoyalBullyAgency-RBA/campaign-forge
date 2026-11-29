@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { afterAll, expect, test } from "vitest";
 import type { SpecMap } from "./e2e-specs.ts";
 import { checkOf } from "./parts.ts";
-import { partKeys, runCheck, type Check } from "./passes.ts";
+import { partKeys, runCheck, type Check, type Part, type Step } from "./passes.ts";
 
 const created: string[] = [];
 
@@ -140,8 +140,9 @@ test.concurrent("a file at the root that no part claims changes every part's key
   expect(changed(before, repo.keys())).toEqual([...before.keys()]);
 });
 
-/** A node command that appends `line` to the file in RUNS_LOG. */
-const appendRun = (line: string) => `node -e "require('fs').appendFileSync(process.env.RUNS_LOG, '${line} ')"`;
+/** A node step that appends `line` to the file in RUNS_LOG. */
+const appendStep = (line: string): Step => ["node", "-e", `require("fs").appendFileSync(process.env.RUNS_LOG, "${line} ")`];
+const appendRun = (line: string): Part["command"] => [appendStep(line)];
 
 /** A check of two fake parts that only count their runs, in a log outside the repo. */
 function makeCheckRepo() {
@@ -215,7 +216,7 @@ test.concurrent("a failing part stops the check, and the parts after it neither 
     {
       parts: [
         { name: "passes", command: appendRun("passes"), reads: () => true },
-        { name: "fails", command: "node -e process.exit(3)", reads: () => true },
+        { name: "fails", command: [["node", "-e", "process.exit(3)"]], reads: () => true },
         { name: "after", command: appendRun("after"), reads: () => true },
       ],
       global: () => false,
@@ -226,6 +227,50 @@ test.concurrent("a failing part stops the check, and the parts after it neither 
   expect(status).toBe(3);
   expect(readFileSync(log, "utf8")).toBe("passes ");
   expect(readdirSync(passes)).toHaveLength(1);
+});
+
+test.concurrent("a part's steps run in order without a shell, and the first that fails stops the part with its code", () => {
+  const repo = new Repo();
+  const log = join(makeDirectory(), "runs.log");
+  // Each would mean something else to cmd.exe or sh, so it reaches node unchanged only without a shell.
+  const argument = String.raw`a  b "c" 'd' && e | f > g %PATH% $HOME ^ "\" \\`;
+  const status = runCheck(
+    repo.root,
+    {
+      parts: [
+        {
+          name: "steps",
+          command: [
+            ["node", "-e", 'require("fs").appendFileSync(process.env.RUNS_LOG, process.argv[1] + "|")', argument],
+            ["node", "-e", "process.exit(3)"],
+            appendStep("after"),
+          ],
+          reads: () => true,
+        },
+      ],
+      global: () => false,
+      affectsNoCheck: () => false,
+    },
+    { env: { ...process.env, RUNS_LOG: log }, passes: join(makeDirectory(), "passes"), log: () => undefined },
+  );
+  expect(status).toBe(3);
+  expect(readFileSync(log, "utf8")).toBe(`${argument}|`);
+});
+
+test.concurrent("a step whose program cannot start fails the part", () => {
+  const repo = new Repo();
+  const lines: string[] = [];
+  const status = runCheck(
+    repo.root,
+    {
+      parts: [{ name: "missing", command: [["no-such-program-anywhere"]], reads: () => true }],
+      global: () => false,
+      affectsNoCheck: () => false,
+    },
+    { env: process.env, passes: join(makeDirectory(), "passes"), log: (line) => lines.push(line) },
+  );
+  expect(status).toBe(1);
+  expect(lines).toContain("missing failed");
 });
 
 test.concurrent("a part that always runs is never skipped and never recorded", () => {
