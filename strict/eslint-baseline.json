@@ -753,11 +753,6 @@
       "count": 2
     }
   },
-  "src/components/ui/badge.tsx": {
-    "react-refresh/only-export-components": {
-      "count": 1
-    }
-  },
   "src/components/ui/button.tsx": {
     "react-refresh/only-export-components": {
       "count": 1
@@ -765,11 +760,6 @@
   },
   "src/components/ui/progress.tsx": {
     "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
-  "src/components/ui/sonner.tsx": {
-    "react-refresh/only-export-components": {
       "count": 1
     }
   },
