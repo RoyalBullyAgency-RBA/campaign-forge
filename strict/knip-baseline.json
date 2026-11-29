@@ -4,41 +4,6 @@
       "count": 2
     }
   },
-  "src/components/files/FilePreviewDialog.tsx": {
-    "types": {
-      "count": 1
-    }
-  },
-  "src/components/previews/PlatformPreviews.tsx": {
-    "exports": {
-      "count": 1
-    }
-  },
-  "src/hooks/useTeam.ts": {
-    "types": {
-      "count": 1
-    }
-  },
-  "src/lib/aiChatApi.ts": {
-    "exports": {
-      "count": 2
-    }
-  },
-  "src/lib/peopleProfilesApi.ts": {
-    "exports": {
-      "count": 1
-    }
-  },
-  "src/lib/schemas/campaign.ts": {
-    "exports": {
-      "count": 1
-    }
-  },
-  "src/lib/standaloneAssetsApi.ts": {
-    "types": {
-      "count": 2
-    }
-  },
   "supabase/functions/_shared/metaApi.ts": {
     "types": {
       "count": 2
