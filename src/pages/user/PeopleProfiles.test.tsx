@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
+import type { PeopleConnectionStatus, PeopleConnectionSummary, PeopleProfileListItem } from "@/lib/peopleProfilesApi";
 
 const authState = {
   user: { id: "u1" },
@@ -13,12 +14,31 @@ vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => authState,
 }));
 
-const connectionState: { data: any; isLoading: boolean; isError: boolean } = {
-  data: { connected: true, connection: { id: "c1", status: "connected", token_prefix: "pc_live_ab", last_synced_at: null, last_error_code: null } },
+function connection(status: string, lastErrorCode: string | null): PeopleConnectionSummary {
+  return {
+    id: "c1",
+    team_id: "team-1",
+    provider: "people_cloner",
+    status,
+    token_prefix: "pc_live_ab",
+    last_synced_at: null,
+    last_checked_at: null,
+    last_error_code: lastErrorCode,
+  };
+}
+
+interface QueryState<T> {
+  data: T | undefined;
+  isLoading: boolean;
+  isError: boolean;
+}
+
+const connectionState: QueryState<PeopleConnectionStatus> = {
+  data: { connected: true, connection: connection("connected", null) },
   isLoading: false,
   isError: false,
 };
-const profilesState: { data: any; isLoading: boolean; isError: boolean } = {
+const profilesState: QueryState<PeopleProfileListItem[]> = {
   data: [],
   isLoading: false,
   isError: false,
@@ -49,7 +69,7 @@ describe("PeopleProfilesPage", () => {
     authState.canManageActiveTeam = false;
     connectionState.data = {
       connected: true,
-      connection: { id: "c1", status: "connected", token_prefix: "pc_live_ab", last_synced_at: null, last_error_code: null },
+      connection: connection("connected", null),
     };
     profilesState.data = [];
   });
@@ -83,7 +103,7 @@ describe("PeopleProfilesPage", () => {
   it("surfaces a revoked connection as reconnect required", () => {
     connectionState.data = {
       connected: true,
-      connection: { id: "c1", status: "revoked", token_prefix: "pc_live_ab", last_synced_at: null, last_error_code: "unauthorized" },
+      connection: connection("revoked", "unauthorized"),
     };
     renderPage();
     expect(screen.getByText(/reconnect required/i)).toBeInTheDocument();

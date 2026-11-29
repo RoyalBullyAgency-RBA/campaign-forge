@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
-export const proofBranch = "proof";
+const proofBranch = "proof";
 const attempts = 3;
 
 export interface Screenshot {

@@ -20,6 +20,7 @@ import {
   tokenPrefix,
 } from "./peopleClonerCrypto.ts";
 import { runSync } from "./peopleClonerSync.ts";
+import { createClient } from "@supabase/supabase-js";
 
 const KEY = "dGVzdC1rZXktbWF0ZXJpYWwtZm9yLXVuaXQtdGVzdHMtMzJiIQ==";
 const PERSON_A = "11111111-1111-4111-8111-111111111111";
@@ -49,46 +50,59 @@ interface RpcCall {
   args: Record<string, unknown>;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function stringsIn(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
+}
+
+/**
+ * A real Supabase client whose fetch answers as PostgREST does: a PATCH gets
+ * 204, a select gets the active rows, and an RPC gets its JSON result or a
+ * 400 with PostgREST's error body.
+ */
 function fakeAdmin(opts: { importFails?: Set<string>; knownActive?: string[] } = {}) {
   const rpcCalls: RpcCall[] = [];
-  const updates: Record<string, unknown>[] = [];
-  const client = {
-    rpcCalls,
-    updates,
-    from(_table: string) {
-      const rows = (opts.knownActive ?? [PERSON_A, PERSON_B]).map((id) => ({
-        external_person_id: id,
-      }));
-      const eqChain = {
-        eq: () => eqChain,
-        then: (resolve: (v: unknown) => unknown) => resolve({ data: rows, error: null }),
-      };
-      return {
-        update(patch: Record<string, unknown>) {
-          updates.push(patch);
-          return { eq: () => Promise.resolve({ error: null }) };
-        },
-        select() {
-          return eqChain;
-        },
-      };
-    },
-    rpc(name: string, args: Record<string, unknown>) {
-      rpcCalls.push({ name, args });
-      if (
-        name === "people_profile_import_snapshot" &&
-        opts.importFails?.has(String(args.p_external_person_id))
-      ) {
-        return Promise.resolve({ data: null, error: { message: "boom" } });
+  const knownActive = opts.knownActive ?? [PERSON_A, PERSON_B];
+
+  const respond = (rpc: string | undefined, method: string, body: unknown): Response => {
+    if (rpc === undefined) {
+      if (method === "PATCH") return new Response(null, { status: 204 });
+      if (method === "GET") {
+        return jsonRes(knownActive.map((id) => ({ external_person_id: id })));
       }
-      if (name === "people_profile_record_revocations") {
-        const ids = (args.p_person_ids as string[]) ?? [];
-        return Promise.resolve({ data: ids.length, error: null });
-      }
-      return Promise.resolve({ data: PROFILE_ID, error: null });
-    },
+      throw new Error(`unexpected ${method}`);
+    }
+    const args = isRecord(body) ? body : {};
+    rpcCalls.push({ name: rpc, args });
+    if (
+      rpc === "people_profile_import_snapshot" &&
+      typeof args.p_external_person_id === "string" &&
+      opts.importFails?.has(args.p_external_person_id)
+    ) {
+      return jsonRes({ code: "P0001", details: null, hint: null, message: "boom" }, 400);
+    }
+    if (rpc === "people_profile_record_revocations") {
+      return jsonRes(stringsIn(args.p_person_ids).length);
+    }
+    return jsonRes(PROFILE_ID);
   };
-  return client as any;
+
+  const fakeFetch: typeof fetch = async (input, init) => {
+    const request = new Request(input, init);
+    const text = await request.text();
+    const body: unknown = text === "" ? null : JSON.parse(text);
+    const rpc = /^\/rest\/v1\/rpc\/(.+)$/.exec(new URL(request.url).pathname)?.[1];
+    return respond(rpc, request.method, body);
+  };
+
+  const client = createClient("https://db.example", "anon-key", {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: { fetch: fakeFetch },
+  });
+  return { client, rpcCalls };
 }
 
 function fakeAdapter(
@@ -109,8 +123,7 @@ function httpAdapter(handler: (url: string) => Response | Promise<Response>) {
     baseUrl: "https://provider.example",
     token: "pc_live_abcdefghijklmnop",
     timeoutMs: 50,
-    fetchImpl: ((input: string | URL | Request) =>
-      Promise.resolve(handler(String(input)))) as unknown as typeof fetch,
+    fetchImpl: (input) => Promise.resolve(handler(new Request(input).url)),
   });
 }
 
@@ -156,20 +169,20 @@ Deno.test("list + profile success path", async () => {
 
 Deno.test("401 maps to unauthorized", async () => {
   const adapter = httpAdapter(() => jsonRes({ error: "nope" }, 401));
-  const e = await adapter.listPeople().catch((x) => x);
+  const e = await adapter.listPeople().catch((x: unknown) => x);
   assert(e instanceof ProviderError && e.kind === "unauthorized");
 });
 
 Deno.test("404 maps to not_found", async () => {
   const adapter = httpAdapter(() => jsonRes({}, 404));
-  const e = await adapter.getPublishedProfile(PERSON_A).catch((x) => x);
+  const e = await adapter.getPublishedProfile(PERSON_A).catch((x: unknown) => x);
   assert(e instanceof ProviderError && e.kind === "not_found");
 });
 
 Deno.test("429 and 5xx map to retryable", async () => {
   for (const status of [429, 500, 503]) {
     const adapter = httpAdapter(() => jsonRes({}, status));
-    const e = await adapter.listPeople().catch((x) => x);
+    const e = await adapter.listPeople().catch((x: unknown) => x);
     assert(e instanceof ProviderError && e.kind === "retryable", `status ${status}`);
   }
 });
@@ -179,18 +192,18 @@ Deno.test("timeout maps to retryable", async () => {
     baseUrl: "https://provider.example",
     token: "pc_live_abcdefghijklmnop",
     timeoutMs: 10,
-    fetchImpl: ((_u: string, init?: RequestInit) =>
-      new Promise((_res, rej) => {
+    fetchImpl: (_input, init) =>
+      new Promise<Response>((_res, rej) => {
         init?.signal?.addEventListener("abort", () => rej(new Error("aborted")));
-      })) as unknown as typeof fetch,
+      }),
   });
-  const e = await adapter.listPeople().catch((x) => x);
+  const e = await adapter.listPeople().catch((x: unknown) => x);
   assert(e instanceof ProviderError && e.kind === "retryable");
 });
 
 Deno.test("invalid JSON maps to validation", async () => {
   const adapter = httpAdapter(() => new Response("<html>nope</html>", { status: 200 }));
-  const e = await adapter.listPeople().catch((x) => x);
+  const e = await adapter.listPeople().catch((x: unknown) => x);
   assert(e instanceof ProviderError && e.code === "invalid_json");
 });
 
@@ -198,7 +211,7 @@ Deno.test("oversized payload is rejected", async () => {
   const adapter = httpAdapter(() =>
     jsonRes(profilePayload({ files: { ...goodFiles(), "04-examples.md": "x".repeat(MAX_FILE_CHARS + 1) } }))
   );
-  const e = await adapter.getPublishedProfile(PERSON_A).catch((x) => x);
+  const e = await adapter.getPublishedProfile(PERSON_A).catch((x: unknown) => x);
   assert(e instanceof ProviderError && e.code === "file_too_large");
 });
 
@@ -206,7 +219,7 @@ Deno.test("oversized response by content-length is rejected", async () => {
   const adapter = httpAdapter(() =>
     jsonRes({ people: [] }, 200, { "content-length": String(50 * 1024 * 1024) })
   );
-  const e = await adapter.listPeople().catch((x) => x);
+  const e = await adapter.listPeople().catch((x: unknown) => x);
   assert(e instanceof ProviderError && e.code === "response_too_large");
 });
 
@@ -214,33 +227,33 @@ Deno.test("missing required file is rejected", async () => {
   const files = goodFiles();
   delete files["05-accuracy-notes.md"];
   const adapter = httpAdapter(() => jsonRes(profilePayload({ files })));
-  const e = await adapter.getPublishedProfile(PERSON_A).catch((x) => x);
+  const e = await adapter.getPublishedProfile(PERSON_A).catch((x: unknown) => x);
   assert(e instanceof ProviderError && e.code === "missing_required_file");
 });
 
 Deno.test("empty markdown and unexpected filenames are rejected", async () => {
   const empty = { ...goodFiles(), "02-writing-style.md": "   " };
   let e = await httpAdapter(() => jsonRes(profilePayload({ files: empty })))
-    .getPublishedProfile(PERSON_A).catch((x) => x);
+    .getPublishedProfile(PERSON_A).catch((x: unknown) => x);
   assert(e instanceof ProviderError && e.code === "empty_file_content");
 
   const extra = { ...goodFiles(), "99-secret.md": "hi" };
   e = await httpAdapter(() => jsonRes(profilePayload({ files: extra })))
-    .getPublishedProfile(PERSON_A).catch((x) => x);
+    .getPublishedProfile(PERSON_A).catch((x: unknown) => x);
   assert(e instanceof ProviderError && e.code === "unexpected_filename");
 });
 
 Deno.test("bad uuids and versions are rejected", async () => {
   let e = await httpAdapter(() => jsonRes(profilePayload({ id: "not-a-uuid" })))
-    .getPublishedProfile(PERSON_A).catch((x) => x);
+    .getPublishedProfile(PERSON_A).catch((x: unknown) => x);
   assert(e instanceof ProviderError && e.code === "invalid_profile_id");
 
   e = await httpAdapter(() => jsonRes(profilePayload({ version: 0 })))
-    .getPublishedProfile(PERSON_A).catch((x) => x);
+    .getPublishedProfile(PERSON_A).catch((x: unknown) => x);
   assert(e instanceof ProviderError && e.code === "invalid_version");
 
   e = await httpAdapter(() => jsonRes({ people: [{ id: "nope", name: "x" }] }))
-    .listPeople().catch((x) => x);
+    .listPeople().catch((x: unknown) => x);
   assert(e instanceof ProviderError && e.code === "invalid_person_id");
 });
 
@@ -248,7 +261,7 @@ Deno.test("redirects off-origin are never followed", async () => {
   const adapter = httpAdapter(() =>
     new Response(null, { status: 302, headers: { location: "https://evil.example/steal" } })
   );
-  const e = await adapter.listPeople().catch((x) => x);
+  const e = await adapter.listPeople().catch((x: unknown) => x);
   assert(e instanceof ProviderError && e.code === "cross_origin_redirect");
 });
 
@@ -258,7 +271,7 @@ Deno.test("content hashes are stable", async () => {
 });
 
 Deno.test("successful sync imports each person and reconciles", async () => {
-  const admin = fakeAdmin();
+  const { client: admin, rpcCalls } = fakeAdmin();
   const outcome = await runSync(
     admin,
     "conn-1",
@@ -273,41 +286,43 @@ Deno.test("successful sync imports each person and reconciles", async () => {
   assertEquals(outcome.status, "connected");
   assertEquals(outcome.updatedCount, 2);
   assert(outcome.reconciled);
-  const imports = admin.rpcCalls.filter((c: RpcCall) => c.name === "people_profile_import_snapshot");
+  const imports = rpcCalls.filter((c) => c.name === "people_profile_import_snapshot");
   assertEquals(imports.length, 2);
-  const files = imports[0].args.p_files as { filename: string; content_sha256: string }[];
+  const files = imports[0]?.args.p_files;
+  assert(Array.isArray(files));
   assertEquals(files.length, 6);
-  assert(files.every((f) => /^[0-9a-f]{64}$/.test(f.content_sha256)));
+  assert(files.every((f) => isRecord(f) && /^[0-9a-f]{64}$/.test(String(f.content_sha256))));
 });
 
 Deno.test("duplicate retry is delegated to the atomic RPC", async () => {
-  const admin = fakeAdmin();
+  const { client: admin, rpcCalls } = fakeAdmin();
   const adapter = fakeAdapter(
     [{ externalPersonId: PERSON_A, displayName: "Ada" }],
     () => Promise.resolve(profilePayload()),
   );
   await runSync(admin, "conn-1", adapter);
   await runSync(admin, "conn-1", adapter);
-  const imports = admin.rpcCalls.filter((c: RpcCall) => c.name === "people_profile_import_snapshot");
+  const imports = rpcCalls.filter((c) => c.name === "people_profile_import_snapshot");
   assertEquals(imports.length, 2);
-  assertEquals(imports[0].args.p_version, imports[1].args.p_version);
+  assertEquals(imports[0]?.args.p_version, imports[1]?.args.p_version);
 });
 
 Deno.test("401 during list revokes the connection and skips presence reconciliation", async () => {
-  const admin = fakeAdmin();
+  const { client: admin, rpcCalls } = fakeAdmin();
   const outcome = await runSync(admin, "conn-1", {
     listPeople: () => Promise.reject(new ProviderError("unauthorized", "credential_rejected", 401)),
     getPublishedProfile: () => Promise.reject(new Error("unreachable")),
   });
   assertEquals(outcome.status, "revoked");
   assertEquals(outcome.reconciled, false);
-  const rev = admin.rpcCalls.find((c: RpcCall) => c.name === "people_profile_record_revocations")!;
+  const rev = rpcCalls.find((c) => c.name === "people_profile_record_revocations");
+  assert(rev);
   assertEquals(rev.args.p_connection_revoked, true);
   assertEquals(rev.args.p_trigger, "provider_401");
 });
 
 Deno.test("404 for a known person reconciles them as unavailable", async () => {
-  const admin = fakeAdmin();
+  const { client: admin, rpcCalls } = fakeAdmin();
   const outcome = await runSync(admin, "conn-1", {
     listPeople: () =>
       Promise.resolve([
@@ -320,13 +335,14 @@ Deno.test("404 for a known person reconciles them as unavailable", async () => {
         : Promise.resolve(parseProfile(id, profilePayload())),
   });
   assert(outcome.reconciled);
-  const rec = admin.rpcCalls.find((c: RpcCall) => c.name === "people_profile_record_revocations")!;
+  const rec = rpcCalls.find((c) => c.name === "people_profile_record_revocations");
+  assert(rec);
   assertEquals(rec.args.p_person_ids, [PERSON_B]);
   assertEquals(rec.args.p_trigger, "absent_from_list");
 });
 
 Deno.test("mid-sync retryable failure keeps the last snapshot and blocks reconciliation", async () => {
-  const admin = fakeAdmin();
+  const { client: admin, rpcCalls } = fakeAdmin();
   const outcome = await runSync(admin, "conn-1", {
     listPeople: () =>
       Promise.resolve([
@@ -342,13 +358,13 @@ Deno.test("mid-sync retryable failure keeps the last snapshot and blocks reconci
   assertEquals(outcome.reconciled, false);
   assertEquals(outcome.errorCode, "provider_unavailable");
   assertEquals(
-    admin.rpcCalls.filter((c: RpcCall) => c.name === "people_profile_record_revocations").length,
+    rpcCalls.filter((c) => c.name === "people_profile_record_revocations").length,
     0,
   );
 });
 
 Deno.test("validation failure is non-retryable and does not revoke consent", async () => {
-  const admin = fakeAdmin();
+  const { client: admin, rpcCalls } = fakeAdmin();
   const outcome = await runSync(admin, "conn-1", {
     listPeople: () => Promise.resolve([{ externalPersonId: PERSON_A, displayName: "Ada" }]),
     getPublishedProfile: () =>
@@ -357,15 +373,15 @@ Deno.test("validation failure is non-retryable and does not revoke consent", asy
   assertEquals(outcome.status, "error");
   assertEquals(outcome.errorCode, "missing_required_file");
   // The person stays in the seen list, so no revocation is recorded for them.
-  const revs = admin.rpcCalls.filter(
-    (c: RpcCall) => c.name === "people_profile_record_revocations",
+  const revs = rpcCalls.filter(
+    (c) => c.name === "people_profile_record_revocations",
   );
   assertEquals(revs.length, 1);
-  assertEquals(revs[0].args.p_person_ids, [PERSON_B]);
+  assertEquals(revs[0]?.args.p_person_ids, [PERSON_B]);
 });
 
 Deno.test("import rejection is recorded without leaking content", async () => {
-  const admin = fakeAdmin({ importFails: new Set([PERSON_A]) });
+  const { client: admin } = fakeAdmin({ importFails: new Set([PERSON_A]) });
   const outcome = await runSync(
     admin,
     "conn-1",

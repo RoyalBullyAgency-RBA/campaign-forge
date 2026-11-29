@@ -1,24 +1,4 @@
 {
-  "e2e/fake/rpc.ts": {
-    "exports": {
-      "count": 1
-    }
-  },
-  "e2e/fake/schema.ts": {
-    "types": {
-      "count": 1
-    }
-  },
-  "e2e/isolation/network.ts": {
-    "exports": {
-      "count": 1
-    }
-  },
-  "e2e/isolation/processes.ts": {
-    "exports": {
-      "count": 3
-    }
-  },
   "package.json": {
     "devDependencies": {
       "count": 2
@@ -120,9 +100,6 @@
   "src/lib/peopleProfilesApi.ts": {
     "exports": {
       "count": 1
-    },
-    "types": {
-      "count": 1
     }
   },
   "src/lib/schemas/campaign.ts": {
@@ -133,16 +110,6 @@
   "src/lib/standaloneAssetsApi.ts": {
     "types": {
       "count": 2
-    }
-  },
-  "strict/baseline.ts": {
-    "exports": {
-      "count": 4
-    }
-  },
-  "strict/proof-branch.ts": {
-    "exports": {
-      "count": 1
     }
   },
   "supabase/functions/_shared/metaApi.ts": {
@@ -194,11 +161,6 @@
     },
     "types": {
       "count": 3
-    }
-  },
-  "supabase/functions/_shared/prepareMetaImage.ts": {
-    "exports": {
-      "count": 7
     }
   },
   "supabase/functions/_shared/tokenBudget.ts": {

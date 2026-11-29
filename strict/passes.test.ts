@@ -4,9 +4,11 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, expect, test } from "vitest";
+import { specMap } from "../e2e/spec-map.ts";
 import type { SpecMap } from "./e2e-specs.ts";
 import { checkOf } from "./parts.ts";
-import { partKeys, runCheck, type Check, type Part, type Step } from "./passes.ts";
+import { partKeys, partNames, runCheck, type Check, type Part, type Step } from "./passes.ts";
+import { root } from "./process.ts";
 
 const created: string[] = [];
 
@@ -159,9 +161,9 @@ function makeCheckRepo() {
   };
   const lines: string[] = [];
   const run = (env: NodeJS.ProcessEnv = {}) => {
-    // The orchestrator may be running these tests trusted or full; each run here is only if it says so.
+    // The orchestrator may be running these tests trusted, full or as one part; each run here is only if it says so.
     const status = runCheck(repo.root, fake, {
-      env: { ...process.env, ORCHESTRATOR_TRUSTED: undefined, CHECK_FULL: undefined, RUNS_LOG: log, ...env },
+      env: { ...process.env, ORCHESTRATOR_TRUSTED: undefined, CHECK_FULL: undefined, CHECK_PART: undefined, RUNS_LOG: log, ...env },
       passes,
       log: (line) => lines.push(line),
     });
@@ -222,7 +224,7 @@ test.concurrent("a failing part stops the check, and the parts after it neither 
       global: () => false,
       affectsNoCheck: () => false,
     },
-    { env: { ...process.env, ORCHESTRATOR_TRUSTED: "1", RUNS_LOG: log }, passes, log: () => undefined },
+    { env: { ...process.env, ORCHESTRATOR_TRUSTED: "1", CHECK_PART: undefined, RUNS_LOG: log }, passes, log: () => undefined },
   );
   expect(status).toBe(3);
   expect(readFileSync(log, "utf8")).toBe("passes ");
@@ -290,9 +292,88 @@ test.concurrent("a part that always runs is never skipped and never recorded", (
     global: () => false,
     affectsNoCheck: () => false,
   };
-  const options = { env: { ...process.env, ORCHESTRATOR_TRUSTED: "1", CHECK_FULL: undefined, RUNS_LOG: log }, passes, log: () => undefined };
+  const options = { env: { ...process.env, ORCHESTRATOR_TRUSTED: "1", CHECK_FULL: undefined, CHECK_PART: undefined, RUNS_LOG: log }, passes, log: () => undefined };
   expect(runCheck(repo.root, always, options)).toBe(0);
   expect(runCheck(repo.root, always, options)).toBe(0);
   expect(readFileSync(log, "utf8")).toBe("always always ");
   expect(existsSync(passes) ? readdirSync(passes) : []).toEqual([]);
+});
+
+/** A check of three fake parts that only count their runs, as CI's jobs see it: one job per listed name. */
+function makeSplitCheck() {
+  const repo = new Repo();
+  const log = join(makeDirectory(), "runs.log");
+  const check: Check = {
+    parts: [
+      { name: "app", command: appendRun("app"), reads: (path) => path.startsWith("src/") },
+      { name: "suite", command: appendRun("suite"), reads: (path) => path.startsWith("strict/"), reusedWhenFull: true },
+      { name: "e2e smoke.spec.ts", command: appendRun("smoke"), reads: () => true, alwaysRuns: true },
+    ],
+    global: (path) => ["package.json", "bun.lock"].includes(path),
+    affectsNoCheck: () => false,
+  };
+  const run = (passes: string, part?: string) =>
+    runCheck(repo.root, check, {
+      env: { ...process.env, ORCHESTRATOR_TRUSTED: "1", CHECK_FULL: "1", CHECK_PART: part, RUNS_LOG: log },
+      passes,
+      log: () => undefined,
+    });
+  const runs = () => (existsSync(log) ? readFileSync(log, "utf8").split(" ").filter(Boolean) : []);
+  const recorded = (passes: string) => (existsSync(passes) ? readdirSync(passes).sort() : []);
+  return { check, run, runs, recorded };
+}
+
+test.concurrent("one run per listed part runs each part of the whole check once, recording the passes the whole check records", () => {
+  const { check, run, runs, recorded } = makeSplitCheck();
+  const whole = join(makeDirectory(), "passes");
+  expect(run(whole)).toBe(0);
+  const wholeRuns = runs();
+
+  const split = join(makeDirectory(), "passes");
+  for (const name of partNames(check)) expect(run(split, name)).toBe(0);
+  expect(runs().slice(wholeRuns.length)).toEqual(wholeRuns);
+  expect(recorded(split)).toEqual(recorded(whole));
+});
+
+test.concurrent("CHECK_PART naming no part fails and runs nothing", () => {
+  const { run, runs } = makeSplitCheck();
+  expect(run(join(makeDirectory(), "passes"), "nothing")).toBe(1);
+  expect(runs()).toEqual([]);
+});
+
+test.concurrent("two parts with one name can't be listed, since a job runs a part by its name", () => {
+  const { check } = makeSplitCheck();
+  const [first] = check.parts;
+  if (first === undefined) throw new Error("the fake check has parts");
+  expect(() => partNames({ ...check, parts: [...check.parts, first] })).toThrow(/app/);
+});
+
+test.concurrent("`node strict/check.ts --list` prints, as JSON, each part of the real check once, in order", () => {
+  const listed: unknown = JSON.parse(execFileSync("node", ["strict/check.ts", "--list"], { cwd: root, encoding: "utf8" }));
+  const names = checkOf(root, specMap).parts.map(({ name }) => name);
+  expect(listed).toEqual(names);
+  expect(new Set(names).size).toBe(names.length);
+});
+
+test.concurrent("a part's command runs without CHECK_PART, so a check it runs inside, such as the strict suite's tests, runs whole", () => {
+  const repo = new Repo();
+  const log = join(makeDirectory(), "runs.log");
+  const check: Check = {
+    parts: [
+      {
+        name: "suite",
+        command: [["node", "-e", "require('fs').appendFileSync(process.env.RUNS_LOG, String(process.env.CHECK_PART))"]],
+        reads: () => true,
+      },
+    ],
+    global: () => false,
+    affectsNoCheck: () => false,
+  };
+  const status = runCheck(repo.root, check, {
+    env: { ...process.env, ORCHESTRATOR_TRUSTED: undefined, CHECK_FULL: "1", CHECK_PART: "suite", RUNS_LOG: log },
+    passes: join(makeDirectory(), "passes"),
+    log: () => undefined,
+  });
+  expect(status).toBe(0);
+  expect(readFileSync(log, "utf8")).toBe("undefined");
 });

@@ -3,7 +3,7 @@ import dgram from "node:dgram";
 import dns from "node:dns";
 import net from "node:net";
 
-export const BLOCKED = "the fake run blocks Node from reaching";
+const BLOCKED = "the fake run blocks Node from reaching";
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 
