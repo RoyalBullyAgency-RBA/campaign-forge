@@ -545,7 +545,7 @@ export default function CampaignDetailPage() {
         const assetType = typeof payload.asset_type === "string" ? payload.asset_type.replace(/_/g, " ") : "asset regeneration";
         return assetType.replace(/\b\w/g, (c) => c.toUpperCase());
       }
-      return job.job_type.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+      return job.job_type.replace(/_/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase());
     }),
     ...activeImageRows.map((image: any) => `${assetTitleById[image.campaign_asset_id] ?? "Asset image"} · Variation ${image.variation_index + 1}`),
   ].filter((item, index, all) => item && all.indexOf(item) === index);
