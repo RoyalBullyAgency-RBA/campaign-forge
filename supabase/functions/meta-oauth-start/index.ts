@@ -1,7 +1,7 @@
 // meta-oauth-start: authenticated user initiates a Meta Login for Business flow.
 // Returns { authorization_url } for the frontend to top-level redirect to.
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { createClient } from "@supabase/supabase-js";
 import { getMetaConfig, oauthAuthorizeUrl, sanitizeReturnPath } from "../_shared/metaConfig.ts";
 import { canStartConnection } from "../_shared/metaAuthorization.ts";
 

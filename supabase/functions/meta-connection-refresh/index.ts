@@ -3,7 +3,7 @@
 // owner, or team admin when allow_team_admin_publishing is true) — active
 // team members are read-only and cannot invoke refresh.
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { createClient } from "@supabase/supabase-js";
 import { getMetaConfig, REQUIRED_META_SCOPES } from "../_shared/metaConfig.ts";
 import { decryptToken } from "../_shared/metaCrypto.ts";
 import {

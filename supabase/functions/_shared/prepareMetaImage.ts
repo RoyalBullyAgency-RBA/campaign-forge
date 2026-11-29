@@ -19,9 +19,9 @@
 //
 // Nothing in this module logs signed URLs, tokens, or bytes.
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
+import { createClient } from "@supabase/supabase-js";
 import { Image } from "https://deno.land/x/imagescript@1.2.17/mod.ts";
-import decodeWebp from "https://esm.sh/@jsquash/webp@1.4.0/decode.js?bundle";
+import decodeWebp from "@jsquash/webp/decode.js";
 
 export const PREPARED_BUCKET = "social-publishing-media";
 export const TARGET_SIZE = 1024;
