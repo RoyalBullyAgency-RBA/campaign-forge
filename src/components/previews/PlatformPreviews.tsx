@@ -46,7 +46,7 @@ export function stripMarkdown(text: string): string {
     .trim();
 }
 
-export function parseVariations(text: string | null | undefined): ParsedVariation[] {
+function parseVariations(text: string | null | undefined): ParsedVariation[] {
   if (!text) return [];
   const variations: ParsedVariation[] = [];
   const lines = text.split("\n");

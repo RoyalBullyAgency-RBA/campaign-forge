@@ -10,7 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
  * credential tables.
  */
 
-export const PEOPLE_PROFILE_FILE_ORDER = [
+const PEOPLE_PROFILE_FILE_ORDER = [
   "00-start-here.md",
   "01-personal-background.md",
   "02-writing-style.md",

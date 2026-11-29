@@ -33,7 +33,7 @@ export const AI_CHAT_MESSAGE_PAGE_SIZE = 50;
 export const AI_CHAT_BUCKET = "ai-chat-files";
 /** Reference files per request, mirroring the backend limit. */
 export const AI_CHAT_ATTACHMENTS_MAX = 5;
-export const AI_CHAT_ATTACHMENT_MAX_BYTES = 25 * 1024 * 1024;
+const AI_CHAT_ATTACHMENT_MAX_BYTES = 25 * 1024 * 1024;
 export const AI_CHAT_ACCEPTED_FILE_TYPES =
   ".txt,.md,.csv,.tsv,.json,.xml,.yaml,.yml,.html,.htm,.log,.pdf,.docx";
 
@@ -51,7 +51,7 @@ export async function listConversations(limit = 50, offset = 0) {
   return data ?? [];
 }
 
-export async function getConversation(conversationId: string) {
+async function getConversation(conversationId: string) {
   const { data, error } = await supabase
     .from("ai_chat_conversations")
     .select("*")
@@ -325,7 +325,7 @@ export async function listImagesForMessages(messageIds: string[]) {
   return data ?? [];
 }
 
-export type StandaloneAsset = Database["public"]["Tables"]["standalone_assets"]["Row"];
+type StandaloneAsset = Database["public"]["Tables"]["standalone_assets"]["Row"];
 
 /**
  * Convert one completed Chat Output into a Standalone Asset.

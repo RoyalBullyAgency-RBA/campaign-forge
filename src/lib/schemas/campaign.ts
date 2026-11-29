@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 export const ASSET_TYPE_OPTIONS = [
   { value: "ad_copy", label: "Ad Copy" },
   { value: "social_captions", label: "Social Assets" },
@@ -46,14 +44,12 @@ export const INPUT_TYPES = [
   { value: "other", label: "Other" },
 ] as const;
 
-export const campaignSchema = z.object({
-  name: z.string().trim().min(1, "Campaign name is required").max(150),
-  avatar_id: z.string().uuid("Please select an avatar"),
-  product_id: z.string().uuid("Please select a product"),
-  objective: z.string().trim().max(2000).optional().default(""),
-  channel_mix: z.array(z.string()).min(1, "Select at least one asset type"),
-  generation_mode: z.enum(["full", "selective"]).default("full"),
-  notes: z.string().trim().max(2000).optional().default(""),
-});
-
-export type CampaignFormData = z.infer<typeof campaignSchema>;
+export interface CampaignFormData {
+  name: string;
+  avatar_id: string;
+  product_id: string;
+  objective: string;
+  channel_mix: string[];
+  generation_mode: "full" | "selective";
+  notes: string;
+}

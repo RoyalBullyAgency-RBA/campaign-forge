@@ -11,7 +11,7 @@ export interface Team {
   updated_at: string;
 }
 
-export type TeamMemberRole = "member" | "admin";
+type TeamMemberRole = "member" | "admin";
 
 export interface TeamMemberWithProfile {
   id: string;

@@ -16,7 +16,7 @@ import { sanitizeHtml } from "@/lib/sanitizeHtml";
 
 const SIGNED_URL_TTL = 300;
 
-export interface PreviewFile {
+interface PreviewFile {
   id: string;
   file_name: string;
   file_path: string;

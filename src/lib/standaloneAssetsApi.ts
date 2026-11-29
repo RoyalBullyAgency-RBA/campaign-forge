@@ -6,11 +6,9 @@
 
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
-import { AI_CHAT_BUCKET, type StandaloneAsset } from "@/lib/aiChatApi";
+import { AI_CHAT_BUCKET } from "@/lib/aiChatApi";
 
-export type { StandaloneAsset };
 export type StandaloneAssetImage = Database["public"]["Tables"]["standalone_asset_images"]["Row"];
-export type StandaloneAssetVersion = Database["public"]["Tables"]["standalone_asset_versions"]["Row"];
 
 export const STANDALONE_ASSETS_PAGE_SIZE = 24;
 
