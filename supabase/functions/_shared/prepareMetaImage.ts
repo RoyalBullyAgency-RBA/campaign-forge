@@ -224,7 +224,7 @@ async function encodeJpeg(img: Image, initialQuality = 88): Promise<Uint8Array> 
   if (last.byteLength > MAX_OUTPUT_BYTES) {
     throw new MediaPreparationError(
       "too_large",
-      `Prepared image exceeds ${Math.round(MAX_OUTPUT_BYTES / 1024 / 1024)} MB after compression.`,
+      `Prepared image exceeds ${String(Math.round(MAX_OUTPUT_BYTES / 1024 / 1024))} MB after compression.`,
     );
   }
   return last;
@@ -296,7 +296,7 @@ export async function prepareMetaImage(input: PrepareInput): Promise<PreparedMed
   if (source.byteLength > MAX_INPUT_BYTES) {
     throw new MediaPreparationError(
       "too_large",
-      `Source image exceeds ${Math.round(MAX_INPUT_BYTES / 1024 / 1024)} MB.`,
+      `Source image exceeds ${String(Math.round(MAX_INPUT_BYTES / 1024 / 1024))} MB.`,
     );
   }
 
@@ -393,7 +393,7 @@ export async function mintAndVerifySignedUrl(
   const to = setTimeout(() => { ctrl.abort(); }, 10_000);
   try {
     const res = await fetch(data.signedUrl, { method: "HEAD", signal: ctrl.signal });
-    if (res.status !== 200) throw new Error(`Signed URL HEAD returned ${res.status}`);
+    if (res.status !== 200) throw new Error(`Signed URL HEAD returned ${String(res.status)}`);
     const ct = res.headers.get("content-type") ?? "";
     if (!ct.toLowerCase().startsWith("image/jpeg")) {
       throw new Error(`Signed URL returned unexpected content-type`);

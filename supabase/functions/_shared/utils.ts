@@ -391,7 +391,7 @@ interface FileRow {
 
 function renderFile(f: FileRow, perFileCap: number): string {
   const text = (f.extracted_text ?? '').slice(0, perFileCap);
-  const sizeKb = f.size_bytes ? `${Math.round((f.size_bytes / 1024))} KB` : 'unknown size';
+  const sizeKb = f.size_bytes ? `${String(Math.round((f.size_bytes / 1024)))} KB` : 'unknown size';
   return `### ${f.file_name}\n- Type: ${f.mime_type ?? 'unknown'} · ${sizeKb}\n- Status: ${f.extraction_status}\n\n${text || '(no extracted text available)'}`.trim();
 }
 

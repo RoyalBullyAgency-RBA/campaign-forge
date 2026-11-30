@@ -33,7 +33,7 @@ async function callOpenAI(messages: { role: string; content: string }[], maxToke
   });
   if (!response.ok) {
     const errorText = await response.text();
-    throw new Error(`AI gateway error: ${response.status} — ${errorText}`);
+    throw new Error(`AI gateway error: ${String(response.status)} — ${errorText}`);
   }
   const aiJson = await response.json();
   const rawContent = aiJson.choices?.[0]?.message?.content;
@@ -101,7 +101,7 @@ serve(async (req) => {
     await writeLog(supabase, {
       userId: job.user_id, campaignId, jobId: job_id,
       eventType: 'file_context_injected',
-      message: `File context: avatar used=${fileCtx.stats.avatar_file_count_used} (${fileCtx.stats.avatar_file_context_chars} chars), product used=${fileCtx.stats.product_file_count_used} (${fileCtx.stats.product_file_context_chars} chars), selected team=${fileCtx.stats.selected_team_file_count}/used=${fileCtx.stats.team_file_count_used} (${fileCtx.stats.team_file_context_chars} chars)`,
+      message: `File context: avatar used=${String(fileCtx.stats.avatar_file_count_used)} (${String(fileCtx.stats.avatar_file_context_chars)} chars), product used=${String(fileCtx.stats.product_file_count_used)} (${String(fileCtx.stats.product_file_context_chars)} chars), selected team=${String(fileCtx.stats.selected_team_file_count)}/used=${String(fileCtx.stats.team_file_count_used)} (${String(fileCtx.stats.team_file_context_chars)} chars)`,
       metadata: fileCtx.stats as unknown as Record<string, unknown>,
     });
 
@@ -154,7 +154,7 @@ serve(async (req) => {
         await writeLog(supabase, {
           userId: job.user_id, campaignId, jobId: job_id,
           eventType: 'people_profile_context_injected',
-          message: `Content Voice v${voice.stats.people_profile_version}: ${voice.stats.files_included.length} files, ${voice.stats.total_chars} chars (${voice.stats.mode}).`,
+          message: `Content Voice v${voice.stats.people_profile_version}: ${String(voice.stats.files_included.length)} files, ${String(voice.stats.total_chars)} chars (${voice.stats.mode}).`,
           metadata: voice.stats as unknown as Record<string, unknown>,
         });
       }

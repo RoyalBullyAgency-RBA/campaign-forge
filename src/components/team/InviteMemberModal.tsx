@@ -39,7 +39,7 @@ export function InviteMemberModal({ open, onOpenChange, team, members, pendingIn
     if (!normalized) return "Email is required";
     // active member count is members.length (includes owner via separate logic — here team_members table excludes owner)
     if (members.length >= team.max_members) {
-      return `Your team is full (${team.max_members}/${team.max_members} members).`;
+      return `Your team is full (${String(team.max_members)}/${String(team.max_members)} members).`;
     }
     if (pendingInvitations.some((i) => i.email.toLowerCase() === normalized)) {
       return "An invitation to this email is already pending.";

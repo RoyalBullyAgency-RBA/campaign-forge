@@ -277,13 +277,13 @@ export default function ProductsPage() {
             <AlertDialogDescription className="text-muted-foreground">
               {affectedCampaignCount === 0
                 ? "This product is not used by any campaigns. Deleting it is safe."
-                : `⚠️ Warning: ${affectedCampaignCount} campaign(s) use this product. This cannot be undone.`}
+                : `⚠️ Warning: ${String(affectedCampaignCount)} campaign(s) use this product. This cannot be undone.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel className="border-border">Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={() => { if (deletingId) deleteMutation.mutate(deletingId); }} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-              {affectedCampaignCount > 0 ? `Delete & Affect ${affectedCampaignCount} Campaign(s)` : "Delete Product"}
+              {affectedCampaignCount > 0 ? `Delete & Affect ${String(affectedCampaignCount)} Campaign(s)` : "Delete Product"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

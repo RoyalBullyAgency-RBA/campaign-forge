@@ -138,7 +138,7 @@ function rows(list: Row[]) {
     if (list.length === 1) return Response.json(list[0]);
     return Response.json({
       code: "PGRST116",
-      details: `The result contains ${list.length} rows`,
+      details: `The result contains ${String(list.length)} rows`,
       hint: null,
       message: "JSON object requested, multiple (or no) rows returned",
     }, { status: 406 });
@@ -459,7 +459,7 @@ Deno.test("ai-chat: without a Bearer token it is 401 and calls nothing; a token 
 });
 
 Deno.test("ai-chat: each invalid body is 400 with its reason, after only the auth check", async () => {
-  const sixIds = Array.from({ length: 6 }, (_, i) => `${ATTACHMENT_A.slice(0, -1)}${i}`);
+  const sixIds = Array.from({ length: 6 }, (_, i) => `${ATTACHMENT_A.slice(0, -1)}${String(i)}`);
   const cases: [unknown, string][] = [
     ["not json", "Invalid JSON body"],
     ["null", "Invalid JSON body"],

@@ -37,7 +37,7 @@ async function getKey(rawKeyB64: string): Promise<CryptoKey> {
   const raw = b64Decode(rawKeyB64);
   if (raw.length !== 32) {
     throw new Error(
-      `META_TOKEN_ENCRYPTION_KEY must be base64 of exactly 32 bytes (AES-256). Got ${raw.length} bytes.`,
+      `META_TOKEN_ENCRYPTION_KEY must be base64 of exactly 32 bytes (AES-256). Got ${String(raw.length)} bytes.`,
     );
   }
   cachedKey = await crypto.subtle.importKey(

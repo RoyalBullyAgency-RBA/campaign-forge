@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
   });
 
   const workerId = `spw:${correlationId}`;
-  console.log(`[social-publish-worker] ${correlationId} start batch=${requestedBatch}`);
+  console.log(`[social-publish-worker] ${correlationId} start batch=${String(requestedBatch)}`);
 
   const { data: claimed, error: claimErr } = await db.rpc("claim_due_social_targets", {
     worker_id: workerId,
@@ -147,7 +147,7 @@ Deno.serve(async (req) => {
         : parsed?.failed ? "failed"
         : parsed?.skipped ? "skipped"
         : parsed?.reconciled ? "reconciled"
-        : `http_${res.status}`;
+        : `http_${String(res.status)}`;
       // Publisher always returns 200 for terminal outcomes. Any non-2xx (or a
       // 2xx without a recognized outcome field) means the row may still be
       // locked in 'publishing'. Release the lock so a later call can retry
@@ -173,7 +173,7 @@ Deno.serve(async (req) => {
     results,
     duration_ms: Date.now() - startedAt,
   };
-  console.log(`[social-publish-worker] ${correlationId} done ${summary.processed}/${summary.claimed} in ${summary.duration_ms}ms`);
+  console.log(`[social-publish-worker] ${correlationId} done ${String(summary.processed)}/${String(summary.claimed)} in ${String(summary.duration_ms)}ms`);
   return json(200, summary);
 });
 

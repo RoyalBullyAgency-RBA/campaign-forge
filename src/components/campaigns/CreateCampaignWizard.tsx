@@ -212,7 +212,7 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
       if (error) throw error;
 
       for (const inp of form.inputFiles) {
-        const path = `${user.id}/${campaign.id}/${Date.now()}_${inp.file.name}`;
+        const path = `${user.id}/${campaign.id}/${String(Date.now())}_${inp.file.name}`;
         const { error: upErr } = await supabase.storage.from("campaign-inputs").upload(path, inp.file);
         if (upErr) { console.error(upErr); continue; }
         await supabase.from("campaign_inputs").insert([{
@@ -469,16 +469,16 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
           <div className="glass-panel rounded-xl p-4 space-y-3 text-sm">
             <Row label="Name" value={form.name} />
             <Row label="Target Avatar" value={selectedAvatar?.name ?? "—"} />
-            <Row label="Content Voice" value={selectedVoice ? `${selectedVoice.display_name} (v${selectedVoice.current_version})` : "No People Profile"} />
+            <Row label="Content Voice" value={selectedVoice ? `${selectedVoice.display_name} (v${String(selectedVoice.current_version)})` : "No People Profile"} />
             <Row label="Product" value={selectedProduct?.name ?? "—"} />
             <Row label="Objective" value={form.objective || "—"} wrap />
             <Row label="Asset Types" value={form.channel_mix.map((v) => {
               const found = [...ASSET_TYPE_OPTIONS, ...GENERAL_ASSET_OPTIONS].find((o) => o.value === v);
               return found?.label ?? v;
             }).join(", ")} wrap />
-            <Row label="Inputs" value={form.inputFiles.length > 0 ? `${form.inputFiles.length} file(s)` : "None"} />
+            <Row label="Inputs" value={form.inputFiles.length > 0 ? `${String(form.inputFiles.length)} file(s)` : "None"} />
             <Row label="Avatar/Product Files" value="All extracted files used automatically" wrap />
-            <Row label="Team Files" value={`${form.included_team_file_ids.length} selected`} />
+            <Row label="Team Files" value={`${String(form.included_team_file_ids.length)} selected`} />
             <Row label="Notes" value={form.notes || "—"} wrap />
           </div>
         </div>
@@ -521,7 +521,7 @@ function Row({ label, value, wrap }: { label: string; value: string; wrap?: bool
 
 function formatBytes(n: number): string {
   if (!n) return "0 B";
-  if (n < 1024) return `${n} B`;
+  if (n < 1024) return `${String(n)} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
   return `${(n / (1024 * 1024)).toFixed(1)} MB`;
 }

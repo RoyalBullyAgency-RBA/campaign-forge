@@ -557,7 +557,7 @@ export default function AvatarsPage() {
             <AlertDialogDescription className="text-muted-foreground">
               {affectedCampaignCount === 0
                 ? "This avatar is not used by any campaigns. Deleting it is safe."
-                : `⚠️ Warning: ${affectedCampaignCount} campaign(s) use this avatar. Deleting this avatar will permanently remove it and may break those campaigns. This cannot be undone.`}
+                : `⚠️ Warning: ${String(affectedCampaignCount)} campaign(s) use this avatar. Deleting this avatar will permanently remove it and may break those campaigns. This cannot be undone.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -567,7 +567,7 @@ export default function AvatarsPage() {
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {affectedCampaignCount > 0
-                ? `Delete Avatar & Affect ${affectedCampaignCount} Campaign(s)`
+                ? `Delete Avatar & Affect ${String(affectedCampaignCount)} Campaign(s)`
                 : "Delete Avatar"}
             </AlertDialogAction>
           </AlertDialogFooter>

@@ -31,7 +31,7 @@ async function requestImageBytes(
 
   if (!createResponse.ok) {
     const errText = await createResponse.text();
-    throw new Error(`LeonardoAI request failed: ${createResponse.status} — ${errText}`);
+    throw new Error(`LeonardoAI request failed: ${String(createResponse.status)} — ${errText}`);
   }
 
   const createData = await createResponse.json();
@@ -77,7 +77,7 @@ async function requestImageBytes(
   if (!imageUrl) throw new Error("LeonardoAI generation timed out after 60 seconds");
 
   const imgRes = await fetch(imageUrl);
-  if (!imgRes.ok) throw new Error(`Failed to download generated image: ${imgRes.status}`);
+  if (!imgRes.ok) throw new Error(`Failed to download generated image: ${String(imgRes.status)}`);
   const contentType = imgRes.headers.get("content-type") ?? "image/png";
   const format = contentType.includes("jpeg") || contentType.includes("jpg")
     ? "jpg"
@@ -359,7 +359,7 @@ serve(async (req) => {
         automation_job_id: job_id,
         level: jobFinalStatus === "failed" ? "error" : "info",
         event_type: "custom_image_done",
-        message: `Image generation complete — ${successCount} succeeded, ${failureCount} failed`,
+        message: `Image generation complete — ${String(successCount)} succeeded, ${String(failureCount)} failed`,
         metadata: { custom_asset_id, final_status: finalStatus },
       });
     }

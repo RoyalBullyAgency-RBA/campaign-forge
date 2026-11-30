@@ -343,7 +343,7 @@ export function ImageOverlayEditor({
         existing && existing.length > 0 ? (existing[0].variation_index ?? -1) + 1 : 0;
 
       const ts = Date.now();
-      const path = `${ownerId}/campaigns/${baseImage.campaign_id}/assets/${campaignAssetId}/branded_v${nextIndex}_${ts}.png`;
+      const path = `${ownerId}/campaigns/${baseImage.campaign_id}/assets/${campaignAssetId}/branded_v${String(nextIndex)}_${String(ts)}.png`;
 
       const { error: uploadError } = await supabase.storage
         .from("campaign-assets")

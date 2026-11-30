@@ -58,7 +58,7 @@ function classify(file: PreviewFile): Kind {
 
 function formatBytes(n: number): string {
   if (!n) return "0 B";
-  if (n < 1024) return `${n} B`;
+  if (n < 1024) return `${String(n)} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
   return `${(n / (1024 * 1024)).toFixed(2)} MB`;
 }
@@ -241,7 +241,7 @@ function TextPreview({ kind, signedUrl }: { kind: Kind; signedUrl: string }) {
     setError(null);
     fetch(signedUrl)
       .then((r) => {
-        if (!r.ok) throw new Error(`Failed to fetch (${r.status})`);
+        if (!r.ok) throw new Error(`Failed to fetch (${String(r.status)})`);
         return r.text();
       })
       .then((t) => {
@@ -285,7 +285,7 @@ function DocxPreview({ signedUrl }: { signedUrl: string }) {
     (async () => {
       try {
         const res = await fetch(signedUrl);
-        if (!res.ok) throw new Error(`Failed to fetch (${res.status})`);
+        if (!res.ok) throw new Error(`Failed to fetch (${String(res.status)})`);
         const buf = await res.arrayBuffer();
         const mammoth = await import("mammoth/mammoth.browser");
         const { value } = await mammoth.convertToHtml({ arrayBuffer: buf });

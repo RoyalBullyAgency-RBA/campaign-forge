@@ -313,7 +313,7 @@ export default function AdminDashboardPage() {
                       dataKey="date"
                       tickFormatter={(v: string) => {
                         const d = new Date(v);
-                        return `${d.getMonth() + 1}/${d.getDate()}`;
+                        return `${String(d.getMonth() + 1)}/${String(d.getDate())}`;
                       }}
                       axisLine={false}
                       tickLine={false}

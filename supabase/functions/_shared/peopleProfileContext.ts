@@ -194,7 +194,7 @@ function renderPeopleProfileSection(
     .join('\n\n');
   return [
     `===== ${SECTION_HEADER} (BEGIN) =====`,
-    `Participant profile: ${profileName} · pinned imported version v${version} · guidance mode: ${mode}`,
+    `Participant profile: ${profileName} · pinned imported version v${String(version)} · guidance mode: ${mode}`,
     rules,
     '',
     body,

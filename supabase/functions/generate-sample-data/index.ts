@@ -195,7 +195,7 @@ serve(async (req) => {
     if (!openAIResponse.ok) {
       const errorText = await openAIResponse.text();
       console.error("AI gateway error:", openAIResponse.status, errorText);
-      throw new Error(`AI gateway error: ${openAIResponse.status} — ${errorText}`);
+      throw new Error(`AI gateway error: ${String(openAIResponse.status)} — ${errorText}`);
     }
 
     const openAIData = await openAIResponse.json();

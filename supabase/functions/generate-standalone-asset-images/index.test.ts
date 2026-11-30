@@ -84,14 +84,14 @@ function rest(method: string, table: string, respond: Route["respond"]): Route {
 }
 
 function imageRow(id: string, variation: number, overrides: Row = {}): Row {
-  return { id, variation_index: variation, prompt: `Croissant flat lay, variation ${variation}`, status: "queued", file_path: null, ...overrides };
+  return { id, variation_index: variation, prompt: `Croissant flat lay, variation ${String(variation)}`, status: "queued", file_path: null, ...overrides };
 }
 
 const JOB = { id: JOB_ID, user_id: OWNER_ID, job_type: "standalone_asset_image", payload: { standalone_asset_id: ASSET_ID } };
 
 /** Leonardo's documented answer to POST /v2/generations. The function reads no id from it. */
 function v2Create(n: number) {
-  return Response.json({ generate: { generationId: `gen-${n}`, cost: { amount: 8 } } });
+  return Response.json({ generate: { generationId: `gen-${String(n)}`, cost: { amount: 8 } } });
 }
 
 /**
@@ -99,7 +99,7 @@ function v2Create(n: number) {
  * doesn't answer with. Only the cases past the create use it, so they reach
  * the poll, download and upload code the real answer never gets to.
  */
-const SYNTHETIC_CREATE: World = { create: Array.from({ length: 6 }, () => (n: number) => Response.json({ sdGenerationJob: { generationId: `gen-${n}`, apiCreditCost: 8 } })) };
+const SYNTHETIC_CREATE: World = { create: Array.from({ length: 6 }, () => (n: number) => Response.json({ sdGenerationJob: { generationId: `gen-${String(n)}`, apiCreditCost: 8 } })) };
 
 /**
  * Synthetic: Leonardo's poll answer for a generation in the given state, in
@@ -114,7 +114,7 @@ function generation(id: string, status: string, urls: string[] = []) {
       prompt: "faked",
       modelId: "gemini-2.5-flash-image",
       createdAt: "2026-11-29T10:00:00.000Z",
-      generated_images: urls.map((url, i) => ({ id: `${id}-image-${i}`, url, nsfw: false, likeCount: 0 })),
+      generated_images: urls.map((url, i) => ({ id: `${id}-image-${String(i)}`, url, nsfw: false, likeCount: 0 })),
     },
   });
 }
@@ -163,21 +163,21 @@ function routes(world: World = {}, caller = OWNER_ID): Route[] {
   for (let i = 1; i <= 6; i++) {
     leonardo.push({
       method: "GET",
-      url: `${LEONARDO}/v2/generations/gen-${i}`,
+      url: `${LEONARDO}/v2/generations/gen-${String(i)}`,
       respond: () => {
         polls += 1;
         const answer = world.poll?.[Math.min(polls, world.poll.length) - 1];
-        return answer ? answer(`gen-${i}`) : generation(`gen-${i}`, "COMPLETE", [`${CDN}/gen-${i}/image.png`]);
+        return answer ? answer(`gen-${String(i)}`) : generation(`gen-${String(i)}`, "COMPLETE", [`${CDN}/gen-${String(i)}/image.png`]);
       },
     });
     leonardo.push({
       method: "GET",
-      url: `${CDN}/gen-${i}/image.png`,
+      url: `${CDN}/gen-${String(i)}/image.png`,
       respond: () => new Response(IMAGE_BYTES, { headers: { "content-type": "image/png" } }),
     });
     leonardo.push({
       method: "GET",
-      url: `${CDN}/gen-${i}/image.jpg`,
+      url: `${CDN}/gen-${String(i)}/image.jpg`,
       respond: () => new Response(IMAGE_BYTES, { headers: { "content-type": "image/jpeg" } }),
     });
   }
@@ -218,7 +218,7 @@ function uploadRoutes(world: World): Route[] {
 }
 
 function storagePath(variation: number, at: number, extension = "png") {
-  return `${OWNER_ID}/standalone-assets/${ASSET_ID}/v${variation}-${at}.${extension}`;
+  return `${OWNER_ID}/standalone-assets/${ASSET_ID}/v${String(variation)}-${String(at)}.${extension}`;
 }
 
 const realSetTimeout = globalThis.setTimeout;
@@ -508,7 +508,7 @@ Deno.test("generate-standalone-asset-images: each image failure is marked and lo
       images,
       create: [
         () => new Response(`{"error":"${"x".repeat(400)}"}`, { status: 400 }),
-        (n) => Response.json({ sdGenerationJob: { generationId: `gen-${n}` } }),
+        (n) => Response.json({ sdGenerationJob: { generationId: `gen-${String(n)}` } }),
       ],
     }),
   );

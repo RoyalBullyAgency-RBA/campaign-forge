@@ -30,7 +30,7 @@ function formatSuggestionPreview(value: unknown): string {
     if (value.length === 0) return "(empty)";
     const first = String(value[0]);
     const preview = first.length > 50 ? first.slice(0, 47) + "…" : first;
-    return value.length > 1 ? `${preview} +${value.length - 1} more` : preview;
+    return value.length > 1 ? `${preview} +${String(value.length - 1)} more` : preview;
   }
   if (typeof value === "object" && value !== null) {
     const entries = Object.entries(value as Record<string, unknown>);
@@ -38,7 +38,7 @@ function formatSuggestionPreview(value: unknown): string {
     const [k, v] = entries[0];
     const preview = `${k}: ${v}`;
     return entries.length > 1
-      ? `${preview.length > 50 ? preview.slice(0, 47) + "…" : preview} +${entries.length - 1} more`
+      ? `${preview.length > 50 ? preview.slice(0, 47) + "…" : preview} +${String(entries.length - 1)} more`
       : preview.length > 60 ? preview.slice(0, 57) + "…" : preview;
   }
   return String(value);
@@ -104,16 +104,16 @@ export function AiFormGuide({ formType, onApplySuggestions, currentValues }: AiF
 
   const handleApply = (suggestion: Suggestion, msgIdx: number) => {
     onApplySuggestions([{ field: suggestion.field, value: suggestion.value }]);
-    setAppliedKeys((prev) => new Set(prev).add(`${msgIdx}-${suggestion.field}`));
+    setAppliedKeys((prev) => new Set(prev).add(`${String(msgIdx)}-${suggestion.field}`));
   };
 
   const handleApplyAll = (suggestions: Suggestion[], msgIdx: number) => {
-    const pending = suggestions.filter((s) => !appliedKeys.has(`${msgIdx}-${s.field}`));
+    const pending = suggestions.filter((s) => !appliedKeys.has(`${String(msgIdx)}-${s.field}`));
     if (pending.length === 0) return;
     onApplySuggestions(pending.map((s) => ({ field: s.field, value: s.value })));
     setAppliedKeys((prev) => {
       const next = new Set(prev);
-      pending.forEach((s) => next.add(`${msgIdx}-${s.field}`));
+      pending.forEach((s) => next.add(`${String(msgIdx)}-${s.field}`));
       return next;
     });
   };
@@ -165,18 +165,18 @@ export function AiFormGuide({ formType, onApplySuggestions, currentValues }: AiF
 
               {msg.role === "assistant" && msg.suggestions && msg.suggestions.length > 0 && (
                 <div className="flex flex-col gap-1.5 w-full">
-                  {msg.suggestions.some((s) => !appliedKeys.has(`${msgIdx}-${s.field}`)) && (
+                  {msg.suggestions.some((s) => !appliedKeys.has(`${String(msgIdx)}-${s.field}`)) && (
                     <button
                       type="button"
                       onClick={() => { handleApplyAll(msg.suggestions!, msgIdx); }}
                       className="w-full rounded-lg border border-primary/40 bg-primary/10 hover:bg-primary/20 px-3 py-2 text-xs font-semibold text-primary transition-all flex items-center justify-center gap-1.5"
                     >
                       <CheckCheck className="h-3.5 w-3.5" />
-                      Apply All {msg.suggestions.filter((s) => !appliedKeys.has(`${msgIdx}-${s.field}`)).length} Fields
+                      Apply All {msg.suggestions.filter((s) => !appliedKeys.has(`${String(msgIdx)}-${s.field}`)).length} Fields
                     </button>
                   )}
                   {msg.suggestions.map((suggestion, sIdx) => {
-                    const appliedKey = `${msgIdx}-${suggestion.field}`;
+                    const appliedKey = `${String(msgIdx)}-${suggestion.field}`;
                     const isApplied = appliedKeys.has(appliedKey);
                     return (
                       <button

@@ -233,7 +233,7 @@ function ItemCard({ item, position }: { item: Json; position: number }) {
             {number}
           </span>
           <h4 className="min-w-0 truncate text-sm font-semibold text-foreground">
-            {title ?? `Item ${number}`}
+            {title ?? `Item ${String(number)}`}
           </h4>
         </div>
         <CopyButton getText={() => toPlainText(item)} size="icon" variant="ghost" />

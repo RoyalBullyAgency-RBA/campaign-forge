@@ -207,7 +207,7 @@ serve(async (req) => {
     await writeLog(supabase, {
       userId, campaignId, jobId: job_id,
       eventType: 'zip_ready',
-      message: `ZIP export ready (v${versionNumber}, ${Object.keys(files).length} files, ${(zipped.byteLength / 1024).toFixed(0)} KB)`,
+      message: `ZIP export ready (v${versionNumber}, ${String(Object.keys(files).length)} files, ${(zipped.byteLength / 1024).toFixed(0)} KB)`,
     });
 
     await logActivity(supabase, {

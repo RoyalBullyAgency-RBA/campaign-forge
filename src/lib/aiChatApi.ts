@@ -228,7 +228,7 @@ export async function uploadChatAttachment(
 
   const existing = await listAttachments(conversationId);
   if (existing.length >= AI_CHAT_ATTACHMENTS_MAX) {
-    throw new Error(`You can attach at most ${AI_CHAT_ATTACHMENTS_MAX} files to a chat`);
+    throw new Error(`You can attach at most ${String(AI_CHAT_ATTACHMENTS_MAX)} files to a chat`);
   }
 
   const safeName = file.name.replace(/[^\w.-]+/g, "_").slice(-120);

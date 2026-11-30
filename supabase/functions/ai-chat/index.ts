@@ -180,7 +180,7 @@ serve(async (req) => {
     const message = typeof body.message === 'string' ? body.message.trim() : '';
     if (!message) return errorResponse('message is required', 400);
     if (message.length > LIMITS.MESSAGE_MAX_CHARS) {
-      return errorResponse(`message exceeds the ${LIMITS.MESSAGE_MAX_CHARS} character limit`, 400);
+      return errorResponse(`message exceeds the ${String(LIMITS.MESSAGE_MAX_CHARS)} character limit`, 400);
     }
 
     const responseMode = body.response_mode ?? 'auto';
@@ -205,7 +205,7 @@ serve(async (req) => {
       ? body.attachment_ids.filter((v: unknown) => typeof v === 'string' && UUID_RE.test(v))
       : [];
     if (attachmentIds.length > LIMITS.ATTACHMENTS_MAX) {
-      return errorResponse(`At most ${LIMITS.ATTACHMENTS_MAX} attachments per request`, 400);
+      return errorResponse(`At most ${String(LIMITS.ATTACHMENTS_MAX)} attachments per request`, 400);
     }
 
     const clientRequestId = typeof body.client_request_id === 'string' && body.client_request_id.trim()
@@ -654,7 +654,7 @@ ${schemaTemplate}`;
             await logChatEvent(svc, {
               userId,
               eventType: 'standalone_chat_images_queued',
-              message: `Queued ${imagesQueued} image(s) for standalone ${type}`,
+              message: `Queued ${String(imagesQueued)} image(s) for standalone ${type}`,
               metadata: { conversation_id: convId, assistant_message_id: assistantId, count: imagesQueued },
             });
           }

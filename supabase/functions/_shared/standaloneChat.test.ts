@@ -171,7 +171,7 @@ Deno.test("buildStandaloneContext: attachments stop at the per-file, total and c
   assert(!section.includes("### c"));
   assert(!section.includes("y".repeat(LIMITS.ATTACHMENT_PER_FILE_CHARS + 1)));
 
-  const many = Array.from({ length: 7 }, (_, i) => attachment(`f${i}`, "t"));
+  const many = Array.from({ length: 7 }, (_, i) => attachment(`f${String(i)}`, "t"));
   assertEquals(
     buildStandaloneContext({ avatar: null, product: null, brandKit: null, attachments: many }).stats.attachments_used,
     LIMITS.ATTACHMENTS_MAX,
@@ -210,13 +210,13 @@ Deno.test("buildHistoryMessages: asset rows are labelled with their asset type",
 });
 
 Deno.test("buildHistoryMessages: newest twenty, each truncated, total budget filled from the newest back", () => {
-  const rows = Array.from({ length: 25 }, (_, i) => row("user", `m${i}`));
+  const rows = Array.from({ length: 25 }, (_, i) => row("user", `m${String(i)}`));
   const kept = buildHistoryMessages(rows);
   assertEquals(kept.length, LIMITS.HISTORY_MAX_MESSAGES);
   assertEquals(kept[0].content, "m5");
   assertEquals(kept[19].content, "m24");
 
-  const long = Array.from({ length: 12 }, (_, i) => row("user", `${i}`.padEnd(5_000, "z")));
+  const long = Array.from({ length: 12 }, (_, i) => row("user", String(i).padEnd(5_000, "z")));
   const budgeted = buildHistoryMessages(long);
   assertEquals(budgeted.length, LIMITS.HISTORY_TOTAL_CHARS / LIMITS.HISTORY_PER_MESSAGE_CHARS);
   assertEquals(budgeted[0].content[0], "2");

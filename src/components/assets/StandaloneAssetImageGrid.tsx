@@ -43,7 +43,7 @@ function ImageTile({
         {url ? (
           <img
             src={url}
-            alt={image.prompt ?? `Generated image ${image.variation_index + 1}`}
+            alt={image.prompt ?? `Generated image ${String(image.variation_index + 1)}`}
             className="h-full w-full object-cover"
             loading="lazy"
           />
@@ -76,7 +76,7 @@ function ImageTile({
               size="icon"
               className="h-6 w-6"
               disabled={retrying}
-              aria-label={`Retry image ${image.variation_index + 1}`}
+              aria-label={`Retry image ${String(image.variation_index + 1)}`}
               onClick={() => { onRetry(image.variation_index); }}
             >
               <RefreshCw className={`h-3 w-3 ${retrying ? "animate-spin" : ""}`} />
@@ -87,7 +87,7 @@ function ImageTile({
               variant="ghost"
               size="icon"
               className="h-6 w-6"
-              aria-label={`Download image ${image.variation_index + 1}`}
+              aria-label={`Download image ${String(image.variation_index + 1)}`}
               onClick={() => window.open(url, "_blank", "noopener")}
             >
               <Download className="h-3 w-3" />

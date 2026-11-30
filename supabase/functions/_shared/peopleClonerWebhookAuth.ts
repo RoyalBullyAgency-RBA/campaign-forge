@@ -39,7 +39,7 @@ export async function signPayload(secret: string, timestamp: number, body: strin
   const mac = await crypto.subtle.sign(
     "HMAC",
     key,
-    new TextEncoder().encode(`v1:${timestamp}:${body}`),
+    new TextEncoder().encode(`v1:${String(timestamp)}:${body}`),
   );
   return Array.from(new Uint8Array(mac))
     .map((b) => b.toString(16).padStart(2, "0"))

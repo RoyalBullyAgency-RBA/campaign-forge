@@ -87,7 +87,7 @@ Deno.serve(async (req) => {
     if (!response.ok) {
       const errText = await response.text();
       console.error("AI gateway error:", response.status, errText);
-      return new Response(JSON.stringify({ error: `AI gateway error: ${response.status}`, detail: errText }), {
+      return new Response(JSON.stringify({ error: `AI gateway error: ${String(response.status)}`, detail: errText }), {
         status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }

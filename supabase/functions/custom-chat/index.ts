@@ -196,7 +196,7 @@ Your entire output is a single JSON object — no prose, no code fences.`;
       const errorText = await aiResponse.text();
       console.error("AI gateway error:", aiResponse.status, errorText);
       return new Response(
-        JSON.stringify({ error: `AI gateway error: ${aiResponse.status}` }),
+        JSON.stringify({ error: `AI gateway error: ${String(aiResponse.status)}` }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }

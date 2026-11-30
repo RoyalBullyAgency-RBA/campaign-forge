@@ -258,7 +258,7 @@ Deno.test("test-prompt: a gateway error answers 500 with its status and raw text
       routes({ ai: () => new Response(text, { status }) }),
     );
     assertEquals(response.status, 500, text);
-    assertEquals(await response.json(), { error: `AI gateway error: ${status}`, detail: text });
+    assertEquals(await response.json(), { error: `AI gateway error: ${String(status)}`, detail: text });
     assertEquals(summary(requests), [AUTH, PROFILE, AI]);
     assertEquals(logs.map((line) => line.args), [["AI gateway error:", status, text]]);
   }

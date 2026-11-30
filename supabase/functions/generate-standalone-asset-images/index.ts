@@ -55,7 +55,7 @@ async function requestImageBytes(
   });
   if (!createRes.ok) {
     const t = await createRes.text();
-    throw new Error(`Image provider request failed: ${createRes.status} — ${t.slice(0, 300)}`);
+    throw new Error(`Image provider request failed: ${String(createRes.status)} — ${t.slice(0, 300)}`);
   }
   const createData = await createRes.json();
   const generationId: string =
@@ -81,7 +81,7 @@ async function requestImageBytes(
   if (!imageUrl) throw new Error('Timed out waiting for the generated image');
 
   const imgRes = await fetch(imageUrl);
-  if (!imgRes.ok) throw new Error(`Could not download the generated image (${imgRes.status})`);
+  if (!imgRes.ok) throw new Error(`Could not download the generated image (${String(imgRes.status)})`);
   const bytes = new Uint8Array(await imgRes.arrayBuffer());
   const format = imageUrl.toLowerCase().includes('.png') ? 'png' : 'jpg';
   return { bytes, format };
@@ -186,7 +186,7 @@ serve(async (req) => {
         const prompt = `Generate an image: ${String(img.prompt ?? '').slice(0, IMAGE_LIMITS.PROMPT_MAX_CHARS)}`;
         const { bytes, format } = await requestImageBytes(apiKey, styleId, prompt);
 
-        const filePath = `${ownerId}/standalone-assets/${assetId}/v${img.variation_index}-${Date.now()}.${format}`;
+        const filePath = `${ownerId}/standalone-assets/${assetId}/v${img.variation_index}-${String(Date.now())}.${format}`;
         const { error: upErr } = await svc.storage
           .from(IMAGE_LIMITS.BUCKET)
           .upload(filePath, bytes, { contentType: `image/${format}`, upsert: true });
@@ -226,7 +226,7 @@ serve(async (req) => {
       automation_job_id: jobId,
       level: failure > 0 && success === 0 ? 'error' : 'info',
       event_type: 'standalone_asset_images_done',
-      message: `Standalone asset images finished — ${success} succeeded, ${failure} failed`,
+      message: `Standalone asset images finished — ${String(success)} succeeded, ${String(failure)} failed`,
       metadata: { standalone_asset_id: assetId, processed, asset_type: asset.asset_type },
     });
 

@@ -332,7 +332,7 @@ function BrandKitEditDialog({
       let newLogoPath = logoPath;
       if (logoFile) {
         const ext = logoFile.name.split(".").pop() || "png";
-        const path = `${userId}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
+        const path = `${userId}/${String(Date.now())}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
         const { error: upErr } = await supabase.storage
           .from("brand-assets")
           .upload(path, logoFile, { upsert: false, contentType: logoFile.type });

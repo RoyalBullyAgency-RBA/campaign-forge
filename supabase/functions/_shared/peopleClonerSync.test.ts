@@ -183,7 +183,7 @@ Deno.test("429 and 5xx map to retryable", async () => {
   for (const status of [429, 500, 503]) {
     const adapter = httpAdapter(() => jsonRes({}, status));
     const e = await adapter.listPeople().catch((x: unknown) => x);
-    assert(e instanceof ProviderError && e.kind === "retryable", `status ${status}`);
+    assert(e instanceof ProviderError && e.kind === "retryable", `status ${String(status)}`);
   }
 });
 

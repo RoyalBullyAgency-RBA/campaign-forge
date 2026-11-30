@@ -111,7 +111,7 @@ export function validateAgainstSchema(
     if (Array.isArray(items)) {
       items.forEach((it: any, i: number) => {
         if (!it || typeof it !== 'object') {
-          errors.push(`items[${i}] must be an object`);
+          errors.push(`items[${String(i)}] must be an object`);
           return;
         }
         const kind = it.kind;
@@ -119,17 +119,17 @@ export function validateAgainstSchema(
         const hasImage = it.image !== null && it.image !== undefined;
 
         if (kind === 'text' && (!hasText || hasImage)) {
-          errors.push(`items[${i}] kind='text' requires text_content set and image=null`);
+          errors.push(`items[${String(i)}] kind='text' requires text_content set and image=null`);
         } else if (kind === 'image' && (hasText || !hasImage)) {
-          errors.push(`items[${i}] kind='image' requires image set and text_content=null`);
+          errors.push(`items[${String(i)}] kind='image' requires image set and text_content=null`);
         } else if (kind === 'mixed' && (!hasText || !hasImage)) {
-          errors.push(`items[${i}] kind='mixed' requires both text_content and image set`);
+          errors.push(`items[${String(i)}] kind='mixed' requires both text_content and image set`);
         } else if (kind && kind !== 'text' && kind !== 'image' && kind !== 'mixed') {
-          errors.push(`items[${i}].kind must be one of text|image|mixed, got '${kind}'`);
+          errors.push(`items[${String(i)}].kind must be one of text|image|mixed, got '${kind}'`);
         }
 
         if (typeof it.index !== 'number' || it.index < 1 || !Number.isInteger(it.index)) {
-          errors.push(`items[${i}].index must be a positive integer`);
+          errors.push(`items[${String(i)}].index must be a positive integer`);
         }
       });
 
@@ -197,7 +197,7 @@ export function structuredToText(assetType: string, data: Record<string, unknown
       case 'social_captions': {
         const captions = (data.captions as any[]) || [];
         return captions.map((c: any, i: number) =>
-          `${i + 1}. ${c.caption_text}\n\n${c.cta_text}\n\n${(c.hashtags || []).join(' ')}\n\nPlatforms: ${(c.platform_fit || []).join(', ')} | Tone: ${c.tone_style}`
+          `${String(i + 1)}. ${c.caption_text}\n\n${c.cta_text}\n\n${(c.hashtags || []).join(' ')}\n\nPlatforms: ${(c.platform_fit || []).join(', ')} | Tone: ${c.tone_style}`
         ).join('\n\n---\n\n');
       }
       case 'video_script': {

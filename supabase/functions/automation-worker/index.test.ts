@@ -114,7 +114,7 @@ function routes(world: World = {}): Route[] {
     rest("PATCH", "automation_jobs", noContent),
     rest("GET", "automation_jobs", () => Response.json([])),
     rest("HEAD", "automation_jobs", () =>
-      new Response(null, { status: 200, headers: { "Content-Range": `*/${world.queuedCount ?? 0}` } })),
+      new Response(null, { status: 200, headers: { "Content-Range": `*/${String(world.queuedCount ?? 0)}` } })),
     rest("GET", "campaign_asset_images", () => Response.json([])),
     rest("POST", "generation_logs", created),
     ...Object.entries(TARGETS).map(([name, succeed]): Route => ({

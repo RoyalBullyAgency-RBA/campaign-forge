@@ -77,7 +77,7 @@ function browserTimezone(): string {
 
 function toDateTimeLocal(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return `${String(d.getFullYear())}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 /**
@@ -204,15 +204,15 @@ export function ScheduleSocialDialog({ open, onOpenChange, campaignId, campaignA
     const errs: string[] = [];
     if (!captionText.trim()) errs.push("Caption cannot be empty.");
     if (hasInstagramTarget) {
-      if (captionLength > IG_CAPTION_MAX) errs.push(`Instagram caption maximum is ${IG_CAPTION_MAX} characters.`);
-      if (hashtagCount > IG_HASHTAG_MAX) errs.push(`Instagram allows at most ${IG_HASHTAG_MAX} hashtags.`);
+      if (captionLength > IG_CAPTION_MAX) errs.push(`Instagram caption maximum is ${String(IG_CAPTION_MAX)} characters.`);
+      if (hashtagCount > IG_HASHTAG_MAX) errs.push(`Instagram allows at most ${String(IG_HASHTAG_MAX)} hashtags.`);
     }
     for (const [aid, ov] of Object.entries(perTargetOverrides)) {
       const acc = selectedAccounts.find((a) => a.id === aid);
       if (!acc || !ov) continue;
       if (acc.platform === "instagram") {
-        if (ov.length > IG_CAPTION_MAX) errs.push(`Override for ${acc.account_name} exceeds ${IG_CAPTION_MAX} characters.`);
-        if (countHashtags(ov) > IG_HASHTAG_MAX) errs.push(`Override for ${acc.account_name} exceeds ${IG_HASHTAG_MAX} hashtags.`);
+        if (ov.length > IG_CAPTION_MAX) errs.push(`Override for ${acc.account_name} exceeds ${String(IG_CAPTION_MAX)} characters.`);
+        if (countHashtags(ov) > IG_HASHTAG_MAX) errs.push(`Override for ${acc.account_name} exceeds ${String(IG_HASHTAG_MAX)} hashtags.`);
       }
     }
     return errs;
@@ -229,7 +229,7 @@ export function ScheduleSocialDialog({ open, onOpenChange, campaignId, campaignA
     if (timing === "now") return null;
     if (!scheduledDate) return "Pick a valid date and time.";
     const minMs = Date.now() + MIN_LEAD_MINUTES * 60 * 1000;
-    if (scheduledDate.getTime() < minMs) return `Schedule at least ${MIN_LEAD_MINUTES} minutes in the future.`;
+    if (scheduledDate.getTime() < minMs) return `Schedule at least ${String(MIN_LEAD_MINUTES)} minutes in the future.`;
     return null;
   }, [timing, scheduledDate]);
 

@@ -64,7 +64,7 @@ export default function CustomAssetDetailPage() {
       );
       if (!resp.ok) {
         const err = await resp.json().catch(() => ({}));
-        throw new Error(err.error ?? `Error ${resp.status}`);
+        throw new Error(err.error ?? `Error ${String(resp.status)}`);
       }
       toast.success("Image generation re-started");
       qc.invalidateQueries({ queryKey: ["custom-asset", customAssetId] });

@@ -480,13 +480,13 @@ Deno.test("buildFileContextSection: avatar and product files render under their 
 });
 
 Deno.test("buildFileContextSection: avatar files stop at five, 8000 chars each and 20000 in total", async () => {
-  const six = Array.from({ length: 6 }, (_, i) => file({ avatar_id: "av-1" }, `f${i}.txt`, "t"));
+  const six = Array.from({ length: 6 }, (_, i) => file({ avatar_id: "av-1" }, `f${String(i)}.txt`, "t"));
   const counted = await buildFileContextSection(fakeDb({ avatar_files: six }).client, {}, { id: "av-1" });
   assertEquals(counted.stats.selected_avatar_file_count, 6);
   assertEquals(counted.stats.avatar_file_count_used, 5);
   assert(!counted.section.includes("f5.txt"));
 
-  const big = Array.from({ length: 3 }, (_, i) => file({ avatar_id: "av-1" }, `big${i}.txt`, "z".repeat(9_000)));
+  const big = Array.from({ length: 3 }, (_, i) => file({ avatar_id: "av-1" }, `big${String(i)}.txt`, "z".repeat(9_000)));
   const budgeted = await buildFileContextSection(fakeDb({ avatar_files: big }).client, {}, { id: "av-1" });
   assertEquals(budgeted.stats.avatar_file_count_used, 2);
   assert(!budgeted.section.includes("big2.txt"));

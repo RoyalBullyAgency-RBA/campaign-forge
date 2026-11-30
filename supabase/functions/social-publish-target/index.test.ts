@@ -795,7 +795,7 @@ Deno.test("social-publish-target: an Instagram account without a linked Page, or
 
 Deno.test("social-publish-target: an Instagram caption over 2200 characters or 30 hashtags fails before any Graph call", async () => {
   const tooLong = "a".repeat(2201);
-  const tooManyTags = Array.from({ length: 31 }, (_, i) => `#tag${i}`).join(" ");
+  const tooManyTags = Array.from({ length: 31 }, (_, i) => `#tag${String(i)}`).join(" ");
   for (const [caption, reason] of [
     [tooLong, "Instagram caption exceeds 2200 chars."],
     [tooManyTags, "Instagram allows at most 30 hashtags."],
@@ -869,7 +869,7 @@ Deno.test("social-publish-target: a source image storage can't read schedules a 
   const wait = isRecord(retry) && typeof retry.next_attempt_at === "string"
     ? Date.parse(retry.next_attempt_at) - Date.now()
     : NaN;
-  assert(wait > 55_000 && wait <= 75_000, `waits ${wait}ms`);
+  assert(wait > 55_000 && wait <= 75_000, `waits ${String(wait)}ms`);
 
   const gif = new Uint8Array([...new TextEncoder().encode("GIF89a"), 1, 0, 1, 0, 0, 0]);
   const unsupported = await fn.call(publishRequest(), routes({ source: gif }));

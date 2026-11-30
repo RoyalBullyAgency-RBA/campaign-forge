@@ -61,7 +61,7 @@ serve(async (req) => {
     }
     const newVersionNumber = newVersionData.current_version_number;
 
-    const idempotencyKey = `campaign_regenerate_asset:${campaign_id}:${asset_type}:v${newVersionNumber}:${Date.now()}`;
+    const idempotencyKey = `campaign_regenerate_asset:${campaign_id}:${asset_type}:v${newVersionNumber}:${String(Date.now())}`;
 
     const { data: job, error: jobErr } = await supabase.from('automation_jobs').insert([{
       user_id: user.id,

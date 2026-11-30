@@ -319,7 +319,7 @@ export default function CampaignAssetDetailPage() {
   const regenImageMutation = useMutation({
     mutationFn: async ({ variationIndex, userInstructions }: { variationIndex: number; userInstructions?: string }) => {
       if (!asset || !user) return;
-      const idempotencyKey = `campaign_regenerate_image:${campaignId}:${asset.id}:v${variationIndex}:${Date.now()}`;
+      const idempotencyKey = `campaign_regenerate_image:${campaignId}:${asset.id}:v${String(variationIndex)}:${String(Date.now())}`;
 
       const [{ error: campaignError }, { error: jobError }] = await Promise.all([
         supabase.from("campaigns").update({ status: "generating" }).eq("id", campaignId!),
@@ -560,7 +560,7 @@ export default function CampaignAssetDetailPage() {
               <TabsList className="bg-muted w-full justify-start mb-3">
                 <TabsTrigger value="preview" className="gap-1.5"><Eye className="h-3.5 w-3.5" /> Preview</TabsTrigger>
                 {assetTypeRequiresImages(asset.asset_type) && (
-                  <TabsTrigger value="images" className="gap-1.5"><ImageIcon className="h-3.5 w-3.5" /> Images {assetImages.length > 0 && `(${assetImages.length})`}</TabsTrigger>
+                  <TabsTrigger value="images" className="gap-1.5"><ImageIcon className="h-3.5 w-3.5" /> Images {assetImages.length > 0 && `(${String(assetImages.length)})`}</TabsTrigger>
                 )}
                 <TabsTrigger value="editor" className="gap-1.5"><Pencil className="h-3.5 w-3.5" /> Editor</TabsTrigger>
               </TabsList>
@@ -681,7 +681,7 @@ export default function CampaignAssetDetailPage() {
             <div className="space-y-2 text-xs">
               <InfoRow label="Type" value={ASSET_TYPE_LABELS[asset.asset_type] ?? asset.asset_type} />
               <InfoRow label="Status" value={<StatusBadge status={effectiveAssetStatus} />} />
-              <InfoRow label="Version" value={`v${asset.version_number}`} />
+              <InfoRow label="Version" value={`v${String(asset.version_number)}`} />
               <InfoRow label="Created" value={format(new Date(asset.created_at), "MMM d, yyyy HH:mm")} />
               <InfoRow label="Updated" value={format(new Date(asset.updated_at), "MMM d, yyyy HH:mm")} />
               {asset.preview_url && <InfoRow label="Preview" value={<a href={asset.preview_url} target="_blank" rel="noreferrer" className="text-primary underline">Open</a>} />}
@@ -789,7 +789,7 @@ function AssetImageGallery({ images, onRegenerate, isRegenerating, onEdit }: {
             {img.status === "completed" && img.public_url ? (
               <img
                 src={img.public_url}
-                alt={`Variation ${img.variation_index + 1}`}
+                alt={`Variation ${String(img.variation_index + 1)}`}
                 className="w-full h-auto block"
                 onError={async (e) => {
                   if (!img.file_path) return;
@@ -954,7 +954,7 @@ function SocialPostImagePanel({
             <div className="rounded-lg overflow-hidden border border-border bg-muted">
               <img
                 src={currentImage.public_url}
-                alt={`Post ${activeIndex + 1} image`}
+                alt={`Post ${String(activeIndex + 1)} image`}
                 className="w-full h-auto block max-h-[420px] object-contain mx-auto"
                 onError={(e) => refreshThumb(e, currentImage.file_path)}
               />
@@ -1015,7 +1015,7 @@ function SocialPostImagePanel({
                 {img.public_url ? (
                   <img
                     src={img.public_url}
-                    alt={`Library image ${img.variation_index + 1}`}
+                    alt={`Library image ${String(img.variation_index + 1)}`}
                     className="w-full h-full object-cover"
                     onError={(e) => refreshThumb(e, img.file_path)}
                   />

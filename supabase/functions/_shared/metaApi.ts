@@ -74,7 +74,7 @@ export async function metaFetch<T = unknown>(
         errorSubcode: errObj?.error_subcode !== undefined ? String(errObj.error_subcode) : undefined,
         errorTypeMessage: errObj?.type && errObj?.message
           ? `${errObj.type}: ${errObj.message}`
-          : (errObj?.message || `HTTP ${res.status}`),
+          : (errObj?.message || `HTTP ${String(res.status)}`),
         rateLimitUsage,
       };
     }

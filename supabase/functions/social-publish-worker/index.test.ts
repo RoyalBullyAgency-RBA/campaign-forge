@@ -286,7 +286,7 @@ Deno.test("social-publish-worker: a release puts the target back to retry_wait a
     next_attempt_at: "<time>",
   });
   const wait = nextAttempt - Date.now();
-  assert(wait > 55_000 && wait <= 60_000, `waits ${wait}ms`);
+  assert(wait > 55_000 && wait <= 60_000, `waits ${String(wait)}ms`);
 });
 
 Deno.test("social-publish-worker: a target whose post was cancelled is cancelled without calling the publisher", async () => {

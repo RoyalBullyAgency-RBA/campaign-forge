@@ -17,7 +17,7 @@ async function signIn() {
     headers: { apikey: env.VITE_SUPABASE_PUBLISHABLE_KEY, "content-type": "application/json" },
     body: readFileSync(ACCOUNT_FILE, "utf8"),
   });
-  if (!response.ok) throw new Error(`the test account could not sign in (${response.status})`);
+  if (!response.ok) throw new Error(`the test account could not sign in (${String(response.status)})`);
   const [projectRef] = new URL(url).hostname.split(".", 1);
   return { key: `sb-${projectRef ?? ""}-auth-token`, session: await response.text() };
 }

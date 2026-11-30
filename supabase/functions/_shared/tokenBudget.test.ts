@@ -13,7 +13,7 @@ import {
 } from "./tokenBudget.ts";
 import { getSchemaTemplate } from "./assetSchemas.ts";
 
-const channels = (n: number) => Array.from({ length: n }, (_, i) => `Channel ${i + 1}`);
+const channels = (n: number) => Array.from({ length: n }, (_, i) => `Channel ${String(i + 1)}`);
 const adCopyTemplate = (n: number) => getSchemaTemplate("ad_copy", "A Campaign", channels(n));
 
 // The bug: a 12-channel campaign asked for ~6,800 output tokens against a flat
@@ -23,9 +23,9 @@ Deno.test("ad_copy at 12 channels gets more than the old flat 4096", () => {
   const budget = maxTokensForAsset("ad_copy", adCopyTemplate(12));
   assert(
     budget > MIN_BUDGET,
-    `12-channel ad_copy must exceed the old ${MIN_BUDGET} cap, got ${budget}`,
+    `12-channel ad_copy must exceed the old ${String(MIN_BUDGET)} cap, got ${String(budget)}`,
   );
-  assert(budget >= 6800, `budget must cover the ~6,800 tokens measured, got ${budget}`);
+  assert(budget >= 6800, `budget must cover the ~6,800 tokens measured, got ${String(budget)}`);
 });
 
 Deno.test("every channel count that was observed red now clears its measured need", () => {
@@ -34,7 +34,7 @@ Deno.test("every channel count that was observed red now clears its measured nee
     const template = adCopyTemplate(n);
     const need = Math.ceil((template.length / 4) * 2.6);
     const budget = maxTokensForAsset("ad_copy", template);
-    assert(budget >= need, `${n} channels: budget ${budget} below measured need ${need}`);
+    assert(budget >= need, `${String(n)} channels: budget ${String(budget)} below measured need ${String(need)}`);
   }
 });
 
@@ -42,8 +42,8 @@ Deno.test("the budget grows with the channel count", () => {
   const small = maxTokensForAsset("ad_copy", adCopyTemplate(1));
   const medium = maxTokensForAsset("ad_copy", adCopyTemplate(7));
   const large = maxTokensForAsset("ad_copy", adCopyTemplate(12));
-  assert(small <= medium, `${small} should not exceed ${medium}`);
-  assert(medium < large, `${medium} should be below ${large}`);
+  assert(small <= medium, `${String(small)} should not exceed ${String(medium)}`);
+  assert(medium < large, `${String(medium)} should be below ${String(large)}`);
 });
 
 Deno.test("long-form prose keeps its 8192 floor despite a tiny template", () => {
@@ -51,14 +51,14 @@ Deno.test("long-form prose keeps its 8192 floor despite a tiny template", () => 
   // so the scaled estimate must never drag it below the old floor.
   for (const type of ["campaign_brief", "landing_page_copy", "blog_post", "cta_variations"]) {
     const budget = maxTokensForAsset(type, getSchemaTemplate(type, "A Campaign", channels(12)));
-    assertEquals(budget, LONG_FORM_BUDGET, `${type} should stay at ${LONG_FORM_BUDGET}`);
+    assertEquals(budget, LONG_FORM_BUDGET, `${type} should stay at ${String(LONG_FORM_BUDGET)}`);
   }
 });
 
 Deno.test("fixed-size schema assets keep the 4096 floor", () => {
   for (const type of ["social_captions", "offer_variations", "image_prompts", "video_script"]) {
     const budget = maxTokensForAsset(type, getSchemaTemplate(type, "A Campaign", channels(12)));
-    assertEquals(budget, MIN_BUDGET, `${type} should stay at ${MIN_BUDGET}`);
+    assertEquals(budget, MIN_BUDGET, `${type} should stay at ${String(MIN_BUDGET)}`);
   }
 });
 

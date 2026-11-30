@@ -112,11 +112,11 @@ export default function PeopleProfileDetailPage() {
         <Card className="p-4">
           <p className="text-xs text-muted-foreground">Current version</p>
           <p className="text-sm font-medium mt-1">
-            {profile.current_version ? `v${profile.current_version.version}` : "Not imported"}
+            {profile.current_version ? `v${String(profile.current_version.version)}` : "Not imported"}
             {profile.latest_version !== null &&
               profile.current_version &&
               profile.latest_version > profile.current_version.version &&
-              ` (v${profile.latest_version} available)`}
+              ` (v${String(profile.latest_version)} available)`}
           </p>
         </Card>
         <Card className="p-4">

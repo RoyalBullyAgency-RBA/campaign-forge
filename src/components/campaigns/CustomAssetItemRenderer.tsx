@@ -108,7 +108,7 @@ function ImageBlock({
           body: JSON.stringify({ custom_asset_id: customAssetId, only_index: itemIndex }),
         },
       );
-      if (!res.ok) throw new Error(`Failed (${res.status})`);
+      if (!res.ok) throw new Error(`Failed (${String(res.status)})`);
       toast.success("Regenerating image…");
     } catch (e: any) {
       toast.error(e.message || "Failed to regenerate");
@@ -121,7 +121,7 @@ function ImageBlock({
     if (!displayUrl) return;
     const a = document.createElement("a");
     a.href = displayUrl;
-    a.download = `item-${itemIndex ?? "image"}.png`;
+    a.download = `item-${String(itemIndex ?? "image")}.png`;
     a.target = "_blank";
     a.rel = "noopener";
     document.body.appendChild(a);

@@ -730,7 +730,7 @@ Deno.test("generate-campaign-asset: the brand kit and the avatar's uploaded file
   assertEquals(fileLog, [
     "file_context_injected",
     "info",
-    `File context: avatar used=1 (${fileSection.length - fileSection.indexOf("### ")} chars), product used=0 (0 chars), selected team=0/used=0 (0 chars)`,
+    `File context: avatar used=1 (${String(fileSection.length - fileSection.indexOf("### "))} chars), product used=0 (0 chars), selected team=0/used=0 (0 chars)`,
   ]);
 });
 
@@ -998,7 +998,7 @@ Deno.test("generate-campaign-asset: a usable People Profile's Content Voice is a
   assertEquals(injected, [
     "people_profile_context_injected",
     "info",
-    `Content Voice v4: 2 files, ${"Speak plainly about food.".length + "Short sentences. Warm.".length} chars (written).`,
+    `Content Voice v4: 2 files, ${String("Speak plainly about food.".length + "Short sentences. Warm.".length)} chars (written).`,
   ]);
 });
 

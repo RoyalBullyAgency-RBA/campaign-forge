@@ -312,7 +312,7 @@ Deno.test("ai-form-guide: a gateway 429 or 402 is passed on with its own message
     [400, 500, "AI service error — please try again"],
   ];
   for (const [upstream, status, error] of cases) {
-    const text = `{"error":"upstream ${upstream}"}`;
+    const text = `{"error":"upstream ${String(upstream)}"}`;
     const { response, requests, logs } = await fn.call(
       guideRequest({ formType: "avatar", messages: MESSAGES }),
       routes(() => new Response(text, { status: upstream })),

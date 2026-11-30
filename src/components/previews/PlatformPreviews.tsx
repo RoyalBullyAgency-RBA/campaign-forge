@@ -73,7 +73,7 @@ function parseVariations(text: string | null | undefined): ParsedVariation[] {
       }
       variations.push({
         platform: current.platform || "general",
-        variationLabel: current.variationLabel || `Variation ${variations.length + 1}`,
+        variationLabel: current.variationLabel || `Variation ${String(variations.length + 1)}`,
         headline: current.headline ? stripMarkdown(current.headline) : undefined,
         subject: inferredSubject ? stripMarkdown(inferredSubject) : undefined,
         previewText: current.previewText ? stripMarkdown(current.previewText) : undefined,
@@ -159,7 +159,7 @@ function parseVariations(text: string | null | undefined): ParsedVariation[] {
         bodyLines.push("");
       }
     } else if (trimmed && trimmed !== "---") {
-      current = { platform: currentPlatform, variationLabel: `Post ${variations.length + 1}` };
+      current = { platform: currentPlatform, variationLabel: `Post ${String(variations.length + 1)}` };
       bodyLines.push(trimmed);
     }
   }
@@ -508,7 +508,7 @@ function SocialCaptionsPlatformPreview({ textContent, images = [], imageAssociat
       return {
         ...variation,
         platform: platformFromLabel || variation.platform || "social",
-        variationLabel: variation.variationLabel || `Post ${index + 1}`,
+        variationLabel: variation.variationLabel || `Post ${String(index + 1)}`,
       };
     });
 
@@ -777,7 +777,7 @@ function ImagePromptsPreview({ textContent, images }: { textContent: string; ima
       <div className="bg-card border border-border rounded-xl overflow-hidden shadow-sm max-w-[560px] mx-auto">
         {image?.status === "completed" && image.public_url ? (
           <div className="relative overflow-hidden bg-muted">
-            <img src={image.public_url} alt={`Prompt ${currentIdx + 1}`} className="w-full h-auto block" />
+            <img src={image.public_url} alt={`Prompt ${String(currentIdx + 1)}`} className="w-full h-auto block" />
           </div>
         ) : image?.status === "generating" || image?.status === "queued" ? (
           <div className="aspect-video flex items-center justify-center bg-muted/50">
@@ -1123,7 +1123,7 @@ function StructuredBannerPreview({ data, images }: { data: any; images: AssetIma
 
   interface Cell { key: string; banner: any; image: AssetImage | undefined; index: number }
   const cells: Cell[] = items.map((b, i) => ({
-    key: `item-${i}`,
+    key: `item-${String(i)}`,
     banner: b,
     image: images.find((img) => img.variation_index === i),
     index: i,
@@ -1149,7 +1149,7 @@ function StructuredBannerPreview({ data, images }: { data: any; images: AssetIma
       {cells.map((cell) => {
         const b = cell.banner;
         const image = cell.image;
-        const headline = b?.headline || `Banner ${cell.index + 1}`;
+        const headline = b?.headline || `Banner ${String(cell.index + 1)}`;
         const prompt = image?.prompt;
         return (
           <div key={cell.key} className="rounded-lg border border-border bg-card/40 overflow-hidden flex flex-col">
@@ -1173,7 +1173,7 @@ function StructuredBannerPreview({ data, images }: { data: any; images: AssetIma
             <div className="p-3 space-y-2 flex-1">
               {b?.size && (
                 <p className="text-[10px] font-semibold text-primary uppercase tracking-wider">
-                  Banner {cell.index + 1}{items.length ? ` of ${items.length}` : ''} — {b.size}
+                  Banner {cell.index + 1}{items.length ? ` of ${String(items.length)}` : ''} — {b.size}
                 </p>
               )}
               <p className="text-sm font-medium text-foreground break-words">{headline}</p>
@@ -1289,7 +1289,7 @@ function StructuredImagePromptsPreview({ data, images }: { data: any; images: As
     <div className="space-y-3">
       <div className="bg-card border border-border rounded-xl overflow-hidden shadow-sm max-w-[560px] mx-auto">
         {image?.status === 'completed' && image.public_url ? (
-          <div className="relative overflow-hidden bg-muted"><img src={image.public_url} alt={`Prompt ${currentIdx + 1}`} className="w-full h-auto block" /></div>
+          <div className="relative overflow-hidden bg-muted"><img src={image.public_url} alt={`Prompt ${String(currentIdx + 1)}`} className="w-full h-auto block" /></div>
         ) : image?.status === 'generating' || image?.status === 'queued' ? (
           <div className="aspect-video flex items-center justify-center bg-muted/50"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
         ) : (

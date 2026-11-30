@@ -154,7 +154,7 @@ export default function StandaloneAssetDetailPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${asset.title.replace(/[^\w.-]+/g, "-").slice(0, 80)}-v${asset.version_number}.txt`;
+    a.download = `${asset.title.replace(/[^\w.-]+/g, "-").slice(0, 80)}-v${String(asset.version_number)}.txt`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -367,7 +367,7 @@ export default function StandaloneAssetDetailPage() {
                         size="sm"
                         disabled={restore.isPending}
                         onClick={() => { restore.mutate(v.version_number, {
-                            onSuccess: () => toast.success(`Restored version ${v.version_number}`),
+                            onSuccess: () => toast.success(`Restored version ${String(v.version_number)}`),
                             onError: (e) => toast.error(errText(e, "Could not restore that version")),
                           }); }
                         }
@@ -412,8 +412,8 @@ export default function StandaloneAssetDetailPage() {
                     setRegenInstructions("");
                     toast.success(
                       res?.images_queued
-                        ? `Version ${res.version_number} created — images are generating`
-                        : `Version ${res?.version_number ?? ""} created`,
+                        ? `Version ${String(res.version_number)} created — images are generating`
+                        : `Version ${String(res?.version_number ?? "")} created`,
                     );
                   },
                   onError: (e) => toast.error(errText(e, "Regeneration failed")),

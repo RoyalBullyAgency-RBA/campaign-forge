@@ -219,7 +219,7 @@ export default function PeopleProfilesPage() {
               <dl className="mt-3 space-y-1 text-xs text-muted-foreground">
                 <div className="flex justify-between gap-2">
                   <dt>Imported version</dt>
-                  <dd>{p.current_version !== null ? `v${p.current_version}` : "—"}</dd>
+                  <dd>{p.current_version !== null ? `v${String(p.current_version)}` : "—"}</dd>
                 </div>
                 <div className="flex justify-between gap-2">
                   <dt>Last synchronized</dt>

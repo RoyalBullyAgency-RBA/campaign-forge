@@ -63,8 +63,8 @@ export function kickWorker(opts?: {
 
       if (!res.ok) {
         const text = await res.text().catch(() => '');
-        console.error(`[kickWorker] worker returned ${res.status}: ${text}`);
-        await logKick(opts?.supabase, false, { ...opts, error: `status ${res.status}` });
+        console.error(`[kickWorker] worker returned ${String(res.status)}: ${text}`);
+        await logKick(opts?.supabase, false, { ...opts, error: `status ${String(res.status)}` });
       } else {
         // Drain body to avoid resource leak
         await res.text().catch(() => '');

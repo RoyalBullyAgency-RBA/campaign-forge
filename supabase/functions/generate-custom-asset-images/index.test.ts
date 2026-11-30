@@ -92,7 +92,7 @@ function rest(method: string, table: string, respond: Route["respond"]): Route {
 }
 
 function imageItem(index: number, image: Row | null, overrides: Row = {}): Row {
-  return { index, kind: image ? "mixed" : "text", item_title: `Item ${index}`, text_content: `Copy ${index}`, image, ...overrides };
+  return { index, kind: image ? "mixed" : "text", item_title: `Item ${String(index)}`, text_content: `Copy ${String(index)}`, image, ...overrides };
 }
 
 const PROMPT_1 = { prompt: "A tray of  warm croissants", style_notes: "soft morning light", aspect_ratio: "1:1", status: "pending" };
@@ -119,7 +119,7 @@ function generation(id: string, status: string, urls: string[] = []) {
       prompt: "faked",
       modelId: "gemini-2.5-flash-image",
       createdAt: "2026-11-29T12:00:00.000Z",
-      generated_images: urls.map((url, i) => ({ id: `${id}-image-${i}`, url, nsfw: false, likeCount: 0 })),
+      generated_images: urls.map((url, i) => ({ id: `${id}-image-${String(i)}`, url, nsfw: false, likeCount: 0 })),
     },
   });
 }
@@ -161,22 +161,22 @@ function routes(world: World = {}, caller = OWNER_ID): Route[] {
     respond: () => {
       creates += 1;
       const answer = world.create?.[creates - 1];
-      return answer ? answer(creates) : Response.json({ generate: { generationId: `gen-${creates}`, cost: { amount: 8 } } });
+      return answer ? answer(creates) : Response.json({ generate: { generationId: `gen-${String(creates)}`, cost: { amount: 8 } } });
     },
   }];
   for (let i = 1; i <= 8; i++) {
     leonardo.push({
       method: "GET",
-      url: `${LEONARDO}/v1/generations/gen-${i}`,
+      url: `${LEONARDO}/v1/generations/gen-${String(i)}`,
       respond: () => {
         polls += 1;
         const answer = world.poll?.[Math.min(polls, world.poll.length) - 1];
-        return answer ? answer(`gen-${i}`) : generation(`gen-${i}`, "COMPLETE", [`${CDN}/gen-${i}/image`]);
+        return answer ? answer(`gen-${String(i)}`) : generation(`gen-${String(i)}`, "COMPLETE", [`${CDN}/gen-${String(i)}/image`]);
       },
     });
     leonardo.push({
       method: "GET",
-      url: `${CDN}/gen-${i}/image`,
+      url: `${CDN}/gen-${String(i)}/image`,
       respond: () => new Response(IMAGE_BYTES, { headers: { "content-type": world.contentType ?? "image/png" } }),
     });
   }
@@ -205,7 +205,7 @@ function routes(world: World = {}, caller = OWNER_ID): Route[] {
 }
 
 function storagePath(index: number, extension = "png") {
-  return `${OWNER_ID}/custom/${ASSET_ID}/item-${index}.${extension}`;
+  return `${OWNER_ID}/custom/${ASSET_ID}/item-${String(index)}.${extension}`;
 }
 
 function publicUrl(index: number, extension = "png") {
@@ -540,7 +540,7 @@ Deno.test("generate-custom-asset-images: one success and one failure is partial,
     routes({
       asset: assetRow([imageItem(1, PROMPT_1), imageItem(2, PROMPT_2)]),
       create: [
-        (n) => Response.json({ sdGenerationJob: { generationId: `gen-${n}` } }),
+        (n) => Response.json({ sdGenerationJob: { generationId: `gen-${String(n)}` } }),
         () => new Response("{}", { status: 500 }),
         () => new Response("{}", { status: 500 }),
       ],

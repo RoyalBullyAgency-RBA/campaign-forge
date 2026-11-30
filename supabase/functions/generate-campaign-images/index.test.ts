@@ -112,7 +112,7 @@ function rest(method: string, table: string, respond: Route["respond"]): Route {
 }
 
 function storagePath(assetId: string, variation: number, at: number, extension = "png") {
-  return `${OWNER_ID}/campaigns/${CAMPAIGN_ID}/assets/${assetId}/img_v${variation}_${at}.${extension}`;
+  return `${OWNER_ID}/campaigns/${CAMPAIGN_ID}/assets/${assetId}/img_v${String(variation)}_${String(at)}.${extension}`;
 }
 
 /** Leonardo's poll answer for a generation in the given state. */
@@ -124,7 +124,7 @@ function generation(id: string, status: string, urls: string[] = []) {
       prompt: "faked",
       modelId: "gemini-2.5-flash-image",
       createdAt: "2026-11-28T10:00:00.000Z",
-      generated_images: urls.map((url, i) => ({ id: `${id}-image-${i}`, url, nsfw: false, likeCount: 0 })),
+      generated_images: urls.map((url, i) => ({ id: `${id}-image-${String(i)}`, url, nsfw: false, likeCount: 0 })),
     },
   });
 }
@@ -172,22 +172,22 @@ function routes(world: World): Route[] {
     respond: () => {
       creates += 1;
       const answer = world.create?.[creates - 1];
-      return answer ? answer() : Response.json({ generate: { generationId: `gen-${creates}`, cost: { amount: 8 } } });
+      return answer ? answer() : Response.json({ generate: { generationId: `gen-${String(creates)}`, cost: { amount: 8 } } });
     },
   }];
   for (let i = 1; i <= 10; i++) {
     leonardoRoutes.push({
       method: "GET",
-      url: `${LEONARDO}/v1/generations/gen-${i}`,
+      url: `${LEONARDO}/v1/generations/gen-${String(i)}`,
       respond: () => {
         polls += 1;
         const answer = world.poll?.[Math.min(polls, world.poll.length) - 1];
-        return answer ? answer(`gen-${i}`) : generation(`gen-${i}`, "COMPLETE", [`${CDN}/gen-${i}/image.png`]);
+        return answer ? answer(`gen-${String(i)}`) : generation(`gen-${String(i)}`, "COMPLETE", [`${CDN}/gen-${String(i)}/image.png`]);
       },
     });
     leonardoRoutes.push({
       method: "GET",
-      url: `${CDN}/gen-${i}/image.png`,
+      url: `${CDN}/gen-${String(i)}/image.png`,
       respond: () =>
         world.download ? world.download() : new Response(IMAGE_BYTES, { headers: { "content-type": "image/png" } }),
     });
@@ -624,7 +624,7 @@ Deno.test("generate-campaign-images: a landing page makes one image per section,
     { assets: [assetRow(AD_ID, "landing_page_copy", { text_content: "## Hero\nWelcome\n## Offer\nBuy now" })], uploads },
   );
   assertEquals(await response.json(), { success: true, images_generated: 5 });
-  assertEquals(generationPrompts(requests), [0, 1, 2, 3, 4].map((i) => `Generate a NEW image for variation ${i + 1}: A sunny bakery storefront`));
+  assertEquals(generationPrompts(requests), [0, 1, 2, 3, 4].map((i) => `Generate a NEW image for variation ${String(i + 1)}: A sunny bakery storefront`));
 });
 
 Deno.test("generate-campaign-images: a structured landing page makes hero, benefit, credibility and final images", async () => {
@@ -642,7 +642,7 @@ Deno.test("generate-campaign-images: a structured landing page makes hero, benef
   assertEquals(
     generationPrompts(requests),
     angles.map((angle, i) =>
-      `Generate a NEW image for variation ${i + 1}: ${angle} landing page hero image for Example Bakery pastries. Modern web design, professional photography, visually communicates value, conversion-focused. Section ${i + 1}.`
+      `Generate a NEW image for variation ${String(i + 1)}: ${angle} landing page hero image for Example Bakery pastries. Modern web design, professional photography, visually communicates value, conversion-focused. Section ${String(i + 1)}.`
     ),
   );
 });

@@ -54,7 +54,7 @@ async function requestImageBytes(
   });
   if (!createRes.ok) {
     const t = await createRes.text();
-    throw new Error(`Image provider request failed: ${createRes.status} — ${t.slice(0, 300)}`);
+    throw new Error(`Image provider request failed: ${String(createRes.status)} — ${t.slice(0, 300)}`);
   }
   const createData = await createRes.json();
   const generationId: string =
@@ -86,7 +86,7 @@ async function requestImageBytes(
   if (!imageUrl) throw new Error('Image generation timed out');
 
   const imgRes = await fetch(imageUrl);
-  if (!imgRes.ok) throw new Error(`Failed to download generated image: ${imgRes.status}`);
+  if (!imgRes.ok) throw new Error(`Failed to download generated image: ${String(imgRes.status)}`);
   const contentType = imgRes.headers.get('content-type') ?? 'image/png';
   const format = contentType.includes('jpeg') || contentType.includes('jpg')
     ? 'jpg'
@@ -247,7 +247,7 @@ serve(async (req) => {
       automation_job_id: jobId,
       level: failure > 0 && success === 0 ? 'error' : 'info',
       event_type: 'standalone_chat_images_done',
-      message: `Chat images finished — ${success} succeeded, ${failure} failed`,
+      message: `Chat images finished — ${String(success)} succeeded, ${String(failure)} failed`,
       metadata: { message_id: messageId, processed, asset_type: msg.asset_type },
     });
 

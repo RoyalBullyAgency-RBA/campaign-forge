@@ -85,7 +85,7 @@ function rest(method: string, table: string, respond: Route["respond"]): Route {
 }
 
 function imageRow(id: string, variation: number, overrides: Row = {}): Row {
-  return { id, variation_index: variation, prompt: `Sunlit bakery counter, variation ${variation}`, status: "queued", file_path: null, ...overrides };
+  return { id, variation_index: variation, prompt: `Sunlit bakery counter, variation ${String(variation)}`, status: "queued", file_path: null, ...overrides };
 }
 
 const MESSAGE = {
@@ -106,7 +106,7 @@ function generation(id: string, status: string, urls: string[] = []) {
       prompt: "faked",
       modelId: "gemini-2.5-flash-image",
       createdAt: "2026-11-29T11:00:00.000Z",
-      generated_images: urls.map((url, i) => ({ id: `${id}-image-${i}`, url, nsfw: false, likeCount: 0 })),
+      generated_images: urls.map((url, i) => ({ id: `${id}-image-${String(i)}`, url, nsfw: false, likeCount: 0 })),
     },
   });
 }
@@ -154,22 +154,22 @@ function routes(world: World = {}, caller = OWNER_ID): Route[] {
     respond: () => {
       creates += 1;
       const answer = world.create?.[creates - 1];
-      return answer ? answer(creates) : Response.json({ generate: { generationId: `gen-${creates}`, cost: { amount: 8 } } });
+      return answer ? answer(creates) : Response.json({ generate: { generationId: `gen-${String(creates)}`, cost: { amount: 8 } } });
     },
   }];
   for (let i = 1; i <= 6; i++) {
     leonardo.push({
       method: "GET",
-      url: `${LEONARDO}/v1/generations/gen-${i}`,
+      url: `${LEONARDO}/v1/generations/gen-${String(i)}`,
       respond: () => {
         polls += 1;
         const answer = world.poll?.[Math.min(polls, world.poll.length) - 1];
-        return answer ? answer(`gen-${i}`) : generation(`gen-${i}`, "COMPLETE", [`${CDN}/gen-${i}/image`]);
+        return answer ? answer(`gen-${String(i)}`) : generation(`gen-${String(i)}`, "COMPLETE", [`${CDN}/gen-${String(i)}/image`]);
       },
     });
     leonardo.push({
       method: "GET",
-      url: `${CDN}/gen-${i}/image`,
+      url: `${CDN}/gen-${String(i)}/image`,
       respond: () => new Response(IMAGE_BYTES, { headers: { "content-type": world.contentType ?? "image/png" } }),
     });
   }
@@ -203,7 +203,7 @@ function routes(world: World = {}, caller = OWNER_ID): Route[] {
 }
 
 function storagePath(variation: number, extension = "png") {
-  return `${OWNER_ID}/chat-images/${MESSAGE_ID}/v${variation}.${extension}`;
+  return `${OWNER_ID}/chat-images/${MESSAGE_ID}/v${String(variation)}.${extension}`;
 }
 
 const realSetTimeout = globalThis.setTimeout;
@@ -496,7 +496,7 @@ Deno.test("generate-ai-chat-images: each image failure is marked and logged; one
       images,
       create: [
         () => new Response(`{"error":"${"x".repeat(400)}"}`, { status: 400 }),
-        (n) => Response.json({ generate: { generationId: `gen-${n}` } }),
+        (n) => Response.json({ generate: { generationId: `gen-${String(n)}` } }),
       ],
     }),
   );

@@ -248,10 +248,10 @@ async function processTarget(db: ReturnType<typeof admin>, targetId: string, opt
   if (account.platform === "instagram") {
     const hashtags = (caption.match(/#[\w\d_]+/g) ?? []).length;
     if (caption.length > IG_MAX_CAPTION) {
-      return await failPermanent(db, target, "invalid_content", `Instagram caption exceeds ${IG_MAX_CAPTION} chars.`);
+      return await failPermanent(db, target, "invalid_content", `Instagram caption exceeds ${String(IG_MAX_CAPTION)} chars.`);
     }
     if (hashtags > IG_MAX_HASHTAGS) {
-      return await failPermanent(db, target, "invalid_content", `Instagram allows at most ${IG_MAX_HASHTAGS} hashtags.`);
+      return await failPermanent(db, target, "invalid_content", `Instagram allows at most ${String(IG_MAX_HASHTAGS)} hashtags.`);
     }
   }
 

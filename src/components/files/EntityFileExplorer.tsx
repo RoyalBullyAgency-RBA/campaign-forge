@@ -100,7 +100,7 @@ interface FolderRow {
 
 function formatBytes(n: number): string {
   if (!n) return "0 B";
-  if (n < 1024) return `${n} B`;
+  if (n < 1024) return `${String(n)} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
   return `${(n / (1024 * 1024)).toFixed(2)} MB`;
 }
@@ -329,7 +329,7 @@ export function EntityFileExplorer({
     }
     setUploading(true);
     const ts = Date.now();
-    const path = `${currentUserId}/${entityId}/${ts}_${safeName(file.name)}`;
+    const path = `${currentUserId}/${entityId}/${String(ts)}_${safeName(file.name)}`;
     try {
       const { error: upErr } = await supabase.storage.from(cfg.bucket).upload(path, file, {
         contentType: file.type || "application/octet-stream",
@@ -789,7 +789,7 @@ function FolderNode({
   return (
     <button
       onClick={onClick}
-      style={{ paddingLeft: `${depth * 12 + 8}px` }}
+      style={{ paddingLeft: `${String(depth * 12 + 8)}px` }}
       className={`w-full flex items-center gap-2 text-left text-sm rounded-md py-1.5 pr-2 transition-colors ${
         active ? "bg-primary/15 text-foreground" : "text-muted-foreground hover:bg-muted/40 hover:text-foreground"
       }`}

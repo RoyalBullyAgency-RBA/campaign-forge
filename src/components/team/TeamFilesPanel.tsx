@@ -23,7 +23,7 @@ interface TeamFile {
 }
 
 function formatBytes(n: number): string {
-  if (n < 1024) return `${n} B`;
+  if (n < 1024) return `${String(n)} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
   return `${(n / (1024 * 1024)).toFixed(2)} MB`;
 }
@@ -72,7 +72,7 @@ export function TeamFilesPanel({ teamId, canManageTeamFiles, currentUserId }: Pr
     }
     setUploading(true);
     const ts = Date.now();
-    const path = `${teamId}/${ts}_${safeName(file.name)}`;
+    const path = `${teamId}/${String(ts)}_${safeName(file.name)}`;
     try {
       const { error: upErr } = await supabase.storage.from(BUCKET).upload(path, file, {
         contentType: file.type || "application/octet-stream",

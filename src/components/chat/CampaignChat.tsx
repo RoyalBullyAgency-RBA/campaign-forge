@@ -156,7 +156,7 @@ export function CampaignChat({ campaignId, campaignAvatarId, campaignProductId }
     setIsStreaming(true);
 
     const userMsg: Message = { role: "user", content: text };
-    const placeholderId = `pending-${Date.now()}`;
+    const placeholderId = `pending-${String(Date.now())}`;
     setMessages((prev) => [
       ...prev,
       userMsg,
@@ -207,7 +207,7 @@ export function CampaignChat({ campaignId, campaignAvatarId, campaignProductId }
 
       if (!resp.ok) {
         const err = await resp.json().catch(() => ({ error: "Request failed" }));
-        throw new Error(err.error || `Error ${resp.status}`);
+        throw new Error(err.error || `Error ${String(resp.status)}`);
       }
 
       const newConvId = resp.headers.get("X-Conversation-Id");

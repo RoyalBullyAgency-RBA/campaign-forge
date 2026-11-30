@@ -385,10 +385,10 @@ export default function CampaignDetailPage() {
     onSuccess: ({ cancelled, stillRunning }) => {
       if (stillRunning > 0) {
         toast.success(
-          `Cancelled ${cancelled} queued job(s). ${stillRunning} running job(s) will finish their current task.`
+          `Cancelled ${String(cancelled)} queued job(s). ${String(stillRunning)} running job(s) will finish their current task.`
         );
       } else {
-        toast.success(`Cancelled ${cancelled} queued job(s).`);
+        toast.success(`Cancelled ${String(cancelled)} queued job(s).`);
       }
       qc.invalidateQueries({ queryKey: ["campaign", id] });
       qc.invalidateQueries({ queryKey: ["campaign-assets", id] });
@@ -422,7 +422,7 @@ export default function CampaignDetailPage() {
     if (!user || !id) return;
     setUploading(true);
     try {
-      const path = `${user.id}/${id}/${Date.now()}_${file.name}`;
+      const path = `${user.id}/${id}/${String(Date.now())}_${file.name}`;
       const { error: upErr } = await supabase.storage.from("campaign-inputs").upload(path, file);
       if (upErr) throw upErr;
       const { error: dbErr } = await supabase.from("campaign_inputs").insert([{
@@ -450,7 +450,7 @@ export default function CampaignDetailPage() {
     mutationFn: async () => {
       const { error } = await supabase.from("automation_jobs").insert([{
         user_id: user!.id, campaign_id: id, job_type: "campaign_build_zip",
-        idempotency_key: `campaign_build_zip:${id}:manual:${Date.now()}`,
+        idempotency_key: `campaign_build_zip:${id}:manual:${String(Date.now())}`,
         status: "queued",
         payload: { campaign_id: id, version_number: campaign?.current_version_number ?? 1 },
       }]);
@@ -536,7 +536,7 @@ export default function CampaignDetailPage() {
           : null;
 
       if (job.job_type === "campaign_regenerate_image") {
-        return `${assetId && assetTitleById[assetId] ? assetTitleById[assetId] : "Asset image"}${variationIndex !== null && Number.isFinite(variationIndex) ? ` · Variation ${variationIndex + 1}` : ""}`;
+        return `${assetId && assetTitleById[assetId] ? assetTitleById[assetId] : "Asset image"}${variationIndex !== null && Number.isFinite(variationIndex) ? ` · Variation ${String(variationIndex + 1)}` : ""}`;
       }
       if (job.job_type === "campaign_generate_images") return "Campaign image generation";
       if (job.job_type === "campaign_build_zip") return "ZIP export build";
@@ -714,7 +714,7 @@ export default function CampaignDetailPage() {
         <SummaryCard icon={<Users className="h-4 w-4 text-primary" />} label="Avatar" value={avatar?.name ?? "—"} sub={avatar?.industry} onClick={() => { if (avatar) navigate(`/avatars/${avatar.id}`); }} />
         <SummaryCard icon={<Package className="h-4 w-4 text-info" />} label="Product" value={product?.name ?? "—"} sub={product?.category} onClick={() => { if (product) navigate(`/products/${product.id}`); }} />
         <SummaryCard icon={<Layers className="h-4 w-4 text-warning" />} label="Assets" value={String(assets.length + customAssets.length)} />
-        <SummaryCard icon={<Clock className="h-4 w-4 text-muted-foreground" />} label="Version" value={`v${campaign.current_version_number}`} />
+        <SummaryCard icon={<Clock className="h-4 w-4 text-muted-foreground" />} label="Version" value={`v${String(campaign.current_version_number)}`} />
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
@@ -731,7 +731,7 @@ export default function CampaignDetailPage() {
             !pinnedVersionId
               ? "No People Profile"
               : profilePin
-                ? `${profilePin.display_name} (v${profilePin.version})`
+                ? `${profilePin.display_name} (v${String(profilePin.version)})`
                 : "Unavailable"
           }
           sub={
@@ -800,7 +800,7 @@ export default function CampaignDetailPage() {
               </h3>
               <p className="text-xs text-muted-foreground mt-1">
                 {hasActiveWork
-                  ? `${activeWorkItems.length} active task${activeWorkItems.length !== 1 ? "s" : ""}: ${activeWorkItems.slice(0, 3).join(", ")}${activeWorkItems.length > 3 ? ` +${activeWorkItems.length - 3} more` : ""}`
+                  ? `${String(activeWorkItems.length)} active task${activeWorkItems.length !== 1 ? "s" : ""}: ${activeWorkItems.slice(0, 3).join(", ")}${activeWorkItems.length > 3 ? ` +${String(activeWorkItems.length - 3)} more` : ""}`
                   : "No active work was found, so this campaign will switch back to completed automatically."}
               </p>
             </div>
@@ -1214,7 +1214,7 @@ function AssetSections({
       });
     }
     if (job.job_type === "campaign_generate_images") {
-      const label = activeImageRows.length > 0 ? `Generating images (${activeImageRows.length} pending)` : "Image generation queued";
+      const label = activeImageRows.length > 0 ? `Generating images (${String(activeImageRows.length)} pending)` : "Image generation queued";
       assets
         .filter((asset: any) => {
           if (!assetTypeRequiresImages(asset.asset_type)) return false;
@@ -1360,9 +1360,9 @@ function AssetCard({
         <div className="flex flex-wrap gap-2 pt-0.5">
           {visibleThumbs.map((thumb) => (
             <img
-              key={`${thumb.file_path}-${thumb.variation_index}`}
+              key={`${thumb.file_path}-${String(thumb.variation_index)}`}
               src={thumb.url}
-              alt={`${a.title} variation ${thumb.variation_index + 1}`}
+              alt={`${a.title} variation ${String(thumb.variation_index + 1)}`}
               className="h-16 w-16 rounded-lg border border-border object-cover bg-muted"
               loading="lazy"
               onError={async (e) => {
@@ -1399,7 +1399,7 @@ function AssetCard({
         <div className="rounded-lg border border-info/30 bg-info/10 px-3 py-2 flex items-center gap-2">
           <Loader2 className="h-3.5 w-3.5 text-info animate-spin flex-shrink-0" />
           <p className="text-xs text-info">
-            {activeWork.slice(0, 2).join(", ")}{activeWork.length > 2 ? ` +${activeWork.length - 2} more` : ""}
+            {activeWork.slice(0, 2).join(", ")}{activeWork.length > 2 ? ` +${String(activeWork.length - 2)} more` : ""}
           </p>
         </div>
       )}

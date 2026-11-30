@@ -132,7 +132,7 @@ serve(async (req) => {
       }
 
       if (!imageRecordId) {
-        console.error(`Failed to get image record ID for ${currentAssetId} v${vIndex}`);
+        console.error(`Failed to get image record ID for ${currentAssetId} v${String(vIndex)}`);
         return;
       }
 
@@ -140,7 +140,7 @@ serve(async (req) => {
         await writeLog(supabase, {
           userId: job.user_id, campaignId, jobId: job_id,
           eventType: 'image_generating',
-          message: `Generating image for ${assetType} variation ${vIndex}`,
+          message: `Generating image for ${assetType} variation ${String(vIndex)}`,
         });
 
         const normalizedPrompt = imagePrompt.replace(/\n+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -152,7 +152,7 @@ serve(async (req) => {
         const basePromptBudget = Math.max(120, maxPromptLength - instructionSuffix.length);
         const basePrompt = normalizedPrompt.slice(0, basePromptBudget).trim();
         const cleanPrompt = `${basePrompt}${instructionSuffix}`.trim().slice(0, maxPromptLength);
-        const generationPrompt = `Generate a NEW image for variation ${vIndex + 1}: ${cleanPrompt}`;
+        const generationPrompt = `Generate a NEW image for variation ${String(vIndex + 1)}: ${cleanPrompt}`;
 
         const createResponse = await fetch('https://cloud.leonardo.ai/api/rest/v2/generations', {
           method: 'POST',
@@ -177,7 +177,7 @@ serve(async (req) => {
 
         if (!createResponse.ok) {
           const errText = await createResponse.text();
-          throw new Error(`LeonardoAI request failed: ${createResponse.status} — ${errText}`);
+          throw new Error(`LeonardoAI request failed: ${String(createResponse.status)} — ${errText}`);
         }
 
         const createData = await createResponse.json();
@@ -223,7 +223,7 @@ serve(async (req) => {
         if (!imageUrl) throw new Error('LeonardoAI generation timed out after 60 seconds');
 
         const imgRes = await fetch(imageUrl);
-        if (!imgRes.ok) throw new Error(`Failed to download generated image: ${imgRes.status}`);
+        if (!imgRes.ok) throw new Error(`Failed to download generated image: ${String(imgRes.status)}`);
         const contentType = imgRes.headers.get('content-type') ?? 'image/png';
         const imageFormat = contentType.includes('jpeg') || contentType.includes('jpg')
           ? 'jpg'
@@ -236,7 +236,7 @@ serve(async (req) => {
         // when generating signed URLs from the client. Format:
         // {user_id}/campaigns/{campaign_id}/assets/{asset_id}/img_v{vIndex}_{ts}.{ext}
         const ownerId = campaign?.user_id ?? job.user_id;
-        const filePath = `${ownerId}/campaigns/${campaignId}/assets/${currentAssetId}/img_v${vIndex}_${Date.now()}.${imageFormat}`;
+        const filePath = `${ownerId}/campaigns/${campaignId}/assets/${currentAssetId}/img_v${String(vIndex)}_${String(Date.now())}.${imageFormat}`;
 
         const { error: uploadErr } = await supabase.storage
           .from('campaign-assets')
@@ -269,7 +269,7 @@ serve(async (req) => {
         await writeLog(supabase, {
           userId: job.user_id, campaignId, jobId: job_id,
           eventType: 'image_completed',
-          message: `Image generated for ${assetType} variation ${vIndex}`,
+          message: `Image generated for ${assetType} variation ${String(vIndex)}`,
         });
 
       } catch (imgErr) {
@@ -286,7 +286,7 @@ serve(async (req) => {
           level: 'error',
         });
 
-        console.error(`Image gen failed for ${currentAssetId} v${vIndex}:`, imgErr);
+        console.error(`Image gen failed for ${currentAssetId} v${String(vIndex)}:`, imgErr);
       }
     };
 
@@ -387,10 +387,10 @@ serve(async (req) => {
       await writeLog(supabase, {
         userId: job.user_id, campaignId, jobId: job_id,
         eventType: 'image_batch_partial',
-        message: `Generated ${imagesGenerated} images before deadline, will continue on retry`,
+        message: `Generated ${String(imagesGenerated)} images before deadline, will continue on retry`,
         level: 'warn',
       });
-      return errorResponse(`Partial: generated ${imagesGenerated} images, need retry for remaining`, 202);
+      return errorResponse(`Partial: generated ${String(imagesGenerated)} images, need retry for remaining`, 202);
     }
 
     await reconcileCampaignStatus(supabase, campaignId);
@@ -432,7 +432,7 @@ function buildImagePrompt(
     social_captions: `Eye-catching ${angle} social media post image for ${brand} ${category}. Square format, visually engaging, modern aesthetic, scroll-stopping composition. Professional photography style.`,
     email_copy: `Professional ${angle} email header banner for ${brand} ${category}. Wide format, clean design, brand-appropriate colors, polished marketing visual.`,
     banner_graphics: `Professional ${angle} web banner advertisement for ${brand} ${category}. Clean layout, bold visual, high-impact design, suitable for display advertising.`,
-    landing_page_copy: `${angle} landing page hero image for ${brand} ${category}. Modern web design, professional photography, visually communicates value, conversion-focused. Section ${variationIndex + 1}.`,
+    landing_page_copy: `${angle} landing page hero image for ${brand} ${category}. Modern web design, professional photography, visually communicates value, conversion-focused. Section ${String(variationIndex + 1)}.`,
     blog_post: `Professional editorial-quality featured image for a ${category} blog article about ${brand}. Wide format 16:9, ${angle} style, authoritative and trustworthy. Professional photography.`,
     image_prompts: snippet || `Professional marketing visual for ${brand} ${category}. ${angle} style, high quality.`,
   };

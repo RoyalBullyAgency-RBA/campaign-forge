@@ -245,7 +245,7 @@ export async function loadFunction(name: string, env: Record<string, string>): P
   });
   try {
     loads += 1;
-    await import(new URL(`../../${name}/index.ts?load=${loads}`, import.meta.url).href);
+    await import(new URL(`../../${name}/index.ts?load=${String(loads)}`, import.meta.url).href);
     await tick();
   } finally {
     server.restore();

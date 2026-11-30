@@ -107,7 +107,7 @@ function rows(list: Row[]) {
     if (list.length === 1) return Response.json(list[0]);
     return Response.json({
       code: "PGRST116",
-      details: `The result contains ${list.length} rows`,
+      details: `The result contains ${String(list.length)} rows`,
       hint: null,
       message: "JSON object requested, multiple (or no) rows returned",
     }, { status: 406 });

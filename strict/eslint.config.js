@@ -41,18 +41,6 @@ export default defineConfig(
       "strict/no-indirect-deprecated": "error",
       "no-restricted-syntax": ["error", ...noFixedWaits],
       "@typescript-eslint/prefer-optional-chain": "off",
-      // strictTypeChecked's options, with numbers allowed.
-      "@typescript-eslint/restrict-template-expressions": [
-        "error",
-        {
-          allowAny: false,
-          allowBoolean: false,
-          allowNever: false,
-          allowNullish: false,
-          allowNumber: true,
-          allowRegExp: false,
-        },
-      ],
       "@typescript-eslint/ban-ts-comment": [
         "error",
         { "ts-check": false, "ts-expect-error": true, "ts-ignore": true, "ts-nocheck": true },
