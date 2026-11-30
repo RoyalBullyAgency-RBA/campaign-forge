@@ -3,7 +3,7 @@
 // the steps made from it out of date. Every model here is a timer and a placeholder: no API, no credits.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
-import { AlertTriangle, ArrowLeft, ArrowRight, Check, Copy, Download, Image as ImageIcon, Loader2, Pencil, Play, Plus, Sparkles, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, Copy, Download, Image as ImageIcon, Loader2, Play, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -22,16 +22,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { KIND_LABEL, kindOf, newId, voiceModel, type Client } from "./data";
-import type { ReelKind } from "./reelData";
+import { newId, voiceModel, type Client } from "./data";
+import type { ReelKind, Sound } from "./reelData";
 import { ClientHeader, useCurrentClient } from "./ClientPages";
 import { MentionInput, PromptView } from "./MentionInput";
 import {
   DEP_FROM,
   DEP_LABEL,
   IMAGE_MODELS,
-  POSTED_RANGE,
   REEL_KINDS,
+  SOUNDS,
+  audioModels,
   STEPS,
   VIDEO_MODELS,
   availablePhotos,
@@ -40,12 +41,8 @@ import {
   isDirty,
   isFinished,
   madeFromCurrent,
-  kindMoved,
   mascotOf,
-  topicMoved,
-  mentionables,
   missingIn,
-  mockWords,
   proseOf,
   readSeconds,
   reelTitle,
@@ -54,7 +51,6 @@ import {
   syncChecked,
   videoModel,
   viewOf,
-  wordsStale,
   type Prompt,
   type Reel,
   type StepKey,
@@ -212,7 +208,11 @@ function ReelEditor({ c, r }: { c: Client; r: Reel }) {
           </Button>
         }
       />
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_15rem] 2xl:grid-cols-[minmax(0,72rem)_17rem] 2xl:gap-8">
+      <div className="grid items-start gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] xl:gap-8 2xl:grid-cols-[14rem_minmax(0,76rem)]">
+        <aside className="min-w-0 space-y-6 lg:sticky lg:top-6">
+          <StepNav r={r} at={at} go={go} />
+          <ReelSoFar c={c} r={r} at={at} />
+        </aside>
         <section ref={top} className="min-w-0 scroll-mt-4 overflow-clip rounded-lg border bg-card text-card-foreground" aria-label="Reel steps">
           {at === "words" && <WordsStep {...props} />}
           {at === "frame" && <FrameStep {...props} />}
@@ -220,7 +220,6 @@ function ReelEditor({ c, r }: { c: Client; r: Reel }) {
           {at === "voice" && <VoiceStep {...props} />}
           {at === "finish" && <FinishStep {...props} />}
         </section>
-        <ReelStatus c={c} r={r} at={at} go={go} />
       </div>
 
       <AlertDialog open={pending !== null} onOpenChange={(o) => !o && setPending(null)}>
@@ -284,90 +283,52 @@ function ReelEditor({ c, r }: { c: Client; r: Reel }) {
   );
 }
 
-// ---- The steps as a vertical checklist, under "The reel so far". Locked forward, free back. ----
+// ---- The steps: a list on the left like the Settings and Profile sections, ticked off as they're done ----
+// Locked forward, free back: a step opens once the ones before it are accepted.
 
-// The line under each step's name: what state it's in, and for a locked or stale step, why.
-function stepNote(r: Reel, k: StepKey, v: View): string {
-  if (v === "locked") return `Opens after ${STEPS[stepIndex(k) - 1].title}`;
-  if (v === "stale") {
-    const cause = staleCauses(r, k)[0];
-    if (cause) return `Out of date: ${DEP_LABEL[cause].toLowerCase()} changed`;
-    return k === "words" ? "Out of date: topic or kind changed" : "Out of date";
-  }
-  if (v === "working") return "Working…";
-  if (v === "review") return "Made, not accepted yet";
-  if (v === "done") return "Done";
-  return "To do";
-}
-
-function StepChecklist({ r, at, go }: { r: Reel; at: StepKey; go: (k: StepKey) => void }) {
-  const doneCount = STEPS.filter((s) => viewOf(r, s.key) === "done").length;
+function StepNav({ r, at, go }: { r: Reel; at: StepKey; go: (k: StepKey) => void }) {
   return (
-    <nav aria-label="Steps" className="mt-3 rounded-lg border bg-card p-2.5">
-      <div className="mb-2 flex items-baseline justify-between gap-2 px-1">
-        <p className="text-xs font-medium text-muted-foreground">Steps</p>
-        <p className="text-xs tabular-nums text-muted-foreground">
-          <span className={cn("font-semibold", "text-foreground")}>{doneCount}</span> of {STEPS.length} done
-        </p>
-      </div>
-      <div className="mx-1 mb-3 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
-        <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${(doneCount / STEPS.length) * 100}%` }} />
-      </div>
-      <ol>
-        {STEPS.map((s, i) => {
-          const v = viewOf(r, s.key);
-          const here = s.key === at;
-          const locked = v === "locked";
-          const last = i === STEPS.length - 1;
-          return (
-            <li key={s.key} className="relative">
-              {/* The line down to the next step's box: bright once this step is done. */}
-              {!last && <span aria-hidden className={cn("absolute left-[1.3125rem] top-8 h-[calc(100%-1.5rem)] w-0.5 -translate-x-1/2", v === "done" ? "bg-primary/70" : "bg-border")} />}
-              <button
-                type="button"
-                disabled={locked}
-                onClick={() => go(s.key)}
-                aria-current={here ? "step" : undefined}
-                className={cn(
-                  "group relative flex w-full items-start gap-3 rounded-md px-2 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed",
-                  here ? "bg-accent ring-1 ring-foreground/20" : !locked && "hover:bg-muted/60",
-                )}
-              >
-                <CheckBox n={i + 1} view={v} />
-                <span className="min-w-0 pt-px">
-                  <span className={cn("block text-sm leading-5", here ? "font-semibold" : "font-medium", locked && "text-muted-foreground/70")}>{s.title}</span>
-                  <span
-                    className={cn(
-                      "block text-xs leading-4",
-                      v === "done" ? "font-medium text-foreground" : v === "stale" ? "font-medium text-warning" : locked ? "text-muted-foreground/70" : "text-muted-foreground",
-                    )}
-                  >
-                    {stepNote(r, s.key, v)}
-                  </span>
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
+    <nav aria-label="Steps" className="flex gap-1 overflow-x-auto lg:flex-col lg:gap-0.5 lg:overflow-visible">
+      {STEPS.map((s, i) => {
+        const v = viewOf(r, s.key);
+        const here = s.key === at;
+        const locked = v === "locked";
+        return (
+          <button
+            key={s.key}
+            type="button"
+            disabled={locked}
+            onClick={() => go(s.key)}
+            aria-current={here ? "step" : undefined}
+            title={locked ? `Opens after ${STEPS[i - 1].title}` : undefined}
+            className={cn(
+              "flex h-8 shrink-0 items-center gap-2.5 rounded-md px-2.5 text-left text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed",
+              here ? "bg-accent font-medium text-accent-foreground" : locked ? "text-muted-foreground/50" : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+            )}
+          >
+            <StepMark n={i + 1} view={v} />
+            <span className="min-w-0 flex-1 truncate">{s.title}</span>
+            {v === "stale" && <span className="text-xs font-medium text-warning">Out of date</span>}
+          </button>
+        );
+      })}
     </nav>
   );
 }
 
-// A checklist box: filled white with a tick when done, amber with a warning when out of date, the step number otherwise.
-function CheckBox({ n, view }: { n: number; view: View }) {
+// Done: a filled tick. Out of date: amber warning. Working: spinner. Otherwise the step number.
+function StepMark({ n, view }: { n: number; view: View }) {
+  if (view === "done")
+    return (
+      <span aria-label="Done" className="flex h-[1.125rem] w-[1.125rem] shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+        <Check className="h-3 w-3" strokeWidth={3.5} aria-hidden />
+      </span>
+    );
+  if (view === "stale") return <AlertTriangle aria-label="Out of date" className="h-[1.125rem] w-[1.125rem] shrink-0 text-warning" />;
+  if (view === "working") return <Loader2 aria-label="Working" className="h-[1.125rem] w-[1.125rem] shrink-0 animate-spin" />;
   return (
-    <span
-      aria-hidden
-      className={cn(
-        "relative z-10 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 bg-card text-[0.6875rem] font-semibold tabular-nums",
-        view === "done" && "border-primary bg-primary text-primary-foreground",
-        view === "stale" && "border-warning bg-warning text-warning-foreground",
-        view === "locked" && "border-dashed border-border text-muted-foreground/60",
-        (view === "todo" || view === "review" || view === "working") && "border-foreground/50 text-foreground",
-      )}
-    >
-      {view === "done" ? <Check className="h-4 w-4" strokeWidth={3} /> : view === "stale" ? <AlertTriangle className="h-3.5 w-3.5" /> : view === "working" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : n}
+    <span aria-hidden className={cn("flex h-[1.125rem] w-[1.125rem] shrink-0 items-center justify-center rounded-full border text-[0.625rem] font-semibold tabular-nums", view === "locked" ? "border-dashed border-muted-foreground/40" : "border-current")}>
+      {n}
     </span>
   );
 }
@@ -622,26 +583,25 @@ function PreviewLayout({ preview, children }: { preview: ReactNode; children: Re
 
 // ---- The reel's status: one 9:16 preview that fills in as steps complete ----
 
-function ReelStatus({ c, r, at, go }: { c: Client; r: Reel; at: StepKey; go: (k: StepKey) => void }) {
+function ReelSoFar({ c, r, at }: { c: Client; r: Reel; at: StepKey }) {
   const s = r.steps;
   const frameV = s.frame.accepted?.made ?? 0;
   const videoV = s.video.accepted?.made ?? 0;
   const withOverlay = videoV > 0 && (at === "finish" || !!s.finish.accepted);
   const status = withOverlay ? "Video with the layout on top" : videoV ? `Video v${videoV}, no layout yet` : frameV ? `Starting frame v${frameV}, no video yet` : "Nothing to see yet";
   return (
-    <aside className="min-w-0 lg:sticky lg:top-6" aria-label="The reel so far">
-      <p className="mb-2 text-xs font-medium text-muted-foreground">The reel so far</p>
-      <div className="max-w-[10rem] 2xl:max-w-[15rem]">
+    <div className="hidden lg:block" aria-label="The reel so far">
+      <p className="mb-2 px-2.5 text-xs font-medium text-muted-foreground">The reel so far</p>
+      <div className="max-w-[11rem] px-2.5">
         {videoV ? (
           <MockMedia kind="video" version={videoV} label={status} seconds={r.video.seconds} overlay={withOverlay ? overlayOf(c, r) : undefined} />
         ) : frameV ? (
           <MockMedia kind="frame" version={frameV} label={status} />
         ) : (
-          <Placeholder>The starting frame shows here once it's accepted, then the video, then the layout on top.</Placeholder>
+          <Placeholder>Nothing yet.</Placeholder>
         )}
       </div>
-      <StepChecklist r={r} at={at} go={go} />
-    </aside>
+    </div>
   );
 }
 
@@ -655,13 +615,14 @@ function WordsStep(p: StepProps) {
   return (
     <StepBody {...p} step="words">
       <div className="grid max-w-[52rem] gap-5">
+        <SoundPicker value={w.sound} onChange={(sound) => set({ sound })} />
         <Field id="w-topic" label="Title">
           <Input id="w-topic" className="h-9" value={w.topic} placeholder="What a roof cricket does" onChange={(e) => set({ topic: e.target.value })} />
         </Field>
         <Field id="w-hook" label="Hook" where="On screen at the start." extra={`${w.hook.length} characters`}>
           <Input id="w-hook" className="h-9" value={w.hook} placeholder="Does this roof look brand new to you?" onChange={(e) => set({ hook: e.target.value })} />
         </Field>
-        <Field id="w-script" label="Script" where="Spoken, not shown." extra={w.script ? `About ${readSeconds(w.script)} s` : undefined}>
+        <Field id="w-script" label="Script" where={w.sound === "talking" ? "Said on camera." : "Read over the video."} extra={w.script ? `About ${readSeconds(w.script)} s` : undefined}>
           <Textarea id="w-script" rows={4} value={w.script} placeholder="Most roofs look perfect until we check…" onChange={(e) => set({ script: e.target.value })} />
         </Field>
         <Field id="w-caption" label="Caption" where="Posted under the video." extra={`${w.caption.length} characters`}>
@@ -669,6 +630,29 @@ function WordsStep(p: StepProps) {
         </Field>
       </div>
     </StepBody>
+  );
+}
+
+function SoundPicker({ value, onChange }: { value: Sound; onChange: (v: Sound) => void }) {
+  return (
+    <div className="grid gap-1.5">
+      <Label>Sound</Label>
+      <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Sound">
+        {(Object.keys(SOUNDS) as Sound[]).map((k) => (
+          <button
+            key={k}
+            type="button"
+            role="radio"
+            aria-checked={value === k}
+            onClick={() => onChange(k)}
+            className={cn("rounded-md border px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring", value === k ? "border-foreground/60 bg-accent" : "hover:bg-accent/50")}
+          >
+            <span className="block text-sm font-medium">{SOUNDS[k].name}</span>
+            <span className="block text-xs text-muted-foreground">{SOUNDS[k].blurb}</span>
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -827,14 +811,18 @@ function FrameStep(p: StepProps) {
 // ---- 3. Video ----
 
 function VideoStep(p: StepProps) {
-  const { c, r, epoch, bump } = p;
+  const { c, r, epoch, go } = p;
   const { updateReel, runStep, log } = useStore();
   const st = r.steps.video;
   const busy = st.working;
+  const talking = r.words.sound === "talking";
+  const models = talking ? audioModels() : VIDEO_MODELS;
   const model = videoModel(r.video.model);
+  const silentPick = talking && !model.audio;
   const prose = proseOf(r.video.prompt, c);
   const tooLong = prose.length > model.promptLimit;
-  const blocked = !prose || tooLong || missingIn(r.video.prompt, c).length > 0;
+  const reads = readSeconds(r.words.script);
+  const blocked = !prose || tooLong || silentPick || missingIn(r.video.prompt, c).length > 0;
   const changed = st.made > 0 && !madeFromCurrent(r, "video");
   const frameV = r.steps.frame.accepted?.made ?? 0;
   const set = (patch: Partial<Reel["video"]>) => updateReel(r.id, (x) => ({ ...x, video: { ...x.video, ...patch } }));
@@ -843,72 +831,62 @@ function VideoStep(p: StepProps) {
       const m = videoModel(id);
       return { ...x, video: { ...x.video, model: id, resolution: m.resolutions.includes(x.video.resolution) ? x.video.resolution : m.resolutions.includes("720p") ? "720p" : m.resolutions[0], seconds: Math.max(m.minSeconds, Math.min(x.video.seconds, m.maxSeconds)) } };
     });
-  const writePrompt = () => {
-    const person = mentionables(c).find((m) => m.kind === "person");
-    set({ prompt: person ? [{ t: "text", text: "Slow push in on " }, { t: "mention", kind: "person", id: person.id, name: person.name }, { t: "text", text: " as he points at the problem, then looks up at the camera. Steady, handheld feel." }] : [{ t: "text", text: "Slow push in on the roof, steady, handheld feel." }] });
-    bump();
-    log("Would ask the writing model for a motion prompt from the script and starting frame.");
+  const make = () => {
+    const text = talking ? `${prose} They say: "${r.words.script}"` : prose;
+    log(`Mock: would call ${model.name} (image to video) with starting frame v${frameV}, "${text}", ${r.video.seconds} s, ${r.video.resolution}, 9:16, motion_has_audio ${talking}. No credits used.`);
+    runStep(r.id, "video", undefined, (x) => x);
   };
-  const make = (note?: string) => {
-    const text = note ? `${prose} Change from the last try: ${note}.` : prose;
-    log(`Mock: would call ${model.name} (image to video) with starting frame v${frameV}, "${text}", ${r.video.seconds} s, ${r.video.resolution}, 9:16, motion_has_audio false. No credits used.`);
-    runStep(r.id, "video", note, (x) => x);
-  };
-  const reads = readSeconds(r.words.script);
   return (
-    <StepBody
-      {...p}
-      step="video"
-    >
-        <div className="mb-6 space-y-2">
+    <StepBody {...p} step="video">
+      <div className="mb-6 space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
           <p className="text-sm font-medium">Video model</p>
-          <div className="overflow-x-auto rounded-md border">
-            <table className="w-full text-sm" role="radiogroup" aria-label="Video model">
-              <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
-                <tr>
-                  <th className="px-3 py-2 font-medium">Model</th>
-                  <th className="px-3 py-2 font-medium">Length</th>
-                  <th className="px-3 py-2 font-medium">Resolutions</th>
-                  <th className="whitespace-nowrap px-3 py-2 font-medium">
-                    $ / s at 720p
-                  </th>
-                  <th className="px-3 py-2 font-medium">Good for</th>
-                </tr>
-              </thead>
-              <tbody>
-                {VIDEO_MODELS.map((m) => {
-                  const on = m.id === model.id;
-                  return (
-                    <tr key={m.id} role="radio" aria-checked={on} tabIndex={0} onClick={() => !busy && setModel(m.id)} onKeyDown={(e) => (e.key === " " || e.key === "Enter") && !busy && (e.preventDefault(), setModel(m.id))} className={cn("cursor-pointer border-t outline-none focus-visible:bg-accent/60", on ? "bg-accent" : "hover:bg-accent/40")}>
-                      <td className="whitespace-nowrap px-3 py-2">
-                        <span className="flex items-center gap-2">
-                          <span className={cn("flex h-4 w-4 items-center justify-center rounded-full border", on ? "border-foreground" : "border-muted-foreground/50")} aria-hidden>
-                            {on && <span className="h-2 w-2 rounded-full bg-foreground" />}
-                          </span>
-                          <span className="font-medium">{m.name}</span>
-                          {m.id === "kling-4" && <span className="text-[0.6875rem] text-muted-foreground">default</span>}
-                        </span>
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-2 tabular-nums">
-                        {m.minSeconds}–{m.maxSeconds} s
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-2">{m.resolutions.join(", ")}</td>
-                      <td className="whitespace-nowrap px-3 py-2 tabular-nums">${m.usdPerSec.toFixed(3)}</td>
-                      <td className="px-3 py-2 text-[0.8125rem] leading-5 text-muted-foreground">{m.note}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          <Hint>Most expensive first. Lengths and sizes are Leonardo's. Leonardo doesn't publish its API prices, so these are fal.ai's public prices for the same models, to show which costs more.</Hint>
+          {talking && <span className="text-xs text-muted-foreground">Only models that make sound.</span>}
         </div>
+        <div className="overflow-x-auto rounded-md border">
+          <table className="w-full text-sm" role="radiogroup" aria-label="Video model">
+            <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
+              <tr>
+                <th className="px-3 py-2 font-medium">Model</th>
+                <th className="px-3 py-2 font-medium">Length</th>
+                <th className="px-3 py-2 font-medium">Sizes</th>
+                <th className="whitespace-nowrap px-3 py-2 font-medium">$ / s</th>
+                <th className="px-3 py-2 font-medium" />
+              </tr>
+            </thead>
+            <tbody>
+              {models.map((m) => {
+                const on = m.id === model.id;
+                return (
+                  <tr key={m.id} role="radio" aria-checked={on} tabIndex={0} onClick={() => !busy && setModel(m.id)} onKeyDown={(e) => (e.key === " " || e.key === "Enter") && !busy && (e.preventDefault(), setModel(m.id))} className={cn("cursor-pointer border-t outline-none focus-visible:bg-accent/60", on ? "bg-accent" : "hover:bg-accent/40")}>
+                    <td className="whitespace-nowrap px-3 py-2">
+                      <span className="flex items-center gap-2">
+                        <span className={cn("flex h-4 w-4 items-center justify-center rounded-full border", on ? "border-foreground" : "border-muted-foreground/50")} aria-hidden>
+                          {on && <span className="h-2 w-2 rounded-full bg-foreground" />}
+                        </span>
+                        <span className="font-medium">{m.name}</span>
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2 tabular-nums">
+                      {m.minSeconds}–{m.maxSeconds} s
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2">{m.resolutions.join(", ")}</td>
+                    <td className="whitespace-nowrap px-3 py-2 tabular-nums">${m.usdPerSec.toFixed(3)}</td>
+                    <td className="px-3 py-2 text-[0.8125rem] text-muted-foreground">{m.note}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        {silentPick && <Hint className="text-destructive">{model.name} makes no sound. Pick a model above.</Hint>}
+      </div>
       <PreviewLayout
         preview={
           busy ? (
-            <Placeholder working>Making the video. Real runs take minutes…</Placeholder>
+            <Placeholder working>Making the video…</Placeholder>
           ) : st.made ? (
-            <MockMedia kind="video" version={st.made} label={`Video v${st.made}${changed ? " (from earlier settings)" : ""}`} seconds={r.video.seconds} />
+            <MockMedia kind="video" version={st.made} label={`Video v${st.made}${talking ? ", with speech" : ""}`} seconds={r.video.seconds} />
           ) : frameV ? (
             <MockMedia kind="frame" version={frameV} label={`Starts from frame v${frameV}`} />
           ) : (
@@ -916,57 +894,57 @@ function VideoStep(p: StepProps) {
           )
         }
       >
+        {talking && (
+          <div className="grid gap-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <Label>Says</Label>
+              <button type="button" onClick={() => go("words")} className="ml-auto text-[0.8125rem] text-muted-foreground underline underline-offset-2 hover:text-foreground">
+                Edit in Words
+              </button>
+            </div>
+            <p className="rounded-md border bg-muted/40 px-3 py-2 text-sm leading-6">{r.words.script || "No script yet."}</p>
+          </div>
+        )}
 
         <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
           <div className="grid gap-1.5">
-            <p className="text-sm font-medium">Resolution</p>
-            <div className="flex gap-1.5" role="radiogroup" aria-label="Resolution">
+            <p className="text-sm font-medium">Size</p>
+            <div className="flex gap-1.5" role="radiogroup" aria-label="Size">
               {model.resolutions.map((res) => (
                 <button key={res} type="button" role="radio" aria-checked={r.video.resolution === res} disabled={busy} onClick={() => set({ resolution: res })} className={cn("h-8 rounded-md border px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring", r.video.resolution === res ? "border-foreground/60 bg-accent font-medium" : "text-muted-foreground hover:bg-accent/50")}>
                   {res}
                 </button>
               ))}
             </div>
-            <Hint>{r.video.resolution === "480p" ? "A cheap test only. Post at 720p or 1080p." : "Smart posts at 720p (720×1280)."}</Hint>
+            {r.video.resolution === "480p" && <Hint>Test only.</Hint>}
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="video-len">
               Length <span className="font-normal tabular-nums text-muted-foreground">{r.video.seconds} s</span>
             </Label>
             <input id="video-len" type="range" min={model.minSeconds} max={model.maxSeconds} step={1} disabled={busy} value={r.video.seconds} onChange={(e) => set({ seconds: Number(e.target.value) })} className="h-8 w-full max-w-xs accent-[hsl(var(--foreground))]" />
-            <Hint className={cn(reads > r.video.seconds && "text-warning")}>
-              The script reads in about {reads} s{reads > r.video.seconds ? ", longer than the video: the end would be cut." : "."} Posted reels run {POSTED_RANGE}.
-            </Hint>
+            {reads > r.video.seconds && <Hint className="text-warning">The script needs about {reads} s.</Hint>}
           </div>
         </div>
 
         <div className="grid gap-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <Label>Describe the motion</Label>
+            <Label>Motion</Label>
             <span className={cn("ml-auto text-xs tabular-nums", tooLong ? "font-medium text-destructive" : "text-muted-foreground")}>
-              {prose.length.toLocaleString()} / {model.promptLimit.toLocaleString()} characters ({model.name})
+              {prose.length.toLocaleString()} / {model.promptLimit.toLocaleString()}
             </span>
           </div>
           <MentionInput key={`${r.id}-video-${epoch}`} c={c} label="Motion prompt" value={r.video.prompt} onChange={(prompt) => set({ prompt })} placeholder="Slow push in as Dale taps the roof cricket…" disabled={busy} />
-          {tooLong && <Hint className="text-destructive">Too long for {model.name}. Shorten it, or pick a model that takes more.</Hint>}
-          {r.video.prompt.length === 0 && (
-            <div>
-              <Button size="sm" variant="outline" disabled={busy} onClick={writePrompt}>
-                <Sparkles aria-hidden /> Write it for me
-              </Button>
-            </div>
-          )}
-          <Hint>Mentions go as names only; their photos already went into the starting frame. Audio: off, always.</Hint>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 border-t pt-4">
           {!busy && (
-            <Button size="sm" variant={st.made ? "outline" : "default"} disabled={blocked} onClick={() => make()}>
+            <Button size="sm" variant={st.made ? "outline" : "default"} disabled={blocked} onClick={make}>
               {st.made ? "Generate again" : "Generate"}
             </Button>
           )}
           <MockTag />
-          {changed && !busy && <Hint>The prompt or settings changed since v{st.made} was made. Regenerate to use them.</Hint>}
+          {changed && !busy && <Hint>Changed since v{st.made}.</Hint>}
         </div>
       </PreviewLayout>
     </StepBody>
@@ -980,65 +958,57 @@ function VoiceStep(p: StepProps) {
   const { voices, updateReel, runStep, log } = useStore();
   const st = r.steps.voice;
   const busy = st.working;
-  const mascot = r.words.kind === "mascot" ? mascotOf(c) : null;
-  const person = mascot ?? c.people.find((x) => x.id === r.voice.personId);
+  const talking = r.words.sound === "talking";
+  const person = c.people.find((x) => x.id === r.voice.personId);
   const voice = voices.find((v) => v.voice_id === person?.voiceId);
   const model = voiceModel(c.voiceModel);
   const reads = readSeconds(r.words.script);
-  const tooLong = reads > r.video.seconds;
+  const videoV = r.steps.video.accepted?.made ?? 0;
   const changed = st.made > 0 && !madeFromCurrent(r, "voice");
+  const withVoice = c.people.filter((x) => x.voiceId);
   const make = () => {
     if (!person || !voice) return;
-    log(`Mock: would POST /v1/text-to-speech/${voice.voice_id} with model_id ${model.id}, the script (${r.words.script.length} characters) and the client's pronunciation dictionary. No credits used.`);
+    if (talking) log(`Mock: would take the audio track of video v${videoV} and POST it to /v1/speech-to-speech/${voice.voice_id} (Voice Changer), then put the result back on the video. No credits used.`);
+    else log(`Mock: would POST /v1/text-to-speech/${voice.voice_id} with model_id ${model.id}, the script (${r.words.script.length} characters) and the client's pronunciation dictionary. No credits used.`);
     runStep(r.id, "voice", undefined, (x) => x);
   };
-  const withVoice = c.people.filter((x) => x.voiceId);
+  const first = person?.name.split(" ")[0];
   return (
-    <StepBody
-      {...p}
-      step="voice"
-    >
+    <StepBody {...p} step="voice">
       <div className="grid max-w-[52rem] gap-5">
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="text-sm font-medium">Script</p>
-            <span className="text-xs text-muted-foreground">read-only here</span>
-            <button type="button" onClick={() => go("words")} className="ml-auto inline-flex items-center gap-1 text-[0.8125rem] font-medium underline underline-offset-2">
-              <Pencil className="h-3.5 w-3.5" aria-hidden /> Change it in step 1
-            </button>
-          </div>
-          <p className="rounded-md border bg-muted/40 px-3 py-2 text-sm leading-6">{r.words.script || "No script yet."}</p>
-          <p className={cn("text-[0.8125rem] leading-5", tooLong ? "text-warning" : "text-muted-foreground")}>
-            Reads in about {reads} s; the video is {r.video.seconds} s.
-            {tooLong && " The end of the voice-over would be cut. Shorten the script in step 1 or make a longer video in step 3."}
-          </p>
-        </div>
-
-        {mascot ? (
+        {talking ? (
           <div className="grid gap-1.5">
-            <Label>Who reads it</Label>
-            <p className="text-sm">
-              {mascot.name} <span className="text-xs text-muted-foreground">mascot · {voice ? voice.name : "no voice"}</span>
-            </p>
-            <Hint>
-              Mascot reels use the mascot's own voice, from{" "}
-              <Link to={profilePath(c, "objects")} className="underline underline-offset-2">
-                Profile › Reference objects
-              </Link>
-              . To have a person read it, make it a Presenter reel in step 1.
-            </Hint>
+            <Label>From</Label>
+            <div className="flex flex-wrap items-center gap-3 rounded-md border bg-muted/40 px-3 py-2">
+              <Button size="sm" variant="outline" disabled={!videoV} onClick={() => speak(r.words.script)}>
+                <Play aria-hidden /> Play
+              </Button>
+              <span className="text-sm">{videoV ? `The speech in video v${videoV}` : "No video yet."}</span>
+            </div>
           </div>
-        ) : withVoice.length === 0 ? (
+        ) : (
+          <div className="grid gap-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <Label>Script</Label>
+              <button type="button" onClick={() => go("words")} className="ml-auto text-[0.8125rem] text-muted-foreground underline underline-offset-2 hover:text-foreground">
+                Edit in Words
+              </button>
+            </div>
+            <p className="rounded-md border bg-muted/40 px-3 py-2 text-sm leading-6">{r.words.script || "No script yet."}</p>
+            {reads > r.video.seconds && <Hint className="text-warning">About {reads} s, longer than the {r.video.seconds} s video.</Hint>}
+          </div>
+        )}
+
+        {withVoice.length === 0 ? (
           <Hint>
-            No one on {c.name} has a voice yet.{" "}
+            No one has a voice yet.{" "}
             <Link to={profilePath(c, "people")} className="font-medium text-foreground underline underline-offset-2">
-              Choose one in the Profile
+              Add one in the Profile
             </Link>
-            .
           </Hint>
         ) : (
           <div className="grid gap-1.5">
-            <Label htmlFor="voice-person">Who reads it</Label>
+            <Label htmlFor="voice-person">{talking ? "In the voice of" : "Read by"}</Label>
             <Select value={r.voice.personId ?? undefined} disabled={busy} onValueChange={(v) => updateReel(r.id, (x) => ({ ...x, voice: { personId: v } }))}>
               <SelectTrigger id="voice-person" className="h-9 max-w-sm">
                 <SelectValue placeholder="Choose a person" />
@@ -1049,13 +1019,12 @@ function VoiceStep(p: StepProps) {
                   return (
                     <SelectItem key={x.id} value={x.id} disabled={!v}>
                       {x.name}
-                      <span className="ml-2 text-xs text-muted-foreground">{v ? `${KIND_LABEL[kindOf(v.category)]} voice` : "no voice"}</span>
+                      {!v && <span className="ml-2 text-xs text-muted-foreground">no voice</span>}
                     </SelectItem>
                   );
                 })}
               </SelectContent>
             </Select>
-            <Hint>Their ElevenLabs voice, with {model.name} (set in the client's Settings).</Hint>
           </div>
         )}
 
@@ -1064,33 +1033,29 @@ function VoiceStep(p: StepProps) {
             <Button size="sm" variant="outline" onClick={() => speak(r.words.script, { gender: voice?.labels.gender })}>
               <Play aria-hidden /> Play take {st.made}
             </Button>
-            <span className="text-sm">
-              {person?.name}, about {reads} s
-            </span>
-            <Hint>In the prototype it's your browser's own voice.</Hint>
+            <span className="text-sm">{person?.name}</span>
           </div>
         )}
 
         <div className="flex flex-wrap items-center gap-3 border-t pt-4">
           {busy ? (
             <span className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Recording the voice-over…
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> {talking ? "Converting…" : "Recording…"}
             </span>
           ) : (
-            <Button size="sm" variant={st.made ? "outline" : "default"} disabled={!voice || !r.words.script.trim()} onClick={make}>
-              <Sparkles aria-hidden /> {st.made ? "Record a new take" : "Make voice-over"}
+            <Button size="sm" variant={st.made ? "outline" : "default"} disabled={!voice || (talking ? !videoV : !r.words.script.trim())} onClick={make}>
+              {talking ? (st.made ? "Convert again" : `Convert to ${first ? `${first}'s` : "their"} voice`) : st.made ? "Generate again" : "Generate"}
             </Button>
           )}
           <MockTag />
-          {st.made > 0 && <Hint>The voice takes no notes. To change the words, change the script in step 1.</Hint>}
-          {changed && !busy && <Hint>Another person was picked since take {st.made}. Record a new take to use them.</Hint>}
+          {changed && !busy && <Hint>Changed since take {st.made}.</Hint>}
         </div>
       </div>
     </StepBody>
   );
 }
 
-// ---- 5. Finish: the fixed layout and the final check ----
+// ---- 5. Finish: what goes where, by when it shows ----
 
 const PIXELS: Record<string, string> = { "480p": "480×854", "720p": "720×1280", "1080p": "1080×1920" };
 
@@ -1119,18 +1084,19 @@ function FinishStep(p: StepProps) {
   const videoV = r.steps.video.accepted?.made ?? r.steps.video.made;
   const voiceV = r.steps.voice.accepted?.made ?? 0;
   const done = viewOf(r, "finish") === "done";
-  const total = r.video.seconds + REEL_KINDS[r.words.kind].endSeconds;
+  const spec = REEL_KINDS.presenter;
+  const total = r.video.seconds + spec.endSeconds;
   const file = `${c.id}-${reelTitle(r).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}.mp4`;
   const logo = c.brand.logos[0];
+  const speaker = c.people.find((x) => x.id === r.voice.personId);
+  const talking = r.words.sound === "talking";
 
-  const spec = REEL_KINDS[r.words.kind];
-  const mascot = mascotOf(c);
   const phonePicker =
     c.business.phones.length === 0 ? (
       <span className="text-warning">No phone in the Profile</span>
     ) : (
       <Select value={r.finish.phoneId ?? undefined} onValueChange={(v) => updateReel(r.id, (x) => ({ ...x, finish: { phoneId: v } }))}>
-        <SelectTrigger aria-label="Phone shown" className="h-8 w-full max-w-[18rem]">
+        <SelectTrigger aria-label="Phone shown" className="h-8 w-full max-w-[16rem]">
           <SelectValue placeholder="Choose a phone" />
         </SelectTrigger>
         <SelectContent>
@@ -1143,110 +1109,94 @@ function FinishStep(p: StepProps) {
         </SelectContent>
       </Select>
     );
-  const phoneSource = <Source to={profilePath(c, "business", true)}>Profile › Business › Phones</Source>;
-  const rows: { part: string; when: string; value: ReactNode; source: ReactNode }[] = [
-    { part: "Kind of reel", when: "Sets this layout", value: spec.name, source: <Source onClick={() => go("words")}>Step 1 › Words</Source> },
-    { part: "Hook text", when: spec.hook, value: ov.hook ? `“${ov.hook}”` : <span className="text-warning">None</span>, source: <Source onClick={() => go("words")}>Step 1 › Words</Source> },
-    { part: "Picture", when: "Whole reel", value: `Video v${videoV}, ${r.video.seconds} s, ${r.video.resolution}`, source: <Source onClick={() => go("video")}>Step 3 › Video</Source> },
-    { part: "Sound", when: "Whole reel", value: `Voice-over take ${voiceV}; no music, video audio off`, source: <Source onClick={() => go("voice")}>Step 4 › Voice</Source> },
-    ...(spec.logo
-      ? [
-          { part: "Logo", when: spec.logo, value: logo ? `${logo.label ?? ""} · ${logo.value}` : <span className="text-warning">No logo in the Profile</span>, source: <Source to={profilePath(c, "brand")}>Profile › Brand › Logos</Source> },
-          { part: "“Give Us a Call”", when: "Badge label", value: "Give Us a Call", source: <Source>Fixed: the same on every Flying Cow presenter reel</Source> },
-          { part: "Phone in the badge", when: spec.badge ?? "", value: phonePicker, source: phoneSource },
-        ]
-      : [{ part: "Logo and phone badge", when: "During the reel", value: <span className="text-muted-foreground">None: mascot reels leave the picture clear</span>, source: <Source>Fixed for this kind</Source> }]),
-    { part: "Colours", when: "Hook, badge, end card", value: <span className="inline-flex items-center gap-1.5"><span className="h-3.5 w-3.5 rounded-sm border" style={{ background: ov.main }} /> {ov.main} <span className="h-3.5 w-3.5 rounded-sm border" style={{ background: ov.accent }} /> {ov.accent}</span>, source: <Source to={profilePath(c, "brand")}>Profile › Brand › Colors</Source> },
-    r.words.kind === "mascot"
-      ? {
-          part: "End card",
-          when: `${spec.endCard}, last ${spec.endSeconds} s`,
-          value: (
-            <span className="grid gap-1.5">
-              <span>{[mascot ? `${mascot.name} animation` : "mascot animation", ov.name, "“Contact us today”", ov.website].join(" · ")}</span>
-              {phonePicker}
-            </span>
-          ),
-          source: <Source to={profilePath(c, "objects")}>Profile › Reference objects, Business</Source>,
-        }
-      : {
-          part: "End card",
-          when: `${spec.endCard}, last ${spec.endSeconds} s`,
-          value: [logo ? "logo" : null, ov.tagline && `“${ov.tagline}”`, ov.phone, ov.email, ov.website].filter(Boolean).join(" · "),
-          source: <Source to={profilePath(c, "business")}>Profile › Business and Brand</Source>,
-        },
+  const swatch = (hex: string) => (
+    <span className="inline-flex items-center gap-1.5 tabular-nums">
+      <span className="h-3.5 w-3.5 rounded-sm border" style={{ background: hex }} aria-hidden /> {hex}
+    </span>
+  );
+
+  type Row = { part: string; value: ReactNode; edit: ReactNode };
+  const groups: { moment: Moment; title: string; when: string; rows: Row[] }[] = [
+    {
+      moment: "hook",
+      title: "Start",
+      when: "0–4 s",
+      rows: [{ part: "Hook", value: ov.hook ? `“${ov.hook}”` : <span className="text-warning">None</span>, edit: <Source onClick={() => go("words")}>Words</Source> }],
+    },
+    {
+      moment: "main",
+      title: "Throughout",
+      when: `0–${r.video.seconds} s`,
+      rows: [
+        { part: "Video", value: `v${videoV} · ${r.video.seconds} s · ${r.video.resolution}`, edit: <Source onClick={() => go("video")}>Video</Source> },
+        { part: "Voice", value: `${speaker?.name ?? "No one"}, take ${voiceV}${talking ? " (converted from the video)" : ""}`, edit: <Source onClick={() => go("voice")}>Voice</Source> },
+        { part: "Logo", value: logo ? `Top right · ${logo.value}` : <span className="text-warning">No logo in the Profile</span>, edit: <Source to={profilePath(c, "brand")}>Profile</Source> },
+        { part: "Call badge", value: phonePicker, edit: <Source to={profilePath(c, "business", true)}>Profile</Source> },
+      ],
+    },
+    {
+      moment: "end",
+      title: "End card",
+      when: `last ${spec.endSeconds} s`,
+      rows: [
+        { part: "Contact", value: [ov.tagline && `“${ov.tagline}”`, ov.phone, ov.email, ov.website].filter(Boolean).join(" · "), edit: <Source to={profilePath(c, "business")}>Profile</Source> },
+        { part: "Colours", value: <span className="inline-flex flex-wrap gap-3">{swatch(ov.main)}{swatch(ov.accent)}</span>, edit: <Source to={profilePath(c, "brand")}>Profile</Source> },
+      ],
+    },
   ];
 
   return (
-    <StepBody
-      {...p}
-      step="finish"
-    >
+    <StepBody {...p} step="finish">
       <PreviewLayout
         preview={
           <div className="space-y-2">
-            {videoV ? <MockMedia kind="video" version={videoV} label={moment === "hook" ? `Hook: ${REEL_KINDS[r.words.kind].hook.split(", ").slice(1).join(", ")}` : moment === "main" ? "During the reel" : "End card"} seconds={moment === "end" ? undefined : r.video.seconds} overlay={ov} moment={moment} /> : <Placeholder>No video yet.</Placeholder>}
-            <div className="flex justify-center gap-1" role="radiogroup" aria-label="Preview moment">
-              {(
-                [
-                  ["hook", "Hook"],
-                  ["main", "During"],
-                  ["end", "End card"],
-                ] as const
-              ).map(([k, label]) => (
-                <button key={k} type="button" role="radio" aria-checked={moment === k} onClick={() => setMoment(k)} className={cn("h-7 rounded-md border px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring", moment === k ? "border-foreground/60 bg-accent font-medium" : "text-muted-foreground hover:bg-accent/50")}>
-                  {label}
-                </button>
-              ))}
-            </div>
+            {videoV ? <MockMedia kind="video" version={videoV} label={moment === "hook" ? "Start" : moment === "main" ? "Throughout" : "End card"} seconds={moment === "end" ? undefined : r.video.seconds} overlay={ov} moment={moment} /> : <Placeholder>No video yet.</Placeholder>}
             <p className="text-center text-xs tabular-nums text-muted-foreground">
-              {total} s · {PIXELS[r.video.resolution] ?? r.video.resolution} · 9:16
+              {total} s · {PIXELS[r.video.resolution] ?? r.video.resolution}
             </p>
           </div>
         }
       >
-        <div className="overflow-x-auto rounded-md border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
-              <tr>
-                <th className="px-3 py-2 font-medium">Part</th>
-                <th className="px-3 py-2 font-medium">What it shows</th>
-                <th className="px-3 py-2 font-medium">Comes from</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((x) => (
-                <tr key={x.part} className="border-t align-top">
-                  <td className="px-3 py-2">
-                    <span className="block font-medium">{x.part}</span>
-                    <span className="block text-xs text-muted-foreground">{x.when}</span>
-                  </td>
-                  <td className="px-3 py-2">{x.value}</td>
-                  <td className="whitespace-nowrap px-3 py-2">{x.source}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="divide-y rounded-md border">
+          {groups.map((g) => (
+            <section key={g.moment} aria-label={g.title}>
+              <button
+                type="button"
+                onClick={() => setMoment(g.moment)}
+                aria-pressed={moment === g.moment}
+                className={cn("flex w-full items-baseline gap-2 px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", moment === g.moment ? "bg-accent" : "bg-muted/40 hover:bg-accent/60")}
+              >
+                <span className="text-sm font-semibold">{g.title}</span>
+                <span className="text-xs tabular-nums text-muted-foreground">{g.when}</span>
+                {moment === g.moment && <span className="ml-auto text-xs text-muted-foreground">In the preview</span>}
+              </button>
+              <dl>
+                {g.rows.map((x) => (
+                  <div key={x.part} className="grid grid-cols-[7rem_minmax(0,1fr)_auto] items-center gap-3 border-t px-3 py-2 text-sm">
+                    <dt className="text-muted-foreground">{x.part}</dt>
+                    <dd className="min-w-0">{x.value}</dd>
+                    <dd className="text-right">{x.edit}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ))}
         </div>
-        <p className="flex items-start gap-2 rounded-md border border-dashed px-3 py-2 text-[0.8125rem] leading-5 text-muted-foreground">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-          From 52 of Flying Cow's posted reels. {REEL_KINDS[r.words.kind].evidence}
-        </p>
-        {r.video.resolution === "480p" && <Hint className="text-warning">The video is the 480p test. For the real post, remake it at 720p or 1080p in step 3.</Hint>}
+        {r.video.resolution === "480p" && <Hint className="text-warning">The video is the 480p test.</Hint>}
 
         <div className="space-y-3 border-t pt-4">
-          <p className="text-sm font-medium">Post caption</p>
+          <p className="text-sm font-medium">Caption</p>
           <p className="rounded-md bg-muted/40 px-3 py-2 text-sm">{r.words.caption}</p>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               size="sm"
               disabled={!done}
               onClick={() => {
-                log(`Would download ${file}: ${PIXELS[r.video.resolution] ?? r.video.resolution}, ${total} s, with the voice-over, hook, logo, phone badge and end card.`);
+                log(`Would download ${file}: ${PIXELS[r.video.resolution] ?? r.video.resolution}, ${total} s, with the voice, hook, logo, call badge and end card.`);
                 toast("In the real app this downloads the reel");
               }}
             >
-              <Download aria-hidden /> Download reel
+              <Download aria-hidden /> Download MP4
             </Button>
             <Button
               size="sm"
@@ -1258,8 +1208,8 @@ function FinishStep(p: StepProps) {
             >
               <Copy aria-hidden /> Copy caption
             </Button>
+            {!done && <Hint>Accept the reel to download it.</Hint>}
           </div>
-          <Hint>{done ? "Finished. Download it, then post it and paste the caption in the app you post from." : "Download opens once you accept the finished reel below."}</Hint>
         </div>
       </PreviewLayout>
     </StepBody>
