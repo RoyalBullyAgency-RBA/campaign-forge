@@ -223,7 +223,7 @@ async function requestJson(
   }
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), opts.timeoutMs);
+  const timer = setTimeout(() => { controller.abort(); }, opts.timeoutMs);
   let res: Response;
   try {
     res = await opts.fetchImpl(url.toString(), {

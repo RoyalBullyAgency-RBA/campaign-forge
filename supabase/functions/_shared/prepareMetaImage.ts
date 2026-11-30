@@ -390,7 +390,7 @@ export async function mintAndVerifySignedUrl(
   }
 
   const ctrl = new AbortController();
-  const to = setTimeout(() => ctrl.abort(), 10_000);
+  const to = setTimeout(() => { ctrl.abort(); }, 10_000);
   try {
     const res = await fetch(data.signedUrl, { method: "HEAD", signal: ctrl.signal });
     if (res.status !== 200) throw new Error(`Signed URL HEAD returned ${res.status}`);

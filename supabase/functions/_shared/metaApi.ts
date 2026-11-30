@@ -30,7 +30,7 @@ export async function metaFetch<T = unknown>(
   const config = cfg ?? getMetaConfig();
   const method = opts.method ?? "GET";
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), opts.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  const timeout = setTimeout(() => { controller.abort(); }, opts.timeoutMs ?? DEFAULT_TIMEOUT_MS);
 
   const url = new URL(graphUrl(config, path));
   if (opts.query) {

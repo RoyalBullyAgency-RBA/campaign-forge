@@ -113,11 +113,11 @@ function starts(url: string): Record<string, () => unknown> {
     "spawn curl": () => ended(childProcess.spawn("curl", curl)),
     "exec curl": () =>
       new Promise((resolve, reject) =>
-        childProcess.exec(`curl ${curl.join(" ")}`, (error) => { error ? reject(new Error(error.message)) : resolve(0); }),
+        childProcess.exec(`curl ${curl.join(" ")}`, (error) => { if (error) reject(new Error(error.message)); else resolve(0); }),
       ),
     "execFile curl": () =>
       new Promise((resolve, reject) =>
-        childProcess.execFile("curl", curl, (error) => { error ? reject(new Error(error.message)) : resolve(0); }),
+        childProcess.execFile("curl", curl, (error) => { if (error) reject(new Error(error.message)); else resolve(0); }),
       ),
     "spawnSync curl": () => {
       const { error } = childProcess.spawnSync("curl", curl);
@@ -159,7 +159,7 @@ function reaches({ port, udpPort }: { port: number; udpPort: number }): Record<s
       new Promise((resolve, reject) => {
         const socket = dgram.createSocket("udp4");
         try {
-          socket.send("hello", udpPort, "127.0.0.1", (error) => { error ? reject(error) : resolve(0); });
+          socket.send("hello", udpPort, "127.0.0.1", (error) => { if (error) reject(error); else resolve(0); });
         } finally {
           setTimeout(() => socket.close(), 100);
         }

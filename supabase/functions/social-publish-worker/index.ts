@@ -127,7 +127,7 @@ Deno.serve(async (req) => {
 
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), TARGET_TIMEOUT_MS);
+      const timer = setTimeout(() => { controller.abort(); }, TARGET_TIMEOUT_MS);
       const res = await fetch(publishUrl, {
         method: "POST",
         signal: controller.signal,

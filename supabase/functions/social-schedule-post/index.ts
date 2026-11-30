@@ -288,7 +288,7 @@ Deno.serve(async (req) => {
           "Authorization": `Bearer ${internalSecret}`,
         },
         body: JSON.stringify({ source: "publish_now", social_post_id: postId }),
-      }).catch((e) => console.error("[social-schedule-post] worker kick failed:", (e as Error)?.message));
+      }).catch((e) => { console.error("[social-schedule-post] worker kick failed:", (e as Error)?.message); });
     }
 
     return json(200, { social_post_id: postId, target_count: targetRows.length });
