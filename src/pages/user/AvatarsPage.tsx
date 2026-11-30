@@ -32,7 +32,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Plus, Search, UserCircle, Share2 } from "lucide-react";
 import { toast } from "sonner";
-import type { Json } from "@/integrations/supabase/types";
 
 type SortOption = "newest" | "oldest" | "name";
 

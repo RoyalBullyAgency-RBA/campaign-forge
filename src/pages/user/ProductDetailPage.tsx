@@ -16,7 +16,6 @@ import { ArrowLeft, Megaphone, Package, DollarSign, Sparkles, Target, FolderOpen
 import { EntityFileExplorer } from "@/components/files/EntityFileExplorer";
 import { formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
-import type { Json } from "@/integrations/supabase/types";
 
 export default function ProductDetailPage() {
   const { id } = useParams<{ id: string }>();

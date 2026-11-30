@@ -17,15 +17,6 @@ import { format } from "date-fns";
 import { toast } from "sonner";
 import { logActivity } from "@/lib/activity";
 
-type Profile = {
-  id: string;
-  email: string;
-  full_name: string | null;
-  role: string;
-  avatar_url: string | null;
-  created_at: string;
-};
-
 export default function AdminUsersPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();

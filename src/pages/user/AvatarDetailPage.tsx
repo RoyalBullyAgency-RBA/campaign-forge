@@ -22,7 +22,6 @@ import {
 import { ArrowLeft, Megaphone, UserCircle, FolderOpen } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
-import type { Json } from "@/integrations/supabase/types";
 
 export default function AvatarDetailPage() {
   const { id } = useParams<{ id: string }>();

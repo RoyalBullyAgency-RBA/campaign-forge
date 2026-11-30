@@ -26,13 +26,6 @@ import { logActivity } from "@/lib/activity";
 
 type SortOption = "newest" | "oldest" | "name";
 
-type TeamRow = {
-  id: string;
-  name: string;
-  owner_id: string;
-  created_at: string;
-};
-
 export default function AdminTeamsPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();

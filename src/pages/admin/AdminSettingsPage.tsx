@@ -13,13 +13,6 @@ import { toast } from "sonner";
 import type { Json } from "@/integrations/supabase/types";
 import { APP_NAME, SUPPORT_EMAIL } from "@/lib/brand";
 
-type AppSetting = {
-  id: string;
-  key: string;
-  value: Json;
-  updated_at: string;
-};
-
 const DEFAULT_SETTINGS: Record<string, Json> = {
   app_name: APP_NAME,
   maintenance_mode: false,
