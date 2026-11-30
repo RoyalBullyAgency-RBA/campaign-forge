@@ -67,11 +67,10 @@ export const imageModel = (id: ImageModelId) => IMAGE_MODELS.find((m) => m.id ==
 export type VideoModelId = "kling-4" | "kling-o3" | "seedance-2" | "seedance-2.5" | "wan-3";
 export type VideoModel = { id: VideoModelId; name: string; resolutions: string[]; minSeconds: number; maxSeconds: number; promptLimit: number; usdPerSec: number; audio: boolean; note: string };
 export const VIDEO_MODELS: VideoModel[] = [
-  { id: "seedance-2.5", name: "Seedance 2.5", resolutions: ["480p", "720p", "1080p"], minSeconds: 4, maxSeconds: 30, promptLimit: 9999, usdPerSec: 0.462, audio: true, note: "Most expensive." },
+  { id: "seedance-2.5", name: "Seedance 2.5", resolutions: ["720p", "1080p"], minSeconds: 4, maxSeconds: 30, promptLimit: 9999, usdPerSec: 0.462, audio: true, note: "Most expensive." },
   { id: "seedance-2", name: "Seedance 2.0", resolutions: ["480p", "720p", "1080p"], minSeconds: 4, maxSeconds: 15, promptLimit: 5000, usdPerSec: 0.302, audio: false, note: "Cheap 480p tests." },
   { id: "kling-4", name: "Kling 4.0", resolutions: ["720p", "1080p"], minSeconds: 3, maxSeconds: 30, promptLimit: 2500, usdPerSec: 0.157, audio: true, note: "Up to 30 s in one clip." },
-  { id: "wan-3", name: "Wan 3.0", resolutions: ["480p", "720p", "1080p"], minSeconds: 2, maxSeconds: 30, promptLimit: 5000, usdPerSec: 0.1, audio: true, note: "Cheapest full-length clip." },
-  { id: "kling-o3", name: "Kling O3", resolutions: ["720p", "1080p"], minSeconds: 3, maxSeconds: 15, promptLimit: 2500, usdPerSec: 0.084, audio: true, note: "Short clips only." },
+  { id: "wan-3", name: "Wan 3.0", resolutions: ["480p", "720p", "1080p"], minSeconds: 2, maxSeconds: 30, promptLimit: 5000, usdPerSec: 0.1, audio: true, note: "Cheapest. 480p for tests; exact-word lip-sync is unreliable." },
 ];
 export const DEFAULT_VIDEO_MODEL: VideoModelId = "kling-4";
 export const videoModel = (id: VideoModelId) => VIDEO_MODELS.find((m) => m.id === id) ?? VIDEO_MODELS[0];
