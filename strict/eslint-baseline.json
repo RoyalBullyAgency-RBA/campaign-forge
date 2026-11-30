@@ -2206,7 +2206,7 @@
       "count": 2
     },
     "@typescript-eslint/no-unsafe-assignment": {
-      "count": 25
+      "count": 24
     },
     "@typescript-eslint/no-unsafe-call": {
       "count": 3
@@ -2217,13 +2217,7 @@
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
     },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 2
-    },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 1
-    },
-    "prefer-const": {
       "count": 1
     }
   },
@@ -2378,12 +2372,9 @@
   },
   "supabase/functions/generate-campaign-images/index.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 17
+      "count": 15
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
@@ -2399,13 +2390,13 @@
       "count": 6
     },
     "@typescript-eslint/no-unsafe-member-access": {
-      "count": 69
+      "count": 68
     },
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
     },
     "@typescript-eslint/no-unused-vars": {
-      "count": 7
+      "count": 3
     },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 12
@@ -2414,7 +2405,7 @@
       "count": 5
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 43
+      "count": 41
     }
   },
   "supabase/functions/generate-custom-asset-images/index.ts": {
@@ -2713,9 +2704,6 @@
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 8
     },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 1
     },
@@ -2810,9 +2798,6 @@
     },
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 87
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 7

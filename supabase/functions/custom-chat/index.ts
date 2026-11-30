@@ -1,12 +1,12 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { corsHeaders, createServiceClient, createUserClient, buildPromptVars, buildContextFromVars, buildFileContextSection, loadBrandKit, sanitizeUpstreamError } from "../_shared/utils.ts";
+import { corsHeaders, createServiceClient, createUserClient, buildPromptVars, buildContextFromVars, buildFileContextSection, loadBrandKit } from "../_shared/utils.ts";
 import { validateAgainstSchema } from "../_shared/assetSchemas.ts";
 import { loadPeopleProfileContext, PEOPLE_PROFILE_BLOCK_MESSAGE } from "../_shared/peopleProfileContext.ts";
 
 function extractCustomAssetJson(raw: string): unknown | null {
   if (!raw) return null;
 
-  let s = raw.replace(/^[\uFEFF\s]+/, "").replace(/[\uFEFF\s]+$/, "");
+  const s = raw.replace(/^[\uFEFF\s]+/, "").replace(/[\uFEFF\s]+$/, "");
   if (!s) return null;
 
   try { return JSON.parse(s); } catch { /* try next */ }
@@ -353,9 +353,8 @@ Your entire output is a single JSON object — no prose, no code fences.`;
         }
 
         if (insertedAsset) {
-          let imageJobId: string | null = null;
           if (hasImages) {
-            const { data: imageJob } = await svc
+            await svc
               .from("automation_jobs")
               .insert({
                 user_id: user.id,
@@ -367,7 +366,6 @@ Your entire output is a single JSON object — no prose, no code fences.`;
               })
               .select("id")
               .single();
-            imageJobId = imageJob?.id ?? null;
             // No direct invocation here: automation-worker dispatches the queued job
             // to generate-custom-asset-images the next time it runs.
           }

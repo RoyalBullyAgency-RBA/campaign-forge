@@ -17,7 +17,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { assertInternalAuth } from "../_shared/internalAuth.ts";
-import { getMetaConfig, graphUrl } from "../_shared/metaConfig.ts";
+import { getMetaConfig } from "../_shared/metaConfig.ts";
 import { decryptToken } from "../_shared/metaCrypto.ts";
 import { metaFetch } from "../_shared/metaApi.ts";
 import {

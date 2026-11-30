@@ -2,7 +2,7 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import {
   corsHeaders, jsonResponse, errorResponse,
   createServiceClient, writeLog, reconcileCampaignStatus,
-  fetchPrompts, interpolatePrompt, buildPromptVars, sanitizeUpstreamError, loadBrandKit,
+  fetchPrompts, loadBrandKit,
 } from '../_shared/utils.ts';
 import { assertInternalAuth } from '../_shared/internalAuth.ts';
 
@@ -62,11 +62,10 @@ serve(async (req) => {
 
     const product = campaign.products as any;
     const avatar = campaign.avatars as any;
-    const channels = (campaign.channel_mix as string[]) ?? [];
 
-    const promptsMap = await fetchPrompts(supabase);
+    // Nothing reads the prompts any more; the read stays so this change leaves the function's requests as they were.
+    await fetchPrompts(supabase);
     const brandKit = await loadBrandKit(supabase, (campaign as any).brand_kit_id);
-    const vars = buildPromptVars(campaign, avatar, product, channels, brandKit);
 
 
     let assetIds: string[] = [];
@@ -91,17 +90,16 @@ serve(async (req) => {
     // Helper: resolve image prompt from DB or fallback
     // For image generation, always use short descriptive prompts
     // DB prompts are designed for text models to write prompts - NOT for direct image generation
-    function resolveImagePrompt(assetType: string, textContent: string, vIndex: number): string {
-      return buildImagePrompt(assetType, textContent, product, avatar, campaign, vIndex, brandKit);
-    }
+    const resolveImagePrompt = (assetType: string, textContent: string, vIndex: number): string =>
+      buildImagePrompt(assetType, textContent, product, vIndex, brandKit);
 
 
-    async function generateSingleImage(
+    const generateSingleImage = async (
       currentAssetId: string,
       assetType: string,
       imagePrompt: string,
       vIndex: number,
-    ) {
+    ) => {
       // Check for existing record (unique constraint ensures at most one per asset+variation)
       const { data: existingImage } = await supabase
         .from('campaign_asset_images')
@@ -291,7 +289,7 @@ serve(async (req) => {
 
         console.error(`Image gen failed for ${currentAssetId} v${vIndex}:`, imgErr);
       }
-    }
+    };
 
     for (const currentAssetId of assetIds) {
       if (hitDeadline) break;
@@ -409,8 +407,6 @@ function buildImagePrompt(
   assetType: string,
   textContent: string,
   product: any,
-  avatar: any,
-  campaign: any,
   variationIndex: number,
   brandKit?: any,
 ): string {

@@ -52,12 +52,6 @@
   "supabase/functions/custom-chat/index.ts": {
     "no-explicit-any": {
       "count": 6
-    },
-    "no-unused-vars": {
-      "count": 2
-    },
-    "prefer-const": {
-      "count": 1
     }
   },
   "supabase/functions/delete-avatar/index.ts": {
@@ -82,13 +76,7 @@
   },
   "supabase/functions/generate-campaign-images/index.ts": {
     "no-explicit-any": {
-      "count": 17
-    },
-    "no-inner-declarations": {
-      "count": 2
-    },
-    "no-unused-vars": {
-      "count": 6
+      "count": 15
     }
   },
   "supabase/functions/generate-custom-asset-images/index.ts": {
@@ -114,9 +102,6 @@
   "supabase/functions/regenerate-campaign-asset/index.ts": {
     "no-explicit-any": {
       "count": 1
-    },
-    "no-unused-vars": {
-      "count": 1
     }
   },
   "supabase/functions/regenerate-standalone-asset/index.ts": {
@@ -127,9 +112,6 @@
   "supabase/functions/social-publish-target/index.ts": {
     "no-explicit-any": {
       "count": 14
-    },
-    "no-unused-vars": {
-      "count": 1
     }
   },
   "supabase/functions/social-publish-worker/index.ts": {

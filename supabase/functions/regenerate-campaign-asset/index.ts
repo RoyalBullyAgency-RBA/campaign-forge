@@ -1,7 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import {
   corsHeaders, jsonResponse, errorResponse,
-  createServiceClient, createUserClient, writeLog, logActivity,
+  createServiceClient, createUserClient, writeLog,
 } from '../_shared/utils.ts';
 import { kickWorker } from '../_shared/kickWorker.ts';
 
