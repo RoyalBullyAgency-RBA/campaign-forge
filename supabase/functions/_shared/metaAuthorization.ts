@@ -18,7 +18,7 @@ export async function loadConnection(
     .eq("id", connectionId)
     .maybeSingle();
   if (error || !data) return null;
-  return data as ConnectionContext;
+  return data;
 }
 
 async function isTeamOwner(

@@ -3,7 +3,7 @@ import { corsHeaders, createServiceClient, createUserClient, buildPromptVars, bu
 import { validateAgainstSchema } from "../_shared/assetSchemas.ts";
 import { loadPeopleProfileContext, PEOPLE_PROFILE_BLOCK_MESSAGE } from "../_shared/peopleProfileContext.ts";
 
-function extractCustomAssetJson(raw: string): unknown | null {
+function extractCustomAssetJson(raw: string): unknown {
   if (!raw) return null;
 
   const s = raw.replace(/^[\uFEFF\s]+/, "").replace(/[\uFEFF\s]+$/, "");
@@ -93,7 +93,7 @@ serve(async (req) => {
 
     const { data: campaign } = await svc.from("campaigns").select("*, avatars(*), products(*)").eq("id", campaign_id).single();
 
-    if ((campaign as any)?.people_profile_access_status === "revoked") {
+    if (campaign?.people_profile_access_status === "revoked") {
       return new Response(JSON.stringify({
         error: "The People Profile selected for this campaign is no longer available. Reconnect or choose another before generating.",
       }), { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -126,7 +126,7 @@ serve(async (req) => {
     }
 
     const channels = (campaign?.channel_mix as string[]) ?? [];
-    const brandKit = await loadBrandKit(svc, (campaign as any)?.brand_kit_id);
+    const brandKit = await loadBrandKit(svc, campaign?.brand_kit_id);
     const vars = buildPromptVars(campaign, avatar, product, channels, brandKit);
     let context = buildContextFromVars(vars);
 
@@ -137,7 +137,7 @@ serve(async (req) => {
 
     // People Profile (Content Voice) — pinned version only, bounded, appended
     // after campaign/Avatar/Product/Brand context and before task instructions.
-    const voice = await loadPeopleProfileContext(svc, campaign as any, null);
+    const voice = await loadPeopleProfileContext(svc, campaign, null);
     if (voice.status === "blocked") {
       return new Response(JSON.stringify({ error: PEOPLE_PROFILE_BLOCK_MESSAGE }), {
         status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" },

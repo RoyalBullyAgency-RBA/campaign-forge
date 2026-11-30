@@ -90,7 +90,7 @@ Deno.serve(async (req) => {
     const token = authHeader.replace("Bearer ", "");
     const { data: claims, error: claimsErr } = await userClient.auth.getClaims(token);
     if (claimsErr || !claims?.claims) return json({ error: "Unauthorized" }, 401);
-    const userId = claims.claims.sub as string;
+    const userId = claims.claims.sub;
 
     const body = await req.json().catch(() => ({}));
     const table = String(body.table || "");

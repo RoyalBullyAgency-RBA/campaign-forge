@@ -83,12 +83,12 @@ serve(async (req) => {
 
     await supabase.from('campaigns').update({ status: 'generating' }).eq('id', campaignId);
 
-    const avatar = campaign.avatars as any;
-    const product = campaign.products as any;
+    const avatar = campaign.avatars;
+    const product = campaign.products;
     const channels = campaign.channel_mix as string[];
 
     const promptsMap = await fetchPrompts(supabase);
-    const brandKit = await loadBrandKit(supabase, (campaign as any).brand_kit_id);
+    const brandKit = await loadBrandKit(supabase, campaign.brand_kit_id);
     const vars = buildPromptVars(campaign, avatar, product, channels, brandKit);
     let contextStr = buildContextFromVars(vars);
 
@@ -137,13 +137,13 @@ serve(async (req) => {
 
       // ---- People Profile (Content Voice): pinned version only, bounded,
       // appended after campaign/Avatar/Product/Brand + file context.
-      const voice = await loadPeopleProfileContext(supabase, campaign as any, assetType);
+      const voice = await loadPeopleProfileContext(supabase, campaign, assetType);
       if (voice.status === 'blocked') {
         await writeLog(supabase, {
           userId: job.user_id, campaignId, jobId: job_id, level: 'error',
           eventType: 'people_profile_blocked',
           message: `Content Voice unavailable (${voice.reason}) — generation stopped.`,
-          metadata: { reason: voice.reason, people_profile_version_id: (campaign as any).people_profile_version_id },
+          metadata: { reason: voice.reason, people_profile_version_id: campaign.people_profile_version_id },
         });
         throw new Error(PEOPLE_PROFILE_BLOCK_MESSAGE);
       }
@@ -215,7 +215,7 @@ Fill in ALL fields with high-quality content. Do not add or remove any keys.`;
             throw new Error("AI returned invalid JSON during regen — please retry");
           }
           const validation = validateAgainstSchema(assetType, parsed);
-          structuredData = parsed as Record<string, unknown>;
+          structuredData = parsed;
           content = structuredToText(assetType, structuredData);
           validationErrors = validation.valid ? undefined : validation.errors;
 
@@ -270,7 +270,7 @@ Fill in ALL fields with high-quality content. Do not add or remove any keys.`;
             validation = validateAgainstSchema(assetType, parsed);
           }
 
-          structuredData = parsed as Record<string, unknown>;
+          structuredData = parsed;
           content = structuredToText(assetType, structuredData);
           validationErrors = validation.valid ? undefined : validation.errors;
 

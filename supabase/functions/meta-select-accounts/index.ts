@@ -26,7 +26,7 @@ Deno.serve(async (req) => {
   const userClient = createClient(SUPABASE_URL, ANON, { global: { headers: { Authorization: authHeader } } });
   const token = authHeader.slice(7);
   const { data: claims } = await userClient.auth.getClaims(token);
-  const userId = claims?.claims?.sub as string | undefined;
+  const userId = claims?.claims?.sub;
   if (!userId) return json({ error: "Unauthorized" }, 401);
 
   let body: {

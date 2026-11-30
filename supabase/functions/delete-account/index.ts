@@ -34,7 +34,7 @@ Deno.serve(async (req) => {
       return json(401, { error: "Unauthorized" });
     }
 
-    const userId = claimsData.claims.sub as string;
+    const userId = claimsData.claims.sub;
     const adminClient = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
 
     // 1. Purge every Meta credential for this app user BEFORE deleting the auth

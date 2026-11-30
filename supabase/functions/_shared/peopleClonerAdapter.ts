@@ -235,7 +235,7 @@ async function requestJson(
         Accept: "application/json",
       },
     });
-  } catch (_e) {
+  } catch {
     throw new ProviderError("retryable", "network_or_timeout");
   } finally {
     clearTimeout(timer);

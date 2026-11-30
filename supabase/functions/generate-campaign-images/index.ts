@@ -49,7 +49,7 @@ serve(async (req) => {
     const styleId: string =
       (typeof styleSetting?.value === 'string'
         ? styleSetting.value
-        : (styleSetting?.value as any)?.value) ?? '111dc692-d470-4eec-b791-3475abac4c46';
+        : styleSetting?.value?.value) ?? '111dc692-d470-4eec-b791-3475abac4c46';
 
     const { data: campaign } = await supabase
       .from('campaigns')
@@ -60,12 +60,11 @@ serve(async (req) => {
 
     await supabase.from('campaigns').update({ status: 'generating' }).eq('id', campaignId);
 
-    const product = campaign.products as any;
-    const avatar = campaign.avatars as any;
+    const product = campaign.products;
 
     // Nothing reads the prompts any more; the read stays so this change leaves the function's requests as they were.
     await fetchPrompts(supabase);
-    const brandKit = await loadBrandKit(supabase, (campaign as any).brand_kit_id);
+    const brandKit = await loadBrandKit(supabase, campaign.brand_kit_id);
 
 
     let assetIds: string[] = [];
@@ -236,7 +235,7 @@ serve(async (req) => {
         // Private bucket: path MUST start with the campaign owner's user_id to satisfy storage RLS
         // when generating signed URLs from the client. Format:
         // {user_id}/campaigns/{campaign_id}/assets/{asset_id}/img_v{vIndex}_{ts}.{ext}
-        const ownerId = (campaign as any)?.user_id ?? job.user_id;
+        const ownerId = campaign?.user_id ?? job.user_id;
         const filePath = `${ownerId}/campaigns/${campaignId}/assets/${currentAssetId}/img_v${vIndex}_${Date.now()}.${imageFormat}`;
 
         const { error: uploadErr } = await supabase.storage
@@ -302,11 +301,11 @@ serve(async (req) => {
 
       if (!asset || !asset.text_content) continue;
 
-      const structured = (asset.content as any)?.structured as Record<string, unknown> | undefined;
+      const structured = asset.content?.structured as Record<string, unknown> | undefined;
 
       if (asset.asset_type === 'image_prompts') {
         if (structured?.image_prompts && Array.isArray(structured.image_prompts)) {
-          const items = structured.image_prompts as any[];
+          const items = structured.image_prompts;
           for (let i = 0; i < items.length; i++) {
             if (isNearDeadline()) { hitDeadline = true; break; }
             const p = items[i];
@@ -325,7 +324,7 @@ serve(async (req) => {
         }
       } else if (asset.asset_type === 'landing_page_copy') {
         if (structured?.benefit_sections && Array.isArray(structured.benefit_sections)) {
-          const sections = structured.benefit_sections as any[];
+          const sections = structured.benefit_sections;
           const sectionCount = 1 + sections.length + 1 + 1; // hero, benefits, credibility, final cta
           for (let i = 0; i < Math.min(10, sectionCount); i++) {
             if (isNearDeadline()) { hitDeadline = true; break; }
@@ -350,7 +349,7 @@ serve(async (req) => {
         }
       } else if (asset.asset_type === 'banner_graphics') {
         if (structured?.banner_items && Array.isArray(structured.banner_items)) {
-          const items = structured.banner_items as any[];
+          const items = structured.banner_items;
           for (let i = 0; i < items.length; i++) {
             if (isNearDeadline()) { hitDeadline = true; break; }
             if (!shouldProcessVariation(i)) continue;
@@ -366,7 +365,7 @@ serve(async (req) => {
           for (let i = 0; i < bannerSections.length; i++) {
             if (isNearDeadline()) { hitDeadline = true; break; }
             if (!shouldProcessVariation(i)) continue;
-            let imagePrompt = customPrompt || buildBannerImagePrompt(bannerSections[i], product, avatar, campaign, i);
+            let imagePrompt = customPrompt || buildBannerImagePrompt(bannerSections[i], product);
             if (userInstructions) {
               imagePrompt += `\n\nIMPORTANT additional instructions from the user: ${userInstructions}`;
             }
@@ -538,9 +537,6 @@ function parseBannerSections(textContent: string): { title: string; details: str
 function buildBannerImagePrompt(
   banner: { title: string; details: string },
   product: any,
-  _avatar: any,
-  _campaign: any,
-  _index: number,
 ): string {
   const brand = product?.name || 'Brand';
   const dimMatch = banner.title.match(/\((\d+)x(\d+)\)/);

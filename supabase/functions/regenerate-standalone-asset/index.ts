@@ -141,7 +141,7 @@ serve(async (req) => {
     const schemaTemplate = getSchemaTemplate(type, workingTitle, channels);
 
     const promptsMap = await fetchPrompts(svc);
-    const dbPrompt = promptsMap['standalone_chat_asset_system'] ?? promptsMap['standalone_chat_system'];
+    const dbPrompt = promptsMap.standalone_chat_asset_system ?? promptsMap.standalone_chat_system;
     let systemPrompt = (dbPrompt?.system_prompt ?? DEFAULT_SYSTEM_PROMPT)
       .replace(/\{\{\s*context\s*\}\}/g, ctx.section);
     systemPrompt += `\n\nWORKING TITLE (use for the campaign_name compatibility field): ${workingTitle}`;
@@ -218,7 +218,7 @@ ${schemaTemplate}`;
 
     const imagePrompts = extractChatImagePrompts(type, validated);
     let imagesQueued = 0;
-    const newVersion = (committed as any)?.version_number ?? asset.version_number + 1;
+    const newVersion = committed?.version_number ?? asset.version_number + 1;
 
     if (imagePrompts.length > 0) {
       // Regenerated imagery replaces the previous variations for this asset.

@@ -52,16 +52,16 @@ serve(async (req) => {
     const encoder = new TextEncoder();
     const files: Record<string, Uint8Array> = {};
 
-    const avatar = campaign.avatars as any;
-    const product = campaign.products as any;
+    const avatar = campaign.avatars;
+    const product = campaign.products;
     // Safe People Profile metadata only — the six source Markdown files are
     // deliberately never included in campaign exports.
     let peopleProfile: Record<string, unknown> | null = null;
-    if ((campaign as any).people_profile_version_id) {
+    if (campaign.people_profile_version_id) {
       const { data: ver } = await supabase
         .from('people_profile_versions')
         .select('id, version, schema_version, published_at, imported_at, people_profile_id')
-        .eq('id', (campaign as any).people_profile_version_id)
+        .eq('id', campaign.people_profile_version_id)
         .maybeSingle();
       if (ver) {
         const { data: pp } = await supabase
@@ -76,7 +76,7 @@ serve(async (req) => {
           published_at: ver.published_at,
           imported_at: ver.imported_at,
           availability: pp?.availability ?? null,
-          access_status: (campaign as any).people_profile_access_status,
+          access_status: campaign.people_profile_access_status,
           note: 'Source profile documents are intentionally excluded from campaign exports.',
         };
       }

@@ -46,7 +46,6 @@ import {
   buildHistoryMessages,
   logChatEvent,
   extractChatImagePrompts,
-  type HistoryRow,
 } from '../_shared/standaloneChat.ts';
 
 
@@ -349,7 +348,7 @@ serve(async (req) => {
       if (rows.length !== attachmentIds.length || rows.some((r: any) => r.conversation_id !== convId)) {
         return errorResponse('One or more attachments do not belong to this conversation', 403);
       }
-      attachments = rows as any;
+      attachments = rows;
     }
 
     const ctx = buildStandaloneContext({ avatar, product, brandKit, attachments });
@@ -375,7 +374,7 @@ serve(async (req) => {
       .neq('id', userMsg.id)
       .order('created_at', { ascending: true })
       .limit(200);
-    const history = buildHistoryMessages((historyRows ?? []) as HistoryRow[]);
+    const history = buildHistoryMessages(historyRows ?? []);
 
     let mode: 'text' | 'asset' = 'text';
     let assetType: string | null = null;
@@ -449,7 +448,7 @@ serve(async (req) => {
         await write({ type: 'status', status: 'generating' });
 
         if (mode === 'text') {
-          const dbPrompt = promptsMap['standalone_chat_system'];
+          const dbPrompt = promptsMap.standalone_chat_system;
           let systemPrompt = (dbPrompt?.system_prompt ?? DEFAULT_TEXT_SYSTEM_PROMPT);
           systemPrompt = interpolatePrompt(systemPrompt.replace(/\{\{\s*context\s*\}\}/g, ctx.section), {
             context: ctx.section,
@@ -530,7 +529,7 @@ serve(async (req) => {
         const channels = ['Facebook', 'Instagram', 'Email', 'Google Ads'];
         const schemaTemplate = getSchemaTemplate(type, workingTitle, channels);
 
-        const dbAssetPrompt = promptsMap['standalone_chat_asset_system'] ?? promptsMap['standalone_chat_system'];
+        const dbAssetPrompt = promptsMap.standalone_chat_asset_system ?? promptsMap.standalone_chat_system;
         let systemPrompt = dbAssetPrompt?.system_prompt
           ? dbAssetPrompt.system_prompt.replace(/\{\{\s*context\s*\}\}/g, ctx.section)
           : DEFAULT_ASSET_SYSTEM_PROMPT.replace(/\{\{\s*context\s*\}\}/g, ctx.section);

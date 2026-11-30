@@ -232,7 +232,7 @@ async function encodeJpeg(img: Image, initialQuality = 88): Promise<Uint8Array> 
 
 async function decodeSource(kind: ImageKind, source: Uint8Array): Promise<Image> {
   if (kind === "jpeg" || kind === "png") {
-    return (await Image.decode(source)) as Image;
+    return await Image.decode(source);
   }
   if (kind === "webp") {
     // @jsquash/webp returns { data: Uint8ClampedArray (RGBA), width, height }
@@ -265,7 +265,7 @@ async function verifyDerivative(
   // full decode is acceptable for the tiny 1024² derivative and guarantees
   // the file isn't truncated.
   try {
-    const decoded = (await Image.decode(bytes)) as Image;
+    const decoded = await Image.decode(bytes);
     if (decoded.width !== TARGET_SIZE || decoded.height !== TARGET_SIZE) return null;
   } catch {
     return null;

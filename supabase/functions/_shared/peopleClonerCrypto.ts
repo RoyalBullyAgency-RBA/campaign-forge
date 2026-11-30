@@ -120,5 +120,5 @@ export function tokenPrefix(token: string): string {
 }
 
 export function isValidTokenShape(token: string): boolean {
-  return /^pc_live_[A-Za-z0-9._\-]{16,256}$/.test(token);
+  return /^pc_live_[A-Za-z0-9._-]{16,256}$/.test(token);
 }

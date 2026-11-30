@@ -144,21 +144,21 @@ serve(async (req) => {
     switch (type) {
       case "avatar": {
         tool = AVATAR_TOOL;
-        const db = promptMap['sample_avatar'];
+        const db = promptMap.sample_avatar;
         systemPrompt = db?.system_prompt ?? "You are a marketing strategist. Generate creative, realistic, and diverse sample data for a customer avatar / ideal customer profile. Each call should produce a completely different persona from a random industry. Be specific and realistic — avoid generic placeholders. Vary the industries, demographics, and psychographics widely.";
         userPrompt = db?.user_prompt ?? "Generate a single, creative, and realistic sample avatar. Make it unique and different from typical examples.";
         break;
       }
       case "product": {
         tool = PRODUCT_TOOL;
-        const db = promptMap['sample_product'];
+        const db = promptMap.sample_product;
         systemPrompt = db?.system_prompt ?? "You are a product marketing expert. Generate creative, realistic, and diverse sample data for a product or service. Each call should produce a completely different product from a random category. Be specific with features, benefits, and pricing — avoid generic placeholders. Vary the product types and industries widely.";
         userPrompt = db?.user_prompt ?? "Generate a single, creative, and realistic sample product. Make it unique and different from typical examples.";
         break;
       }
       case "campaign": {
         tool = CAMPAIGN_TOOL;
-        const db = promptMap['sample_campaign'];
+        const db = promptMap.sample_campaign;
         systemPrompt = db?.system_prompt ?? `You are a digital marketing strategist. Generate creative, realistic sample data for a marketing campaign. The channel_mix MUST only include channels from this exact list: ${(channelOptions || []).join(", ")}. Pick 2-5 channels from that list. Each call should produce a completely different campaign idea.`;
         if (!db?.system_prompt) {
           systemPrompt = `You are a digital marketing strategist. Generate creative, realistic sample data for a marketing campaign. The channel_mix MUST only include channels from this exact list: ${(channelOptions || []).join(", ")}. Pick 2-5 channels from that list. Each call should produce a completely different campaign idea.`;

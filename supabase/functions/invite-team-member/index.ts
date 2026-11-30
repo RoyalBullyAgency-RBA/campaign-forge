@@ -29,7 +29,7 @@ Deno.serve(async (req) => {
     const token = authHeader.replace("Bearer ", "");
     const { data: claims, error: claimsErr } = await userClient.auth.getClaims(token);
     if (claimsErr || !claims?.claims) return json({ error: "Unauthorized" }, 401);
-    const userId = claims.claims.sub as string;
+    const userId = claims.claims.sub;
 
     const { team_id, email } = await req.json().catch(() => ({}));
     if (!team_id || !email) return json({ error: "team_id and email are required" }, 400);

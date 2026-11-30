@@ -338,7 +338,7 @@ PRODUCT:
 export async function loadBrandKit(
   supabase: ReturnType<typeof createServiceClient>,
   brandKitId: string | null | undefined,
-): Promise<any | null> {
+) {
   if (!brandKitId) return null;
   try {
     const { data, error } = await supabase
@@ -480,7 +480,7 @@ export async function buildFileContextSection(
       stats.selected_avatar_file_count = (avatarFiles ?? []).length;
 
       const picked = pickFilesWithinBudget(
-        (avatarFiles ?? []) as FileRow[],
+        avatarFiles ?? [],
         AVATAR_FILE_MAX_COUNT,
         AVATAR_FILE_TOTAL_LIMIT,
       );
@@ -510,7 +510,7 @@ export async function buildFileContextSection(
       stats.selected_product_file_count = (productFiles ?? []).length;
 
       const picked = pickFilesWithinBudget(
-        (productFiles ?? []) as FileRow[],
+        productFiles ?? [],
         PRODUCT_FILE_MAX_COUNT,
         PRODUCT_FILE_TOTAL_LIMIT,
       );
@@ -546,7 +546,7 @@ export async function buildFileContextSection(
           .limit(TEAM_FILE_MAX_COUNT * 2);
 
         const picked = pickFilesWithinBudget(
-          (teamFiles ?? []) as FileRow[],
+          teamFiles ?? [],
           TEAM_FILE_MAX_COUNT,
           TEAM_FILE_TOTAL_LIMIT,
         );

@@ -220,7 +220,7 @@ async function allowedTeamIdsForOwner(supabase: ServiceClient, ownerId: string):
 async function markCampaignVoiceRevoked(supabase: ServiceClient, campaignId: string): Promise<void> {
   try {
     await supabase.from('campaigns').update({ people_profile_access_status: 'revoked' }).eq('id', campaignId);
-  } catch (_e) {
+  } catch {
     // Never let bookkeeping failure leak upstream; the request is blocked regardless.
   }
 }

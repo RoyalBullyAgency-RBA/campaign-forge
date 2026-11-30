@@ -164,7 +164,7 @@ serve(async (req) => {
     const styleId: string =
       (typeof styleSetting?.value === 'string'
         ? styleSetting.value
-        : (styleSetting?.value as any)?.value) ?? '111dc692-d470-4eec-b791-3475abac4c46';
+        : styleSetting?.value?.value) ?? '111dc692-d470-4eec-b791-3475abac4c46';
 
     let success = 0;
     let failure = 0;

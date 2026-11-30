@@ -43,7 +43,7 @@ serve(async (req) => {
       .eq('version_number', campaign.current_version_number)
       .single();
 
-    const conversationHistory = (currentAsset?.content as any)?.conversation_history ?? null;
+    const conversationHistory = currentAsset?.content?.conversation_history ?? null;
 
     // Atomically increment the version number using an optimistic lock.
     // If another request already incremented it, the WHERE clause matches zero rows and
