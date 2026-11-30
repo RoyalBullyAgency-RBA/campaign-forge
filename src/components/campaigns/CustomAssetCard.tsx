@@ -240,7 +240,7 @@ export function CustomAssetCard({ asset, campaignId }: CustomAssetCardProps) {
             {itemCount} item{itemCount !== 1 ? "s" : ""}
           </span>
           {hasAnyImage && asset.images_status !== "none" && (
-            <StatusPill status={asset.images_status as Exclude<ImagesStatus, "none">} />
+            <StatusPill status={asset.images_status} />
           )}
         </div>
         <Button

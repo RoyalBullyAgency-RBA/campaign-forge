@@ -19,7 +19,7 @@ interface ItemImage {
 }
 
 interface ItemTextContent {
-  format?: "markdown" | "plain" | "html" | string | null;
+  format?: string | null;
   body?: string | null;
 }
 

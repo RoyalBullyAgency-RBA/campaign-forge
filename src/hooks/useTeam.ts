@@ -54,7 +54,7 @@ export function useTeam() {
         .eq("owner_id", userId!)
         .maybeSingle();
       if (error) throw error;
-      return (data as Team) ?? null;
+      return data ?? null;
     },
   });
 

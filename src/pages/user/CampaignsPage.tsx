@@ -37,7 +37,7 @@ export default function CampaignsPage() {
   const [statusFilter, setStatusFilter] = useState<FilterStatus>("all");
   const [memberFilter, setMemberFilter] = useState<string>("all");
   const [showCreate, setShowCreate] = useState(false);
-  const [editingCampaign, setEditingCampaign] = useState<any | null>(null);
+  const [editingCampaign, setEditingCampaign] = useState<any>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [shareTarget, setShareTarget] = useState<{ id: string; name: string } | null>(null);
 
@@ -118,7 +118,7 @@ export default function CampaignsPage() {
   const { data: assetCounts = {} } = useQuery({
     queryKey: ["campaign-asset-counts", campaigns.map((c: any) => c.id).join(",")],
     queryFn: async () => {
-      const ids = (campaigns as any[]).map((c) => c.id);
+      const ids = campaigns.map((c) => c.id);
       if (ids.length === 0) return {};
       const { data } = await supabase.from("campaign_assets").select("campaign_id").in("campaign_id", ids);
       const counts: Record<string, number> = {};
@@ -191,7 +191,7 @@ export default function CampaignsPage() {
   const memberProfilesById = new Map(teamMemberProfiles.map((p: any) => [p.id, p]));
 
   const filtered = useMemo(() => {
-    let list = campaigns as any[];
+    let list = campaigns;
     if (mode === "owner") {
       if (memberFilter === "mine") list = list.filter((c) => c.user_id === user!.id);
       else if (memberFilter !== "all") list = list.filter((c) => c.user_id === memberFilter);
@@ -224,7 +224,7 @@ export default function CampaignsPage() {
 
   const renderCard = (c: any, opts: { readOnly?: boolean; ownerInfo?: any } = {}) => (
     <CampaignCard
-      key={c.id} campaign={c as any}
+      key={c.id} campaign={c}
       avatarName={c.avatars?.name} productName={c.products?.name}
       assetCount={assetCounts[c.id] ?? 0}
       onClick={() => navigate(`/campaigns/${c.id}`)}
@@ -329,7 +329,7 @@ export default function CampaignsPage() {
             return (
               <div key={memberId}>
                 <h2 className="text-sm font-semibold text-foreground mb-3">
-                  Member: <span className="text-muted-foreground">{(profile as any)?.full_name ?? (profile as any)?.email ?? "Unknown"}</span>
+                  Member: <span className="text-muted-foreground">{profile?.full_name ?? profile?.email ?? "Unknown"}</span>
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   {list.map((c) => renderCard(c, { readOnly: true, ownerInfo: profile }))}
@@ -382,7 +382,7 @@ export default function CampaignsPage() {
         <DialogContent className="bg-background border-border max-w-lg">
           <DialogHeader><DialogTitle className="text-foreground">Edit Campaign</DialogTitle></DialogHeader>
           {editingCampaign && (
-            <CampaignEditForm initialData={editingCampaign} onSubmit={async (d) => { await updateMutation.mutateAsync({ id: editingCampaign.id, data: { name: d.name!, objective: d.objective, notes: d.notes } }); }} onCancel={() => setEditingCampaign(null)} isSubmitting={updateMutation.isPending} />
+            <CampaignEditForm initialData={editingCampaign} onSubmit={async (d) => { await updateMutation.mutateAsync({ id: editingCampaign.id, data: { name: d.name, objective: d.objective, notes: d.notes } }); }} onCancel={() => setEditingCampaign(null)} isSubmitting={updateMutation.isPending} />
           )}
         </DialogContent>
       </Dialog>

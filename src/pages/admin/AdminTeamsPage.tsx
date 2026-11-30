@@ -49,7 +49,7 @@ export default function AdminTeamsPage() {
         .select("id, name, owner_id, created_at")
         .order("created_at", { ascending: false });
       if (error) throw error;
-      return (data ?? []) as TeamRow[];
+      return data ?? [];
     },
   });
 
@@ -79,7 +79,7 @@ export default function AdminTeamsPage() {
         .from("team_members")
         .select("team_id, user_id, status, join_source");
       if (error) throw error;
-      return (data ?? []) as Array<{ team_id: string; user_id: string; status: string; join_source: string }>;
+      return data ?? [];
     },
   });
 

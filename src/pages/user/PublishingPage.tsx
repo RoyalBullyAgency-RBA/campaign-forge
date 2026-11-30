@@ -12,7 +12,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { CalendarClock, RefreshCw, XCircle, Facebook, Instagram, Loader2, ExternalLink, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
-import { format } from "date-fns";
 
 type PostStatus = "draft" | "scheduled" | "publishing" | "partially_published" | "published" | "failed" | "cancelled";
 type TargetStatus = "scheduled" | "publishing" | "retry_wait" | "published" | "failed" | "cancelled";
@@ -92,7 +91,7 @@ export default function PublishingPage() {
   const [cancelPost, setCancelPost] = useState<PostRow | null>(null);
   const [reschedulePost, setReschedulePost] = useState<PostRow | null>(null);
   const [rescheduleLocal, setRescheduleLocal] = useState<string>("");
-  const [busy, setBusy] = useState<boolean>(false);
+  const [, setBusy] = useState<boolean>(false);
 
   const statuses = TAB_STATUSES[tab];
 
@@ -118,14 +117,14 @@ export default function PublishingPage() {
     },
     enabled: !!user,
     refetchInterval: (query) => {
-      const rows = query.state.data as PostRow[] | undefined;
+      const rows = query.state.data;
       const active = rows?.some((r) => r.status === "publishing" || r.status === "partially_published");
       return active ? 5000 : false;
     },
   });
 
   const filtered = useMemo(() => {
-    return (posts as PostRow[])
+    return posts
       .filter((p) => platformFilter === "all" || p.social_post_targets?.some((t) => t.platform === platformFilter))
       .filter((p) => !search.trim() || p.caption_snapshot.toLowerCase().includes(search.toLowerCase()) || (p.campaigns?.name ?? "").toLowerCase().includes(search.toLowerCase()));
   }, [posts, platformFilter, search]);
@@ -339,7 +338,6 @@ export default function PublishingPage() {
                   <>
                     <Button variant="outline" onClick={() => {
                       const d = new Date(detailPost.scheduled_at);
-                      const pad = (n: number) => String(n).padStart(2, "0");
                       const fmt = new Intl.DateTimeFormat("en-CA", {
                         timeZone: detailPost.scheduled_timezone, hour12: false,
                         year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit"

@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Zap, Mail, Lock, Loader2, AlertTriangle } from "lucide-react";
+import { Mail, Lock, Loader2, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { LegalFooter } from "@/components/legal/LegalFooter";
 import { Wordmark } from "@/components/shared/Wordmark";

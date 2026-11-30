@@ -20,7 +20,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
 import {
-  Megaphone, Search, Trash2, Download, ChevronRight,
+  Megaphone, Search, Trash2, ChevronRight,
   FileText, ExternalLink
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
@@ -41,15 +41,6 @@ type Campaign = {
   updated_at: string;
 };
 
-type CampaignAsset = {
-  id: string;
-  asset_type: string;
-  title: string;
-  status: string;
-  version_number: number;
-  created_at: string;
-};
-
 const STATUSES = ["draft", "generating", "completed", "failed", "archived"];
 
 export default function AdminCampaignsPage() {
@@ -68,7 +59,7 @@ export default function AdminCampaignsPage() {
       if (statusFilter !== "all") q = q.eq("status", statusFilter);
       const { data, error } = await q;
       if (error) throw error;
-      return (data ?? []) as Campaign[];
+      return data ?? [];
     },
   });
 
@@ -76,7 +67,7 @@ export default function AdminCampaignsPage() {
   const { data: profileMap = {} } = useQuery({
     queryKey: ["admin-campaigns-profiles", userIds.sort().join(",")],
     queryFn: async () => {
-      if (userIds.length === 0) return {} as Record<string, { full_name: string | null; email: string | null }>;
+      if (userIds.length === 0) return {};
       const { data } = await supabase.from("profiles").select("id, full_name, email").in("id", userIds);
       const map: Record<string, { full_name: string | null; email: string | null }> = {};
       (data ?? []).forEach((p: any) => { map[p.id] = { full_name: p.full_name, email: p.email }; });
@@ -96,7 +87,7 @@ export default function AdminCampaignsPage() {
       if (!selectedCampaign) return [];
       const { data } = await supabase.from("campaign_assets").select("id, asset_type, title, status, version_number, created_at")
         .eq("campaign_id", selectedCampaign.id).order("asset_type");
-      return (data ?? []) as CampaignAsset[];
+      return data ?? [];
     },
     enabled: !!selectedCampaign,
   });
@@ -252,7 +243,7 @@ export default function AdminCampaignsPage() {
                     {selectedLogs.length > 0 && (
                       <Button variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground gap-1"
                         onClick={async () => {
-                          const { error } = await supabase.from("generation_logs").delete().eq("campaign_id", selectedCampaign!.id);
+                          const { error } = await supabase.from("generation_logs").delete().eq("campaign_id", selectedCampaign.id);
                           if (error) toast.error(error.message);
                           else { toast.success("Logs cleared"); queryClient.invalidateQueries({ queryKey: ["admin-campaign-logs", selectedCampaign?.id] }); }
                         }}>

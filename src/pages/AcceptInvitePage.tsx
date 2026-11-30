@@ -57,12 +57,12 @@ export default function AcceptInvitePage() {
       const { data, error } = await supabase.functions.invoke("accept-team-invitation", {
         body: { token },
       });
-      if (error || (data as any)?.error) {
-        setAcceptError((data as any)?.error || error?.message || "Failed to accept invitation");
+      if (error || data?.error) {
+        setAcceptError(data?.error || error?.message || "Failed to accept invitation");
         setAccepting(false);
         return;
       }
-      setAcceptedTeamName((data as any)?.team_name ?? preview.team_name);
+      setAcceptedTeamName(data?.team_name ?? preview.team_name);
       await refreshProfile();
       setAccepting(false);
       setTimeout(() => navigate("/dashboard"), 2000);

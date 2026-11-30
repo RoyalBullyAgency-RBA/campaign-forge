@@ -19,7 +19,7 @@ import { Link, useSearchParams } from "react-router-dom";
 
 interface MetaAccountRow {
   id: string;
-  platform: "facebook_page" | "instagram" | string;
+  platform: string;
   account_name: string;
   username: string | null;
   profile_picture_url: string | null;
@@ -105,7 +105,7 @@ export function MetaConnectionsSection() {
         setTeamOwnerId(null);
       }
 
-      setConnection((conn as MetaConnectionRow | null) ?? null);
+      setConnection(conn ?? null);
       if (conn?.id) {
         const { data: rows } = await supabase.from("meta_accounts")
           .select("id, platform, account_name, username, profile_picture_url, can_publish, is_selected, status, tasks, facebook_page_id")
@@ -149,11 +149,11 @@ export function MetaConnectionsSection() {
       const { data, error } = await supabase.functions.invoke("meta-oauth-start", {
         body: { team_id: activeTeamId ?? null, return_path: "/settings" },
       });
-      if (error || !(data as any)?.authorization_url) {
-        toast.error((error as any)?.message ?? "Could not start Meta connection");
+      if (error || !data?.authorization_url) {
+        toast.error(error?.message ?? "Could not start Meta connection");
         return;
       }
-      window.location.href = (data as any).authorization_url as string;
+      window.location.href = data.authorization_url as string;
     } finally {
       setConnecting(false);
     }

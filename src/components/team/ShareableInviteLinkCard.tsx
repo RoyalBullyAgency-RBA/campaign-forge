@@ -21,7 +21,7 @@ export function ShareableInviteLinkCard({ teamId }: Props) {
         body: { team_id: teamId },
       });
       if (error) throw error;
-      if ((data as any)?.error) throw new Error((data as any).error);
+      if (data?.error) throw new Error(data.error);
       return data as { invite_url: string; token: string };
     },
     staleTime: 1000 * 60 * 10,
@@ -40,7 +40,7 @@ export function ShareableInviteLinkCard({ teamId }: Props) {
         body: { team_id: teamId },
       });
       if (error) throw error;
-      if ((data as any)?.error) throw new Error((data as any).error);
+      if (data?.error) throw new Error(data.error);
       return data as { invite_url: string; token: string };
     },
     onSuccess: (newData) => {

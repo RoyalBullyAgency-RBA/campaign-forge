@@ -75,7 +75,7 @@ export default function CustomAssetDetailPage() {
     }
   };
 
-  const { data: asset, isLoading, isError } = useQuery({
+  const { data: asset, isLoading, isError } = useQuery<CustomAssetRow | null>({
     queryKey: ["custom-asset", customAssetId],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -84,7 +84,7 @@ export default function CustomAssetDetailPage() {
         .eq("id", customAssetId!)
         .maybeSingle();
       if (error) throw error;
-      return data as CustomAssetRow | null;
+      return data;
     },
     enabled: !!customAssetId,
   });
@@ -112,7 +112,7 @@ export default function CustomAssetDetailPage() {
   }, [customAssetId, qc]);
 
   const { items, summary, deliveryNotes, sourceLabel } = useMemo(() => {
-    const sc = asset?.structured_content as any;
+    const sc = asset?.structured_content;
     const scItems: CustomAssetItem[] = Array.isArray(sc?.items) ? sc.items : [];
     const sourceLabel =
       asset?.source === "chat_manual"

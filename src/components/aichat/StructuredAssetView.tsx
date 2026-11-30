@@ -138,7 +138,7 @@ function Field({ label, value }: { label: string; value: Json }) {
     return (
       <div className="space-y-1">
         <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{label}</p>
-        <StringList items={value as string[]} />
+        <StringList items={value} />
       </div>
     );
   }

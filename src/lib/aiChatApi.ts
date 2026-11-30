@@ -339,7 +339,7 @@ export async function saveChatOutputAsAsset(messageId: string, title?: string) {
     p_message_id: messageId,
   });
   if (error) throw error;
-  const assetId = data as string;
+  const assetId = data;
 
   // The RPC derives the title from the output; honour an edited title, but only
   // when the row is still the one we just created (owner-scoped by RLS).

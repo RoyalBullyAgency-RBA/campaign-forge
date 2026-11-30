@@ -123,13 +123,13 @@ export function AvatarCard({
 
       {avatar.pain_points && avatar.pain_points.length > 0 && (
         <div className="flex flex-wrap gap-1 mb-3">
-          {(avatar.pain_points as string[]).slice(0, 3).map((p, i) => (
+          {avatar.pain_points.slice(0, 3).map((p, i) => (
             <span key={i} className="inline-block text-[10px] rounded-md bg-primary/10 text-primary px-1.5 py-0.5">
               {p}
             </span>
           ))}
-          {(avatar.pain_points as string[]).length > 3 && (
-            <span className="text-[10px] text-muted-foreground">+{(avatar.pain_points as string[]).length - 3} more</span>
+          {avatar.pain_points.length > 3 && (
+            <span className="text-[10px] text-muted-foreground">+{avatar.pain_points.length - 3} more</span>
           )}
         </div>
       )}

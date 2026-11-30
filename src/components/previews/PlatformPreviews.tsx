@@ -1,5 +1,5 @@
 import { useState } from "react"; 
-import { ChevronLeft, ChevronRight, ThumbsUp, MessageCircle, Share2, Send, Heart, Bookmark, MoreHorizontal, Globe, Repeat2, ImageIcon, RefreshCw, Loader2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, ThumbsUp, MessageCircle, Share2, Send, Heart, Bookmark, MoreHorizontal, Globe, Repeat2, ImageIcon, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/shared/CopyButton";
 import { cn } from "@/lib/utils";
@@ -187,7 +187,7 @@ function VariationCarousel({ variations, renderCard, currentIndex, onIndexChange
 }) {
   const [internalIdx, setInternalIdx] = useState(0);
   const isControlled = typeof currentIndex === "number";
-  const rawIdx = isControlled ? (currentIndex as number) : internalIdx;
+  const rawIdx = isControlled ? currentIndex : internalIdx;
   const idx = variations.length > 0 ? Math.min(Math.max(rawIdx, 0), variations.length - 1) : 0;
   const setIdx = (next: number) => {
     if (!isControlled) setInternalIdx(next);
@@ -1121,7 +1121,7 @@ function StructuredAdCopyPreview({ data, images }: { data: any; images: AssetIma
 function StructuredBannerPreview({ data, images }: { data: any; images: AssetImage[] }) {
   const items: any[] = data?.banner_items || [];
 
-  type Cell = { key: string; banner: any | null; image: AssetImage | undefined; index: number };
+  type Cell = { key: string; banner: any; image: AssetImage | undefined; index: number };
   const cells: Cell[] = items.map((b, i) => ({
     key: `item-${i}`,
     banner: b,
@@ -1146,7 +1146,7 @@ function StructuredBannerPreview({ data, images }: { data: any; images: AssetIma
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      {cells.map((cell, i) => {
+      {cells.map((cell) => {
         const b = cell.banner;
         const image = cell.image;
         const headline = b?.headline || `Banner ${cell.index + 1}`;
@@ -1746,8 +1746,8 @@ export function PlatformPreviewPanel({ textContent, assetType, images = [], cont
   }
 
   const getCopyText = () => {
-    if (assetType === "email_copy" && groups["email"]?.length) {
-      return groups["email"].map(v => [v.subject && `Subject: ${v.subject}`, v.body, v.cta && `CTA: ${v.cta}`].filter(Boolean).join("\n")).join("\n\n---\n\n");
+    if (assetType === "email_copy" && groups.email?.length) {
+      return groups.email.map(v => [v.subject && `Subject: ${v.subject}`, v.body, v.cta && `CTA: ${v.cta}`].filter(Boolean).join("\n")).join("\n\n---\n\n");
     }
     if (variations.length > 0 && groups[activePlatform]) {
       return groups[activePlatform].map(v => [v.headline, v.subject, v.body, v.cta].filter(Boolean).join("\n")).join("\n\n---\n\n");

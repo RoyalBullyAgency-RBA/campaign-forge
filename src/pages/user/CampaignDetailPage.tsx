@@ -7,7 +7,6 @@ import { logActivity } from "@/lib/activity";
 import { fetchCampaignProfilePin, setCampaignProfileVersion } from "@/lib/peopleProfilesApi";
 import { getVisibleJobError, hasUnresolvedJobIssue, sanitizeIssueText } from "@/lib/jobIssues";
 import { assetTypeRequiresImages, getEffectiveAssetStatus } from "@/lib/assetStatus";
-import { PageHeader } from "@/components/shared/PageHeader";
 import { stripMarkdown } from "@/components/previews/PlatformPreviews";
 import { LoadingState } from "@/components/shared/LoadingState";
 import { ErrorState } from "@/components/shared/ErrorState";
@@ -52,11 +51,11 @@ export default function CampaignDetailPage() {
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [showGeneratePrompt, setShowGeneratePrompt] = useState<boolean>(
-    Boolean((location.state as any)?.promptGenerate)
+    Boolean(location.state?.promptGenerate)
   );
 
   useEffect(() => {
-    if ((location.state as any)?.promptGenerate) {
+    if (location.state?.promptGenerate) {
       window.history.replaceState({}, document.title);
     }
   }, []);
@@ -741,7 +740,7 @@ export default function CampaignDetailPage() {
               : voiceUnavailable
                 ? "Source unavailable"
                 : newerVersionAvailable
-                  ? `Newer imported version v${profilePin!.latest_version} available`
+                  ? `Newer imported version v${profilePin.latest_version} available`
                   : "Pinned version"
           }
         />
@@ -750,8 +749,8 @@ export default function CampaignDetailPage() {
       {newerVersionAvailable && !voiceUnavailable && assets.length === 0 && (
         <div className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3">
           <p className="text-xs text-muted-foreground flex-1 min-w-[240px]">
-            A newer imported version (v{profilePin!.latest_version}) of {profilePin!.display_name} exists.
-            This campaign keeps v{profilePin!.version} unless you switch.
+            A newer imported version (v{profilePin.latest_version}) of {profilePin.display_name} exists.
+            This campaign keeps v{profilePin.version} unless you switch.
           </p>
           <Button size="sm" variant="outline" className="border-border" onClick={() => setShowUseLatest(true)}>
             Use latest version
@@ -1108,7 +1107,7 @@ export default function CampaignDetailPage() {
       <Dialog open={showEdit} onOpenChange={setShowEdit}>
         <DialogContent className="bg-background border-border max-w-lg">
           <DialogHeader><DialogTitle className="text-foreground">Edit Campaign</DialogTitle></DialogHeader>
-          <CampaignEditForm initialData={campaign} onSubmit={async (d) => { await updateMutation.mutateAsync({ name: d.name!, objective: d.objective, notes: d.notes, brand_kit_id: d.brand_kit_id }); }} onCancel={() => setShowEdit(false)} isSubmitting={updateMutation.isPending} />
+          <CampaignEditForm initialData={campaign} onSubmit={async (d) => { await updateMutation.mutateAsync({ name: d.name, objective: d.objective, notes: d.notes, brand_kit_id: d.brand_kit_id }); }} onCancel={() => setShowEdit(false)} isSubmitting={updateMutation.isPending} />
         </DialogContent>
       </Dialog>
 
@@ -1130,7 +1129,7 @@ function SummaryCard({ icon, label, value, sub, onClick }: { icon: React.ReactNo
 }
 
 function getAssetPreviewText(asset: any): string {
-  const structured = (asset.content as any)?.structured;
+  const structured = asset.content?.structured;
   if (structured && typeof structured === 'object') {
     const candidates = [
       structured.campaign_name, structured.objective, structured.title,
@@ -1436,14 +1435,4 @@ function AssetCard({
       </div>
     </div>
   );
-}
-
-function groupAssetsByType(assets: any[]): Record<string, any[]> {
-  const groups: Record<string, any[]> = {};
-  for (const a of assets) {
-    const type = a.asset_type as string;
-    if (!groups[type]) groups[type] = [];
-    groups[type].push(a);
-  }
-  return groups;
 }

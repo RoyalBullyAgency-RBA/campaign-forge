@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Facebook, Instagram, Loader2, AlertTriangle, Info, Settings as SettingsIcon, Sparkles } from "lucide-react";
 import { toast } from "sonner";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
 
 interface CaptionItem {
@@ -91,7 +91,7 @@ function wallClockInTzToUtc(local: string, tz: string): Date | null {
   const [, y, mo, d, h, mi] = m.map(Number) as unknown as [string, number, number, number, number, number];
   // Guess: pretend the numbers are UTC, compute what they'd render as in tz,
   // then correct the offset.
-  const guess = Date.UTC(y as unknown as number, (mo as number) - 1, d as number, h as number, mi as number);
+  const guess = Date.UTC(y, mo - 1, d, h, mi);
   const fmt = new Intl.DateTimeFormat("en-US", {
     timeZone: tz, hour12: false,
     year: "numeric", month: "2-digit", day: "2-digit",
@@ -109,8 +109,7 @@ function wallClockInTzToUtc(local: string, tz: string): Date | null {
 }
 
 export function ScheduleSocialDialog({ open, onOpenChange, campaignId, campaignAssetId, caption, image, onScheduled }: Props) {
-  const { user, activeTeamId, isActiveTeamOwner, isActiveTeamAdmin } = useAuth();
-  const navigate = useNavigate();
+  const { user, activeTeamId, isActiveTeamAdmin } = useAuth();
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -260,13 +259,13 @@ export function ScheduleSocialDialog({ open, onOpenChange, campaignId, campaignA
           destinations,
         },
       });
-      if (error || (data as any)?.error) {
-        toast.error((data as any)?.error ?? error?.message ?? "Could not schedule post");
+      if (error || data?.error) {
+        toast.error(data?.error ?? error?.message ?? "Could not schedule post");
         return;
       }
       toast.success(timing === "now" ? "Publish request queued" : "Post scheduled");
       onOpenChange(false);
-      onScheduled?.((data as any)?.social_post_id);
+      onScheduled?.(data?.social_post_id);
     } catch (e: any) {
       toast.error(e?.message ?? "Unexpected error");
     } finally {
@@ -301,7 +300,7 @@ export function ScheduleSocialDialog({ open, onOpenChange, campaignId, campaignA
                   </Alert>
                 ) : (
                   <div className="rounded-lg overflow-hidden border border-border bg-muted/30">
-                    <img src={image!.public_url ?? undefined} alt="Selected" className="w-full max-h-64 object-contain bg-background" />
+                    <img src={image.public_url ?? undefined} alt="Selected" className="w-full max-h-64 object-contain bg-background" />
                   </div>
                 )}
                 <div>

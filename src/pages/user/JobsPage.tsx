@@ -97,7 +97,7 @@ export default function JobsPage() {
         .eq("user_id", user!.id)
         .limit(500);
       if (error) throw error;
-      return (data ?? []) as { status: string; last_error: string | null }[];
+      return data ?? [];
     },
     enabled: !!user,
   });

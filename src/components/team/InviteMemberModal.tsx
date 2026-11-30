@@ -61,10 +61,10 @@ export function InviteMemberModal({ open, onOpenChange, team, members, pendingIn
         body: { team_id: team.id, email: normalized },
       });
       if (fnErr) throw new Error(fnErr.message);
-      if ((data as any)?.error) throw new Error((data as any).error);
+      if (data?.error) throw new Error(data.error);
 
-      const link = (data as any)?.invite_url
-        || `${window.location.origin}/accept-invite?token=${(data as any)?.token}`;
+      const link = data?.invite_url
+        || `${window.location.origin}/accept-invite?token=${data?.token}`;
       return link as string;
     },
     onSuccess: (link) => {

@@ -22,7 +22,7 @@ function looksLikeJsonOrSynthetic(content: string): boolean {
   if (t.startsWith("{") && t.endsWith("}")) {
     try {
       const o = JSON.parse(t);
-      return !!o && (o as any).asset_type === "custom_asset";
+      return !!o && o.asset_type === "custom_asset";
     } catch {
       return false;
     }

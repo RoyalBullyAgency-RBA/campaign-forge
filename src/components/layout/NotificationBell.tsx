@@ -58,7 +58,7 @@ export function NotificationBell() {
           .eq("user_id", user.id)
           .eq("read", false),
       ]);
-      setNotifications((list ?? []) as Notification[]);
+      setNotifications((list ?? []));
       setUnreadCount(count ?? 0);
     };
 

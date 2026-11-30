@@ -11,7 +11,6 @@ import {
 import { User, Users, ChevronDown, Check, Plus, Settings } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
 
 export function TeamSwitcher() {
   const navigate = useNavigate();

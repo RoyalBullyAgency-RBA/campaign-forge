@@ -15,7 +15,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Users, UserPlus, Edit2, X, CircleUser, Mail, LogOut, Trash2, ArrowRightLeft, Check, Link2, Copy, RefreshCw } from "lucide-react";
+import { Users, UserPlus, Edit2, X, CircleUser, Mail, LogOut, Trash2, ArrowRightLeft, Check, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { CreateTeamModal } from "@/components/team/CreateTeamModal";
 import { InviteMemberModal } from "@/components/team/InviteMemberModal";
@@ -52,7 +52,7 @@ export default function TeamPage() {
   const { user, profile, refreshProfile, activeTeamId, isActiveTeamAdmin } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { ownedTeam, memberTeams, ownedTeamMembers, pendingInvitations, activeTeam, isLoading, refetch } = useTeam();
+  const { ownedTeam, memberTeams, ownedTeamMembers, pendingInvitations, activeTeam, isLoading } = useTeam();
 
   const [showCreate, setShowCreate] = useState(false);
   const [showInvite, setShowInvite] = useState(false);
@@ -686,7 +686,6 @@ export default function TeamPage() {
 function MemberView({
   teamId, teamName, ownerId, onLeave,
 }: { teamId: string; teamName: string; ownerId: string; onLeave: () => void }) {
-  const queryClient = useQueryClient();
   const { data, isLoading, isError, isFetching, refetch: refetchMembers } = useMembersForTeam(teamId, ownerId);
 
   const owner = data?.owner;

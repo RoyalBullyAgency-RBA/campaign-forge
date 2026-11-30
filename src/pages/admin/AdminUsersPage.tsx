@@ -38,7 +38,7 @@ export default function AdminUsersPage() {
     queryFn: async () => {
       const { data, error } = await supabase.from("profiles").select("*").order("created_at", { ascending: false });
       if (error) throw error;
-      return (data ?? []) as Profile[];
+      return data ?? [];
     },
   });
 

@@ -309,7 +309,7 @@ export function CampaignChat({ campaignId, campaignAvatarId, campaignProductId }
         .replace(/```json:custom-asset[\s\S]*?```/gi, "")
         .trim();
       const wordCount = cleaned ? cleaned.trim().split(/\s+/).filter(Boolean).length : 0;
-      const campaignName = (campaign?.name as string | undefined) ?? "";
+      const campaignName = campaign?.name ?? "";
       const structured_content = {
         asset_type: "custom_asset",
         campaign_name: campaignName,

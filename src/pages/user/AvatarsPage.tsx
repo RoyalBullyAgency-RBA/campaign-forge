@@ -45,7 +45,7 @@ export default function AvatarsPage() {
   const [sort, setSort] = useState<SortOption>("newest");
   const [showCreate, setShowCreate] = useState(false);
   const [pendingSuggestions, setPendingSuggestions] = useState<{ id: number; items: Array<{ field: string; value: unknown }> } | null>(null);
-  const [editingAvatar, setEditingAvatar] = useState<any | null>(null);
+  const [editingAvatar, setEditingAvatar] = useState<any>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [affectedCampaignCount, setAffectedCampaignCount] = useState(0);
   const [memberFilter, setMemberFilter] = useState<string>("all"); // "all" | "mine" | userId
@@ -180,13 +180,13 @@ export default function AvatarsPage() {
         name: data.name,
         industry: data.industry || null,
         audience_type: data.audience_type || null,
-        demographics: data.demographics as unknown as Json,
-        psychographics: data.psychographics as unknown as Json,
-        pain_points: data.pain_points as unknown as Json,
-        desires: data.desires as unknown as Json,
-        objections: data.objections as unknown as Json,
-        buying_triggers: data.buying_triggers as unknown as Json,
-        tone_preferences: data.tone_preferences as unknown as Json,
+        demographics: data.demographics,
+        psychographics: data.psychographics,
+        pain_points: data.pain_points,
+        desires: data.desires,
+        objections: data.objections,
+        buying_triggers: data.buying_triggers,
+        tone_preferences: data.tone_preferences,
         notes: data.notes || null,
       }]).select().single();
       if (error) throw error;
@@ -212,13 +212,13 @@ export default function AvatarsPage() {
         name: data.name,
         industry: data.industry || null,
         audience_type: data.audience_type || null,
-        demographics: data.demographics as unknown as Json,
-        psychographics: data.psychographics as unknown as Json,
-        pain_points: data.pain_points as unknown as Json,
-        desires: data.desires as unknown as Json,
-        objections: data.objections as unknown as Json,
-        buying_triggers: data.buying_triggers as unknown as Json,
-        tone_preferences: data.tone_preferences as unknown as Json,
+        demographics: data.demographics,
+        psychographics: data.psychographics,
+        pain_points: data.pain_points,
+        desires: data.desires,
+        objections: data.objections,
+        buying_triggers: data.buying_triggers,
+        tone_preferences: data.tone_preferences,
         notes: data.notes || null,
       }).eq("id", id);
       if (error) throw error;
@@ -319,7 +319,7 @@ export default function AvatarsPage() {
   const renderCard = (avatar: any, opts: { readOnly?: boolean; ownerInfo?: any } = {}) => (
     <AvatarCard
       key={avatar.id}
-      avatar={avatar as any}
+      avatar={avatar}
       campaignCount={campaignCounts[avatar.id] ?? 0}
       onClick={() => navigate(`/avatars/${avatar.id}`)}
       onEdit={opts.readOnly ? undefined : () => setEditingAvatar(avatar)}
@@ -425,7 +425,7 @@ export default function AvatarsPage() {
             return (
               <div key={memberId}>
                 <h2 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
-                  Member: <span className="text-muted-foreground">{(profile as any)?.full_name ?? (profile as any)?.email ?? "Unknown"}</span>
+                  Member: <span className="text-muted-foreground">{profile?.full_name ?? profile?.email ?? "Unknown"}</span>
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   {list.map((a) => renderCard(a, { readOnly: true, ownerInfo: profile }))}

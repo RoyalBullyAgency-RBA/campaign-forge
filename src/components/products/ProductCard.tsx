@@ -23,7 +23,7 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product, campaignCount, onClick, onEdit, onDuplicate, onDelete, readOnly = false }: ProductCardProps) {
-  const features = (product.key_features ?? []) as string[];
+  const features = (product.key_features ?? []);
 
   return (
     <div

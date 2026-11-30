@@ -14,7 +14,7 @@ export const STANDALONE_ASSETS_PAGE_SIZE = 24;
 
 export interface ListStandaloneAssetsParams {
   search?: string;
-  assetType?: string | "all";
+  assetType?: string;
   page?: number;
   pageSize?: number;
 }

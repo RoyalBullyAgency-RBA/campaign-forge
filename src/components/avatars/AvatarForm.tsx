@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Loader2, FlaskConical, Sparkles, HelpCircle } from "lucide-react";
+import { Loader2, Sparkles, HelpCircle } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
@@ -31,7 +31,6 @@ export function AvatarForm({ initialData, onSubmit, onCancel, isSubmitting, subm
     handleSubmit,
     setValue,
     watch,
-    reset,
     formState: { errors },
   } = useForm<AvatarFormData>({
     resolver: zodResolver(avatarSchema),
@@ -139,7 +138,7 @@ export function AvatarForm({ initialData, onSubmit, onCancel, isSubmitting, subm
         </div>
         <p className="text-xs text-muted-foreground">Add key-value pairs like Age → 25-35, Location → USA</p>
         <KeyValueEditor
-          value={demographics as Record<string, string>}
+          value={demographics}
           onChange={(v) => setValue("demographics", v, { shouldValidate: true })}
           keyPlaceholder="e.g. Age"
           valuePlaceholder="e.g. 25-35"
@@ -157,7 +156,7 @@ export function AvatarForm({ initialData, onSubmit, onCancel, isSubmitting, subm
         </div>
         <p className="text-xs text-muted-foreground">Values, beliefs, lifestyle traits</p>
         <KeyValueEditor
-          value={psychographics as Record<string, string>}
+          value={psychographics}
           onChange={(v) => setValue("psychographics", v, { shouldValidate: true })}
           keyPlaceholder="e.g. Values"
           valuePlaceholder="e.g. Innovation, Efficiency"
@@ -239,7 +238,7 @@ export function AvatarForm({ initialData, onSubmit, onCancel, isSubmitting, subm
         </div>
         <p className="text-xs text-muted-foreground">Communication style for this persona</p>
         <KeyValueEditor
-          value={tonePreferences as Record<string, string>}
+          value={tonePreferences}
           onChange={(v) => setValue("tone_preferences", v, { shouldValidate: true })}
           keyPlaceholder="e.g. Formality"
           valuePlaceholder="e.g. Professional but friendly"

@@ -46,9 +46,6 @@
     }
   },
   "src/components/aichat/StructuredAssetView.tsx": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
     }
@@ -68,9 +65,6 @@
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 3
-    },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 2
     }
@@ -82,9 +76,6 @@
     "@typescript-eslint/no-misused-promises": {
       "count": 2
     },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 3
-    },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 6
     },
@@ -94,18 +85,12 @@
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 4
     },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 2
-    },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 1
     }
   },
   "src/components/campaigns/CampaignCard.tsx": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     },
     "@typescript-eslint/prefer-nullish-coalescing": {
@@ -137,7 +122,7 @@
   },
   "src/components/campaigns/CreateCampaignWizard.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 12
+      "count": 11
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 2
@@ -147,9 +132,6 @@
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
     },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 5
@@ -166,9 +148,6 @@
     "@typescript-eslint/no-unsafe-return": {
       "count": 3
     },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 2
     }
@@ -182,9 +161,6 @@
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
     },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 2
@@ -214,9 +190,6 @@
     },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "@typescript-eslint/no-redundant-type-constituents": {
-      "count": 3
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
@@ -253,9 +226,6 @@
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
     },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 6
     },
@@ -273,13 +243,7 @@
     }
   },
   "src/components/chat/ChatMessage.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     },
     "@typescript-eslint/no-unsafe-assignment": {
@@ -363,9 +327,6 @@
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 10
     },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 2
     },
@@ -385,9 +346,6 @@
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 2
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
     },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
@@ -410,20 +368,11 @@
     }
   },
   "src/components/previews/PlatformPreviews.tsx": {
-    "@typescript-eslint/dot-notation": {
-      "count": 2
-    },
     "@typescript-eslint/no-explicit-any": {
       "count": 23
     },
-    "@typescript-eslint/no-redundant-type-constituents": {
-      "count": 1
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 4
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
     },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 1
@@ -437,9 +386,6 @@
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 184
     },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 2
-    },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 36
     },
@@ -452,9 +398,6 @@
   },
   "src/components/products/ProductCard.tsx": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     },
     "@typescript-eslint/prefer-nullish-coalescing": {
@@ -477,9 +420,6 @@
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 4
     },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 1
     }
@@ -488,23 +428,14 @@
     "@typescript-eslint/no-deprecated": {
       "count": 3
     },
-    "@typescript-eslint/no-explicit-any": {
-      "count": 3
-    },
     "@typescript-eslint/no-floating-promises": {
       "count": 3
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 4
     },
-    "@typescript-eslint/no-redundant-type-constituents": {
-      "count": 2
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 4
     },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 1
@@ -565,7 +496,7 @@
       "count": 4
     },
     "@typescript-eslint/no-explicit-any": {
-      "count": 6
+      "count": 3
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 1
@@ -574,13 +505,10 @@
       "count": 1
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
+      "count": 1
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 10
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 9
     },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 5
@@ -590,9 +518,6 @@
     },
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 5
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 2
     },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 1
@@ -614,16 +539,13 @@
   },
   "src/components/team/InviteMemberModal.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 5
+      "count": 1
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 4
     },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 3
@@ -672,13 +594,10 @@
   },
   "src/components/team/ShareableInviteLinkCard.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 5
+      "count": 1
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 4
     },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 3
@@ -731,9 +650,6 @@
     },
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 1
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
     }
   },
   "src/components/team/TransferOwnershipModal.tsx": {
@@ -760,11 +676,6 @@
   },
   "src/components/ui/progress.tsx": {
     "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
-  "src/components/ui/textarea.tsx": {
-    "@typescript-eslint/no-empty-object-type": {
       "count": 1
     }
   },
@@ -817,11 +728,6 @@
       "count": 1
     }
   },
-  "src/hooks/use-toast.ts": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
   "src/hooks/useAiChat.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 2
@@ -857,26 +763,15 @@
       "count": 4
     },
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 6
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
+      "count": 5
     },
     "@typescript-eslint/no-unsafe-return": {
-      "count": 1
-    }
-  },
-  "src/lib/activity.ts": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     }
   },
   "src/lib/aiChatApi.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 5
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
     },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 3
@@ -885,11 +780,6 @@
       "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 1
-    }
-  },
-  "src/lib/assetStatus.ts": {
-    "@typescript-eslint/no-redundant-type-constituents": {
       "count": 1
     }
   },
@@ -922,9 +812,6 @@
     }
   },
   "src/lib/standaloneAssetsApi.ts": {
-    "@typescript-eslint/no-redundant-type-constituents": {
-      "count": 1
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 5
     },
@@ -942,16 +829,13 @@
   },
   "src/pages/AcceptInvitePage.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 5
+      "count": 2
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 2
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 3
     },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 2
@@ -981,23 +865,14 @@
     "@typescript-eslint/no-misused-promises": {
       "count": 1
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 4
     },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 2
     },
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 5
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
     },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 2
@@ -1062,9 +937,6 @@
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 5
     },
@@ -1073,9 +945,6 @@
     },
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 6
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 3
     }
   },
   "src/pages/admin/AdminSettingsPage.tsx": {
@@ -1087,9 +956,6 @@
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 6
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 12
     },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 1
@@ -1104,12 +970,6 @@
     },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 3
     }
   },
   "src/pages/admin/AdminTeamDetailPage.tsx": {
@@ -1124,9 +984,6 @@
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 14
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
     },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 9
@@ -1160,9 +1017,6 @@
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 6
     },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 2
     },
@@ -1186,9 +1040,6 @@
     "@typescript-eslint/no-non-null-assertion": {
       "count": 9
     },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 3
-    },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 1
     }
@@ -1198,9 +1049,6 @@
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     },
     "@typescript-eslint/prefer-nullish-coalescing": {
@@ -1222,18 +1070,12 @@
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 1
     },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 2
     }
   },
   "src/pages/auth/RegisterPage.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unused-vars": {
       "count": 1
     },
     "@typescript-eslint/prefer-nullish-coalescing": {
@@ -1277,9 +1119,6 @@
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 7
     },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 7
-    },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 2
     },
@@ -1298,7 +1137,7 @@
   },
   "src/pages/user/AvatarsPage.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 27
+      "count": 24
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 10
@@ -1309,14 +1148,8 @@
     "@typescript-eslint/no-non-null-assertion": {
       "count": 18
     },
-    "@typescript-eslint/no-redundant-type-constituents": {
-      "count": 1
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 13
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 17
     },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 10
@@ -1365,7 +1198,7 @@
       "count": 1
     },
     "@typescript-eslint/no-explicit-any": {
-      "count": 19
+      "count": 17
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 28
@@ -1379,14 +1212,11 @@
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 4
     },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 3
-    },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 7
     },
     "@typescript-eslint/no-unsafe-assignment": {
-      "count": 12
+      "count": 11
     },
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 20
@@ -1403,7 +1233,7 @@
   },
   "src/pages/user/CampaignDetailPage.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 67
+      "count": 61
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 47
@@ -1412,12 +1242,9 @@
       "count": 6
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 44
+      "count": 39
     },
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 8
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 8
     },
     "@typescript-eslint/no-unsafe-argument": {
@@ -1430,16 +1257,13 @@
       "count": 18
     },
     "@typescript-eslint/no-unsafe-member-access": {
-      "count": 178
+      "count": 176
     },
     "@typescript-eslint/no-unsafe-return": {
       "count": 7
     },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 2
-    },
     "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 15
+      "count": 14
     },
     "@typescript-eslint/restrict-plus-operands": {
       "count": 3
@@ -1453,7 +1277,7 @@
   },
   "src/pages/user/CampaignsPage.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 32
+      "count": 27
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 5
@@ -1462,16 +1286,10 @@
       "count": 1
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 16
-    },
-    "@typescript-eslint/no-redundant-type-constituents": {
-      "count": 1
+      "count": 15
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 3
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 6
     },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 14
@@ -1497,7 +1315,7 @@
   },
   "src/pages/user/CustomAssetDetailPage.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 3
+      "count": 2
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 3
@@ -1509,9 +1327,6 @@
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 2
     },
     "@typescript-eslint/no-unsafe-argument": {
@@ -1552,9 +1367,6 @@
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 15
     },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 1
     },
@@ -1580,9 +1392,6 @@
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 4
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
     },
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 3
@@ -1635,9 +1444,6 @@
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
     },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 2
     },
@@ -1659,7 +1465,7 @@
   },
   "src/pages/user/ProductsPage.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 13
+      "count": 12
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 5
@@ -1670,14 +1476,8 @@
     "@typescript-eslint/no-non-null-assertion": {
       "count": 9
     },
-    "@typescript-eslint/no-redundant-type-constituents": {
-      "count": 1
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 3
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
     },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 9
@@ -1693,9 +1493,6 @@
     },
     "@typescript-eslint/no-unsafe-return": {
       "count": 3
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
     },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 3
@@ -1726,9 +1523,6 @@
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 5
     },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 7
     },
@@ -1736,9 +1530,6 @@
       "count": 1
     },
     "@typescript-eslint/no-unsafe-member-access": {
-      "count": 3
-    },
-    "@typescript-eslint/no-unused-vars": {
       "count": 3
     },
     "@typescript-eslint/restrict-template-expressions": {
@@ -1803,9 +1594,6 @@
     },
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 4
     },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 12

@@ -21,11 +21,11 @@ type AppSetting = {
 };
 
 const DEFAULT_SETTINGS: Record<string, Json> = {
-  app_name: APP_NAME as Json,
-  maintenance_mode: false as Json,
-  max_campaigns_per_user: 50 as Json,
-  leonardo_style_id: "111dc692-d470-4eec-b791-3475abac4c46" as Json,
-  support_email: SUPPORT_EMAIL as Json,
+  app_name: APP_NAME,
+  maintenance_mode: false,
+  max_campaigns_per_user: 50,
+  leonardo_style_id: "111dc692-d470-4eec-b791-3475abac4c46",
+  support_email: SUPPORT_EMAIL,
 };
 
 export default function AdminSettingsPage() {
@@ -36,13 +36,13 @@ export default function AdminSettingsPage() {
     queryFn: async () => {
       const { data, error } = await supabase.from("app_settings").select("*");
       if (error) throw error;
-      return (data ?? []) as AppSetting[];
+      return data ?? [];
     },
   });
 
   const getSettingValue = (key: string): Json => {
     const found = settings.find((s) => s.key === key);
-    return found ? found.value : (DEFAULT_SETTINGS[key] ?? ("" as Json));
+    return found ? found.value : (DEFAULT_SETTINGS[key] ?? (""));
   };
 
   const [appName, setAppName] = useState<string | null>(null);
@@ -75,17 +75,17 @@ export default function AdminSettingsPage() {
   });
 
   const handleSaveGeneral = () => {
-    upsertMutation.mutate({ key: "app_name", value: displayAppName as Json });
+    upsertMutation.mutate({ key: "app_name", value: displayAppName });
     const n = Number(displayMaxCampaigns);
-    upsertMutation.mutate({ key: "max_campaigns_per_user", value: (Number.isFinite(n) && n > 0 ? n : 0) as Json });
+    upsertMutation.mutate({ key: "max_campaigns_per_user", value: (Number.isFinite(n) && n > 0 ? n : 0) });
     const styleId = displayLeonardoStyleId.trim();
-    upsertMutation.mutate({ key: "leonardo_style_id", value: (styleId || null) as Json });
+    upsertMutation.mutate({ key: "leonardo_style_id", value: (styleId || null) });
     const email = displaySupportEmail.trim();
-    upsertMutation.mutate({ key: "support_email", value: (email || null) as Json });
+    upsertMutation.mutate({ key: "support_email", value: (email || null) });
   };
 
   const toggleSetting = (key: string, currentValue: boolean) => {
-    upsertMutation.mutate({ key, value: !currentValue as Json });
+    upsertMutation.mutate({ key, value: !currentValue });
   };
 
   if (isLoading) return <LoadingState message="Loading settings..." />;

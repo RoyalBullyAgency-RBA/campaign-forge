@@ -13,7 +13,7 @@ type AssetImageStatusLike = {
 type AutomationJobLike = {
   job_type?: string | null;
   status?: string | null;
-  payload?: Record<string, unknown> | unknown | null;
+  payload?: unknown;
 };
 
 const IMAGE_ASSET_TYPES = new Set([

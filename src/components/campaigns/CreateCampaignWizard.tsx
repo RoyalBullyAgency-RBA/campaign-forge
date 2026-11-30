@@ -30,7 +30,7 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const [form, setForm] = useState<CampaignFormData & { inputFiles: { file: File; type: string }[]; included_avatar_file_ids: string[]; included_team_file_ids: string[]; brand_kit_id: string | null; people_profile_version_id: string | null }>({
-    name: "", avatar_id: "", product_id: "", objective: "", channel_mix: GENERAL_ASSET_OPTIONS.map((o) => o.value) as string[], generation_mode: "full", notes: "",
+    name: "", avatar_id: "", product_id: "", objective: "", channel_mix: GENERAL_ASSET_OPTIONS.map((o) => o.value), generation_mode: "full", notes: "",
     inputFiles: [],
     included_avatar_file_ids: [],
     included_team_file_ids: [],
@@ -86,7 +86,7 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
 
   // A preselected profile (from "Use in new campaign") is only honoured when the
   // profile is still readable and Ready for the active team right now.
-  const preselectedProfileId = (location.state as any)?.peopleProfileId as string | undefined;
+  const preselectedProfileId = location.state?.peopleProfileId as string | undefined;
   const [preselectApplied, setPreselectApplied] = useState(false);
   if (!preselectApplied && preselectedProfileId && voiceProfiles.length > 0) {
     const match = voiceProfiles.find((p) => p.id === preselectedProfileId);
@@ -98,7 +98,7 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
 
   const selectedVoice = voiceProfiles.find((p) => p.current_version_id === form.people_profile_version_id) ?? null;
 
-  const { data: avatarFiles = [] } = useQuery({
+  useQuery({
     queryKey: ["avatar-files", form.avatar_id],
     queryFn: async () => {
       const { data, error } = await supabase

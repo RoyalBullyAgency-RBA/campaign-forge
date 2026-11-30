@@ -6,7 +6,6 @@ import { LoadingState } from "@/components/shared/LoadingState";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -18,7 +17,7 @@ import {
 } from "@/components/ui/collapsible";
 import {
   Loader2, Save, Brain, Image, Sparkles, ChevronDown, ChevronRight,
-  Copy, Check, Settings2, FlaskConical, Play,
+  Settings2, FlaskConical, Play,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
@@ -245,7 +244,7 @@ export default function AdminPromptsPage() {
         .order("category")
         .order("title");
       if (error) throw error;
-      return (data ?? []) as AiPrompt[];
+      return data ?? [];
     },
   });
 

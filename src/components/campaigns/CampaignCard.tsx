@@ -47,7 +47,7 @@ export function CampaignCard({
   readOnly = false,
   ownerInfo = null,
 }: CampaignCardProps) {
-  const channels = (campaign.channel_mix ?? []) as string[];
+  const channels = (campaign.channel_mix ?? []);
 
   return (
     <div className="glass-panel rounded-xl p-4 hover:border-primary/30 transition-all cursor-pointer group relative" onClick={onClick}>

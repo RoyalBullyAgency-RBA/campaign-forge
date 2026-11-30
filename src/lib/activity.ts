@@ -17,7 +17,7 @@ export async function logActivity(params: {
     action: params.action,
     campaign_id: params.campaignId ?? null,
     subject_user_id: params.subjectUserId ?? null,
-    metadata: (params.metadata ?? {}) as Json,
+    metadata: (params.metadata ?? {}),
   }]);
   if (error) {
     console.error("[logActivity] Failed to write activity log:", error.message);

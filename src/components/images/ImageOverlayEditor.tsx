@@ -478,7 +478,7 @@ export function ImageOverlayEditor({
                   <div>
                     <Label className="text-xs">Font</Label>
                     <Select
-                      value={(activeText.fontFamily as string) ?? brandKit.fonts[0]}
+                      value={activeText.fontFamily ?? brandKit.fonts[0]}
                       onValueChange={(v) => applyTextProp({ fontFamily: v })}
                     >
                       <SelectTrigger className="h-8 text-xs">
@@ -498,7 +498,7 @@ export function ImageOverlayEditor({
                     <Input
                       type="number"
                       className="h-8 text-xs"
-                      value={Math.round((activeText.fontSize as number) ?? 32)}
+                      value={Math.round(activeText.fontSize ?? 32)}
                       onChange={(e) =>
                         applyTextProp({ fontSize: Number(e.target.value) || 32 })
                       }

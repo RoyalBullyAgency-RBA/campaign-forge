@@ -56,7 +56,7 @@ export default function AdminTeamDetailPage() {
         .select("id, user_id, status, join_source, joined_at, invited_by")
         .eq("team_id", teamId!);
       if (error) throw error;
-      return (data ?? []) as Array<{ id: string; user_id: string; status: string; join_source: string; joined_at: string; invited_by: string | null }>;
+      return data ?? [];
     },
   });
 

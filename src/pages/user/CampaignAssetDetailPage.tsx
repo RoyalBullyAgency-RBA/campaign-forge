@@ -120,7 +120,7 @@ export default function CampaignAssetDetailPage() {
     },
     enabled: !!assetId,
     refetchInterval: (query) => {
-      const imgs = query.state.data as AssetImage[] | undefined;
+      const imgs = query.state.data;
       return imgs?.some(i => i.status === "generating" || i.status === "queued") ? 3000 : false;
     },
   });
@@ -274,7 +274,7 @@ export default function CampaignAssetDetailPage() {
 
       const { error } = await supabase.from("campaign_assets").update({
         text_content: version.text_content,
-        content: { ...(version.content as any), restored_from: version.version_number },
+        content: { ...version.content, restored_from: version.version_number },
         version_number: restoredVersion,
       }).eq("id", asset.id);
 
@@ -476,7 +476,7 @@ export default function CampaignAssetDetailPage() {
             campaignId={campaignId!}
             campaignAssetId={assetId!}
             caption={currentCaption}
-            image={chosenImage as any}
+            image={chosenImage}
             onScheduled={() => navigate("/publishing")}
           />
         ) : null;

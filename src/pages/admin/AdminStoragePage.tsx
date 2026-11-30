@@ -5,33 +5,13 @@ import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { LoadingState } from "@/components/shared/LoadingState";
 import { StatusBadge } from "@/components/shared/StatusBadge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { HardDrive, Search, Download, Upload, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { format, formatDistanceToNow } from "date-fns";
-
-type CampaignExport = {
-  id: string;
-  name: string;
-  latest_zip_status: string;
-  latest_zip_path: string | null;
-  user_id: string;
-  updated_at: string;
-};
-
-type CampaignInput = {
-  id: string;
-  campaign_id: string;
-  user_id: string;
-  file_name: string;
-  input_type: string;
-  mime_type: string | null;
-  size_bytes: number | null;
-  created_at: string;
-};
+import { formatDistanceToNow } from "date-fns";
 
 function formatBytes(bytes: number | null) {
   if (!bytes) return "—";
@@ -50,7 +30,7 @@ export default function AdminStoragePage() {
         .select("id, name, latest_zip_status, latest_zip_path, user_id, updated_at")
         .neq("latest_zip_status", "not_ready")
         .order("updated_at", { ascending: false });
-      return (data ?? []) as CampaignExport[];
+      return data ?? [];
     },
   });
 
@@ -61,7 +41,7 @@ export default function AdminStoragePage() {
         .select("*")
         .order("created_at", { ascending: false })
         .limit(200);
-      return (data ?? []) as CampaignInput[];
+      return data ?? [];
     },
   });
 

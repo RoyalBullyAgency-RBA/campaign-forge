@@ -78,7 +78,7 @@ export default function DashboardPage() {
     enabled: !!userId,
   });
 
-  const { data: recentCampaigns = [], isLoading: loadingRecent } = useQuery({
+  const { data: recentCampaigns = [] } = useQuery({
     queryKey: ["dashboard-recent-campaigns", activeTeamId, userId],
     queryFn: async () => {
       const { data } = await supabase

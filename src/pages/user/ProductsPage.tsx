@@ -32,7 +32,7 @@ export default function ProductsPage() {
   const [sort, setSort] = useState<SortOption>("newest");
   const [showCreate, setShowCreate] = useState(false);
   const [pendingSuggestions, setPendingSuggestions] = useState<{ id: number; items: Array<{ field: string; value: unknown }> } | null>(null);
-  const [editingProduct, setEditingProduct] = useState<any | null>(null);
+  const [editingProduct, setEditingProduct] = useState<any>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [affectedCampaignCount, setAffectedCampaignCount] = useState(0);
 
@@ -97,8 +97,7 @@ export default function ProductsPage() {
     qc.invalidateQueries({ queryKey: ["dashboard-product-count"] });
   };
 
-  const toInsert = (data: ProductFormData) => ({
-    user_id: user!.id,
+  const toFields = (data: ProductFormData) => ({
     name: data.name,
     category: data.category || null,
     description: data.description,
@@ -114,7 +113,7 @@ export default function ProductsPage() {
 
   const createMutation = useMutation({
     mutationFn: async (data: ProductFormData) => {
-      const { data: created, error } = await supabase.from("products").insert([toInsert(data)]).select().single();
+      const { data: created, error } = await supabase.from("products").insert([{ user_id: user!.id, ...toFields(data) }]).select().single();
       if (error) throw error;
       return created;
     },
@@ -124,7 +123,7 @@ export default function ProductsPage() {
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: ProductFormData }) => {
-      const { user_id, ...fields } = toInsert(data);
+      const fields = toFields(data);
       const { error } = await supabase.from("products").update(fields).eq("id", id);
       if (error) throw error;
     },
@@ -225,7 +224,7 @@ export default function ProductsPage() {
           {filtered.map((product) => (
             <ProductCard
               key={product.id}
-              product={product as any}
+              product={product}
               campaignCount={campaignCounts[product.id] ?? 0}
               onClick={() => navigate(`/products/${product.id}`)}
               onEdit={isMemberMode ? undefined : () => setEditingProduct(product)}
