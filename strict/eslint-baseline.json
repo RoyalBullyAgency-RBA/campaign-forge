@@ -1653,11 +1653,6 @@
       "count": 1
     }
   },
-  "supabase/functions/_shared/metaAuthorization.ts": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "supabase/functions/_shared/metaConfig.ts": {
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 1
@@ -1678,15 +1673,7 @@
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    },
     "no-useless-assignment": {
-      "count": 1
-    }
-  },
-  "supabase/functions/_shared/peopleClonerCrypto.ts": {
-    "no-useless-escape": {
       "count": 1
     }
   },
@@ -1721,9 +1708,6 @@
     },
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 31
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
     }
   },
   "supabase/functions/_shared/peopleProfileRevocation.ts": {
@@ -1743,9 +1727,6 @@
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 5
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
     },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 2
@@ -1779,19 +1760,13 @@
   },
   "supabase/functions/_shared/utils.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 8
+      "count": 7
     },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
     },
-    "@typescript-eslint/no-redundant-type-constituents": {
-      "count": 1
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 3
     },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 2
@@ -1813,9 +1788,6 @@
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
     },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 1
     },
@@ -1836,11 +1808,8 @@
     }
   },
   "supabase/functions/ai-chat/index.ts": {
-    "@typescript-eslint/dot-notation": {
-      "count": 3
-    },
     "@typescript-eslint/no-explicit-any": {
-      "count": 3
+      "count": 2
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 2
@@ -1851,14 +1820,11 @@
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 4
     },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 3
     },
     "@typescript-eslint/no-unsafe-assignment": {
-      "count": 29
+      "count": 28
     },
     "@typescript-eslint/no-unsafe-call": {
       "count": 10
@@ -1929,14 +1895,8 @@
     }
   },
   "supabase/functions/build-campaign-zip/index.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 5
-    },
     "@typescript-eslint/no-floating-promises": {
       "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 5
     },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 6
@@ -1961,9 +1921,6 @@
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
     },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 2
     },
@@ -1976,25 +1933,19 @@
   },
   "supabase/functions/custom-chat/index.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 6
+      "count": 3
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 2
     },
-    "@typescript-eslint/no-redundant-type-constituents": {
-      "count": 1
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 3
     },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 2
     },
     "@typescript-eslint/no-unsafe-assignment": {
-      "count": 24
+      "count": 23
     },
     "@typescript-eslint/no-unsafe-call": {
       "count": 3
@@ -2014,9 +1965,6 @@
       "count": 3
     },
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     }
   },
@@ -2087,9 +2035,6 @@
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 4
     },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 5
     },
@@ -2107,13 +2052,7 @@
     }
   },
   "supabase/functions/generate-ai-chat-images/index.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
     "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     },
     "@typescript-eslint/no-unsafe-argument": {
@@ -2130,23 +2069,17 @@
     }
   },
   "supabase/functions/generate-campaign-asset/index.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 5
-    },
     "@typescript-eslint/no-floating-promises": {
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 5
     },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 7
-    },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 6
     },
     "@typescript-eslint/no-unsafe-assignment": {
-      "count": 57
+      "count": 56
     },
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 36
@@ -2160,31 +2093,25 @@
   },
   "supabase/functions/generate-campaign-images/index.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 15
+      "count": 4
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 9
     },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 27
     },
     "@typescript-eslint/no-unsafe-assignment": {
-      "count": 49
+      "count": 47
     },
     "@typescript-eslint/no-unsafe-call": {
       "count": 6
     },
     "@typescript-eslint/no-unsafe-member-access": {
-      "count": 68
+      "count": 66
     },
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 3
     },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 12
@@ -2198,16 +2125,13 @@
   },
   "supabase/functions/generate-custom-asset-images/index.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 3
+      "count": 1
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 7
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
     },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 27
@@ -2229,9 +2153,6 @@
     }
   },
   "supabase/functions/generate-sample-data/index.ts": {
-    "@typescript-eslint/dot-notation": {
-      "count": 3
-    },
     "@typescript-eslint/no-explicit-any": {
       "count": 1
     },
@@ -2261,13 +2182,7 @@
     }
   },
   "supabase/functions/generate-standalone-asset-images/index.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
     "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     },
     "@typescript-eslint/no-unsafe-argument": {
@@ -2289,9 +2204,6 @@
     },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
     },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 4
@@ -2322,9 +2234,6 @@
       "count": 3
     },
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     },
     "@typescript-eslint/no-unsafe-argument": {
@@ -2383,9 +2292,6 @@
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
     }
@@ -2411,9 +2317,6 @@
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
     }
@@ -2425,9 +2328,6 @@
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
     },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
     }
@@ -2437,9 +2337,6 @@
       "count": 3
     },
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     },
     "@typescript-eslint/no-unsafe-assignment": {
@@ -2477,13 +2374,7 @@
     }
   },
   "supabase/functions/regenerate-campaign-asset/index.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
     "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     },
     "@typescript-eslint/no-unsafe-assignment": {
@@ -2503,16 +2394,10 @@
     }
   },
   "supabase/functions/regenerate-standalone-asset/index.ts": {
-    "@typescript-eslint/dot-notation": {
-      "count": 2
-    },
     "@typescript-eslint/no-explicit-any": {
-      "count": 4
+      "count": 3
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     },
     "@typescript-eslint/no-unsafe-argument": {
@@ -2648,9 +2533,6 @@
       "count": 3
     },
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     },
     "@typescript-eslint/no-unsafe-assignment": {
