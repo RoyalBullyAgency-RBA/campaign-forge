@@ -78,14 +78,9 @@ export const videoModel = (id: VideoModelId) => VIDEO_MODELS.find((m) => m.id ==
 // Flying Cow's posted reels run 12–25 s (research, 28 Nov).
 export const POSTED_RANGE = "12–25 s";
 
-// ---- Sound: how the reel's voice is made ----
-// talking: the video model speaks the script on camera (audio on), then Voice converts that speech to the speaker's
-// cloned voice (ElevenLabs Voice Changer), so the lips stay matched. voiceover: silent video, the script read separately.
-export type Sound = "talking" | "voiceover";
-export const SOUNDS: Record<Sound, { name: string; blurb: string }> = {
-  talking: { name: "Talking on camera", blurb: "Someone on screen says the script." },
-  voiceover: { name: "Voice-over", blurb: "The script plays over the video." },
-};
+// ---- One way to make a reel ----
+// One clip from a model that makes sound, with the script in the prompt so it speaks it with matching lips. Voice then
+// converts that speech into the chosen person's cloned voice (ElevenLabs Voice Changer). No sections, no separate voice-over.
 export const audioModels = () => VIDEO_MODELS.filter((m) => m.audio);
 
 // ---- Reel kind ----
@@ -131,22 +126,20 @@ export const STEP_KEYS = STEPS.map((s) => s.key);
 export const stepIndex = (k: StepKey) => STEP_KEYS.indexOf(k);
 
 // Things a later step is made from. Each has a fingerprint taken from what was last *accepted* upstream.
-export type Dep = "kind" | "sound" | "topic" | "hook" | "script" | "frame" | "video" | "voice";
-export const DEP_LABEL: Record<Dep, string> = { kind: "Reel kind", sound: "Sound", topic: "Topic", hook: "Hook text", script: "Script", frame: "Starting frame", video: "Video", voice: "Voice-over" };
-export const DEP_FROM: Record<Dep, StepKey> = { kind: "words", sound: "words", topic: "words", hook: "words", script: "words", frame: "frame", video: "video", voice: "voice" };
+export type Dep = "kind" | "topic" | "hook" | "script" | "frame" | "video" | "voice";
+export const DEP_LABEL: Record<Dep, string> = { kind: "Reel kind", topic: "Topic", hook: "Hook text", script: "Script", frame: "Starting frame", video: "Video", voice: "Voice-over" };
+export const DEP_FROM: Record<Dep, StepKey> = { kind: "words", topic: "words", hook: "words", script: "words", frame: "frame", video: "video", voice: "voice" };
 // What each step is made from. topic → hook, script, caption is inside step 1 (see `wordsStale`).
-// Talking on camera: the video speaks the script, and the voice is converted from the video's speech.
-// Voice-over: the video is silent, and the voice is read from the script.
-export function depsOf(r: Reel, k: StepKey): Dep[] {
-  const talking = r.words.sound === "talking";
+// The video speaks the script, and the voice is converted from the video's speech.
+export function depsOf(_r: Reel, k: StepKey): Dep[] {
   switch (k) {
     case "words":
     case "frame":
       return [];
     case "video":
-      return talking ? ["frame", "sound", "script"] : ["frame", "sound"];
+      return ["frame", "script"];
     case "voice":
-      return talking ? ["sound", "video"] : ["sound", "script"];
+      return ["video"];
     case "finish":
       return ["hook", "video", "voice"];
   }
@@ -158,7 +151,7 @@ export function depsOf(r: Reel, k: StepKey): Dep[] {
 export type Accepted = { values: string; made: number; basis: Partial<Record<Dep, string>> };
 export type StepRun = { working: boolean; made: number; notes: string[]; madeWith?: string; madeBasis?: Partial<Record<Dep, string>>; accepted: Accepted | null };
 
-export type Words = { kind: ReelKind; sound: Sound; topic: string; hook: string; script: string; caption: string };
+export type Words = { kind: ReelKind; topic: string; hook: string; script: string; caption: string };
 
 export type Reel = {
   id: string;
@@ -216,7 +209,7 @@ export function restoreValues(r: Reel, k: StepKey, snapshot: string): Reel {
 export function fingerprint(r: Reel, d: Dep): string {
   const acc = r.steps[DEP_FROM[d]].accepted;
   if (!acc) return "";
-  if (d === "kind" || d === "sound" || d === "topic" || d === "hook" || d === "script") return (JSON.parse(acc.values) as Words)[d];
+  if (d === "kind" || d === "topic" || d === "hook" || d === "script") return (JSON.parse(acc.values) as Words)[d];
   return `v${acc.made}`;
 }
 export const basisNow = (r: Reel, k: StepKey) => Object.fromEntries(depsOf(r, k).map((d) => [d, fingerprint(r, d)])) as Partial<Record<Dep, string>>;
@@ -279,7 +272,7 @@ export function newReel(c: Client): Reel {
     createdAt: now,
     updatedAt: now,
     steps: { words: run(), frame: run(), video: run(), voice: run(), finish: run() },
-    words: { kind: "presenter", sound: "talking", topic: "", hook: "", script: "", caption: "" },
+    words: { kind: "presenter", topic: "", hook: "", script: "", caption: "" },
     writtenFrom: null,
     writtenKind: null,
     frame: { prompt: [], imageModel: "nano-banana-pro", checked: [], seen: [], uploads: [] },
@@ -315,7 +308,7 @@ export function syncChecked(r: Reel, c: Client): Reel {
 
 // ---- Mock writer ----
 
-export function mockWords(c: Client, topic: string, version: number, note?: string, kind: ReelKind = "presenter"): Omit<Words, "topic" | "kind" | "sound"> {
+export function mockWords(c: Client, topic: string, version: number, note?: string, kind: ReelKind = "presenter"): Omit<Words, "topic" | "kind"> {
   const biz = c.business.nameInContent[0]?.value || c.name;
   const t = topic.trim().replace(/[.?!]$/, "");
   const hooks = [`Does your roof have this?`, `${t}?`, `Most roofs fail right here.`];
@@ -371,7 +364,7 @@ export function seedReels(clients: Client[]): Reel[] {
     id: "reel-cricket",
     createdAt: ago(60 * 3),
     updatedAt: ago(12),
-    words: { kind: "presenter", sound: "talking", topic, ...mockWords(c, topic, 1) },
+    words: { kind: "presenter", topic, ...mockWords(c, topic, 1) },
     writtenFrom: topic,
     writtenKind: "presenter",
     frame: {
@@ -398,7 +391,7 @@ export function seedReels(clients: Client[]): Reel[] {
     id: "reel-hail",
     createdAt: ago(60 * 24 * 2),
     updatedAt: ago(60 * 26),
-    words: { kind: "presenter", sound: "voiceover", topic: topic2, ...mockWords(c, topic2, 0) },
+    words: { kind: "presenter", topic: topic2, ...mockWords(c, topic2, 0) },
     writtenFrom: topic2,
     writtenKind: "presenter",
     frame: { prompt: [m("person", "p-dale", "Dale Whitaker"), t(" on a ladder holding a dented shingle up to the camera, the "), m("object", "o-truck", "Company truck"), t(" parked below.")], imageModel: "nano-banana-pro", checked: [], seen: [], uploads: [] },

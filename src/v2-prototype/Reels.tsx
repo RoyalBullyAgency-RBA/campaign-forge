@@ -3,7 +3,7 @@
 // the steps made from it out of date. Every model here is a timer and a placeholder: no API, no credits.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
-import { AlertTriangle, ArrowLeft, ArrowRight, Check, Copy, Download, Image as ImageIcon, Loader2, Play, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, Copy, Download, Image as ImageIcon, Loader2, Pause, Play, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -23,7 +23,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { newId, voiceModel, type Client } from "./data";
-import type { ReelKind, Sound } from "./reelData";
+import type { ReelKind } from "./reelData";
 import { ClientHeader, useCurrentClient } from "./ClientPages";
 import { MentionInput, PromptView } from "./MentionInput";
 import {
@@ -31,7 +31,6 @@ import {
   DEP_LABEL,
   IMAGE_MODELS,
   REEL_KINDS,
-  SOUNDS,
   audioModels,
   STEPS,
   VIDEO_MODELS,
@@ -615,14 +614,13 @@ function WordsStep(p: StepProps) {
   return (
     <StepBody {...p} step="words">
       <div className="grid max-w-[52rem] gap-5">
-        <SoundPicker value={w.sound} onChange={(sound) => set({ sound })} />
         <Field id="w-topic" label="Title">
           <Input id="w-topic" className="h-9" value={w.topic} placeholder="What a roof cricket does" onChange={(e) => set({ topic: e.target.value })} />
         </Field>
         <Field id="w-hook" label="Hook" where="On screen at the start." extra={`${w.hook.length} characters`}>
           <Input id="w-hook" className="h-9" value={w.hook} placeholder="Does this roof look brand new to you?" onChange={(e) => set({ hook: e.target.value })} />
         </Field>
-        <Field id="w-script" label="Script" where={w.sound === "talking" ? "Said on camera." : "Read over the video."} extra={w.script ? `About ${readSeconds(w.script)} s` : undefined}>
+        <Field id="w-script" label="Script" where="Spoken in the video." extra={w.script ? `About ${readSeconds(w.script)} s` : undefined}>
           <Textarea id="w-script" rows={4} value={w.script} placeholder="Most roofs look perfect until we check…" onChange={(e) => set({ script: e.target.value })} />
         </Field>
         <Field id="w-caption" label="Caption" where="Posted under the video." extra={`${w.caption.length} characters`}>
@@ -630,29 +628,6 @@ function WordsStep(p: StepProps) {
         </Field>
       </div>
     </StepBody>
-  );
-}
-
-function SoundPicker({ value, onChange }: { value: Sound; onChange: (v: Sound) => void }) {
-  return (
-    <div className="grid gap-1.5">
-      <Label>Sound</Label>
-      <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Sound">
-        {(Object.keys(SOUNDS) as Sound[]).map((k) => (
-          <button
-            key={k}
-            type="button"
-            role="radio"
-            aria-checked={value === k}
-            onClick={() => onChange(k)}
-            className={cn("rounded-md border px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring", value === k ? "border-foreground/60 bg-accent" : "hover:bg-accent/50")}
-          >
-            <span className="block text-sm font-medium">{SOUNDS[k].name}</span>
-            <span className="block text-xs text-muted-foreground">{SOUNDS[k].blurb}</span>
-          </button>
-        ))}
-      </div>
-    </div>
   );
 }
 
@@ -815,10 +790,10 @@ function VideoStep(p: StepProps) {
   const { updateReel, runStep, log } = useStore();
   const st = r.steps.video;
   const busy = st.working;
-  const talking = r.words.sound === "talking";
-  const models = talking ? audioModels() : VIDEO_MODELS;
+  const models = audioModels();
   const model = videoModel(r.video.model);
-  const silentPick = talking && !model.audio;
+  const silentPick = !model.audio;
+  const [shown, setShown] = useState<number | null>(null);
   const prose = proseOf(r.video.prompt, c);
   const tooLong = prose.length > model.promptLimit;
   const reads = readSeconds(r.words.script);
@@ -832,8 +807,8 @@ function VideoStep(p: StepProps) {
       return { ...x, video: { ...x.video, model: id, resolution: m.resolutions.includes(x.video.resolution) ? x.video.resolution : m.resolutions.includes("720p") ? "720p" : m.resolutions[0], seconds: Math.max(m.minSeconds, Math.min(x.video.seconds, m.maxSeconds)) } };
     });
   const make = () => {
-    const text = talking ? `${prose} They say: "${r.words.script}"` : prose;
-    log(`Mock: would call ${model.name} (image to video) with starting frame v${frameV}, "${text}", ${r.video.seconds} s, ${r.video.resolution}, 9:16, motion_has_audio ${talking}. No credits used.`);
+    log(`Mock: would call ${model.name} (image to video) with starting frame v${frameV}, "${prose} They say: \"${r.words.script}\"", ${r.video.seconds} s, ${r.video.resolution}, 9:16, motion_has_audio true. No credits used.`);
+    setShown(null);
     runStep(r.id, "video", undefined, (x) => x);
   };
   return (
@@ -841,7 +816,7 @@ function VideoStep(p: StepProps) {
       <div className="mb-6 space-y-2">
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-sm font-medium">Video model</p>
-          {talking && <span className="text-xs text-muted-foreground">Only models that make sound.</span>}
+          <span className="text-xs text-muted-foreground">Models that make sound.</span>
         </div>
         <div className="overflow-x-auto rounded-md border">
           <table className="w-full text-sm" role="radiogroup" aria-label="Video model">
@@ -886,7 +861,10 @@ function VideoStep(p: StepProps) {
           busy ? (
             <Placeholder working>Making the video…</Placeholder>
           ) : st.made ? (
-            <MockMedia kind="video" version={st.made} label={`Video v${st.made}${talking ? ", with speech" : ""}`} seconds={r.video.seconds} />
+            <div className="space-y-2">
+              <MockMedia kind="video" version={shown ?? st.made} label={`Video v${shown ?? st.made}`} seconds={r.video.seconds} />
+              <EarlierTakes made={st.made} shown={shown} noun="v" onShow={setShown} onUse={(n) => log(`Would make video v${n} the current take.`)} />
+            </div>
           ) : frameV ? (
             <MockMedia kind="frame" version={frameV} label={`Starts from frame v${frameV}`} />
           ) : (
@@ -894,7 +872,7 @@ function VideoStep(p: StepProps) {
           )
         }
       >
-        {talking && (
+        {(
           <div className="grid gap-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <Label>Says</Label>
@@ -916,7 +894,7 @@ function VideoStep(p: StepProps) {
                 </button>
               ))}
             </div>
-            {r.video.resolution === "480p" && <Hint>Test only.</Hint>}
+            {r.video.resolution === "480p" && <Hint>Cheap test. Make the real one at 720p or above.</Hint>}
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="video-len">
@@ -954,51 +932,27 @@ function VideoStep(p: StepProps) {
 // ---- 4. Voice ----
 
 function VoiceStep(p: StepProps) {
-  const { c, r, go } = p;
+  const { c, r } = p;
   const { voices, updateReel, runStep, log } = useStore();
   const st = r.steps.voice;
   const busy = st.working;
-  const talking = r.words.sound === "talking";
   const person = c.people.find((x) => x.id === r.voice.personId);
   const voice = voices.find((v) => v.voice_id === person?.voiceId);
-  const model = voiceModel(c.voiceModel);
-  const reads = readSeconds(r.words.script);
   const videoV = r.steps.video.accepted?.made ?? 0;
   const changed = st.made > 0 && !madeFromCurrent(r, "voice");
   const withVoice = c.people.filter((x) => x.voiceId);
+  const [shown, setShown] = useState<number | null>(null);
+  const first = person?.name.split(" ")[0];
   const make = () => {
     if (!person || !voice) return;
-    if (talking) log(`Mock: would take the audio track of video v${videoV} and POST it to /v1/speech-to-speech/${voice.voice_id} (Voice Changer), then put the result back on the video. No credits used.`);
-    else log(`Mock: would POST /v1/text-to-speech/${voice.voice_id} with model_id ${model.id}, the script (${r.words.script.length} characters) and the client's pronunciation dictionary. No credits used.`);
+    log(`Mock: would take the audio track of video v${videoV}, POST it to /v1/voice-changer/${voice.voice_id} (ElevenLabs Voice Changer), and put the result back on the video. No credits used.`);
     runStep(r.id, "voice", undefined, (x) => x);
+    setShown(null);
   };
-  const first = person?.name.split(" ")[0];
+  const take = shown ?? st.made;
   return (
     <StepBody {...p} step="voice">
       <div className="grid max-w-[52rem] gap-5">
-        {talking ? (
-          <div className="grid gap-1.5">
-            <Label>From</Label>
-            <div className="flex flex-wrap items-center gap-3 rounded-md border bg-muted/40 px-3 py-2">
-              <Button size="sm" variant="outline" disabled={!videoV} onClick={() => speak(r.words.script)}>
-                <Play aria-hidden /> Play
-              </Button>
-              <span className="text-sm">{videoV ? `The speech in video v${videoV}` : "No video yet."}</span>
-            </div>
-          </div>
-        ) : (
-          <div className="grid gap-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <Label>Script</Label>
-              <button type="button" onClick={() => go("words")} className="ml-auto text-[0.8125rem] text-muted-foreground underline underline-offset-2 hover:text-foreground">
-                Edit in Words
-              </button>
-            </div>
-            <p className="rounded-md border bg-muted/40 px-3 py-2 text-sm leading-6">{r.words.script || "No script yet."}</p>
-            {reads > r.video.seconds && <Hint className="text-warning">About {reads} s, longer than the {r.video.seconds} s video.</Hint>}
-          </div>
-        )}
-
         {withVoice.length === 0 ? (
           <Hint>
             No one has a voice yet.{" "}
@@ -1008,50 +962,136 @@ function VoiceStep(p: StepProps) {
           </Hint>
         ) : (
           <div className="grid gap-1.5">
-            <Label htmlFor="voice-person">{talking ? "In the voice of" : "Read by"}</Label>
-            <Select value={r.voice.personId ?? undefined} disabled={busy} onValueChange={(v) => updateReel(r.id, (x) => ({ ...x, voice: { personId: v } }))}>
-              <SelectTrigger id="voice-person" className="h-9 max-w-sm">
-                <SelectValue placeholder="Choose a person" />
-              </SelectTrigger>
-              <SelectContent>
-                {c.people.map((x) => {
-                  const v = voices.find((y) => y.voice_id === x.voiceId);
-                  return (
-                    <SelectItem key={x.id} value={x.id} disabled={!v}>
-                      {x.name}
-                      {!v && <span className="ml-2 text-xs text-muted-foreground">no voice</span>}
-                    </SelectItem>
-                  );
-                })}
-              </SelectContent>
-            </Select>
+            <Label htmlFor="voice-person">In the voice of</Label>
+            <div className="flex flex-wrap items-center gap-2">
+              <Select value={r.voice.personId ?? undefined} disabled={busy} onValueChange={(v) => updateReel(r.id, (x) => ({ ...x, voice: { personId: v } }))}>
+                <SelectTrigger id="voice-person" className="h-9 w-full max-w-sm">
+                  <SelectValue placeholder="Choose a person" />
+                </SelectTrigger>
+                <SelectContent>
+                  {c.people.map((x) => {
+                    const v = voices.find((y) => y.voice_id === x.voiceId);
+                    return (
+                      <SelectItem key={x.id} value={x.id} disabled={!v}>
+                        {x.name}
+                        {!v && <span className="ml-2 text-xs text-muted-foreground">no voice</span>}
+                      </SelectItem>
+                    );
+                  })}
+                </SelectContent>
+              </Select>
+              <Button size="sm" variant="outline" className="h-9" disabled={!voice} onClick={() => speak(`Hi, this is ${first ?? "me"}. Here's how I sound.`, { gender: voice?.labels.gender })}>
+                <Play aria-hidden /> Play demo
+              </Button>
+            </div>
           </div>
         )}
 
-        {st.made > 0 && !busy && (
-          <div className="flex flex-wrap items-center gap-3 rounded-md border bg-muted/40 px-3 py-2">
-            <Button size="sm" variant="outline" onClick={() => speak(r.words.script, { gender: voice?.labels.gender })}>
-              <Play aria-hidden /> Play take {st.made}
-            </Button>
-            <span className="text-sm">{person?.name}</span>
-          </div>
-        )}
-
-        <div className="flex flex-wrap items-center gap-3 border-t pt-4">
+        <div className="flex flex-wrap items-center gap-3">
           {busy ? (
             <span className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> {talking ? "Converting…" : "Recording…"}
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Converting…
             </span>
           ) : (
-            <Button size="sm" variant={st.made ? "outline" : "default"} disabled={!voice || (talking ? !videoV : !r.words.script.trim())} onClick={make}>
-              {talking ? (st.made ? "Convert again" : `Convert to ${first ? `${first}'s` : "their"} voice`) : st.made ? "Generate again" : "Generate"}
+            <Button size="sm" variant={st.made ? "outline" : "default"} disabled={!voice || !videoV} onClick={make}>
+              {st.made ? "Convert again" : `Convert video v${videoV} to ${first ? `${first}'s` : "their"} voice`}
             </Button>
           )}
           <MockTag />
           {changed && !busy && <Hint>Changed since take {st.made}.</Hint>}
         </div>
+
+        {st.made > 0 && !busy && (
+          <div className="grid gap-2 border-t pt-4">
+            <Label>Take {take}</Label>
+            <AudioPlayer key={take} seconds={r.video.seconds} onPlay={() => speak(r.words.script, { gender: voice?.labels.gender })} />
+            <EarlierTakes made={st.made} shown={shown} noun="Take " onShow={setShown} onUse={(n) => log(`Would make voice take ${n} the current take.`)} />
+          </div>
+        )}
       </div>
     </StepBody>
+  );
+}
+
+// A player for a voice take: play or pause, and a bar to seek. In the prototype the sound is the browser's own voice,
+// which can't seek, so the bar moves but the sound always starts from the beginning.
+function AudioPlayer({ seconds, onPlay }: { seconds: number; onPlay: () => void }) {
+  const [playing, setPlaying] = useState(false);
+  const [pos, setPos] = useState(0);
+  useEffect(() => {
+    if (!playing) return;
+    const t = window.setInterval(() => {
+      setPos((x) => {
+        if (x + 0.1 >= seconds) {
+          setPlaying(false);
+          return seconds;
+        }
+        return x + 0.1;
+      });
+    }, 100);
+    return () => window.clearInterval(t);
+  }, [playing, seconds]);
+  const clock = (x: number) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, "0")}`;
+  return (
+    <div className="flex items-center gap-3 rounded-md border bg-muted/40 px-3 py-2">
+      <Button
+        size="icon"
+        variant="outline"
+        className="h-8 w-8 shrink-0"
+        aria-label={playing ? "Pause" : "Play"}
+        onClick={() => {
+          if (playing) {
+            window.speechSynthesis?.cancel();
+            setPlaying(false);
+          } else {
+            if (pos >= seconds) setPos(0);
+            onPlay();
+            setPlaying(true);
+          }
+        }}
+      >
+        {playing ? <Pause aria-hidden /> : <Play aria-hidden />}
+      </Button>
+      <input type="range" aria-label="Seek" min={0} max={seconds} step={0.1} value={pos} onChange={(e) => setPos(Number(e.target.value))} className="h-8 min-w-0 flex-1 accent-[hsl(var(--foreground))]" />
+      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+        {clock(pos)} / {clock(seconds)}
+      </span>
+    </div>
+  );
+}
+
+// Earlier takes stay with the reel but folded away. Show one, then make it the current take if it's better.
+function EarlierTakes({ made, shown, noun, onShow, onUse }: { made: number; shown: number | null; noun: string; onShow: (n: number | null) => void; onUse: (n: number) => void }) {
+  if (made < 2) return null;
+  const earlier = Array.from({ length: made - 1 }, (_, i) => made - 1 - i);
+  return (
+    <details className="text-[0.8125rem]">
+      <summary className="cursor-pointer text-muted-foreground hover:text-foreground">Earlier takes ({earlier.length})</summary>
+      <ul className="mt-1.5 divide-y rounded-md border">
+        {earlier.map((n) => (
+          <li key={n} className={cn("flex items-center gap-2 px-2.5 py-1.5", shown === n && "bg-accent")}>
+            <span className="flex-1 tabular-nums">
+              {noun}
+              {n}
+            </span>
+            {shown === n ? (
+              <>
+                <Button size="sm" variant="ghost" className="h-7" onClick={() => onShow(null)}>
+                  Back to latest
+                </Button>
+                <Button size="sm" variant="outline" className="h-7" onClick={() => onUse(n)}>
+                  Use this take
+                </Button>
+              </>
+            ) : (
+              <Button size="sm" variant="ghost" className="h-7" onClick={() => onShow(n)}>
+                Show
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -1089,7 +1129,6 @@ function FinishStep(p: StepProps) {
   const file = `${c.id}-${reelTitle(r).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}.mp4`;
   const logo = c.brand.logos[0];
   const speaker = c.people.find((x) => x.id === r.voice.personId);
-  const talking = r.words.sound === "talking";
 
   const phonePicker =
     c.business.phones.length === 0 ? (
@@ -1129,7 +1168,7 @@ function FinishStep(p: StepProps) {
       when: `0–${r.video.seconds} s`,
       rows: [
         { part: "Video", value: `v${videoV} · ${r.video.seconds} s · ${r.video.resolution}`, edit: <Source onClick={() => go("video")}>Video</Source> },
-        { part: "Voice", value: `${speaker?.name ?? "No one"}, take ${voiceV}${talking ? " (converted from the video)" : ""}`, edit: <Source onClick={() => go("voice")}>Voice</Source> },
+        { part: "Voice", value: `${speaker?.name ?? "No one"}, take ${voiceV}`, edit: <Source onClick={() => go("voice")}>Voice</Source> },
         { part: "Logo", value: logo ? `Top right · ${logo.value}` : <span className="text-warning">No logo in the Profile</span>, edit: <Source to={profilePath(c, "brand")}>Profile</Source> },
         { part: "Call badge", value: phonePicker, edit: <Source to={profilePath(c, "business", true)}>Profile</Source> },
       ],
