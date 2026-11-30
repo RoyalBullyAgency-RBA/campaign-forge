@@ -1,0 +1,49 @@
+# Reels prototype, frozen
+
+Frozen at `e209462` on `prototype/v2-mock`, 2026-12-01. This folder only adds the notes and screenshots. Nothing in this branch merges: the real build reconstructs it.
+
+Run it: `bun run prototype` in this worktree, then open `/v2/clients/riverside-roofing/reels/reel-hail` (finished reel) or `/reel-cricket` (stopped partway). Screenshots are in `screens/` (1440×900); `node prototype-freeze/shoot.mjs` retakes them.
+
+## Spec: build this
+
+**The reel editor**
+- Five steps in a list on the left, styled like the Settings section list: Words, Starting frame, Video, Voice, Finish.
+- A done step has a filled tick. A step not reached yet is greyed out and can't be clicked ("Opens after …"). An out-of-date step says "Out of date". You can click back to any step you've reached.
+- "The reel so far" preview sits under the list.
+- Very little helper text: no step intros, at most a few words under a field.
+- No AI writing anywhere, no "Regenerate with a note", no sparkle styling. Each step has one plain Generate button, which becomes "Generate again" after the first take.
+- Leaving a step with unsaved changes asks: Stay here, Discard and go, or Save and go.
+
+**One way to make a reel.** The video model speaks the script, then Voice turns that speech into the person's voice. There is no Presenter/Mascot or Sound choice. Whoever is on screen is a person from the client's People.
+
+1. **Words:** title, hook, script and caption, typed by hand.
+2. **Starting frame:** a prompt with `@` chips that pull photos from People, a model picker that enforces the model's photo limit, and uploads for this reel only.
+3. **Video:** only models that make sound and can make one 15–30 s clip: Kling 4.0, Wan 3.0, Seedance 2.5. The script is shown as the line being said. Length and resolution pickers. One clip, no stitching.
+4. **Voice:** "In the voice of" with **Play demo** beside it, then Convert, then the take in a player with play/pause and a seek bar.
+5. **Finish:** the parts grouped by when they show (Start, Throughout, End card), each with what it shows and an Edit link; clicking a group shows that moment in the preview. Ends with **Download MP4** and **Copy caption**.
+
+**Takes.** Every generation is kept. Earlier takes fold away under "Earlier takes (n)" on Video and Voice: show one, go back to the latest, or make an old one current.
+
+**Changes flow one way.** Changing the script or the frame marks the video out of date, which marks the voice out of date. Each blocks "Looks good" until it is generated again.
+
+## Agreed, not prototyped: describe in the plan
+
+- An upload gets a name and becomes an `@` chip with a delete button. An upload the prompt doesn't mention is an error. Uploads and chips share the model's photo limit (6 for Nano Banana Pro).
+- Finish shows the client's real logo.
+
+## Not spec
+
+- All data: Riverside Roofing, Dale Whitaker, the reels, dates, prices, "Mock: no credits used".
+- The voice demo and takes are the browser's built-in voice; the seek bar doesn't really seek.
+- The placeholder "LOGO" and "Give Us a Call" end card.
+- The bottom prototype bar (View as, Log, Reset) and the client Settings page's voice model card.
+- Code quality: no tests, no error handling.
+
+## Waiting on the lip-sync test
+
+How Video and Voice work underneath is still open, so the plan should hold them back as one ticket:
+- **(c)** convert the video's own speech with ElevenLabs Voice Changer (what the prototype shows),
+- **(a)** record the script in the cloned voice, then re-sync the lips with Kling's lip-sync API,
+- **(d)** give Wan or Seedance the owner's voice as reference audio.
+
+Also open: whether narration over footage with nobody talking works through the video model, or needs a plain voice-over path back. Research: `docs/research/reel-lip-sync.md`, `reel-video-generation.md` on `main` (uncommitted).
