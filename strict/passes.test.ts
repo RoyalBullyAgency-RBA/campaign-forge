@@ -142,14 +142,6 @@ test.concurrent("a file at the root that no part claims changes every part's key
   expect(changed(before, repo.keys())).toEqual([...before.keys()]);
 });
 
-test.concurrent("while a file no part claims is there, a change to a claimed file changes only its parts' keys", () => {
-  const repo = new Repo();
-  repo.write("unknown.config.ts", "export {};\n");
-  repo.commit();
-  const before = repo.keys();
-  repo.write("supabase/functions/hello/index.ts", "export const hello = 1;\n");
-  expect(changed(before, repo.keys())).toEqual(["types", "lint and presets", "functions tests"]);
-});
 
 /** A node step that appends `line` to the file in RUNS_LOG. */
 const appendStep = (line: string): Step => ["node", "-e", `require("fs").appendFileSync(process.env.RUNS_LOG, "${line} ")`];
@@ -180,8 +172,23 @@ function makeCheckRepo() {
   };
   const runs = () => (existsSync(log) ? readFileSync(log, "utf8").split(" ").filter(Boolean) : []);
   const recorded = () => (existsSync(passes) ? readdirSync(passes) : []);
-  return { repo, run, runs, recorded, lines };
+  return { repo, run, runs, recorded, lines, passes, log, fake };
 }
+
+test.concurrent("a file no part claims fails the check, naming it, before any part runs", () => {
+  const { repo, runs, lines, passes, log, fake } = makeCheckRepo();
+  repo.write("unknown.config.ts", "export {};\n");
+  const status = runCheck(repo.root, fake, {
+    env: { ...process.env, ORCHESTRATOR_TRUSTED: undefined, CHECK_FULL: undefined, CHECK_PART: undefined, RUNS_LOG: log },
+    passes,
+    log: (line) => lines.push(line),
+  });
+  expect(status).toBe(1);
+  expect(runs()).toEqual([]);
+  expect(lines).toEqual([
+    "no part reads unknown.config.ts: add each to a part's reads, or to affectsNoCheck, in strict/parts.ts",
+  ]);
+});
 
 test.concurrent("without ORCHESTRATOR_TRUSTED=1 a passing run records no pass, so the next run runs every part again", () => {
   const { run, runs, recorded } = makeCheckRepo();
