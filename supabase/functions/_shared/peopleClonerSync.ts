@@ -174,7 +174,7 @@ export async function runSync(
       .eq("connection_id", connectionId)
       .eq("availability", "active");
     const seenSet = new Set(seen);
-    const missing = ((known ?? []) as Array<{ external_person_id: string }>)
+    const missing = ((known ?? []) as { external_person_id: string }[])
       .map((r) => r.external_person_id)
       .filter((id) => !seenSet.has(id));
 

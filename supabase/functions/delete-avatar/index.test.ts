@@ -162,7 +162,7 @@ Deno.test("delete-avatar: any Authorization header is sent to the auth server as
 });
 
 Deno.test("delete-avatar: a token the auth server rejects, or a failed auth check, is 401 after it alone", async () => {
-  const answers: Array<Route["respond"]> = [
+  const answers: Route["respond"][] = [
     () => Response.json({ code: 403, error_code: "bad_jwt", msg: "invalid JWT" }, { status: 403 }),
     () => Promise.reject(new TypeError("error sending request")),
   ];

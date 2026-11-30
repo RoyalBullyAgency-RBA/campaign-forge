@@ -347,7 +347,7 @@ Deno.test("invite-team-member: a failed invitation insert is 500 with its messag
 });
 
 Deno.test("invite-team-member: a person with a profile but no membership is invited and notified, named by the inviter's full name, email or 'Someone'", async () => {
-  const cases: Array<[Route["respond"], string]> = [
+  const cases: [Route["respond"], string][] = [
     [rows([{ full_name: "Sam Ortega", email: "inviter@example.test" }]), "Sam Ortega"],
     [rows([{ full_name: "", email: "inviter@example.test" }]), "inviter@example.test"],
     [rows([{ full_name: null, email: null }]), "Someone"],

@@ -77,7 +77,7 @@ export interface PeopleProfileDetail {
     imported_at: string;
   } | null;
   latest_version: number | null;
-  files: Array<{ filename: string; content: string }>;
+  files: { filename: string; content: string }[];
 }
 
 function connectionIssue(connectionStatus: string | null | undefined) {
@@ -210,7 +210,7 @@ export async function fetchPeopleProfileDetail(
   const latest = versions?.[0]?.version ?? null;
   const currentRow = versions?.find((v) => v.id === data.current_version_id) ?? null;
 
-  let files: Array<{ filename: string; content: string }> = [];
+  let files: { filename: string; content: string }[] = [];
   if (currentRow) {
     const { data: fileRows, error: fErr } = await supabase
       .from("people_profile_files")
@@ -276,23 +276,25 @@ export async function fetchSelectablePeopleProfiles(
     .order("display_name", { ascending: true });
   if (error) throw error;
 
-  const rows = (data ?? []).filter((r) => !!r.current_version_id);
+  const rows = (data ?? []).flatMap(({ current_version_id, ...r }) =>
+    current_version_id ? [{ ...r, current_version_id }] : [],
+  );
   if (rows.length === 0) return [];
 
   const { data: versions, error: vErr } = await supabase
     .from("people_profile_versions")
     .select("id, version")
-    .in("id", rows.map((r) => r.current_version_id as string));
+    .in("id", rows.map((r) => r.current_version_id));
   if (vErr) throw vErr;
 
   const versionById = new Map((versions ?? []).map((v) => [v.id, v.version]));
   return rows
-    .filter((r) => versionById.has(r.current_version_id as string))
+    .filter((r) => versionById.has(r.current_version_id))
     .map((r) => ({
       id: r.id,
       display_name: r.display_name,
-      current_version_id: r.current_version_id as string,
-      current_version: versionById.get(r.current_version_id as string)!,
+      current_version_id: r.current_version_id,
+      current_version: versionById.get(r.current_version_id)!,
     }));
 }
 

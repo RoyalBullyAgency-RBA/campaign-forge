@@ -169,7 +169,7 @@ interface World {
   /** Idempotency keys of jobs already queued, running or succeeded. */
   existingJobKeys?: string[];
   /** The AI gateway's answer to each call, in order. */
-  ai?: Array<() => Response>;
+  ai?: (() => Response)[];
   /** The People Profile tables, for a campaign that pins a version. */
   profile?: { availability?: string; connectionStatus?: string; files?: Row[] };
 }
@@ -279,7 +279,7 @@ function routes(world: World = {}): Route[] {
  */
 function summary(requests: RecordedRequest[]) {
   const lines = requests.map((r) => `${r.method} ${decodeURIComponent(r.url)}`);
-  const pairs: Array<[string, string]> = [
+  const pairs: [string, string][] = [
     [RECONCILE[0] ?? "", RECONCILE[1] ?? ""],
     [IMAGE_JOB_READ, ZIP_JOB_READ],
   ];
@@ -318,7 +318,7 @@ interface ChatRequest {
   model: unknown;
   temperature: unknown;
   max_tokens: unknown;
-  messages: Array<{ role: string; content: string }>;
+  messages: { role: string; content: string }[];
 }
 
 function aiRequests(requests: RecordedRequest[]): ChatRequest[] {
@@ -415,7 +415,7 @@ Deno.test("generate-campaign-asset: a preflight request gets the CORS headers an
 });
 
 Deno.test("generate-campaign-asset: callers without the service-role key or internal secret get 401 and nothing runs; the internal secret gets in", async () => {
-  const cases: Array<[string, string]> = [
+  const cases: [string, string][] = [
     ["", "Missing Authorization"],
     ["Bearer anon-key", "Publishable/anon keys are not accepted for internal functions"],
     ["Bearer some-user-jwt", "Unauthorized"],
@@ -671,7 +671,7 @@ Deno.test("generate-campaign-asset: without a version number or campaign id in t
 });
 
 Deno.test("generate-campaign-asset: a stored prompt is interpolated and given the schema, with its own system prompt or the built-in one", async () => {
-  const cases: Array<[string | null, string]> = [["You write blogs for bakeries.", "You write blogs for bakeries."], [null, JSON_SYSTEM_PROMPT]];
+  const cases: [string | null, string][] = [["You write blogs for bakeries.", "You write blogs for bakeries."], [null, JSON_SYSTEM_PROMPT]];
   for (const [systemPrompt, expectedSystem] of cases) {
     const { requests } = await fn.call(
       jobRequest(workerBody()),
@@ -777,7 +777,7 @@ Deno.test("generate-campaign-asset: an answer that misses the schema is retried 
 });
 
 Deno.test("generate-campaign-asset: an AI failure marks the asset failed, logs it and answers 500 with the reason", async () => {
-  const cases: Array<[Array<() => Response>, string]> = [
+  const cases: [(() => Response)[], string][] = [
     [[completion("Sure! Here is your blog post.")], "AI returned invalid JSON — please retry"],
     [[completion(JSON.stringify({ blog_title: "x" })), completion("still not json")], "AI returned invalid JSON on retry — please retry"],
     [[completion(null)], "AI gateway returned empty content"],

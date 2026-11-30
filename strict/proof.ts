@@ -18,7 +18,7 @@ if (spec === undefined || rest.length > 0 || !existsSync(resolve(root, spec))) {
   process.exit(2);
 }
 const file = repoPath(spec);
-const signedIn = /signed-in\.spec\.ts$/.test(file);
+const signedIn = file.endsWith("signed-in.spec.ts");
 
 function git(args: string[]): string {
   const { status, stdout, stderr } = spawnSync("git", args, { cwd: root, encoding: "utf8" });

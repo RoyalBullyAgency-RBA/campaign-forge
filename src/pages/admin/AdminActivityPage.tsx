@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Activity, Search, User, Megaphone, Package, FileText, Zap, Download, Edit, RefreshCw, Trash2 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 
-type ActivityLog = {
+interface ActivityLog {
   id: string;
   actor_user_id: string;
   entity_type: string;
@@ -22,7 +22,7 @@ type ActivityLog = {
   subject_user_id: string | null;
   metadata: Record<string, unknown>;
   created_at: string;
-};
+}
 
 const ENTITY_TYPES = ["campaign", "campaign_asset", "avatar", "product", "user", "job", "export", "settings"];
 

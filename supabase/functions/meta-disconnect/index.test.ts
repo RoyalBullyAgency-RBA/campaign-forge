@@ -133,7 +133,7 @@ function summary(requests: RecordedRequest[]) {
   return requests.map((r) => `${r.method} ${decodeURIComponent(r.url)}`);
 }
 
-function logged(logs: Array<{ level: string; args: unknown[] }>) {
+function logged(logs: { level: string; args: unknown[] }[]) {
   return logs.map((line) => [line.level, ...line.args]);
 }
 
@@ -254,7 +254,7 @@ Deno.test("meta-disconnect: a team connection is disconnected by the team's owne
 });
 
 Deno.test("meta-disconnect: a refused or failed revoke at Meta still wipes the connection and answers upstream_revoked false", async () => {
-  const revokes: Array<Route["respond"]> = [
+  const revokes: Route["respond"][] = [
     () => Response.json({ error: { message: "Error validating access token", type: "OAuthException", code: 190, fbtrace_id: "AbCdEfGh" } }, { status: 400 }),
     () => Promise.reject(new TypeError("error sending request")),
   ];
@@ -303,7 +303,7 @@ Deno.test("meta-disconnect: a connection gone by the time it is disconnected cou
 });
 
 Deno.test("meta-disconnect: a disconnect that can't read, wipe or verify the connection is 500 asking to retry, logging its code", async () => {
-  const cases: Array<[World, string[], unknown[][]]> = [
+  const cases: [World, string[], unknown[][]][] = [
     [{ disconnecting: postgrestError("permission denied") }, [READ_CONNECTION], [["error", "[meta-disconnect] failure", "load_failed"]]],
     [{ wipe: postgrestError("function meta_disconnect_local does not exist", "42883", 404) }, [READ_CONNECTION, READ_CREDENTIAL, REVOKE, WIPE], [
       ["error", "[metaDisconnect] meta_disconnect_local failed:", "function meta_disconnect_local does not exist"],

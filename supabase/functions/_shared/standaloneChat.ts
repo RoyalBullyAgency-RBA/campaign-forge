@@ -89,12 +89,12 @@ interface ContextSelections {
   avatar: Record<string, unknown> | null;
   product: Record<string, unknown> | null;
   brandKit: Record<string, unknown> | null;
-  attachments: Array<{
+  attachments: {
     file_name: string;
     mime_type: string | null;
     extracted_text: string | null;
     extraction_status: string;
-  }>;
+  }[];
 }
 
 /**
@@ -207,11 +207,11 @@ export interface HistoryRow {
  * oldest-first, each truncated, with a hard total-character budget applied from
  * the newest backwards. Failed/in-flight rows are never replayed.
  */
-export function buildHistoryMessages(rows: HistoryRow[]): Array<{ role: string; content: string }> {
+export function buildHistoryMessages(rows: HistoryRow[]): { role: string; content: string }[] {
   const usable = rows.filter((r) => r.generation_status === 'completed' && r.content.trim().length > 0);
   const newestFirst = usable.slice(-LIMITS.HISTORY_MAX_MESSAGES).reverse();
 
-  const picked: Array<{ role: string; content: string }> = [];
+  const picked: { role: string; content: string }[] = [];
   let budget = LIMITS.HISTORY_TOTAL_CHARS;
   for (const r of newestFirst) {
     let content = r.content.slice(0, LIMITS.HISTORY_PER_MESSAGE_CHARS);

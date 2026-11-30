@@ -435,8 +435,8 @@ async function getAllowedCampaignTeamIds(
         .eq('user_id', ownerId)
         .eq('status', 'active'),
     ]);
-    for (const t of (ownedRes.data ?? []) as Array<{ id: string }>) allowed.add(t.id);
-    for (const m of (memberRes.data ?? []) as Array<{ team_id: string }>) allowed.add(m.team_id);
+    for (const t of (ownedRes.data ?? []) as { id: string }[]) allowed.add(t.id);
+    for (const m of (memberRes.data ?? []) as { team_id: string }[]) allowed.add(m.team_id);
   } catch (e) {
     console.error('getAllowedCampaignTeamIds failed:', e);
   }

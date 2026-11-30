@@ -217,7 +217,7 @@ interface World {
   /** Active ai_prompts rows. */
   prompts?: Row[];
   /** The gateway's answer to each call, in order; the last repeats. */
-  ai?: Array<() => Response>;
+  ai?: (() => Response)[];
   /** The image rows upsert's answer. */
   imagesUpsert?: Route["respond"];
 }
@@ -460,7 +460,7 @@ Deno.test("ai-chat: without a Bearer token it is 401 and calls nothing; a token 
 
 Deno.test("ai-chat: each invalid body is 400 with its reason, after only the auth check", async () => {
   const sixIds = Array.from({ length: 6 }, (_, i) => `${ATTACHMENT_A.slice(0, -1)}${i}`);
-  const cases: Array<[unknown, string]> = [
+  const cases: [unknown, string][] = [
     ["not json", "Invalid JSON body"],
     ["null", "Invalid JSON body"],
     ["5", "Invalid JSON body"],
@@ -518,7 +518,7 @@ Deno.test("ai-chat: a conversation the caller's client can't read is 404, and a 
 });
 
 Deno.test("ai-chat: a new conversation is created by the caller's client with the title, trimmed and cut to 120, or the message's first 80 characters", async () => {
-  const cases: Array<[Row, string]> = [
+  const cases: [Row, string][] = [
     [{ message: "y".repeat(100) }, "y".repeat(80)],
     [{ message: "Hi", title: "  Spring ideas  " }, "Spring ideas"],
     [{ message: "Hi", title: "t".repeat(150) }, "t".repeat(120)],
@@ -710,7 +710,7 @@ Deno.test("ai-chat: selections in the body replace the conversation's and are sa
 });
 
 Deno.test("ai-chat: a selected avatar, product or brand kit the caller can't read is 403 before anything is saved", async () => {
-  const cases: Array<[Row, World, string]> = [
+  const cases: [Row, World, string][] = [
     [{ avatar_id: AVATAR_ID }, { avatars: [] }, "Selected avatar is not accessible"],
     [{ product_id: PRODUCT_ID }, { products: [] }, "Selected product is not accessible"],
     [{ brand_kit_id: BRAND_KIT_ID }, { brandKits: [] }, "Selected brand kit is not accessible"],
@@ -810,7 +810,7 @@ Deno.test("ai-chat: an unsure or typeless asset intent is answered in text, aski
 
 Deno.test("ai-chat: a text intent, an answer that isn't JSON or a failed intent call is answered in text without asking", async () => {
   // A text intent that names a canonical type keeps it in the meta event, though the reply is text.
-  const cases: Array<[() => Response, string | null, number]> = [
+  const cases: [() => Response, string | null, number][] = [
     [intent("text", "ad_copy"), "ad_copy", 0],
     [intent("text", null), null, 0],
     [completion("I think text"), null, 0],
@@ -874,7 +874,7 @@ Deno.test("ai-chat: an empty streamed reply fails the assistant row, logs it and
 });
 
 Deno.test("ai-chat: a gateway error fails the assistant row with the sanitized message", async () => {
-  const cases: Array<[number, string, string]> = [
+  const cases: [number, string, string][] = [
     [429, '{"error":"Too many requests"}', "Rate limit exceeded. Please try again in a moment."],
     [402, '{"error":"payment required"}', "AI credits exhausted. Please add funds in Settings > Workspace > Usage."],
     [503, "<html>bad gateway</html>", "AI service temporarily unavailable. Please try again in a few minutes."],

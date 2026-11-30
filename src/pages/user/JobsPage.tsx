@@ -23,7 +23,7 @@ import { PaginationBar } from "@/components/shared/PaginationBar";
 
 const PAGE_SIZE = 12;
 
-type Job = {
+interface Job {
   id: string;
   job_type: string;
   status: string;
@@ -36,9 +36,9 @@ type Job = {
   run_after: string;
   payload: Record<string, unknown>;
   idempotency_key: string;
-};
+}
 
-type GenerationLog = {
+interface GenerationLog {
   id: string;
   event_type: string;
   level: string;
@@ -47,7 +47,7 @@ type GenerationLog = {
   created_at: string;
   campaign_id: string | null;
   automation_job_id: string | null;
-};
+}
 
 const JOB_TYPES = [
   "campaign_generate_full",

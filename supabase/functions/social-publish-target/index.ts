@@ -296,7 +296,7 @@ async function publishFacebook(
   // Only attempt permalink lookup if the account has pages_read_engagement.
   if (feedPostId && (account.tasks ?? []).includes("ANALYZE")) {
     const pRes = await metaFetch<{ permalink_url?: string }>(
-      `${feedPostId}`,
+      feedPostId,
       { accessToken: token, query: { fields: "permalink_url" }, timeoutMs: REQUEST_TIMEOUT_MS },
     );
     if (pRes.ok && pRes.data?.permalink_url) permalink = pRes.data.permalink_url;
@@ -356,7 +356,7 @@ async function publishInstagram(
   let lastStatus: NormalizedMetaError | null = null;
   for (let i = 0; i < IG_POLL_MAX_ATTEMPTS; i++) {
     const poll = await metaFetch<{ status_code?: string; status?: string }>(
-      `${creationId}`,
+      creationId,
       { accessToken: token, query: { fields: "status_code,status" }, timeoutMs: REQUEST_TIMEOUT_MS },
     );
     if (!poll.ok) {
@@ -389,7 +389,7 @@ async function publishInstagram(
   // Best-effort permalink lookup (instagram_basic required — always granted with our scopes).
   let permalink: string | null = null;
   const perma = await metaFetch<{ permalink?: string }>(
-    `${mediaId}`,
+    mediaId,
     { accessToken: token, query: { fields: "permalink" }, timeoutMs: REQUEST_TIMEOUT_MS },
   );
   if (perma.ok && perma.data?.permalink) permalink = perma.data.permalink;

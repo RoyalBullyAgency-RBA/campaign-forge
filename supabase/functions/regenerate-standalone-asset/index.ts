@@ -53,7 +53,7 @@ function errMsg(e: unknown): string {
 }
 
 async function callGatewayText(
-  messages: Array<{ role: string; content: string }>,
+  messages: { role: string; content: string }[],
   maxTokens: number,
 ): Promise<string> {
   const apiKey = Deno.env.get('LOVABLE_API_KEY');

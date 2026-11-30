@@ -163,7 +163,7 @@ interface World {
 interface Run {
   response: Response;
   requests: RecordedRequest[];
-  logs: Array<{ level: string; args: unknown[] }>;
+  logs: { level: string; args: unknown[] }[];
   /** The uploaded ZIP's files, decoded as text, by name. */
   zip: Record<string, string>;
   /** The uploaded ZIP's files as bytes. */
@@ -271,7 +271,7 @@ Deno.test("build-campaign-zip: a preflight gets the CORS headers and calls nothi
 });
 
 Deno.test("build-campaign-zip: callers without the service-role key or the internal secret get 401 and nothing runs", async () => {
-  const cases: Array<[string | null, string]> = [
+  const cases: [string | null, string][] = [
     [null, "Missing Authorization"],
     // Headers drop the trailing space, so the token read is "Bearer" itself.
     ["Bearer ", "Unauthorized"],

@@ -75,7 +75,7 @@ async function requestImageBytes(
     const pollData = await pollRes.json();
     const gen = pollData.generations_by_pk;
     if (gen?.status === 'COMPLETE') {
-      const images: Array<{ url: string }> = gen?.generated_images ?? [];
+      const images: { url: string }[] = gen?.generated_images ?? [];
       if (images.length > 0) {
         imageUrl = images[0].url;
         break;

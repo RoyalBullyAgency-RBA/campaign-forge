@@ -30,7 +30,7 @@ export default function AvatarDetailPage() {
   const queryClient = useQueryClient();
   const [showEdit, setShowEdit] = useState(false);
   const [filesOpen, setFilesOpen] = useState(false);
-  const [pendingSuggestions, setPendingSuggestions] = useState<{ id: number; items: Array<{ field: string; value: unknown }> } | null>(null);
+  const [pendingSuggestions, setPendingSuggestions] = useState<{ id: number; items: { field: string; value: unknown }[] } | null>(null);
 
   const { data: avatar, isLoading, isError, refetch } = useQuery({
     queryKey: ["avatar", id],

@@ -1,20 +1,20 @@
-type AssetStatusLike = {
+interface AssetStatusLike {
   id?: string | null;
   asset_type?: string | null;
   status?: string | null;
   content?: unknown;
-};
+}
 
-type AssetImageStatusLike = {
+interface AssetImageStatusLike {
   campaign_asset_id?: string | null;
   status?: string | null;
-};
+}
 
-type AutomationJobLike = {
+interface AutomationJobLike {
   job_type?: string | null;
   status?: string | null;
   payload?: unknown;
-};
+}
 
 const IMAGE_ASSET_TYPES = new Set([
   "ad_copy",

@@ -177,7 +177,7 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
     }
   };
 
-  const handleAiSuggestions = (items: Array<{ field: string; value: unknown }>) => {
+  const handleAiSuggestions = (items: { field: string; value: unknown }[]) => {
     const patch: Partial<typeof form> = {};
     for (const { field, value } of items) {
       if (field === "name") patch.name = value as string;
@@ -538,7 +538,7 @@ function FileToggleSection({
 }: {
   title: string;
   emptyText: string;
-  files: Array<{ id: string; file_name: string; mime_type: string | null; size_bytes: number; extraction_status: string }>;
+  files: { id: string; file_name: string; mime_type: string | null; size_bytes: number; extraction_status: string }[];
   selectedIds: string[];
   onToggle: (id: string) => void;
 }) {

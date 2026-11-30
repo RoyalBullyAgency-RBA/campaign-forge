@@ -156,7 +156,7 @@ export function ScheduleSocialDialog({ open, onOpenChange, campaignId, campaignA
 
         if (activeTeamId) {
           const { data: team } = await supabase.from("teams").select("owner_id").eq("id", activeTeamId).maybeSingle();
-          if (!cancelled) setTeamOwnerId((team?.owner_id as string) ?? null);
+          if (!cancelled) setTeamOwnerId(team?.owner_id ?? null);
         } else {
           setTeamOwnerId(null);
         }

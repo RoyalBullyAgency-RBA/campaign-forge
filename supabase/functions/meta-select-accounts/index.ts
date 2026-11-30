@@ -31,7 +31,7 @@ Deno.serve(async (req) => {
 
   let body: {
     connection_id?: string;
-    selections?: Array<{ account_id: string; is_selected: boolean }>;
+    selections?: { account_id: string; is_selected: boolean }[];
     allow_team_admin_publishing?: boolean;
   } = {};
   try { body = await req.json(); } catch { /* body required */ }

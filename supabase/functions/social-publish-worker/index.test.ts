@@ -85,7 +85,7 @@ const targetUpdate: Route = {
 };
 
 /** social-publish-target answering each call with the next of `answers`. */
-function publisher(...answers: Array<() => Response>): Route {
+function publisher(...answers: (() => Response)[]): Route {
   let next = 0;
   return {
     method: "POST",
@@ -142,7 +142,7 @@ Deno.test("social-publish-worker: a preflight request gets the CORS headers, ano
 });
 
 Deno.test("social-publish-worker: callers without the service-role key or internal secret get 401 and nothing runs", async () => {
-  const cases: Array<[string, string]> = [
+  const cases: [string, string][] = [
     ["", "Missing Authorization"],
     ["Bearer anon-key", "Publishable/anon keys are not accepted for internal functions"],
     ["Bearer some-user-jwt", "Unauthorized"],
@@ -174,7 +174,7 @@ Deno.test("social-publish-worker: with nothing due it claims a batch of 10 and a
 });
 
 Deno.test("social-publish-worker: a requested batch is floored and capped at 10; zero, negative or non-numbers keep 10", async () => {
-  const cases: Array<[string, number]> = [
+  const cases: [string, number][] = [
     [JSON.stringify({ batch: 3 }), 3],
     [JSON.stringify({ batch: 2.7 }), 2],
     [JSON.stringify({ batch: 50 }), 10],
@@ -238,7 +238,7 @@ Deno.test("social-publish-worker: a claimed target is published through social-p
 });
 
 Deno.test("social-publish-worker: each publisher outcome is reported, and only an unknown or non-2xx answer releases the lock", async () => {
-  const cases: Array<[() => Response, string, boolean]> = [
+  const cases: [() => Response, string, boolean][] = [
     [() => Response.json({ retry_scheduled: true, target_id: TARGET_A, next_attempt_at: "2026-11-28T10:01:00.000Z" }), "retry_scheduled", false],
     [() => Response.json({ failed: true, target_id: TARGET_A, reason: "Post is missing its media reference." }), "failed", false],
     [() => Response.json({ skipped: "already_published", target_id: TARGET_A }), "skipped", false],

@@ -316,7 +316,7 @@ Deno.test("extract-file-text: a row the caller can't see is 403", async () => {
 });
 
 Deno.test("extract-file-text: a row someone else owns is 403, by user_id or by uploaded_by", async () => {
-  const cases: Array<[Table, Record<string, unknown>]> = [
+  const cases: [Table, Record<string, unknown>][] = [
     ["avatar_files", { user_id: OTHER_USER_ID }],
     ["product_files", { user_id: OTHER_USER_ID }],
     // A team file or chat attachment is judged by uploaded_by alone, even when user_id is the caller's.
@@ -402,7 +402,7 @@ Deno.test("extract-file-text: any other file gets a descriptor, unsupported, siz
 Deno.test("extract-file-text: every Word document, found by its type or by .docx, is failed with the descriptor, still 200", async () => {
   // The denonext build of mammoth takes only a path or a buffer, not the arrayBuffer the function
   // passes, so a readable document, an empty one and a broken one all fail the same way today.
-  const cases: Array<[Uint8Array | string, FileFacts]> = [
+  const cases: [Uint8Array | string, FileFacts][] = [
     [docx(["Launch plan", "Second paragraph"]), {
       file_name: "plan",
       mime_type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",

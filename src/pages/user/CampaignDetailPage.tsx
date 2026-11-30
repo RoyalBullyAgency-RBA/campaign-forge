@@ -536,7 +536,7 @@ export default function CampaignDetailPage() {
           : null;
 
       if (job.job_type === "campaign_regenerate_image") {
-        return `${assetId && assetTitleById[assetId] ? assetTitleById[assetId] : "Asset image"}${Number.isFinite(variationIndex) ? ` · Variation ${(variationIndex as number) + 1}` : ""}`;
+        return `${assetId && assetTitleById[assetId] ? assetTitleById[assetId] : "Asset image"}${variationIndex !== null && Number.isFinite(variationIndex) ? ` · Variation ${variationIndex + 1}` : ""}`;
       }
       if (job.job_type === "campaign_generate_images") return "Campaign image generation";
       if (job.job_type === "campaign_build_zip") return "ZIP export build";
@@ -1166,7 +1166,7 @@ function getAssetPreviewText(asset: any): string {
 
 const GENERAL_ASSET_TYPES = ['campaign_brief', 'landing_page_copy', 'image_prompts', 'offer_variations', 'cta_variations', 'metadata'];
 
-type AssetThumbnail = { url: string; file_path: string; variation_index: number };
+interface AssetThumbnail { url: string; file_path: string; variation_index: number }
 
 function AssetSections({
   assets,

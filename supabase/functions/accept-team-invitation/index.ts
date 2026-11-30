@@ -30,7 +30,7 @@ Deno.serve(async (req) => {
     const { data: claims, error: claimsErr } = await userClient.auth.getClaims(jwt);
     if (claimsErr || !claims?.claims) return json({ error: "Unauthorized" }, 401);
     const userId = claims.claims.sub;
-    const userEmail = String(claims.claims.email || "").toLowerCase();
+    const userEmail = (claims.claims.email || "").toLowerCase();
 
     const { token } = await req.json().catch(() => ({}));
     if (!token) return json({ error: "token is required" }, 400);
@@ -79,7 +79,7 @@ Deno.serve(async (req) => {
       invited_by: invitation.invited_by,
       status: "active",
     });
-    if (insErr && !String(insErr.message).includes("duplicate")) {
+    if (insErr && !insErr.message.includes("duplicate")) {
       return json({ error: insErr.message }, 500);
     }
 

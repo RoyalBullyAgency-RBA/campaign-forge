@@ -87,7 +87,7 @@ function getErrorMessage(e: unknown): string {
 }
 
 async function callGateway(
-  messages: Array<{ role: string; content: string }>,
+  messages: { role: string; content: string }[],
   model: string,
   maxTokens: number,
   stream = false,
@@ -107,7 +107,7 @@ async function callGateway(
 }
 
 async function callGatewayText(
-  messages: Array<{ role: string; content: string }>,
+  messages: { role: string; content: string }[],
   model: string,
   maxTokens: number,
 ): Promise<string> {
@@ -118,7 +118,7 @@ async function callGatewayText(
 
 async function inferIntent(
   message: string,
-  recent: Array<{ role: string; content: string }>,
+  recent: { role: string; content: string }[],
 ): Promise<{ mode: 'text' | 'asset'; assetType: string | null; ambiguous: boolean }> {
   const tail = recent.slice(-4).map((m) => `${m.role}: ${m.content.slice(0, 400)}`).join('\n');
   const prompt = `Classify the user's latest marketing request.
@@ -338,7 +338,7 @@ serve(async (req) => {
       await userClient.from('ai_chat_conversations').update(selectionPatch).eq('id', convId);
     }
 
-    let attachments: Array<{ file_name: string; mime_type: string | null; extracted_text: string | null; extraction_status: string }> = [];
+    let attachments: { file_name: string; mime_type: string | null; extracted_text: string | null; extraction_status: string }[] = [];
     if (attachmentIds.length > 0) {
       const { data } = await userClient
         .from('ai_chat_attachments')

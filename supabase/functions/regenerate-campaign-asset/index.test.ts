@@ -296,7 +296,7 @@ Deno.test("regenerate-campaign-asset: a regeneration bumps the version, queues a
 });
 
 Deno.test("regenerate-campaign-asset: without an asset at the version, a history or instructions, the job carries nulls", async () => {
-  const cases: Array<[World, Row, unknown]> = [
+  const cases: [World, Row, unknown][] = [
     [{ asset: null }, { campaign_id: CAMPAIGN_ID, asset_type: "ad_copy" }, { asset_id: null, history: null, instructions: null }],
     [{ asset: { id: ASSET_ID, content: {} } }, { ...BODY, user_instructions: "" }, {
       asset_id: ASSET_ID,

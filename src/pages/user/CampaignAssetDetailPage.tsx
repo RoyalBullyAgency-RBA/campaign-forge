@@ -575,7 +575,7 @@ export default function CampaignAssetDetailPage() {
                   onSocialPostIndexChange={isSocialAsset ? setSocialPostIndex : undefined}
                 />
                 <RefineComposer
-                  conversationHistory={((asset.content as any)?.conversation_history ?? []) as Array<{ role: string; content: string }>}
+                  conversationHistory={((asset.content as any)?.conversation_history ?? []) as { role: string; content: string }[]}
                   disabled={((effectiveAssetStatus as string) === "generating") || ((effectiveAssetStatus as string) === "queued")}
                   pending={regenMutation.isPending}
                   onSubmit={async (text) => { await regenMutation.mutateAsync(text); }}
@@ -1041,7 +1041,7 @@ function RefineComposer({
   pending,
   onSubmit,
 }: {
-  conversationHistory: Array<{ role: string; content: string }>;
+  conversationHistory: { role: string; content: string }[];
   disabled: boolean;
   pending: boolean;
   onSubmit: (text: string) => Promise<void>;

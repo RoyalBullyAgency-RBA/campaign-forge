@@ -87,7 +87,7 @@ function summary(requests: RecordedRequest[]) {
   return requests.map((r) => `${r.method} ${decodeURIComponent(r.url)}`);
 }
 
-function logged(logs: Array<{ level: string; args: unknown[] }>) {
+function logged(logs: { level: string; args: unknown[] }[]) {
   return logs.map((line) => [line.level, ...line.args]);
 }
 
@@ -232,7 +232,7 @@ Deno.test("meta-oauth-start: no body, or one that isn't JSON, starts a personal 
 });
 
 Deno.test("meta-oauth-start: an allowed return path is kept with its query, and any other becomes /settings", async () => {
-  const cases: Array<[unknown, string]> = [
+  const cases: [unknown, string][] = [
     ["/settings/integrations", "/settings/integrations"],
     ["/settings?tab=meta#top", "/settings?tab=meta#top"],
     ["/dashboard", "/settings"],
@@ -257,7 +257,7 @@ Deno.test("meta-oauth-start: a team start is allowed for the team's owner and st
 });
 
 Deno.test("meta-oauth-start: a team start by anyone but the owner, or for a team that can't be read, is 403 and stores nothing", async () => {
-  const teams: Array<Route["respond"]> = [
+  const teams: Route["respond"][] = [
     () => Response.json([{ owner_id: "5d6e7f80-91a2-4b34-c567-f8a9b0c1d2e3" }]),
     () => Response.json([]),
     () => Response.json({ code: "42501", details: null, hint: null, message: "permission denied for table teams" }, { status: 403 }),

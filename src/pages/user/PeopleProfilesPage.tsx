@@ -238,7 +238,7 @@ export default function PeopleProfilesPage() {
         error={dialogError}
         onOpenChange={(open) => { if (!open) { setDialogMode(null); setDialogError(null); } }}
         onSubmit={async (credential) => {
-          await connectMutation.mutateAsync({ credential, rotate: dialogMode === "rotate" }).catch(() => {});
+          await connectMutation.mutateAsync({ credential, rotate: dialogMode === "rotate" }).catch(() => undefined);
         }}
       />
 

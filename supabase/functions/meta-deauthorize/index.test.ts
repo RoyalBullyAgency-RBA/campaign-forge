@@ -106,7 +106,7 @@ function summary(requests: RecordedRequest[]) {
   return requests.map((r) => `${r.method} ${decodeURIComponent(r.url)}`);
 }
 
-function logged(logs: Array<{ level: string; args: unknown[] }>) {
+function logged(logs: { level: string; args: unknown[] }[]) {
   return logs.map((line) => [line.level, ...line.args]);
 }
 
@@ -156,7 +156,7 @@ Deno.test("meta-deauthorize: a valid form post disconnects the Meta user's conne
 Deno.test("meta-deauthorize: the signed_request is read from JSON, multipart and untyped bodies too", async () => {
   const multipart = new FormData();
   multipart.set("signed_request", SIGNED);
-  const bodies: Array<[BodyInit, string | null]> = [
+  const bodies: [BodyInit, string | null][] = [
     [JSON.stringify({ signed_request: SIGNED }), "application/json; charset=utf-8"],
     [multipart, null],
     [`signed_request=${SIGNED}`, "text/plain"],
@@ -173,7 +173,7 @@ Deno.test("meta-deauthorize: the signed_request is read from JSON, multipart and
 });
 
 Deno.test("meta-deauthorize: a body without a signed_request, or that can't be read, is 400 and calls nothing", async () => {
-  const bodies: Array<[string | null, string | null]> = [
+  const bodies: [string | null, string | null][] = [
     ["", "application/x-www-form-urlencoded"],
     ["user_id=1", "application/x-www-form-urlencoded"],
     [JSON.stringify({}), "application/json"],
@@ -192,7 +192,7 @@ Deno.test("meta-deauthorize: a body without a signed_request, or that can't be r
 
 Deno.test("meta-deauthorize: a signed_request that doesn't verify, or has no user_id, is 400 'Invalid signature', logging the reason", async () => {
   const [signature = "", payload = ""] = SIGNED.split(".");
-  const cases: Array<[string, string | undefined]> = [
+  const cases: [string, string | undefined][] = [
     [await signedRequest(PAYLOAD, "another-secret"), "bad_signature"],
     [`${signature}.${base64url(new TextEncoder().encode(JSON.stringify({ ...PAYLOAD, user_id: "999" })))}`, "bad_signature"],
     [await signedRequest({ ...PAYLOAD, algorithm: "HMAC-SHA1" }), "unsupported_algorithm"],

@@ -74,7 +74,7 @@ export async function checkConnection(
     .eq("connection_id", connectionId)
     .eq("availability", "active");
 
-  const missing = ((known ?? []) as Array<{ external_person_id: string }>)
+  const missing = ((known ?? []) as { external_person_id: string }[])
     .map((r) => r.external_person_id)
     .filter((id) => !present.has(id));
 
@@ -118,7 +118,7 @@ export async function reconcileAll(
     .select("id, status")
     .in("status", ["connected", "error", "syncing"]);
 
-  for (const conn of (connections ?? []) as Array<{ id: string }>) {
+  for (const conn of (connections ?? []) as { id: string }[]) {
     const adapter = await adapterFor(conn.id);
     if (!adapter) {
       await admin

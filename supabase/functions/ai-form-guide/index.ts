@@ -205,7 +205,7 @@ serve(async (req) => {
     const aiData = await response.json();
     const rawContent = aiData.choices?.[0]?.message?.content ?? "";
 
-    let parsed: { message: string; suggestions: Array<{ field: string; label: string; value: unknown }> };
+    let parsed: { message: string; suggestions: { field: string; label: string; value: unknown }[] };
     try {
       const cleaned = rawContent.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
       parsed = JSON.parse(cleaned);

@@ -231,7 +231,7 @@ Deno.test("generate-sample-data: the prompts are read with the service role and 
 });
 
 Deno.test("generate-sample-data: each form uses its built-in prompts and schema, with the same model and settings", async () => {
-  const cases: Array<[string, string, string, unknown]> = [
+  const cases: [string, string, string, unknown][] = [
     ["avatar", BUILT_IN.avatar.system, BUILT_IN.avatar.user, BUILT_IN.avatar.required],
     ["product", BUILT_IN.product.system, BUILT_IN.product.user, BUILT_IN.product.required],
     ["campaign", BUILT_IN.campaign.system("Email, LinkedIn, TikTok"), BUILT_IN.campaign.user, BUILT_IN.campaign.required],
@@ -322,7 +322,7 @@ Deno.test("generate-sample-data: null content parses to null and comes back as d
 });
 
 Deno.test("generate-sample-data: content that is fenced or prose, or no choice at all, is 500, asking to try again", async () => {
-  const answers: Array<Route["respond"]> = [
+  const answers: Route["respond"][] = [
     completion(`\`\`\`json\n${JSON.stringify(SAMPLE_CAMPAIGN)}\n\`\`\``),
     completion("Here is a campaign idea."),
     () => Response.json({ id: "chatcmpl-faked", object: "chat.completion", choices: [] }),

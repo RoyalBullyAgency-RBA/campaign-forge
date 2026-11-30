@@ -21,7 +21,7 @@ serve(async (req) => {
 
   try {
     const supabase = createServiceClient();
-    const results: Array<{ jobId: string; status: string; error?: string }> = [];
+    const results: { jobId: string; status: string; error?: string }[] = [];
 
     for (let i = 0; i < MAX_JOBS_PER_RUN; i++) {
       const { data: jobs } = await supabase.rpc('pick_next_job', { worker_id: WORKER_ID });

@@ -87,7 +87,7 @@ export async function runRevocationCleanup(admin: SupabaseClient): Promise<Clean
     .order("detected_at", { ascending: true })
     .limit(MAX_EVENTS_PER_RUN);
 
-  for (const event of (events ?? []) as Array<{ id: string; state: string }>) {
+  for (const event of (events ?? []) as { id: string; state: string }[]) {
     result.eventsProcessed += 1;
 
     if (event.state === "pending") {

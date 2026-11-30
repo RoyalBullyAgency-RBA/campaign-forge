@@ -43,7 +43,7 @@ export default function AvatarsPage() {
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<SortOption>("newest");
   const [showCreate, setShowCreate] = useState(false);
-  const [pendingSuggestions, setPendingSuggestions] = useState<{ id: number; items: Array<{ field: string; value: unknown }> } | null>(null);
+  const [pendingSuggestions, setPendingSuggestions] = useState<{ id: number; items: { field: string; value: unknown }[] } | null>(null);
   const [editingAvatar, setEditingAvatar] = useState<any>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [affectedCampaignCount, setAffectedCampaignCount] = useState(0);

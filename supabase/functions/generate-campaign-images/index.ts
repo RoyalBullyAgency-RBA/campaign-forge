@@ -209,7 +209,7 @@ serve(async (req) => {
           const status: string = gen?.status ?? '';
 
           if (status === 'COMPLETE') {
-            const images: Array<{ url: string }> = gen?.generated_images ?? [];
+            const images: { url: string }[] = gen?.generated_images ?? [];
             if (images.length > 0) {
               imageUrl = images[0].url;
               break;
@@ -469,7 +469,7 @@ function parseImagePrompts(textContent: string): string[] {
       continue;
     }
     // Numbered prompt start: "1. Hero Image: ..."
-    const numbered = trimmed.match(/^\d+\.\s*(.*)/);
+    const numbered = /^\d+\.\s*(.*)/.exec(trimmed);
     if (numbered) {
       if (currentPrompt.length > 0) {
         prompts.push(currentPrompt.join(' ').trim());
@@ -478,7 +478,7 @@ function parseImagePrompts(textContent: string): string[] {
       continue;
     }
     // Bold label like "**Hero Image (Landing Page):**"
-    if (/^\*\*/.test(trimmed)) {
+    if (trimmed.startsWith("**")) {
       if (currentPrompt.length > 0) {
         prompts.push(currentPrompt.join(' ').trim());
       }
@@ -539,9 +539,9 @@ function buildBannerImagePrompt(
   product: any,
 ): string {
   const brand = product?.name || 'Brand';
-  const dimMatch = banner.title.match(/\((\d+)x(\d+)\)/);
+  const dimMatch = /\((\d+)x(\d+)\)/.exec(banner.title);
   const dimensions = dimMatch ? ` ${dimMatch[1]}x${dimMatch[2]}` : '';
-  const headlineMatch = banner.details.match(/Headline[:\s]*["']?([^"'\n]+)/i);
+  const headlineMatch = /Headline[:\s]*["']?([^"'\n]+)/i.exec(banner.details);
   const headline = headlineMatch ? headlineMatch[1].trim().slice(0, 60) : '';
   const headlinePart = headline ? ` Text: "${headline}".` : '';
   return `Professional${dimensions} web banner ad for ${brand}.${headlinePart} Clean modern design, bold typography, eye-catching.`;

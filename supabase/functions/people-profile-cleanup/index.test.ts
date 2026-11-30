@@ -100,7 +100,7 @@ Deno.test("people-profile-cleanup: a preflight request gets the CORS headers and
 });
 
 Deno.test("people-profile-cleanup: callers without the service-role key or internal secret get 401 and nothing runs", async () => {
-  const cases: Array<[string | undefined, string]> = [
+  const cases: [string | undefined, string][] = [
     [undefined, "Missing Authorization"],
     ["Bearer anon-key", "Publishable/anon keys are not accepted for internal functions"],
     ["Bearer some-user-jwt", "Unauthorized"],

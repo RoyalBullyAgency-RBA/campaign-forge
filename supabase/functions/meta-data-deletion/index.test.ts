@@ -124,7 +124,7 @@ function summary(requests: RecordedRequest[]) {
   return requests.map((r) => `${r.method} ${decodeURIComponent(r.url)}`);
 }
 
-function logged(logs: Array<{ level: string; args: unknown[] }>) {
+function logged(logs: { level: string; args: unknown[] }[]) {
   return logs.map((line) => [line.level, ...line.args]);
 }
 
@@ -219,7 +219,7 @@ Deno.test("meta-data-deletion: the signed_request is read from JSON and multipar
 });
 
 Deno.test("meta-data-deletion: a body without a signed_request, or that can't be read, is 400 and calls nothing", async () => {
-  const bodies: Array<[BodyInit | null, string | null]> = [
+  const bodies: [BodyInit | null, string | null][] = [
     ["user_id=1", "application/x-www-form-urlencoded"],
     ["{not json", "application/json"],
     ["not multipart", "multipart/form-data; boundary=x"],

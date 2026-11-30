@@ -41,16 +41,7 @@ export default defineConfig(
       "strict/no-indirect-deprecated": "error",
       "no-restricted-syntax": ["error", ...noFixedWaits],
       "@typescript-eslint/no-confusing-void-expression": "off",
-      "@typescript-eslint/array-type": "off",
       "@typescript-eslint/prefer-optional-chain": "off",
-      "@typescript-eslint/consistent-type-definitions": "off",
-      "@typescript-eslint/prefer-regexp-exec": "off",
-      "@typescript-eslint/non-nullable-type-assertion-style": "off",
-      "@typescript-eslint/no-empty-function": "off",
-      "@typescript-eslint/prefer-string-starts-ends-with": "off",
-      "@typescript-eslint/prefer-includes": "off",
-      "@typescript-eslint/no-unnecessary-template-expression": "off",
-      "@typescript-eslint/no-unnecessary-type-conversion": "off",
       // strictTypeChecked's options, with numbers allowed.
       "@typescript-eslint/restrict-template-expressions": [
         "error",
@@ -84,6 +75,12 @@ export default defineConfig(
       "react-hooks/exhaustive-deps": "error",
       "react-refresh/only-export-components": "error",
     },
+  },
+  {
+    // The fake returns null where the SQL does, for columns the generated types call strings:
+    // the rule's `!` would add an assertion, and without the cast the row does not fit those types.
+    files: ["e2e/fake/rpc.ts"],
+    rules: { "@typescript-eslint/non-nullable-type-assertion-style": "off" },
   },
   {
     files: ["supabase/functions/**", "strict/types/**"],

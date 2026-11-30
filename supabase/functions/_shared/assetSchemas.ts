@@ -154,7 +154,7 @@ export function extractJson(rawText: string): { parsed: unknown; error?: string 
 
   try { return { parsed: JSON.parse(rawText) }; } catch { /* continue */ }
 
-  const fenceMatch = rawText.match(/```(?:json)?\s*\n?([\s\S]*?)```/);
+  const fenceMatch = /```(?:json)?\s*\n?([\s\S]*?)```/.exec(rawText);
   if (fenceMatch) {
     try { return { parsed: JSON.parse(fenceMatch[1].trim()) }; } catch { /* continue */ }
   }

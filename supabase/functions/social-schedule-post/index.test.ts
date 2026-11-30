@@ -189,7 +189,7 @@ Deno.test("social-schedule-post: without a bearer token it answers 401; a token 
 });
 
 Deno.test("social-schedule-post: a payload that isn't JSON or misses a field answers 400 before any database read", async () => {
-  const cases: Array<[unknown, string]> = [
+  const cases: [unknown, string][] = [
     ["not json", "Invalid JSON body"],
     [payload({ campaign_id: "" }), "Missing campaign/asset/image identifiers"],
     [payload({ campaign_asset_image_id: undefined }), "Missing campaign/asset/image identifiers"],
@@ -286,7 +286,7 @@ Deno.test("social-schedule-post: a connection that is missing, inactive or of an
 Deno.test("social-schedule-post: in a team, the owner or an active admin the connection allows may publish; others get 403", async () => {
   const connection = { id: CONNECTION_ID, team_id: TEAM_ID, user_id: USER_ID, status: "active", allow_team_admin_publishing: false };
   const admin = { role: "admin", status: "active" };
-  const cases: Array<[World, boolean]> = [
+  const cases: [World, boolean][] = [
     [{ connection, team: { owner_id: USER_ID } }, true],
     [{ connection: { ...connection, allow_team_admin_publishing: true }, team: { owner_id: "someone-else" }, member: admin }, true],
     [{ connection, team: { owner_id: "someone-else" }, member: admin }, false],
@@ -421,7 +421,7 @@ Deno.test("social-schedule-post: a later post is written with one target per des
 });
 
 Deno.test("social-schedule-post: the media type comes from the file's extension, JPEG when it is none of png, webp or gif", async () => {
-  const cases: Array<[string, string]> = [["a.webp", "image/webp"], ["a.GIF", "image/gif"], ["a.jpeg", "image/jpeg"], ["a", "image/jpeg"]];
+  const cases: [string, string][] = [["a.webp", "image/webp"], ["a.GIF", "image/gif"], ["a.jpeg", "image/jpeg"], ["a", "image/jpeg"]];
   for (const [path, mime] of cases) {
     const image = { id: IMAGE_ID, campaign_id: CAMPAIGN_ID, campaign_asset_id: ASSET_ID, file_path: path, status: "completed" };
     const { requests } = await fn.call(scheduleRequest(), routes({ image }));

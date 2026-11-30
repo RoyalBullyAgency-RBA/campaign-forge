@@ -123,9 +123,9 @@ interface World {
   /** app_settings' leonardo_style_id row, or null when it is missing. */
   styleSetting?: Row | null;
   /** Leonardo's answer to each generation request, in order; the default is the v2 `generate` answer. */
-  create?: Array<(n: number) => Response>;
+  create?: ((n: number) => Response)[];
   /** Leonardo's answer to each poll, in order; the default answers COMPLETE with one image. */
-  poll?: Array<(generationId: string) => Response>;
+  poll?: ((generationId: string) => Response)[];
   /** The downloaded image's content type; the default is image/png. */
   contentType?: string;
   /** Storage's answer to an upload; the default stores it. */
@@ -324,7 +324,7 @@ Deno.test("generate-ai-chat-images: a missing message or conversation is 404, an
 });
 
 Deno.test("generate-ai-chat-images: an internal call is 403 unless its job is the owner's ai_chat_image job for this message", async () => {
-  const jobs: Array<Row | null> = [
+  const jobs: (Row | null)[] = [
     null,
     { ...JOB, job_type: "standalone_asset_image" },
     { ...JOB, user_id: OTHER_USER_ID },
@@ -445,7 +445,7 @@ Deno.test("generate-ai-chat-images: a completed image is skipped unless only_ind
 });
 
 Deno.test("generate-ai-chat-images: the style comes from app_settings as a string or { value }, else the default", async () => {
-  const cases: Array<[Row | null, string]> = [
+  const cases: [Row | null, string][] = [
     [{ value: { value: "style-from-object" } }, "style-from-object"],
     [{ value: { other: true } }, DEFAULT_STYLE_ID],
     [null, DEFAULT_STYLE_ID],
@@ -458,7 +458,7 @@ Deno.test("generate-ai-chat-images: the style comes from app_settings as a strin
 });
 
 Deno.test("generate-ai-chat-images: it reads each generation id shape, polls past a non-OK and a pending answer, and names the file by content type", async () => {
-  const shapes: Array<[Row, string]> = [
+  const shapes: [Row, string][] = [
     [{ sdGenerationJob: { generationId: "gen-1" } }, "png"],
     [{ generationId: "gen-1" }, "png"],
     [{ id: "gen-1" }, "png"],
@@ -474,7 +474,7 @@ Deno.test("generate-ai-chat-images: it reads each generation id shape, polls pas
   assertEquals(await polled.response.json(), { ok: true, processed: 1, success: 1, failure: 0 });
   assertEquals(find(polled.requests, "GET", `${LEONARDO}/v1/generations/gen-1`).length, 3);
 
-  const formats: Array<[string, string]> = [["image/jpeg", "jpg"], ["image/jpg", "jpg"], ["image/webp", "webp"], ["application/octet-stream", "png"]];
+  const formats: [string, string][] = [["image/jpeg", "jpg"], ["image/jpg", "jpg"], ["image/webp", "webp"], ["application/octet-stream", "png"]];
   for (const [contentType, extension] of formats) {
     const { requests } = await run(imagesRequest(BODY), routes({ contentType }));
     assertEquals(imageUpdates(requests)[1]?.[1], {
@@ -529,7 +529,7 @@ Deno.test("generate-ai-chat-images: each image failure is marked and logged; one
 
 Deno.test("generate-ai-chat-images: no generation id, a FAILED generation, a timeout, a failed download and a failed upload each fail the image", async () => {
   const missingImage: Route = { method: "GET", url: `${CDN}/gen-1/missing`, respond: () => new Response("gone", { status: 404 }) };
-  const cases: Array<[World, string]> = [
+  const cases: [World, string][] = [
     [{ create: [() => Response.json({ status: "queued" })] }, "Image provider did not return a generation id"],
     [{ poll: [(id) => generation(id, "FAILED")] }, "Image generation failed"],
     [{ poll: [(id) => generation(id, "PENDING")] }, "Image generation timed out"],

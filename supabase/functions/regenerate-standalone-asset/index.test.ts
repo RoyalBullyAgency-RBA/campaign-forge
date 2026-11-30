@@ -135,7 +135,7 @@ interface World {
   /** Active ai_prompts rows. */
   prompts?: Row[];
   /** The gateway's answer to each call, in order; the last repeats. */
-  ai?: Array<() => Response>;
+  ai?: (() => Response)[];
   /** The commit RPC's answer; the default returns the asset at version 4. */
   commit?: () => Response;
   /** The image rows insert's answer. */
@@ -472,7 +472,7 @@ Deno.test("regenerate-standalone-asset: three answers that aren't valid leave th
 });
 
 Deno.test("regenerate-standalone-asset: a gateway error answers 500 with the sanitized message, and without a key it is 500 before any call", async () => {
-  const cases: Array<[number, string, string]> = [
+  const cases: [number, string, string][] = [
     [429, '{"error":"Too many requests"}', "Rate limit exceeded. Please try again in a moment."],
     [402, '{"error":"payment required"}', "AI credits exhausted. Please add funds in Settings > Workspace > Usage."],
     [503, "<html>bad gateway</html>", "AI service temporarily unavailable. Please try again in a few minutes."],

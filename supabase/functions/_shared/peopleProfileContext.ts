@@ -186,7 +186,7 @@ function renderPeopleProfileSection(
   profileName: string,
   version: number,
   mode: 'written' | 'spoken',
-  blocks: Array<{ filename: string; role: string; text: string }>,
+  blocks: { filename: string; role: string; text: string }[],
 ): string {
   const rules = SECTION_RULES.map((r) => `- ${r}`).join('\n');
   const body = blocks
@@ -202,9 +202,9 @@ function renderPeopleProfileSection(
   ].join('\n');
 }
 
-type ServiceClient = {
+interface ServiceClient {
   from: (table: string) => any;
-};
+}
 
 async function allowedTeamIdsForOwner(supabase: ServiceClient, ownerId: string): Promise<string[]> {
   const allowed = new Set<string>();
@@ -212,8 +212,8 @@ async function allowedTeamIdsForOwner(supabase: ServiceClient, ownerId: string):
     supabase.from('teams').select('id').eq('owner_id', ownerId),
     supabase.from('team_members').select('team_id').eq('user_id', ownerId).eq('status', 'active'),
   ]);
-  for (const t of (owned?.data ?? []) as Array<{ id: string }>) allowed.add(t.id);
-  for (const m of (member?.data ?? []) as Array<{ team_id: string }>) allowed.add(m.team_id);
+  for (const t of (owned?.data ?? []) as { id: string }[]) allowed.add(t.id);
+  for (const m of (member?.data ?? []) as { team_id: string }[]) allowed.add(m.team_id);
   return Array.from(allowed);
 }
 
@@ -300,7 +300,7 @@ export async function loadPeopleProfileContext(
   }
 
   const { mode, files } = selectProfileFiles(assetType);
-  const blocks: Array<{ filename: string; role: string; text: string }> = [];
+  const blocks: { filename: string; role: string; text: string }[] = [];
   const stats: PeopleProfileContextStats = {
     people_profile_id: profile.id,
     people_profile_version_id: version.id,

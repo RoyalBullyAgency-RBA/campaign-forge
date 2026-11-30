@@ -359,7 +359,7 @@ Deno.test("custom-chat: a missing message or campaign_id is 400 after the auth c
 });
 
 Deno.test("custom-chat: a body that isn't JSON or is null answers 500 with the thrown message", async () => {
-  const cases: Array<[string, string]> = [
+  const cases: [string, string][] = [
     ["not json", `Unexpected token 'o', "not json" is not valid JSON`],
     ["null", "Cannot destructure property 'conversation_id' of '(intermediate value)' as it is null."],
   ];
@@ -637,7 +637,7 @@ Deno.test("custom-chat: the conversation's avatar and product overrides, read by
 });
 
 Deno.test("custom-chat: an avatar or product override the caller can't read is 403, after their message is saved", async () => {
-  const cases: Array<[Row, string, string]> = [
+  const cases: [Row, string, string][] = [
     [{ avatar_id: OTHER_AVATAR_ID }, "Forbidden: avatar override not accessible", `GET ${R}/avatars?select=*&id=eq.${OTHER_AVATAR_ID}`],
     [{ product_id: OTHER_PRODUCT_ID }, "Forbidden: product override not accessible", `GET ${R}/products?select=*&id=eq.${OTHER_PRODUCT_ID}`],
   ];

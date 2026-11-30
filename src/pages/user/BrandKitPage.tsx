@@ -31,7 +31,7 @@ const brandKitSchema = z.object({
 });
 type BrandKitFormData = z.infer<typeof brandKitSchema>;
 
-type BrandKitRow = {
+interface BrandKitRow {
   id: string;
   owner_id: string;
   name: string;
@@ -44,7 +44,7 @@ type BrandKitRow = {
   tagline: string | null;
   created_at: string;
   updated_at: string;
-};
+}
 
 export default function BrandKitPage() {
   const { user } = useAuth();

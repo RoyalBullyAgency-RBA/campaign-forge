@@ -242,7 +242,7 @@ function captureConsoleError() {
 }
 
 function recordingClient() {
-  const inserts: Array<{ table: string; body: unknown }> = [];
+  const inserts: { table: string; body: unknown }[] = [];
   const fakeFetch: typeof fetch = async (input, init) => {
     const request = new Request(input, init);
     const table = new URL(request.url).pathname.replace("/rest/v1/", "");

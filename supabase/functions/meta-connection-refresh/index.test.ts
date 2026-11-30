@@ -176,7 +176,7 @@ function summary(requests: RecordedRequest[]) {
   return requests.map((r) => `${r.method} ${decodeURIComponent(r.url)}`);
 }
 
-function logged(logs: Array<{ level: string; args: unknown[] }>) {
+function logged(logs: { level: string; args: unknown[] }[]) {
   return logs.map((line) => [line.level, ...line.args]);
 }
 
@@ -279,7 +279,7 @@ Deno.test("meta-connection-refresh: a connection that is missing or can't be rea
 
 Deno.test("meta-connection-refresh: anyone but the connection's manager is 403", async () => {
   const notOwner = () => Response.json([{ owner_id: OTHER_USER_ID }]);
-  const cases: Array<[World, string[]]> = [
+  const cases: [World, string[]][] = [
     [{ connection: () => Response.json([connectionRow({ user_id: OTHER_USER_ID })]) }, []],
     [{ connection: () => Response.json([connectionRow({ team_id: TEAM_ID })]), team: notOwner }, [TEAM]],
     [{
@@ -297,7 +297,7 @@ Deno.test("meta-connection-refresh: anyone but the connection's manager is 403",
 });
 
 Deno.test("meta-connection-refresh: the team's owner, or an active admin when admin publishing is on, may refresh", async () => {
-  const cases: Array<[World, string[]]> = [
+  const cases: [World, string[]][] = [
     [{ connection: () => Response.json([connectionRow({ user_id: OTHER_USER_ID, team_id: TEAM_ID })]) }, [TEAM]],
     [{
       connection: () => Response.json([connectionRow({ user_id: OTHER_USER_ID, team_id: TEAM_ID, allow_team_admin_publishing: true })]),
@@ -372,7 +372,7 @@ Deno.test("meta-connection-refresh: a missing required scope saves reconnect_req
 });
 
 Deno.test("meta-connection-refresh: the Instagram name falls back to its username, then 'Instagram', and a failed read updates it bare", async () => {
-  const cases: Array<[Route["respond"], unknown[]]> = [
+  const cases: [Route["respond"], unknown[]][] = [
     [() => Response.json({ id: IG_ID, username: "cornerbakery" }), ["cornerbakery", "cornerbakery", null]],
     [graphError(400, 100, "Unsupported get request."), ["Instagram", null, null]],
   ];
@@ -434,7 +434,7 @@ Deno.test("meta-connection-refresh: when Meta refuses the permissions read the c
 
 Deno.test("meta-connection-refresh: a failed, missing or unreadable credential stops the refresh before Meta is asked", async () => {
   const other = await encryptToken("other-token", ENCRYPTION_KEY);
-  const cases: Array<[Route["respond"], number, unknown, string[]]> = [
+  const cases: [Route["respond"], number, unknown, string[]][] = [
     [postgrestError("permission denied for table meta_credentials"), 500, { error: "Credential lookup failed" }, []],
     [() => Response.json([]), 409, { error: "Credentials missing; please reconnect" }, []],
     [

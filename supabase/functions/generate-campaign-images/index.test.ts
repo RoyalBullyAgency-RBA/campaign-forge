@@ -141,9 +141,9 @@ interface World {
   /** The id the upsert of a new image row gives back, or null for none. */
   insertedImageId?: string | null;
   /** Leonardo's answer to each generation request, in order; the default answers a new generation id. */
-  create?: Array<() => Response>;
+  create?: (() => Response)[];
   /** Leonardo's answer to each poll, in order; the default answers COMPLETE with one image. */
-  poll?: Array<(generationId: string) => Response>;
+  poll?: ((generationId: string) => Response)[];
   /** The generated image download; the default serves PNG bytes. */
   download?: () => Response;
   /** Storage's answer to each upload path. */
@@ -313,7 +313,7 @@ Deno.test("generate-campaign-images: a preflight request gets the CORS headers a
 });
 
 Deno.test("generate-campaign-images: callers without the service-role key or internal secret get 401 and nothing runs; the internal secret gets in", async () => {
-  const cases: Array<[string, string]> = [
+  const cases: [string, string][] = [
     ["", "Missing Authorization"],
     ["Bearer anon-key", "Publishable/anon keys are not accepted for internal functions"],
     ["Bearer some-user-jwt", "Unauthorized"],
@@ -433,7 +433,7 @@ Deno.test("generate-campaign-images: one asset makes one image, stored privately
 });
 
 Deno.test("generate-campaign-images: the style comes from a string or a {value} setting, else the default", async () => {
-  const cases: Array<[Row | null, string]> = [
+  const cases: [Row | null, string][] = [
     [{ value: { value: "nested-style" } }, "nested-style"],
     [{ value: { other: 1 } }, DEFAULT_STYLE_ID],
     [null, DEFAULT_STYLE_ID],
@@ -722,7 +722,7 @@ Deno.test("generate-campaign-images: an image row without an id is logged and sk
 
 Deno.test("generate-campaign-images: each Leonardo or storage failure marks the image failed and the job still succeeds", async () => {
   const path = storagePath(AD_ID, 0, START + 3000);
-  const cases: Array<[string, World]> = [
+  const cases: [string, World][] = [
     [
       'LeonardoAI request failed: 400 — {"error":"Invalid style","path":"$","code":"unexpected"}',
       { create: [() => Response.json({ error: "Invalid style", path: "$", code: "unexpected" }, { status: 400 })] },

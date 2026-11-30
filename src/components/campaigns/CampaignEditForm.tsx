@@ -19,7 +19,7 @@ const editSchema = z.object({
   notes: z.string().trim().max(2000).optional().default(""),
 });
 
-type EditData = { name: string; objective?: string; notes?: string; brand_kit_id?: string | null };
+interface EditData { name: string; objective?: string; notes?: string; brand_kit_id?: string | null }
 
 interface Props {
   initialData: { name: string; objective: string | null; notes: string | null; brand_kit_id?: string | null };

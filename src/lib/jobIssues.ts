@@ -1,7 +1,7 @@
-export type JobIssueLike = {
+export interface JobIssueLike {
   status: string;
   last_error?: string | null;
-};
+}
 
 const HTML_ERROR_RE = /<!doctype html|<html[\s>]|<head[\s>]|<body[\s>]|cloudflare|bad gateway|text\/html/i;
 

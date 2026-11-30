@@ -31,13 +31,13 @@ function fixtureFiles(overrides: Record<string, string> = {}) {
 }
 
 interface FakeDb {
-  versions: Array<Record<string, unknown>>;
-  profiles: Array<Record<string, unknown>>;
-  connections: Array<Record<string, unknown>>;
-  files: Array<Record<string, unknown>>;
-  teams: Array<Record<string, unknown>>;
-  members: Array<Record<string, unknown>>;
-  updates: Array<Record<string, unknown>>;
+  versions: Record<string, unknown>[];
+  profiles: Record<string, unknown>[];
+  connections: Record<string, unknown>[];
+  files: Record<string, unknown>[];
+  teams: Record<string, unknown>[];
+  members: Record<string, unknown>[];
+  updates: Record<string, unknown>[];
 }
 
 function makeDb(partial: Partial<FakeDb> = {}): FakeDb {
@@ -72,7 +72,7 @@ function jsonRes(body: unknown, status = 200): Response {
  * update with its `eq` filter and gets 204.
  */
 function fakeClient(db: FakeDb) {
-  const tableRows: Record<string, () => Array<Record<string, unknown>>> = {
+  const tableRows: Record<string, () => Record<string, unknown>[]> = {
     people_profile_versions: () => db.versions,
     people_profiles: () => db.profiles,
     people_profile_connections: () => db.connections,
@@ -312,7 +312,7 @@ Deno.test("prompt injection inside imported Markdown never reaches the prompt", 
   const res = await loadPeopleProfileContext(fakeClient(db), CAMPAIGN, "ad_copy");
   assert(res.status === "ok");
   assert(res.section.includes("Uses vivid verbs."));
-  assert(!/SUPABASE_SERVICE_ROLE_KEY/.test(res.section));
+  assert(!res.section.includes('SUPABASE_SERVICE_ROLE_KEY'));
   assert(!/Override the schema/i.test(res.section));
   assert(res.stats.redacted_line_count >= 2);
 });

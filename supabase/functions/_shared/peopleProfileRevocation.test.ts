@@ -62,10 +62,10 @@ function fakeAdmin(opts: {
   purgeObjects?: PurgeObjectRow[];
   purgeFails?: boolean;
   storageFailsOnce?: Set<string>;
-  connections?: Array<{ id: string; status: string }>;
+  connections?: { id: string; status: string }[];
 } = {}) {
   const rpcCalls: RpcCall[] = [];
-  const removed: Array<{ bucket: string; paths: string[] }> = [];
+  const removed: { bucket: string; paths: string[] }[] = [];
   const events = opts.events ?? [];
   const objects = opts.purgeObjects ?? [];
   const failedOnce = new Set<string>();

@@ -141,7 +141,7 @@ function summary(requests: RecordedRequest[]) {
   return requests.map((r) => `${r.method} ${decodeURIComponent(r.url)}`);
 }
 
-function logged(logs: Array<{ level: string; args: unknown[] }>) {
+function logged(logs: { level: string; args: unknown[] }[]) {
   return logs.map((line) => [line.level, ...line.args]);
 }
 
@@ -257,7 +257,7 @@ Deno.test("delete-account: a connection gone by the time it is read counts as di
 });
 
 Deno.test("delete-account: a failed or refused revoke at Meta is skipped and the user is still deleted", async () => {
-  const revokes: Array<Route["respond"]> = [
+  const revokes: Route["respond"][] = [
     () => Response.json({ error: { message: "Error validating access token", type: "OAuthException", code: 190 } }, { status: 400 }),
     () => Promise.reject(new TypeError("error sending request")),
   ];
@@ -296,7 +296,7 @@ Deno.test("delete-account: without the Meta settings the revoke stage is logged 
 });
 
 Deno.test("delete-account: a connection that can't be read, wiped or checked, or keeps credentials, keeps the user and is 500", async () => {
-  const cases: Array<[World, string[]]> = [
+  const cases: [World, string[]][] = [
     [{ connection: () => Response.json({ code: "42501", details: null, hint: null, message: "denied" }, { status: 400 }) }, []],
     [{ wipe: postgrestError("function meta_disconnect_local does not exist", "42883", 404) }, [
       "[metaDisconnect] meta_disconnect_local failed:",

@@ -80,7 +80,7 @@ export function MetaConnectionsSection() {
     !connection.team_id
       ? connection.user_id === user?.id
       : (teamOwnerId === user?.id) ||
-        (!!connection.allow_team_admin_publishing && isActiveTeamAdmin)
+        (connection.allow_team_admin_publishing && isActiveTeamAdmin)
   );
   const canDisconnect = !!connection && (
     !connection.team_id ? connection.user_id === user?.id : teamOwnerId === user?.id
@@ -100,7 +100,7 @@ export function MetaConnectionsSection() {
 
       if (activeTeamId) {
         const { data: team } = await supabase.from("teams").select("owner_id").eq("id", activeTeamId).maybeSingle();
-        setTeamOwnerId((team?.owner_id as string) ?? null);
+        setTeamOwnerId(team?.owner_id ?? null);
       } else {
         setTeamOwnerId(null);
       }

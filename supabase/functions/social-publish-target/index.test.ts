@@ -397,7 +397,7 @@ Deno.test("social-publish-target: a method other than POST gets 405", async () =
 });
 
 Deno.test("social-publish-target: callers without the service-role key or internal secret get 401 and nothing runs", async () => {
-  const cases: Array<[string, string]> = [
+  const cases: [string, string][] = [
     ["", "Missing Authorization"],
     ["Bearer anon-key", "Publishable/anon keys are not accepted for internal functions"],
     ["Bearer some-user-jwt", "Unauthorized"],

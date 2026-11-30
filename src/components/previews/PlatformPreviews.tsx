@@ -94,12 +94,12 @@ function parseVariations(text: string | null | undefined): ParsedVariation[] {
     }
 
     // Platform/variation header: ### Email 1: ..., ### Facebook Ads, etc.
-    const platformMatch = trimmed.match(/^###\s+(.+)/);
+    const platformMatch = /^###\s+(.+)/.exec(trimmed);
     if (platformMatch) {
       flush();
       const headerText = platformMatch[1].trim();
       // If it looks like "Email 1: ...", treat as a variation within "email" platform
-      const emailVariationMatch = headerText.match(/^(Email)\s+(\d+)[:\s]*(.*)/i);
+      const emailVariationMatch = /^(Email)\s+(\d+)[:\s]*(.*)/i.exec(headerText);
       if (emailVariationMatch) {
         currentPlatform = "email";
         current = { platform: "email", variationLabel: stripMarkdown(`${emailVariationMatch[1]} ${emailVariationMatch[2]}${emailVariationMatch[3] ? ': ' + emailVariationMatch[3] : ''}`) };
@@ -110,7 +110,7 @@ function parseVariations(text: string | null | undefined): ParsedVariation[] {
     }
 
     // Variation header: **Variation 1: ...**  or  **Email 1: ...**  or  **Option 1: ...**
-    const varMatch = trimmed.match(/^\*\*(.+?)(?:\*\*)?$/);
+    const varMatch = /^\*\*(.+?)(?:\*\*)?$/.exec(trimmed);
     if (varMatch && (trimmed.includes("Variation") || trimmed.includes("Email ") || trimmed.includes("Option ") || trimmed.includes("Headline:") || /^\*\*\d+\./.test(trimmed))) {
       flush();
       current = { platform: currentPlatform, variationLabel: varMatch[1].replace(/\*\*/g, "").trim() };
@@ -118,7 +118,7 @@ function parseVariations(text: string | null | undefined): ParsedVariation[] {
     }
 
     // "Option N:" header (not bold): Option 1: The "High-Velocity" Angle (LinkedIn)
-    const optionMatch = trimmed.match(/^Option\s+(\d+)[:\s]+(.+)/i);
+    const optionMatch = /^Option\s+(\d+)[:\s]+(.+)/i.exec(trimmed);
     if (optionMatch) {
       flush();
       const platformHint = optionMatch[2].match(/\(([^)]+)\)\s*$/);
@@ -131,7 +131,7 @@ function parseVariations(text: string | null | undefined): ParsedVariation[] {
     }
 
     // Numbered post: "1. Some text..." — treat as a new variation
-    const numberedMatch = trimmed.match(/^(\d+)\.\s+(.+)/);
+    const numberedMatch = /^(\d+)\.\s+(.+)/.exec(trimmed);
     if (numberedMatch) {
       flush();
       current = { platform: currentPlatform, variationLabel: `Post ${numberedMatch[1]}` };
@@ -140,11 +140,11 @@ function parseVariations(text: string | null | undefined): ParsedVariation[] {
     }
 
     if (current) {
-      const headlineMatch = trimmed.match(/^\*?\s*\*?\*?Headline:\*?\*?\s*(.*)/i);
-      const subjectMatch = trimmed.match(/^\*?\s*\*?\*?Subject(?:\s*Line)?:\*?\*?\s*(.*)/i);
-      const previewMatch = trimmed.match(/^\*?\s*\*?\*?Preview(?:\s*Text)?:\*?\*?\s*(.*)/i);
-      const ctaMatch = trimmed.match(/^\*?\s*\*?\*?CTA:\*?\*?\s*(.*)/i);
-      const bodyMatch = trimmed.match(/^\*?\s*\*?\*?Body(?:\s*(?:Text|Copy))?:\*?\*?\s*(.*)/i);
+      const headlineMatch = /^\*?\s*\*?\*?Headline:\*?\*?\s*(.*)/i.exec(trimmed);
+      const subjectMatch = /^\*?\s*\*?\*?Subject(?:\s*Line)?:\*?\*?\s*(.*)/i.exec(trimmed);
+      const previewMatch = /^\*?\s*\*?\*?Preview(?:\s*Text)?:\*?\*?\s*(.*)/i.exec(trimmed);
+      const ctaMatch = /^\*?\s*\*?\*?CTA:\*?\*?\s*(.*)/i.exec(trimmed);
+      const bodyMatch = /^\*?\s*\*?\*?Body(?:\s*(?:Text|Copy))?:\*?\*?\s*(.*)/i.exec(trimmed);
 
       if (headlineMatch) { current.headline = headlineMatch[1].trim(); continue; }
       if (subjectMatch) { current.subject = subjectMatch[1].trim(); continue; }
@@ -503,7 +503,7 @@ function SocialCaptionsPlatformPreview({ textContent, images = [], imageAssociat
   const posts = parseVariations(textContent)
     .filter((variation) => variation.body.trim().length > 0)
     .map((variation, index) => {
-      const platformFromLabel = variation.variationLabel.match(/\(([^)]+)\)\s*$/)?.[1]?.trim();
+      const platformFromLabel = (/\(([^)]+)\)\s*$/.exec(variation.variationLabel))?.[1]?.trim();
 
       return {
         ...variation,
@@ -612,22 +612,22 @@ function LandingPagePreview({ textContent, assetType = "landing_page_copy" }: { 
       continue;
     }
 
-    const h1Match = trimmed.match(/^#\s+(.+)/);
+    const h1Match = /^#\s+(.+)/.exec(trimmed);
     if (h1Match) {
       elements.push(<h1 key={i} className="text-2xl font-bold text-foreground mt-6 mb-2">{stripMarkdown(h1Match[1])}</h1>);
       continue;
     }
-    const h2Match = trimmed.match(/^##\s+(.+)/);
+    const h2Match = /^##\s+(.+)/.exec(trimmed);
     if (h2Match) {
       elements.push(<h2 key={i} className="text-xl font-bold text-foreground mt-5 mb-2">{stripMarkdown(h2Match[1])}</h2>);
       continue;
     }
-    const h3Match = trimmed.match(/^###\s+(.+)/);
+    const h3Match = /^###\s+(.+)/.exec(trimmed);
     if (h3Match) {
       elements.push(<h3 key={i} className="text-lg font-semibold text-foreground mt-4 mb-1.5">{stripMarkdown(h3Match[1])}</h3>);
       continue;
     }
-    const h4Match = trimmed.match(/^####\s+(.+)/);
+    const h4Match = /^####\s+(.+)/.exec(trimmed);
     if (h4Match) {
       elements.push(<h4 key={i} className="text-base font-semibold text-foreground mt-3 mb-1">{stripMarkdown(h4Match[1])}</h4>);
       continue;
@@ -639,7 +639,7 @@ function LandingPagePreview({ textContent, assetType = "landing_page_copy" }: { 
     }
 
     // Bullet point: * item or - item
-    const bulletMatch = trimmed.match(/^[-*+]\s+(.+)/);
+    const bulletMatch = /^[-*+]\s+(.+)/.exec(trimmed);
     if (bulletMatch) {
       elements.push(
         <p key={i} className="text-sm text-foreground/90 leading-relaxed pl-4 flex gap-2">
@@ -651,14 +651,14 @@ function LandingPagePreview({ textContent, assetType = "landing_page_copy" }: { 
     }
 
     // Bold line (standalone **text**)
-    const boldMatch = trimmed.match(/^\*\*(.+?)\*\*$/);
+    const boldMatch = /^\*\*(.+?)\*\*$/.exec(trimmed);
     if (boldMatch) {
       elements.push(<p key={i} className="text-base font-bold text-foreground mt-3 mb-1">{stripMarkdown(boldMatch[1])}</p>);
       continue;
     }
 
     // Numbered item as sub-heading: "1. Title"
-    const numberedMatch = trimmed.match(/^(\d+)\.\s+(.+)/);
+    const numberedMatch = /^(\d+)\.\s+(.+)/.exec(trimmed);
     if (numberedMatch && numberedMatch[2].length < 80 && !trimmed.includes('.') || (numberedMatch && /^[A-Z]/.test(numberedMatch[2]) && numberedMatch[2].split(' ').length < 12)) {
       elements.push(
         <h4 key={i} className="text-base font-semibold text-foreground mt-4 mb-1">
@@ -734,7 +734,7 @@ function parseImagePromptsList(text: string): string[] {
       }
       continue;
     }
-    const numbered = trimmed.match(/^\d+\.\s*(.*)/);
+    const numbered = /^\d+\.\s*(.*)/.exec(trimmed);
     if (numbered) {
       if (currentPrompt.length > 0) {
         prompts.push(currentPrompt.join(" ").trim());
@@ -742,7 +742,7 @@ function parseImagePromptsList(text: string): string[] {
       currentPrompt = [numbered[1].replace(/\*\*/g, "").replace(/\*/g, "").trim()];
       continue;
     }
-    if (/^\*\*/.test(trimmed)) {
+    if (trimmed.startsWith("**")) {
       if (currentPrompt.length > 0) {
         prompts.push(currentPrompt.join(" ").trim());
       }
@@ -1121,7 +1121,7 @@ function StructuredAdCopyPreview({ data, images }: { data: any; images: AssetIma
 function StructuredBannerPreview({ data, images }: { data: any; images: AssetImage[] }) {
   const items: any[] = data?.banner_items || [];
 
-  type Cell = { key: string; banner: any; image: AssetImage | undefined; index: number };
+  interface Cell { key: string; banner: any; image: AssetImage | undefined; index: number }
   const cells: Cell[] = items.map((b, i) => ({
     key: `item-${i}`,
     banner: b,

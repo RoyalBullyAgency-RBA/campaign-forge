@@ -28,7 +28,7 @@ import { toast } from "sonner";
 import { logActivity } from "@/lib/activity";
 import { sanitizeIssueText } from "@/lib/jobIssues";
 
-type Campaign = {
+interface Campaign {
   id: string;
   name: string;
   status: string;
@@ -39,7 +39,7 @@ type Campaign = {
   current_version_number: number;
   created_at: string;
   updated_at: string;
-};
+}
 
 const STATUSES = ["draft", "generating", "completed", "failed", "archived"];
 

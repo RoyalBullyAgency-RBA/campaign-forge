@@ -204,7 +204,7 @@ function summary(requests: RecordedRequest[]) {
   return lines.map((line) => line.startsWith("HEAD ") ? counts.shift() : line);
 }
 
-function logged(logs: Array<{ level: string; args: unknown[] }>) {
+function logged(logs: { level: string; args: unknown[] }[]) {
   return logs.map((line) => [line.level, ...line.args]);
 }
 
@@ -309,7 +309,7 @@ Deno.test("people-cloner-connection: an expired token throws, which the runtime 
 });
 
 Deno.test("people-cloner-connection: a body that isn't JSON, an unknown action or a bad team_id is 400 after the auth check", async () => {
-  const cases: Array<[unknown, unknown]> = [
+  const cases: [unknown, unknown][] = [
     ["not json", { error: "Invalid request body" }],
     [{ team_id: TEAM_ID }, { error: "Unknown action" }],
     [{ action: "delete", team_id: TEAM_ID }, { error: "Unknown action" }],
@@ -357,7 +357,7 @@ Deno.test("people-cloner-connection: anything but a true answer from the members
 });
 
 Deno.test("people-cloner-connection: a missing encryption key or base URL is 503 after the permission checks, and logged", async () => {
-  const cases: Array<[Record<string, string>, string]> = [
+  const cases: [Record<string, string>, string][] = [
     [{ PEOPLE_CLONER_CREDENTIAL_ENCRYPTION_KEY: "  " }, "missing_encryption_key"],
     [{ PEOPLE_CLONER_BASE_URL: "" }, "missing_base_url"],
   ];
@@ -474,7 +474,7 @@ Deno.test("people-cloner-connection: a token that doesn't look like a People Clo
 });
 
 Deno.test("people-cloner-connection: a token People Cloner refuses or can't check is answered by kind, logged without the token, and nothing is stored", async () => {
-  const cases: Array<[Route["respond"], number, string, string, string]> = [
+  const cases: [Route["respond"], number, string, string, string][] = [
     [() => Response.json({ error: "invalid_token" }, { status: 401 }), 400, "People Cloner rejected that token.", "unauthorized", "credential_rejected"],
     [() => new Response("Forbidden", { status: 403 }), 400, "People Cloner rejected that token.", "unauthorized", "credential_rejected"],
     [() => new Response("Bad Gateway", { status: 503 }), 502, "People Cloner is unavailable right now. Try again shortly.", "retryable", "provider_unavailable"],
@@ -496,7 +496,7 @@ Deno.test("people-cloner-connection: a token People Cloner refuses or can't chec
 
 Deno.test("people-cloner-connection: a failed connection save is 500, logging only the action and a code", async () => {
   const denied = postgrestError("permission denied for table people_profile_connections");
-  const cases: Array<[World, string]> = [
+  const cases: [World, string][] = [
     [{ connection: () => null, insertConnection: denied }, INSERT_CONNECTION],
     [{ updateConnection: denied }, UPDATE_CONNECTION],
   ];
@@ -561,7 +561,7 @@ Deno.test("people-cloner-connection: sync without a connection is 404, and of a 
 
 Deno.test("people-cloner-connection: sync with no stored token, or one that won't decrypt, marks the connection errored and is 409", async () => {
   const other = await encryptCredential("pc_live_otherToken1234567890", ENCRYPTION_KEY);
-  const secrets: Array<Route["respond"]> = [
+  const secrets: Route["respond"][] = [
     () => Response.json([]),
     () => Response.json([{ credential_ciphertext: other.ciphertext, credential_iv: storedSecret.iv }]),
     postgrestError("permission denied for table people_profile_connection_secrets"),

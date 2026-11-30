@@ -10,7 +10,7 @@ const LOOPBACK = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 /** Connection options that only tune the socket. The rest, such as `lookup`, `family` or `localAddress`, can redirect it. */
 const TUNING = ["noDelay", "keepAlive", "keepAliveInitialDelay", "autoSelectFamily", "autoSelectFamilyAttemptTimeout"];
 
-const isLoopback = (address: string) => /^127\./.test(address) || address === "::1";
+const isLoopback = (address: string) => address.startsWith("127.") || address === "::1";
 
 interface Target {
   host?: unknown;

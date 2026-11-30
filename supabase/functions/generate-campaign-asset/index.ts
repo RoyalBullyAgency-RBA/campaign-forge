@@ -14,7 +14,7 @@ import { loadPeopleProfileContext, PEOPLE_PROFILE_BLOCK_MESSAGE } from '../_shar
 
 const JSON_SYSTEM_PROMPT = `You are a professional marketing content generator. You MUST respond with ONLY valid JSON matching the exact schema provided. Do not include any text, markdown, or explanation outside the JSON object. Do not wrap the JSON in code fences. Every string field must be filled with high-quality, relevant content — never leave fields empty.`;
 
-async function callOpenAI(messages: Array<{ role: string; content: string }>, maxTokens = 4096): Promise<string> {
+async function callOpenAI(messages: { role: string; content: string }[], maxTokens = 4096): Promise<string> {
   const LOVABLE_API_KEY = Deno.env.get('LOVABLE_API_KEY');
   if (!LOVABLE_API_KEY) throw new Error('LOVABLE_API_KEY is not configured');
 
@@ -176,7 +176,7 @@ serve(async (req) => {
         let content: string;
         let structuredData: Record<string, unknown> | null = null;
         let validationErrors: string[] | undefined;
-        let savedHistory: Array<{ role: string; content: string }>;
+        let savedHistory: { role: string; content: string }[];
 
         if (conversationHistory && Array.isArray(conversationHistory) && conversationHistory.length > 0) {
           const schemaTemplate = getSchemaTemplate(assetType, campaign.name, channels);

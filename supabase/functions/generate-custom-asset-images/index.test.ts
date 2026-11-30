@@ -132,9 +132,9 @@ interface World {
   /** app_settings' leonardo_style_id row, or null when it is missing. */
   styleSetting?: Row | null;
   /** Leonardo's answer to each generation request, in order; the default is the v2 `generate` answer. */
-  create?: Array<(n: number) => Response>;
+  create?: ((n: number) => Response)[];
   /** Leonardo's answer to each poll, in order; the default answers COMPLETE with one image. */
-  poll?: Array<(generationId: string) => Response>;
+  poll?: ((generationId: string) => Response)[];
   /** The downloaded image's content type; the default is image/png. */
   contentType?: string;
   /** Storage's answer to an upload; the default stores it. */
@@ -327,7 +327,7 @@ Deno.test("generate-custom-asset-images: an internal call without job_id is 400,
   assertEquals(await noJob.response.json(), { error: "Internal call requires job_id" });
   assertEquals(summary(noJob.requests), [ASSET_READ]);
 
-  const jobs: Array<Row | null> = [
+  const jobs: (Row | null)[] = [
     null,
     { ...JOB, job_type: "ai_chat_image" },
     { ...JOB, user_id: OTHER_USER_ID },
@@ -553,7 +553,7 @@ Deno.test("generate-custom-asset-images: one success and one failure is partial,
 
 Deno.test("generate-custom-asset-images: no generation id, a FAILED generation, a timeout, a failed download and a failed upload each fail the item", async () => {
   const missingImage: Route = { method: "GET", url: `${CDN}/gen-1/missing`, respond: () => new Response("gone", { status: 404 }) };
-  const cases: Array<[World, string]> = [
+  const cases: [World, string][] = [
     [{ create: [() => Response.json({}), () => Response.json({})] }, "LeonardoAI did not return a generationId"],
     [{ poll: [(id) => generation(id, "FAILED")] }, "LeonardoAI generation failed"],
     [{ poll: [(id) => generation(id, "PENDING")] }, "LeonardoAI generation timed out after 60 seconds"],
@@ -588,7 +588,7 @@ Deno.test("generate-custom-asset-images: the file is named by the download's con
 });
 
 Deno.test("generate-custom-asset-images: the style comes from app_settings as a string or { value }, else the default", async () => {
-  const cases: Array<[Row | null, string]> = [
+  const cases: [Row | null, string][] = [
     [{ value: { value: "style-from-object" } }, "style-from-object"],
     [{ value: { other: true } }, DEFAULT_STYLE_ID],
     [null, DEFAULT_STYLE_ID],

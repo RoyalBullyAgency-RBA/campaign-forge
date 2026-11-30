@@ -129,9 +129,9 @@ interface World {
   /** app_settings' leonardo_style_id row, or null when it is missing. */
   styleSetting?: Row | null;
   /** Leonardo's answer to each generation request, in order; the default is its real v2 answer, `{ generate: { generationId } }`. */
-  create?: Array<(n: number) => Response>;
+  create?: ((n: number) => Response)[];
   /** Leonardo's answer to each poll, in order; the default answers COMPLETE with one PNG. */
-  poll?: Array<(generationId: string) => Response>;
+  poll?: ((generationId: string) => Response)[];
   /** Storage's answer to an upload; the default stores it. */
   upload?: (path: string) => Response;
 }
@@ -339,7 +339,7 @@ Deno.test("generate-standalone-asset-images: a missing asset is 404, and an inte
 });
 
 Deno.test("generate-standalone-asset-images: an internal call is 403 unless its job is the owner's standalone_asset_image job for this asset", async () => {
-  const jobs: Array<Row | null> = [
+  const jobs: (Row | null)[] = [
     null,
     { ...JOB, job_type: "ai_chat_image" },
     { ...JOB, user_id: OTHER_USER_ID },
@@ -454,7 +454,7 @@ Deno.test("generate-standalone-asset-images: a completed image is skipped unless
 });
 
 Deno.test("generate-standalone-asset-images: the style comes from app_settings as a string or { value }, else the default", async () => {
-  const cases: Array<[Row | null, string]> = [
+  const cases: [Row | null, string][] = [
     [{ value: { value: "style-from-object" } }, "style-from-object"],
     [{ value: { other: true } }, DEFAULT_STYLE_ID],
     [null, DEFAULT_STYLE_ID],
@@ -540,7 +540,7 @@ Deno.test("generate-standalone-asset-images: each image failure is marked and lo
 });
 
 Deno.test("generate-standalone-asset-images: past a synthetic create answer, a FAILED generation, a timeout, a failed download and a failed upload each fail the image", async () => {
-  const cases: Array<[World, string]> = [
+  const cases: [World, string][] = [
     [{ poll: [(id) => generation(id, "FAILED")] }, "Image provider reported a failed generation"],
     [{ poll: [(id) => generation(id, "PENDING")] }, "Timed out waiting for the generated image"],
     [{ poll: [() => Response.json({ status: "COMPLETE", images: [{ url: `${CDN}/gen-1/missing.png` }] })] }, "Could not download the generated image (404)"],

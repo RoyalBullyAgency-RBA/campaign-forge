@@ -23,7 +23,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { CustomValueReference } from "@/components/admin/CustomValueReference";
 
-type AiPrompt = {
+interface AiPrompt {
   id: string;
   prompt_key: string;
   category: string;
@@ -33,7 +33,7 @@ type AiPrompt = {
   is_active: boolean;
   updated_at: string;
   updated_by: string | null;
-};
+}
 
 const CATEGORY_META: Record<string, { label: string; icon: React.ReactNode; description: string }> = {
   system: { label: "System", icon: <Settings2 className="h-4 w-4" />, description: "Global system-level prompts" },

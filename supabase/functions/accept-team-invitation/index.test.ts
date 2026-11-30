@@ -278,7 +278,7 @@ Deno.test("accept-team-invitation: a failed expiry mark still answers that the i
 });
 
 Deno.test("accept-team-invitation: an invitation sent to another email is 403, and a token with no email matches none", async () => {
-  const cases: Array<[string | null, Row]> = [
+  const cases: [string | null, Row][] = [
     ["someone.else@example.test", CLAIMS],
     [EMAIL, { sub: USER_ID, role: "authenticated", aud: "authenticated", exp: 4102444800 }],
   ];
@@ -387,7 +387,7 @@ Deno.test("accept-team-invitation: a caller with an active team keeps it", async
 });
 
 Deno.test("accept-team-invitation: the owner's notification names the member by full name, then email, then 'A new member', and no profile sets no active team", async () => {
-  const cases: Array<[World, string]> = [
+  const cases: [World, string][] = [
     [{ profile: { ...PROFILE, active_team_id: TEAM_ID, full_name: "" } }, EMAIL],
     [{ profile: { ...PROFILE, active_team_id: TEAM_ID, full_name: null, email: null } }, "A new member"],
     [{ profile: null }, "A new member"],

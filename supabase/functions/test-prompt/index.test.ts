@@ -183,7 +183,7 @@ Deno.test("test-prompt: a missing or blank user_prompt is 400 after the admin ch
 });
 
 Deno.test("test-prompt: a body that isn't JSON, is null, or has a user_prompt that isn't a string answers 500 with the thrown message", async () => {
-  const cases: Array<[string, string]> = [
+  const cases: [string, string][] = [
     ["not json", `Unexpected token 'o', "not json" is not valid JSON`],
     ["null", "Cannot read properties of null (reading 'system_prompt')"],
     [JSON.stringify({ user_prompt: 5 }), "userPromptTemplate.trim is not a function"],

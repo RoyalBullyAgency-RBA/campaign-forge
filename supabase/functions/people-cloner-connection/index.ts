@@ -337,7 +337,7 @@ Deno.serve(async (req) => {
 
     const { data: removed } = await admin.rpc("people_profile_record_revocations", {
       p_connection_id: connectionId,
-      p_person_ids: ((knownPeople ?? []) as Array<{ external_person_id: string }>).map(
+      p_person_ids: ((knownPeople ?? []) as { external_person_id: string }[]).map(
         (r) => r.external_person_id,
       ),
       p_trigger: "disconnect",

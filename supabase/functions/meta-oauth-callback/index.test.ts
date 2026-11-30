@@ -167,7 +167,7 @@ function summary(requests: RecordedRequest[]) {
   return requests.map((r) => `${r.method} ${decodeURIComponent(r.url)}`);
 }
 
-function logged(logs: Array<{ level: string; args: unknown[] }>) {
+function logged(logs: { level: string; args: unknown[] }[]) {
   return logs.map((line) => [line.level, ...line.args]);
 }
 
@@ -241,7 +241,7 @@ Deno.test("meta-oauth-callback: missing Meta settings are a plain 500 and nothin
 });
 
 Deno.test("meta-oauth-callback: an error from Meta, or a missing code or state, redirects to /settings before any request", async () => {
-  const cases: Array<[Record<string, string>, string]> = [
+  const cases: [Record<string, string>, string][] = [
     [{ error: "access_denied", error_reason: "user_denied", state: STATE }, "denied"],
     [{ error: "server_error", code: CODE, state: STATE }, "error"],
     [{ state: STATE }, "invalid_request"],
@@ -401,7 +401,7 @@ Deno.test("meta-oauth-callback: a team state is re-checked against the team's ow
 
 Deno.test("meta-oauth-callback: a team the caller no longer owns, or that can't be read, redirects to the state's return path", async () => {
   const consume = () => Response.json([stateRow({ team_id: TEAM_ID })]);
-  const cases: Array<[Route["respond"], string, unknown[][]]> = [
+  const cases: [Route["respond"], string, unknown[][]][] = [
     [() => Response.json([{ owner_id: "b4c5d6e7-f8a9-4b0c-82d3-a4b5c6d7e8f9" }]), "not_team_owner", []],
     [() => Response.json([]), "state_invalid", [["error", "oauth-callback: team lookup failed", undefined]]],
     [postgrestError("permission denied for table teams"), "state_invalid", [[
@@ -419,7 +419,7 @@ Deno.test("meta-oauth-callback: a team the caller no longer owns, or that can't 
 });
 
 Deno.test("meta-oauth-callback: a state the RPC can't consume, or that it returns no row for, redirects before Meta is asked", async () => {
-  const cases: Array<[Route["respond"], string, unknown[][]]> = [
+  const cases: [Route["respond"], string, unknown[][]][] = [
     [() => Response.json([]), "state_invalid", []],
     [() => Response.json(null), "state_invalid", []],
     [postgrestError("function consume_meta_oauth_state does not exist", "42883", 404), "state_lock_failed", [[
@@ -443,7 +443,7 @@ Deno.test("meta-oauth-callback: a stored return path that isn't allowed redirect
 });
 
 Deno.test("meta-oauth-callback: a refused code exchange redirects token_exchange_failed, logging Meta's status and code", async () => {
-  const cases: Array<[Route["respond"], unknown[]]> = [
+  const cases: [Route["respond"], unknown[]][] = [
     [graphError(400, 100, "Invalid verification code format."), [400, "100"]],
     [() => Response.json({ token_type: "bearer" }), [200, undefined]],
     [() => Promise.reject(new TypeError("error sending request")), [0, undefined]],
@@ -457,7 +457,7 @@ Deno.test("meta-oauth-callback: a refused code exchange redirects token_exchange
 });
 
 Deno.test("meta-oauth-callback: when the token can't be lengthened the short one is used, with no expiry", async () => {
-  const longs: Array<Route["respond"]> = [graphError(400, 190, "Invalid OAuth access token."), () => Response.json({ token_type: "bearer" })];
+  const longs: Route["respond"][] = [graphError(400, 190, "Invalid OAuth access token."), () => Response.json({ token_type: "bearer" })];
   for (const long of longs) {
     const { response, requests } = await fn.call(callbackRequest(), routes({ long }));
     assertEquals(location(response), connected());
@@ -477,7 +477,7 @@ Deno.test("meta-oauth-callback: a long token without expires_in is stored with n
 });
 
 Deno.test("meta-oauth-callback: failed identity, permission or Page reads redirect with their code before anything is saved", async () => {
-  const cases: Array<[World, string, string[], unknown[]]> = [
+  const cases: [World, string, string[], unknown[]][] = [
     [{ me: graphError(400, 190, "Error validating access token") }, "identity_failed", META_READS.slice(0, 3), [
       "oauth-callback: /me failed",
       400,
@@ -556,7 +556,7 @@ Deno.test("meta-oauth-callback: a Page without a publishing task is saved unable
 });
 
 Deno.test("meta-oauth-callback: the Instagram name falls back to its username, then 'Instagram', and a failed read saves it bare", async () => {
-  const cases: Array<[Route["respond"], unknown[]]> = [
+  const cases: [Route["respond"], unknown[]][] = [
     [() => Response.json({ id: IG_ID, username: "cornerbakery" }), ["cornerbakery", "cornerbakery", null]],
     [() => Response.json({ id: IG_ID }), ["Instagram", null, null]],
     [graphError(400, 100, "Unsupported get request."), ["Instagram", null, null]],
@@ -577,7 +577,7 @@ Deno.test("meta-oauth-callback: with no Pages only the connection and user token
 
 Deno.test("meta-oauth-callback: every failed save redirects save_failed and logs only the database message", async () => {
   const denied = postgrestError("permission denied");
-  const cases: Array<[World, number, string]> = [
+  const cases: [World, number, string][] = [
     [{ existing: denied }, 7, "oauth-callback: conn lookup failed"],
     [{ existing: () => Response.json([{ id: CONNECTION_ID }]), updateConnection: denied }, 8, "oauth-callback: conn update failed"],
     [{ insertConnection: denied }, 8, "oauth-callback: conn insert failed"],
@@ -610,7 +610,7 @@ Deno.test("meta-oauth-callback: failed Page credential and Instagram saves redir
     if (isRecord(body) && body.platform === "instagram") return denied();
     return respond(request);
   };
-  const cases: Array<[World, number, string]> = [
+  const cases: [World, number, string][] = [
     [{ deleteCredentials: secondFails(noContent) }, 13, "oauth-callback: stale page cred delete failed"],
     [{ insertCredential: secondFails(created) }, 14, "oauth-callback: page credential insert failed"],
     [{ existingAccount: (platform) => platform === "instagram" ? denied() : Response.json([]) }, 16, "oauth-callback: ig lookup failed"],

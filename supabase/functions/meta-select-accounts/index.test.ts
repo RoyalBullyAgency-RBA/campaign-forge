@@ -219,7 +219,7 @@ Deno.test("meta-select-accounts: someone else's personal connection is 403 and n
 
 Deno.test("meta-select-accounts: on a team connection the owner, or an active admin when admin publishing is on, may select", async () => {
   const team = (owner: string) => () => Response.json([{ owner_id: owner }]);
-  const cases: Array<[World, string[]]> = [
+  const cases: [World, string[]][] = [
     [{ connection: () => Response.json([connectionRow({ user_id: OTHER_USER_ID, team_id: TEAM_ID })]) }, [TEAM]],
     [{
       connection: () => Response.json([connectionRow({ user_id: OTHER_USER_ID, team_id: TEAM_ID, allow_team_admin_publishing: true })]),
@@ -236,7 +236,7 @@ Deno.test("meta-select-accounts: on a team connection the owner, or an active ad
 
 Deno.test("meta-select-accounts: on a team connection anyone else is 403", async () => {
   const notOwner = () => Response.json([{ owner_id: OTHER_USER_ID }]);
-  const cases: Array<[World, string[]]> = [
+  const cases: [World, string[]][] = [
     // Admin publishing is off: the membership isn't even read.
     [{ connection: () => Response.json([connectionRow({ team_id: TEAM_ID })]), team: notOwner }, [TEAM]],
     [{ connection: () => Response.json([connectionRow({ team_id: TEAM_ID, allow_team_admin_publishing: true })]), team: notOwner, member: () => Response.json([{ role: "member", status: "active" }]) }, [TEAM, MEMBER]],

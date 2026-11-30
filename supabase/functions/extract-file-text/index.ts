@@ -70,7 +70,7 @@ async function extractDocxText(buf: Uint8Array): Promise<string> {
 async function extractPdfText(buf: Uint8Array): Promise<string> {
   const { extractText } = await import("unpdf");
   const { text } = await extractText(buf, { mergePages: true });
-  return Array.isArray(text) ? text.join("\n") : String(text ?? "");
+  return Array.isArray(text) ? text.join("\n") : text ?? "";
 }
 
 Deno.serve(async (req) => {

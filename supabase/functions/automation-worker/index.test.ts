@@ -203,7 +203,7 @@ Deno.test("automation-worker: a preflight request gets the CORS headers and noth
 });
 
 Deno.test("automation-worker: callers without the service-role key or internal secret get 401 and nothing runs; both keys get in", async () => {
-  const cases: Array<[string, string]> = [
+  const cases: [string, string][] = [
     ["", "Missing Authorization"],
     ["Bearer anon-key", "Publishable/anon keys are not accepted for internal functions"],
     ["Bearer some-user-jwt", "Unauthorized"],
@@ -301,7 +301,7 @@ Deno.test("automation-worker: each job type goes to its function with the servic
   const customAsset = { custom_asset_id: "f4d9e2a7-1695-4344-9b7c-d9eafb0c1d2e" };
   const chatMessage = { message_id: "a5eaf3b8-27a6-4455-8c8d-eafb0c1d2e3f" };
   const standaloneAsset = { standalone_asset_id: "b6fb04c9-38b7-4566-9d9e-fb0c1d2e3f40" };
-  const cases: Array<[string, string, Row, (job: Row) => unknown]> = [
+  const cases: [string, string, Row, (job: Row) => unknown][] = [
     ["campaign_generate_full", "generate-campaign-asset", campaignPayload, (job) => ({ job_id: JOB_ID, job })],
     ["campaign_generate_asset", "generate-campaign-asset", campaignPayload, (job) => ({ job_id: JOB_ID, job })],
     ["campaign_regenerate_asset", "generate-campaign-asset", campaignPayload, (job) => ({ job_id: JOB_ID, job })],
@@ -348,7 +348,7 @@ Deno.test("automation-worker: a job of another feature without a payload is sent
 });
 
 Deno.test("automation-worker: a campaign job without a campaign id, or whose campaign is gone, is skipped as succeeded without a call", async () => {
-  const cases: Array<[World, string]> = [
+  const cases: [World, string][] = [
     [{ picks: [[jobRow({ campaign_id: null })]] }, "Skipped: orphaned job with no campaign_id"],
     [{ picks: [[jobRow()]], campaignStatus: null }, "Skipped: campaign deleted"],
   ];
@@ -475,7 +475,7 @@ Deno.test("automation-worker: a failing function retries the job with backoff, r
 });
 
 Deno.test("automation-worker: a function's error text is sanitized before it is stored", async () => {
-  const cases: Array<[() => Response, string]> = [
+  const cases: [() => Response, string][] = [
     [() => new Response("<html><body>Bad Gateway</body></html>", { status: 502 }), "AI service temporarily unavailable. Please try again in a few minutes."],
     [() => Response.json({ error: "slow down" }, { status: 429 }), "Rate limit exceeded. Please try again in a moment."],
     [() => Response.json({ error: "Payment required" }, { status: 402 }), "AI credits exhausted. Please add funds in Settings > Workspace > Usage."],

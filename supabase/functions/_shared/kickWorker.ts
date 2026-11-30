@@ -5,11 +5,11 @@ import { getInternalCallToken } from './internalAuth.ts';
 
 declare const EdgeRuntime: any;
 
-type SupabaseLike = {
+interface SupabaseLike {
   from: (table: string) => {
     insert: (rows: any) => PromiseLike<any>;
   };
-};
+}
 
 
 async function logKick(

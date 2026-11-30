@@ -20,7 +20,7 @@ interface AvatarFormProps {
   isSubmitting: boolean;
   submitLabel?: string;
   onInvalid?: (errors: Record<string, { message?: string }>) => void;
-  pendingSuggestions?: { id: number; items: Array<{ field: string; value: unknown }> } | null;
+  pendingSuggestions?: { id: number; items: { field: string; value: unknown }[] } | null;
 }
 
 export function AvatarForm({ initialData, onSubmit, onCancel, isSubmitting, submitLabel = "Save Avatar", onInvalid, pendingSuggestions }: AvatarFormProps) {

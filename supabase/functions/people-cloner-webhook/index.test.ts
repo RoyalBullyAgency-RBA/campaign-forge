@@ -81,7 +81,7 @@ function summary(requests: RecordedRequest[]) {
   return requests.map((r) => `${r.method} ${decodeURIComponent(r.url)}`);
 }
 
-function logged(logs: Array<{ level: string; args: unknown[] }>) {
+function logged(logs: { level: string; args: unknown[] }[]) {
   return logs.map((line) => [line.level, ...line.args]);
 }
 
@@ -135,7 +135,7 @@ Deno.test("people-cloner-webhook: without a secret the receiver is off, even for
 
 Deno.test("people-cloner-webhook: a delivery that doesn't verify is refused with its code, logged with only that code", async () => {
   const now = Math.floor(Date.now() / 1000);
-  const cases: Array<[Delivery, number, string]> = [
+  const cases: [Delivery, number, string][] = [
     [{ signature: null }, 401, "bad_signature_format"],
     [{ signature: "sha256=abc" }, 401, "bad_signature_format"],
     [{ eventId: null }, 400, "missing_event_id"],
@@ -234,7 +234,7 @@ Deno.test("people-cloner-webhook: a person id that isn't a UUID falls back to th
 });
 
 Deno.test("people-cloner-webhook: an event that names no known connection is acknowledged as ignored", async () => {
-  const cases: Array<[string, World, string[]]> = [
+  const cases: [string, World, string[]][] = [
     [JSON.stringify({ type: "person.access_revoked", external_person_id: PERSON_ID }), { person: () => Response.json([]) }, [BY_PERSON]],
     [JSON.stringify({ type: "connection.revoked", token_prefix: "pc_live_abc" }), { prefix: () => Response.json([]) }, [BY_PREFIX]],
     [

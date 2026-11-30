@@ -43,9 +43,9 @@ const AuthContext = createContext<AuthContextType>({
   isActiveTeamAdmin: false,
   canManageActiveTeam: false,
   canOwnActiveTeam: false,
-  setActiveTeam: async () => {},
-  signOut: async () => {},
-  refreshProfile: async () => {},
+  setActiveTeam: () => Promise.resolve(),
+  signOut: () => Promise.resolve(),
+  refreshProfile: () => Promise.resolve(),
 });
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -199,7 +199,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         user,
         session,
         profile,
-        role: (profile?.role as Role) ?? "user",
+        role: profile?.role ?? "user",
         isAuthenticated: !!session,
         isLoading,
         activeTeamId,

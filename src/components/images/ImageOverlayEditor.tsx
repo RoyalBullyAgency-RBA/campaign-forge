@@ -56,11 +56,11 @@ const DEFAULT_PALETTE = [
   "#10b981",
 ];
 
-type BrandKit = {
+interface BrandKit {
   logo_url: string | null;
   fonts: string[];
   palette: string[];
-};
+}
 
 export interface ImageOverlayEditorProps {
   open: boolean;

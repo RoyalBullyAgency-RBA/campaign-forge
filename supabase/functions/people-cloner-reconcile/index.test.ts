@@ -135,7 +135,7 @@ Deno.test("people-cloner-reconcile: a preflight gets the shared CORS headers and
 });
 
 Deno.test("people-cloner-reconcile: callers without the service-role key or internal secret get 401 and nothing runs", async () => {
-  const cases: Array<[string | null, string]> = [
+  const cases: [string | null, string][] = [
     [null, "Missing Authorization"],
     // A header value loses its trailing space, so "Bearer " arrives as the token "Bearer".
     ["Bearer ", "Unauthorized"],
@@ -227,7 +227,7 @@ Deno.test("people-cloner-reconcile: a 401 from People Cloner revokes the connect
 });
 
 Deno.test("people-cloner-reconcile: an unavailable or unreadable list only stamps its error code", async () => {
-  const cases: Array<[Route["respond"], string]> = [
+  const cases: [Route["respond"], string][] = [
     [() => new Response("Bad Gateway", { status: 502 }), "provider_unavailable"],
     [() => Promise.reject(new TypeError("error sending request")), "network_or_timeout"],
     [() => new Response("<html></html>"), "invalid_json"],
@@ -251,7 +251,7 @@ Deno.test("people-cloner-reconcile: an unavailable or unreadable list only stamp
 
 Deno.test("people-cloner-reconcile: a connection with no stored token, or one that won't decrypt, is marked errored and skipped", async () => {
   const other = await encryptCredential("pc_live_otherToken1234567890", ENCRYPTION_KEY);
-  const secrets: Array<(id: string) => Response> = [
+  const secrets: ((id: string) => Response)[] = [
     () => Response.json([]),
     () => Response.json([{ credential_ciphertext: other.ciphertext, credential_iv: secret.iv }]),
   ];

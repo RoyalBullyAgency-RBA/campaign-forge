@@ -167,7 +167,7 @@ Deno.test("kickWorker: a network failure is logged as a failed kick with its mes
 });
 
 Deno.test("kickWorker: without SUPABASE_URL or a token nothing is called and the failure is logged", async () => {
-  const incomplete: Array<Record<string, string>> = [
+  const incomplete: Record<string, string>[] = [
     { SUPABASE_SERVICE_ROLE_KEY: "service-role-key" },
     { SUPABASE_URL: "https://project.example" },
   ];

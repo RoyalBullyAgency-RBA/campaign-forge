@@ -123,16 +123,16 @@ function defaultOnError(error: unknown): Response {
 
 const ADDR = { transport: "tcp", hostname: "0.0.0.0", port: 8000 };
 
+/** A promise that never settles, for what a fake server never finishes or accepts. */
+const never = () => new Promise<never>(() => undefined);
+
 /**
  * Fakes `Deno.serve`, and the `Deno.listen` and `Deno.serveHttp` that std's
  * `serve` uses, so loading the module hands over its handler instead of
  * listening. Resolves with a function that runs one request through it.
  */
 function captureServer(): { served: Promise<(request: Request) => Promise<Response>>; restore: () => void } {
-  let resolveServed: (handle: (request: Request) => Promise<Response>) => void = () => {};
-  const served = new Promise<(request: Request) => Promise<Response>>((resolve) => {
-    resolveServed = resolve;
-  });
+  const { promise: served, resolve: resolveServed } = Promise.withResolvers<(request: Request) => Promise<Response>>();
 
   const denoServe = (...args: unknown[]) => {
     const options = args.find(isRecord);
@@ -150,16 +150,16 @@ function captureServer(): { served: Promise<(request: Request) => Promise<Respon
     });
     return {
       addr: ADDR,
-      finished: new Promise(() => {}),
-      ref() {},
-      unref() {},
+      finished: never(),
+      ref: () => undefined,
+      unref: () => undefined,
       shutdown: () => Promise.resolve(),
     };
   };
 
   // std's Server accepts one connection from the fake listener and then reads
   // requests from the fake HTTP connection: each `call` is one request event.
-  const waiting: Array<(event: unknown) => void> = [];
+  const waiting: ((event: unknown) => void)[] = [];
   const queued: unknown[] = [];
   const nextRequest = () =>
     new Promise<unknown>((resolve) => {
@@ -177,20 +177,20 @@ function captureServer(): { served: Promise<(request: Request) => Promise<Respon
       if (reader) reader(event);
       else queued.push(event);
     });
-  const conn = { localAddr: ADDR, remoteAddr: ADDR, close() {} };
+  const conn = { localAddr: ADDR, remoteAddr: ADDR, close: () => undefined };
   let accepted = false;
   const listener = {
     addr: ADDR,
     accept: () => {
-      if (accepted) return new Promise(() => {});
+      if (accepted) return never();
       accepted = true;
       return Promise.resolve(conn);
     },
-    close() {},
+    close: () => undefined,
   };
   const serveHttp = () => {
     resolveServed(deliver);
-    return { nextRequest, close() {} };
+    return { nextRequest, close: () => undefined };
   };
 
   const restores = [

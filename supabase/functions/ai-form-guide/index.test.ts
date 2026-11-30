@@ -173,7 +173,7 @@ Deno.test("ai-form-guide: a formType naming an inherited property passes the che
 });
 
 Deno.test("ai-form-guide: a body that isn't JSON, is null, or has no messages answers 500 with the thrown message", async () => {
-  const cases: Array<[string, string]> = [
+  const cases: [string, string][] = [
     ["not json", `Unexpected token 'o', "not json" is not valid JSON`],
     ["null", "Cannot destructure property 'formType' of '(intermediate value)' as it is null."],
     [JSON.stringify({ formType: "avatar" }), "messages is not iterable"],
@@ -286,7 +286,7 @@ Deno.test("ai-form-guide: an answer that isn't JSON becomes the message with no 
 });
 
 Deno.test("ai-form-guide: JSON without a message gives an empty one, and suggestions that aren't a list give none", async () => {
-  const cases: Array<[unknown, unknown]> = [
+  const cases: [unknown, unknown][] = [
     [{ suggestions: SUGGESTIONS }, { message: "", suggestions: SUGGESTIONS }],
     [{ message: "Done.", suggestions: { field: "name" } }, { message: "Done.", suggestions: [] }],
     [[1, 2], { message: "", suggestions: [] }],
@@ -305,7 +305,7 @@ Deno.test("ai-form-guide: an answer of JSON null answers 500 with the thrown mes
 });
 
 Deno.test("ai-form-guide: a gateway 429 or 402 is passed on with its own message, and any other error is 500", async () => {
-  const cases: Array<[number, number, string]> = [
+  const cases: [number, number, string][] = [
     [429, 429, "Rate limits exceeded, please try again later."],
     [402, 402, "Payment required, please add credits to your Lovable AI workspace."],
     [500, 500, "AI service error — please try again"],

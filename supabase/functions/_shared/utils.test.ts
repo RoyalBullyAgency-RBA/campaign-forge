@@ -158,7 +158,7 @@ Deno.test("createServiceClient and createUserClient: keys and Authorization from
     SUPABASE_SERVICE_ROLE_KEY: "service-key",
     SUPABASE_ANON_KEY: "anon-key",
   });
-  const seen: Array<{ url: string; apikey: string | null; authorization: string | null }> = [];
+  const seen: { url: string; apikey: string | null; authorization: string | null }[] = [];
   const restoreFetch = replace(globalThis, "fetch", (input: string | URL | Request, init?: RequestInit) => {
     seen.push({
       url: new Request(input, init).url,

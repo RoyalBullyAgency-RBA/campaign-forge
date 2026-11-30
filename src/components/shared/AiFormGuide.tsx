@@ -18,7 +18,7 @@ interface ChatMessage {
 
 interface AiFormGuideProps {
   formType: "avatar" | "product" | "campaign";
-  onApplySuggestions: (items: Array<{ field: string; value: unknown }>) => void;
+  onApplySuggestions: (items: { field: string; value: unknown }[]) => void;
   currentValues?: Record<string, unknown>;
 }
 

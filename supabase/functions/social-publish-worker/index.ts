@@ -90,7 +90,7 @@ Deno.serve(async (req) => {
   const publishUrl = `${supabaseUrl}/functions/v1/social-publish-target`;
   const callToken = getInternalCallToken() || Deno.env.get("INTERNAL_FUNCTION_SECRET") || serviceKey;
 
-  const results: Array<{ target_id: string; status: string; detail?: string }> = [];
+  const results: { target_id: string; status: string; detail?: string }[] = [];
 
   for (const t of targets) {
     if (Date.now() > deadline) {

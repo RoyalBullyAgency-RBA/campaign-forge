@@ -19,7 +19,7 @@ import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { format, formatDistanceToNow } from "date-fns";
 
-type Job = {
+interface Job {
   id: string;
   job_type: string;
   status: string;
@@ -35,9 +35,9 @@ type Job = {
   idempotency_key: string;
   locked_by: string | null;
   locked_at: string | null;
-};
+}
 
-type GenLog = {
+interface GenLog {
   id: string;
   event_type: string;
   level: string;
@@ -47,7 +47,7 @@ type GenLog = {
   campaign_id: string | null;
   automation_job_id: string | null;
   user_id: string;
-};
+}
 
 const JOB_TYPES = [
   "campaign_generate_full", "campaign_generate_asset", "campaign_regenerate_asset",

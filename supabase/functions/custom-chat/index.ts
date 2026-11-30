@@ -12,7 +12,7 @@ function extractCustomAssetJson(raw: string): unknown {
   try { return JSON.parse(s); } catch { /* try next */ }
 
   // 2. Defensive: AI accidentally wrapped in a code fence (any tag, or none).
-  const fence = s.match(/```(?:[a-zA-Z:_-]+)?\s*([\s\S]*?)```/);
+  const fence = /```(?:[a-zA-Z:_-]+)?\s*([\s\S]*?)```/.exec(s);
   if (fence) {
     const inner = fence[1].trim();
     try { return JSON.parse(inner); } catch { /* try next */ }

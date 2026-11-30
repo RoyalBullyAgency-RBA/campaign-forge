@@ -17,7 +17,7 @@ interface ProductFormProps {
   onCancel: () => void;
   isSubmitting: boolean;
   submitLabel?: string;
-  pendingSuggestions?: { id: number; items: Array<{ field: string; value: unknown }> } | null;
+  pendingSuggestions?: { id: number; items: { field: string; value: unknown }[] } | null;
 }
 
 export function ProductForm({ initialData, onSubmit, onCancel, isSubmitting, submitLabel = "Save Product", pendingSuggestions }: ProductFormProps) {

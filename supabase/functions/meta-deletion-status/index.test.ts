@@ -107,7 +107,7 @@ Deno.test("meta-deletion-status: a missing or malformed code is 404 without a re
 });
 
 Deno.test("meta-deletion-status: an unknown code, or a failed read, is 404", async () => {
-  const answers: Array<Route["respond"]> = [
+  const answers: Route["respond"][] = [
     () => Response.json([]),
     () => Response.json({ code: "42501", details: null, hint: null, message: "permission denied" }, { status: 400 }),
   ];
