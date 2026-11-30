@@ -142,6 +142,15 @@ test.concurrent("a file at the root that no part claims changes every part's key
   expect(changed(before, repo.keys())).toEqual([...before.keys()]);
 });
 
+test.concurrent("while a file no part claims is there, a change to a claimed file changes only its parts' keys", () => {
+  const repo = new Repo();
+  repo.write("unknown.config.ts", "export {};\n");
+  repo.commit();
+  const before = repo.keys();
+  repo.write("supabase/functions/hello/index.ts", "export const hello = 1;\n");
+  expect(changed(before, repo.keys())).toEqual(["types", "lint and presets", "functions tests"]);
+});
+
 /** A node step that appends `line` to the file in RUNS_LOG. */
 const appendStep = (line: string): Step => ["node", "-e", `require("fs").appendFileSync(process.env.RUNS_LOG, "${line} ")`];
 const appendRun = (line: string): Part["command"] => [appendStep(line)];

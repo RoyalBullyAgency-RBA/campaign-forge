@@ -87,12 +87,13 @@ function toolVersions(): string {
 export function partKeys(root: string, check: Check): string[] {
   const entries = objectIds(root);
   const tools = toolVersions();
-  const unclaimed = entries.some(
-    ({ path }) => !check.global(path) && !check.affectsNoCheck(path) && !check.parts.some((part) => part.reads(path)),
-  );
+  const unclaimed = (path: string) =>
+    !check.global(path) && !check.affectsNoCheck(path) && !check.parts.some((part) => part.reads(path));
   return check.parts.map((part) => {
-    // A path no part claims could change what any part does, so then each reads the whole tree.
-    const read = entries.filter(({ path }) => unclaimed || check.global(path) || part.reads(path)).map(({ entry }) => entry);
+    // A path no part claims could change what any part does, so each reads it, and only it besides its own.
+    const read = entries
+      .filter(({ path }) => unclaimed(path) || check.global(path) || part.reads(path))
+      .map(({ entry }) => entry);
     return createHash("sha256")
       .update(`part ${part.name}\ncommand ${JSON.stringify(part.command)}\n${tools}\n${part.inputs?.(root) ?? ""}\n${read.join("\n")}\n`)
       .digest("hex")

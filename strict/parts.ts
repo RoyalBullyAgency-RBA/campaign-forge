@@ -128,6 +128,13 @@ export const checkOf = (root: string, map: SpecMap): Check => ({
   affectsNoCheck: any(
     under("docs", "supabase/migrations", ".lovable"),
     (path) => /^[^/]+\.md$/.test(path),
-    oneOf("supabase/config.toml", ".github/dependabot.yml", ".env.example", ".gitignore", "components.json"),
+    oneOf(
+      "supabase/config.toml",
+      ".github/dependabot.yml",
+      ".github/workflows/dependabot-automerge.yml",
+      ".env.example",
+      ".gitignore",
+      "components.json",
+    ),
   ),
 });
