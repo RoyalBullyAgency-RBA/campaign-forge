@@ -212,16 +212,15 @@ function ReelEditor({ c, r }: { c: Client; r: Reel }) {
           </Button>
         }
       />
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_12rem] 2xl:grid-cols-[minmax(0,72rem)_16rem] 2xl:gap-8">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_15rem] 2xl:grid-cols-[minmax(0,72rem)_17rem] 2xl:gap-8">
         <section ref={top} className="min-w-0 scroll-mt-4 overflow-clip rounded-lg border bg-card text-card-foreground" aria-label="Reel steps">
-          <StepBar r={r} at={at} go={go} />
           {at === "words" && <WordsStep {...props} />}
           {at === "frame" && <FrameStep {...props} />}
           {at === "video" && <VideoStep {...props} />}
           {at === "voice" && <VoiceStep {...props} />}
           {at === "finish" && <FinishStep {...props} />}
         </section>
-        <ReelStatus c={c} r={r} at={at} />
+        <ReelStatus c={c} r={r} at={at} go={go} />
       </div>
 
       <AlertDialog open={pending !== null} onOpenChange={(o) => !o && setPending(null)}>
@@ -285,34 +284,66 @@ function ReelEditor({ c, r }: { c: Client; r: Reel }) {
   );
 }
 
-// ---- The step bar: the card's header. Circles joined by a line; a reached step can be clicked. ----
+// ---- The steps as a vertical checklist, under "The reel so far". Locked forward, free back. ----
 
-function StepBar({ r, at, go }: { r: Reel; at: StepKey; go: (k: StepKey) => void }) {
+// The line under each step's name: what state it's in, and for a locked or stale step, why.
+function stepNote(r: Reel, k: StepKey, v: View): string {
+  if (v === "locked") return `Opens after ${STEPS[stepIndex(k) - 1].title}`;
+  if (v === "stale") {
+    const cause = staleCauses(r, k)[0];
+    if (cause) return `Out of date: ${DEP_LABEL[cause].toLowerCase()} changed`;
+    return k === "words" ? "Out of date: topic or kind changed" : "Out of date";
+  }
+  if (v === "working") return "Working…";
+  if (v === "review") return "Made, not accepted yet";
+  if (v === "done") return "Done";
+  return "To do";
+}
+
+function StepChecklist({ r, at, go }: { r: Reel; at: StepKey; go: (k: StepKey) => void }) {
+  const doneCount = STEPS.filter((s) => viewOf(r, s.key) === "done").length;
   return (
-    <nav aria-label="Steps" className="border-b bg-muted/40 px-4 py-3 sm:px-6">
-      <ol className="flex items-start">
+    <nav aria-label="Steps" className="mt-3 rounded-lg border bg-card p-2.5">
+      <div className="mb-2 flex items-baseline justify-between gap-2 px-1">
+        <p className="text-xs font-medium text-muted-foreground">Steps</p>
+        <p className="text-xs tabular-nums text-muted-foreground">
+          <span className={cn("font-semibold", "text-foreground")}>{doneCount}</span> of {STEPS.length} done
+        </p>
+      </div>
+      <div className="mx-1 mb-3 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+        <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${(doneCount / STEPS.length) * 100}%` }} />
+      </div>
+      <ol>
         {STEPS.map((s, i) => {
           const v = viewOf(r, s.key);
           const here = s.key === at;
           const locked = v === "locked";
+          const last = i === STEPS.length - 1;
           return (
-            <li key={s.key} className="relative flex min-w-0 flex-1 flex-col items-center">
-              {/* The connecting line, drawn behind the circles from this circle to the next. */}
-              {i < STEPS.length - 1 && (
-                <span aria-hidden className={cn("absolute left-1/2 top-4 h-0.5 w-full -translate-y-1/2", viewOf(r, STEPS[i + 1].key) === "locked" ? "bg-border" : "bg-foreground/40")} />
-              )}
+            <li key={s.key} className="relative">
+              {/* The line down to the next step's box: bright once this step is done. */}
+              {!last && <span aria-hidden className={cn("absolute left-[1.3125rem] top-8 h-[calc(100%-1.5rem)] w-0.5 -translate-x-1/2", v === "done" ? "bg-primary/70" : "bg-border")} />}
               <button
                 type="button"
                 disabled={locked}
                 onClick={() => go(s.key)}
                 aria-current={here ? "step" : undefined}
-                title={locked ? "Opens once the steps before it are accepted" : `${s.title}: ${VIEW_LABEL[v]}`}
-                className="group relative z-10 flex flex-col items-center gap-1.5 rounded-md px-1 outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed"
+                className={cn(
+                  "group relative flex w-full items-start gap-3 rounded-md px-2 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed",
+                  here ? "bg-accent ring-1 ring-foreground/20" : !locked && "hover:bg-muted/60",
+                )}
               >
-                <StepCircle n={i + 1} view={v} here={here} />
-                <span className={cn("whitespace-nowrap text-xs leading-4", here ? "font-semibold text-foreground" : locked ? "text-muted-foreground/70" : "text-muted-foreground group-hover:text-foreground")}>
-                  <span className="hidden sm:inline">{s.title}</span>
-                  <span className="sm:hidden">{s.short}</span>
+                <CheckBox n={i + 1} view={v} />
+                <span className="min-w-0 pt-px">
+                  <span className={cn("block text-sm leading-5", here ? "font-semibold" : "font-medium", locked && "text-muted-foreground/70")}>{s.title}</span>
+                  <span
+                    className={cn(
+                      "block text-xs leading-4",
+                      v === "done" ? "font-medium text-foreground" : v === "stale" ? "font-medium text-warning" : locked ? "text-muted-foreground/70" : "text-muted-foreground",
+                    )}
+                  >
+                    {stepNote(r, s.key, v)}
+                  </span>
                 </span>
               </button>
             </li>
@@ -323,20 +354,20 @@ function StepBar({ r, at, go }: { r: Reel; at: StepKey; go: (k: StepKey) => void
   );
 }
 
-function StepCircle({ n, view, here }: { n: number; view: View; here: boolean }) {
+// A checklist box: filled white with a tick when done, amber with a warning when out of date, the step number otherwise.
+function CheckBox({ n, view }: { n: number; view: View }) {
   return (
     <span
       aria-hidden
       className={cn(
-        "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 bg-card text-xs font-semibold tabular-nums",
+        "relative z-10 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 bg-card text-[0.6875rem] font-semibold tabular-nums",
         view === "done" && "border-primary bg-primary text-primary-foreground",
         view === "stale" && "border-warning bg-warning text-warning-foreground",
-        view === "locked" && "border-dashed border-border text-muted-foreground/70",
+        view === "locked" && "border-dashed border-border text-muted-foreground/60",
         (view === "todo" || view === "review" || view === "working") && "border-foreground/50 text-foreground",
-        here && "ring-2 ring-foreground/70 ring-offset-2 ring-offset-card",
       )}
     >
-      {view === "done" ? <Check className="h-4 w-4" /> : view === "stale" ? <AlertTriangle className="h-4 w-4" /> : view === "working" ? <Loader2 className="h-4 w-4 animate-spin" /> : n}
+      {view === "done" ? <Check className="h-4 w-4" strokeWidth={3} /> : view === "stale" ? <AlertTriangle className="h-3.5 w-3.5" /> : view === "working" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : n}
     </span>
   );
 }
@@ -644,7 +675,7 @@ function PreviewLayout({ preview, children }: { preview: ReactNode; children: Re
 
 // ---- The reel's status: one 9:16 preview that fills in as steps complete ----
 
-function ReelStatus({ c, r, at }: { c: Client; r: Reel; at: StepKey }) {
+function ReelStatus({ c, r, at, go }: { c: Client; r: Reel; at: StepKey; go: (k: StepKey) => void }) {
   const s = r.steps;
   const frameV = s.frame.accepted?.made ?? 0;
   const videoV = s.video.accepted?.made ?? 0;
@@ -653,7 +684,7 @@ function ReelStatus({ c, r, at }: { c: Client; r: Reel; at: StepKey }) {
   return (
     <aside className="min-w-0 lg:sticky lg:top-6" aria-label="The reel so far">
       <p className="mb-2 text-xs font-medium text-muted-foreground">The reel so far</p>
-      <div className="max-w-[12rem] 2xl:max-w-[16rem]">
+      <div className="max-w-[10rem] 2xl:max-w-[15rem]">
         {videoV ? (
           <MockMedia kind="video" version={videoV} label={status} seconds={r.video.seconds} overlay={withOverlay ? overlayOf(c, r) : undefined} />
         ) : frameV ? (
@@ -662,17 +693,7 @@ function ReelStatus({ c, r, at }: { c: Client; r: Reel; at: StepKey }) {
           <Placeholder>The starting frame shows here once it's accepted, then the video, then the layout on top.</Placeholder>
         )}
       </div>
-      <ul className="mt-3 space-y-1 text-[0.8125rem]">
-        {STEPS.map((x) => {
-          const v = viewOf(r, x.key);
-          return (
-            <li key={x.key} className="flex items-center justify-between gap-2">
-              <span className={cn(v === "locked" && "text-muted-foreground")}>{x.title}</span>
-              <span className={cn("text-xs", v === "stale" ? "font-medium text-warning" : "text-muted-foreground")}>{VIEW_LABEL[v]}</span>
-            </li>
-          );
-        })}
-      </ul>
+      <StepChecklist r={r} at={at} go={go} />
     </aside>
   );
 }
