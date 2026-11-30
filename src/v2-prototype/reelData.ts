@@ -205,7 +205,8 @@ export function staleCauses(r: Reel, k: StepKey, basis = r.steps[k].madeBasis): 
 // Inside step 1: hook, script and caption written from an earlier topic.
 export const topicMoved = (r: Reel) => r.writtenFrom !== null && r.writtenFrom.trim() !== r.words.topic.trim();
 export const kindMoved = (r: Reel) => r.writtenKind !== null && r.writtenKind !== r.words.kind;
-export const wordsStale = (r: Reel) => (topicMoved(r) || kindMoved(r)) && !!(r.words.script || r.words.caption || r.words.hook);
+// Words are typed by hand now, so nothing in them is made from anything else.
+export const wordsStale = (_r: Reel) => false;
 
 // Values differ from the last accepted ones (or the output was regenerated since).
 export function isDirty(r: Reel, k: StepKey) {
