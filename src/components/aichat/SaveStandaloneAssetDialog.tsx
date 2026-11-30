@@ -40,7 +40,7 @@ export function SaveStandaloneAssetDialog({
   const canSave = title.trim().length > 0 && !isSaving;
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !isSaving && onOpenChange(next)}>
+    <Dialog open={open} onOpenChange={(next) => { if (!isSaving) onOpenChange(next); }}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>Save as Asset</DialogTitle>
@@ -57,7 +57,7 @@ export function SaveStandaloneAssetDialog({
               id="standalone-asset-title"
               value={title}
               autoFocus
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => { setTitle(e.target.value); }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && canSave) onConfirm(title.trim());
               }}
@@ -81,10 +81,10 @@ export function SaveStandaloneAssetDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isSaving}>
+          <Button variant="outline" onClick={() => { onOpenChange(false); }} disabled={isSaving}>
             Cancel
           </Button>
-          <Button onClick={() => canSave && onConfirm(title.trim())} disabled={!canSave}>
+          <Button onClick={() => { if (canSave) onConfirm(title.trim()); }} disabled={!canSave}>
             {isSaving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
             Save as Asset
           </Button>

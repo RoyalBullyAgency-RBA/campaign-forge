@@ -65,7 +65,7 @@ export default function AcceptInvitePage() {
       setAcceptedTeamName(data?.team_name ?? preview.team_name);
       await refreshProfile();
       setAccepting(false);
-      setTimeout(() => navigate("/dashboard"), 2000);
+      setTimeout(() => { navigate("/dashboard"); }, 2000);
     })();
   }, [token, preview, authLoading, isAuthenticated, accepting, acceptedTeamName, acceptError, navigate, refreshProfile]);
 
@@ -161,7 +161,7 @@ export default function AcceptInvitePage() {
             <AlertTriangle className="h-10 w-10 text-destructive mx-auto" />
             <h1 className="text-lg font-semibold text-foreground">Couldn't accept invitation</h1>
             <p className="text-sm text-muted-foreground">{acceptError}</p>
-            <Button onClick={() => navigate("/dashboard")} className="gradient-primary text-primary-foreground">
+            <Button onClick={() => { navigate("/dashboard"); }} className="gradient-primary text-primary-foreground">
               Go to Dashboard
             </Button>
           </div>
@@ -206,14 +206,14 @@ export default function AcceptInvitePage() {
 
       <div className="flex flex-col gap-2">
         <Button
-          onClick={() => navigate(`/login?redirect=${encodeURIComponent(redirectPath)}`)}
+          onClick={() => { navigate(`/login?redirect=${encodeURIComponent(redirectPath)}`); }}
           className="gradient-primary text-primary-foreground"
         >
           Sign In to Accept
         </Button>
         <Button
           variant="outline"
-          onClick={() => navigate(`/register?redirect=${encodeURIComponent(redirectPath)}`)}
+          onClick={() => { navigate(`/register?redirect=${encodeURIComponent(redirectPath)}`); }}
         >
           Create Account
         </Button>

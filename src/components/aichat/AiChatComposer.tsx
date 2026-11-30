@@ -82,7 +82,7 @@ export function AiChatComposer({
               <button
                 type="button"
                 aria-label={`Remove ${attachment.file_name}`}
-                onClick={() => onRemoveAttachment(attachment)}
+                onClick={() => { onRemoveAttachment(attachment); }}
                 className="shrink-0 text-muted-foreground hover:text-destructive"
               >
                 <X className="h-3 w-3" />
@@ -93,7 +93,7 @@ export function AiChatComposer({
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        <Select value={mode} onValueChange={(v) => onModeChange(v as AiChatMode)}>
+        <Select value={mode} onValueChange={(v) => { onModeChange(v as AiChatMode); }}>
           <SelectTrigger className="h-8 w-[124px] text-xs" aria-label="Response mode">
             <SelectValue />
           </SelectTrigger>
@@ -105,7 +105,7 @@ export function AiChatComposer({
         </Select>
 
         {mode === "asset" && (
-          <Select value={assetType} onValueChange={(v) => onAssetTypeChange(v as CanonicalAssetType)}>
+          <Select value={assetType} onValueChange={(v) => { onAssetTypeChange(v as CanonicalAssetType); }}>
             <SelectTrigger className="h-8 w-[170px] text-xs" aria-label="Asset type">
               <SelectValue />
             </SelectTrigger>
@@ -147,7 +147,7 @@ export function AiChatComposer({
         <Textarea
           ref={textareaRef}
           value={value}
-          onChange={(e) => setValue(e.target.value)}
+          onChange={(e) => { setValue(e.target.value); }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();

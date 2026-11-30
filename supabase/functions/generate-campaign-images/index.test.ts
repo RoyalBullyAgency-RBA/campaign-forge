@@ -244,7 +244,7 @@ async function run(request: Request, world: World | Route[] = {}, loaded: Loaded
     const result = loaded.call(request, Array.isArray(world) ? world : routes(world));
     const finished = result.then(() => "finished" as const);
     for (let steps = 0; steps <= 10_000; steps++) {
-      const waited = new Promise<"waiting">((resolve) => realSetTimeout(() => resolve("waiting"), 0));
+      const waited = new Promise<"waiting">((resolve) => realSetTimeout(() => { resolve("waiting"); }, 0));
       if (await Promise.race([finished, waited]) === "finished") return await result;
       await time.nextAsync();
     }

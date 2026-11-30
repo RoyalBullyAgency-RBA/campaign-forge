@@ -96,7 +96,7 @@ export default function AvatarDetailPage() {
       <div className="flex flex-col items-center justify-center py-20 gap-4 text-center">
         <UserCircle className="h-12 w-12 text-muted-foreground" />
         <h2 className="text-xl font-bold text-foreground">Avatar not found</h2>
-        <Button variant="outline" onClick={() => navigate("/avatars")} className="border-border gap-2">
+        <Button variant="outline" onClick={() => { navigate("/avatars"); }} className="border-border gap-2">
           <ArrowLeft className="h-4 w-4" /> Back to Avatars
         </Button>
       </div>
@@ -152,14 +152,14 @@ export default function AvatarDetailPage() {
   return (
     <div>
       <div className="mb-4">
-        <Button variant="ghost" onClick={() => navigate("/avatars")} className="text-muted-foreground gap-1.5 -ml-2">
+        <Button variant="ghost" onClick={() => { navigate("/avatars"); }} className="text-muted-foreground gap-1.5 -ml-2">
           <ArrowLeft className="h-4 w-4" /> Avatars
         </Button>
       </div>
 
       <PageHeader title={avatar.name} description={[avatar.industry, avatar.audience_type].filter(Boolean).join(" · ") || "Customer persona"}>
         {canEdit && (
-          <Button variant="outline" onClick={() => setShowEdit(true)} className="border-border">
+          <Button variant="outline" onClick={() => { setShowEdit(true); }} className="border-border">
             Edit
           </Button>
         )}
@@ -183,7 +183,7 @@ export default function AvatarDetailPage() {
             avatarId={avatar.id}
             ownerId={avatar.user_id}
             currentUserId={user?.id ?? null}
-            onOpen={() => setFilesOpen(true)}
+            onOpen={() => { setFilesOpen(true); }}
           />
           <EntityFileExplorer
             entityType="avatar"
@@ -207,7 +207,7 @@ export default function AvatarDetailPage() {
                 {campaigns.map((c: any) => (
                   <button
                     key={c.id}
-                    onClick={() => navigate(`/campaigns/${c.id}`)}
+                    onClick={() => { navigate(`/campaigns/${c.id}`); }}
                     className="w-full flex items-center justify-between rounded-lg border border-border p-2.5 text-left hover:bg-muted/50 transition-colors"
                   >
                     <div className="min-w-0 flex-1">
@@ -255,7 +255,7 @@ export default function AvatarDetailPage() {
                   notes: avatar.notes ?? "",
                 }}
                 onSubmit={async (data) => { await updateMutation.mutateAsync(data); }}
-                onCancel={() => setShowEdit(false)}
+                onCancel={() => { setShowEdit(false); }}
                 isSubmitting={updateMutation.isPending}
                 submitLabel="Save Changes"
                 pendingSuggestions={pendingSuggestions}
@@ -264,7 +264,7 @@ export default function AvatarDetailPage() {
             <div className="border-l border-border bg-card/20 p-3 min-h-0 hidden md:flex md:flex-col overflow-hidden">
               <AiFormGuide
                 formType="avatar"
-                onApplySuggestions={(items) => setPendingSuggestions({ id: Date.now(), items })}
+                onApplySuggestions={(items) => { setPendingSuggestions({ id: Date.now(), items }); }}
                 currentValues={{
                   name: avatar.name,
                   industry: avatar.industry ?? "",

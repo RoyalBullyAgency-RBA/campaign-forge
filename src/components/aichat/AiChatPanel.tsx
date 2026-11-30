@@ -119,7 +119,7 @@ export function AiChatPanel() {
     !!stream.assistantMessageId && messages.some((m) => m.id === stream.assistantMessageId);
 
   return (
-    <Sheet open={isOpen} onOpenChange={(open) => !open && close()}>
+    <Sheet open={isOpen} onOpenChange={(open) => { if (!open) close(); }}>
       <SheetContent
         side="right"
         className="flex w-full flex-col gap-0 p-0 sm:max-w-md lg:max-w-lg"
@@ -168,7 +168,7 @@ export function AiChatPanel() {
                   setLimit(AI_CHAT_MESSAGE_PAGE_SIZE);
                   setHistoryOpen(false);
                 }}
-                onRename={(id, title) => rename.mutate({ id, title })}
+                onRename={(id, title) => { rename.mutate({ id, title }); }}
                 onDelete={(id) => {
                   remove.mutate(id, {
                     onSuccess: () => {
@@ -257,7 +257,7 @@ export function AiChatPanel() {
                   variant="ghost"
                   size="sm"
                   className="h-7 text-xs"
-                  onClick={() => setLimit((l) => l + AI_CHAT_MESSAGE_PAGE_SIZE)}
+                  onClick={() => { setLimit((l) => l + AI_CHAT_MESSAGE_PAGE_SIZE); }}
                 >
                   Load earlier messages
                 </Button>
@@ -324,10 +324,9 @@ export function AiChatPanel() {
           onAssetTypeChange={setAssetType}
           attachments={attachments}
           onAttach={handleAttach}
-          onRemoveAttachment={(attachment) =>
-            attachmentMutations.remove.mutate(attachment, {
+          onRemoveAttachment={(attachment) => { attachmentMutations.remove.mutate(attachment, {
               onError: (e) => toast.error(e instanceof Error ? e.message : "Could not remove file"),
-            })
+            }); }
           }
           isUploading={attachmentMutations.upload.isPending}
           isBusy={isBusy}

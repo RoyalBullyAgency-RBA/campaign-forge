@@ -140,7 +140,7 @@ export default function AdminCampaignsPage() {
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input placeholder="Search campaigns..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9 bg-card border-border" />
+          <Input placeholder="Search campaigns..." value={search} onChange={(e) => { setSearch(e.target.value); }} className="pl-9 bg-card border-border" />
         </div>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
           <SelectTrigger className="w-full sm:w-40 bg-card border-border"><SelectValue /></SelectTrigger>
@@ -170,7 +170,7 @@ export default function AdminCampaignsPage() {
             </TableHeader>
             <TableBody>
               {filtered.map((c) => (
-                <TableRow key={c.id} className="border-border cursor-pointer hover:bg-muted/50" onClick={() => setSelectedCampaign(c)}>
+                <TableRow key={c.id} className="border-border cursor-pointer hover:bg-muted/50" onClick={() => { setSelectedCampaign(c); }}>
                   <TableCell className="font-medium text-foreground">{c.name}</TableCell>
                   <TableCell><StatusBadge status={c.status} /></TableCell>
                   <TableCell className="hidden sm:table-cell"><StatusBadge status={c.latest_zip_status} /></TableCell>
@@ -190,7 +190,7 @@ export default function AdminCampaignsPage() {
         </Card>
       )}
 
-      <Sheet open={!!selectedCampaign} onOpenChange={(o) => !o && setSelectedCampaign(null)}>
+      <Sheet open={!!selectedCampaign} onOpenChange={(o) => { if (!o) setSelectedCampaign(null); }}>
         <SheetContent className="w-full sm:max-w-lg bg-background border-border overflow-hidden flex flex-col">
           <SheetHeader><SheetTitle className="text-foreground">Campaign Detail</SheetTitle></SheetHeader>
           {selectedCampaign && (
@@ -273,7 +273,7 @@ export default function AdminCampaignsPage() {
                   <Button
                     variant="destructive"
                     size="sm"
-                    onClick={() => setDeletingCampaignId(selectedCampaign.id)}
+                    onClick={() => { setDeletingCampaignId(selectedCampaign.id); }}
                     disabled={deleteMutation.isPending}
                   >
                     <Trash2 className="h-4 w-4 mr-1" /> Delete Campaign
@@ -284,7 +284,7 @@ export default function AdminCampaignsPage() {
           )}
         </SheetContent>
       </Sheet>
-      <AlertDialog open={!!deletingCampaignId} onOpenChange={(o) => !o && setDeletingCampaignId(null)}>
+      <AlertDialog open={!!deletingCampaignId} onOpenChange={(o) => { if (!o) setDeletingCampaignId(null); }}>
         <AlertDialogContent className="bg-background border-border">
           <AlertDialogHeader>
             <AlertDialogTitle className="text-foreground">Delete Campaign</AlertDialogTitle>

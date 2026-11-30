@@ -141,7 +141,7 @@ function PromptEditor({ prompt, onSave, saving }: { prompt: AiPrompt; onSave: (p
                 <Label className="text-sm text-foreground">System Prompt <span className="text-muted-foreground">(optional override)</span></Label>
                 <Textarea
                   value={systemPrompt}
-                  onChange={(e) => setSystemPrompt(e.target.value)}
+                  onChange={(e) => { setSystemPrompt(e.target.value); }}
                   placeholder="Leave empty to use the global system prompt"
                   className="bg-muted border-border font-mono text-xs min-h-[80px]"
                 />
@@ -154,7 +154,7 @@ function PromptEditor({ prompt, onSave, saving }: { prompt: AiPrompt; onSave: (p
               </Label>
               <Textarea
                 value={userPrompt}
-                onChange={(e) => setUserPrompt(e.target.value)}
+                onChange={(e) => { setUserPrompt(e.target.value); }}
                 className="bg-muted border-border font-mono text-xs min-h-[200px]"
               />
               <p className="text-[10px] text-muted-foreground">
@@ -163,7 +163,7 @@ function PromptEditor({ prompt, onSave, saving }: { prompt: AiPrompt; onSave: (p
             </div>
 
             <Button
-              onClick={() => onSave({ ...prompt, system_prompt: systemPrompt || null, user_prompt: userPrompt, is_active: isActive })}
+              onClick={() => { onSave({ ...prompt, system_prompt: systemPrompt || null, user_prompt: userPrompt, is_active: isActive }); }}
               disabled={saving || !hasChanges}
               className="gradient-primary text-primary-foreground gap-2"
               size="sm"
@@ -175,7 +175,7 @@ function PromptEditor({ prompt, onSave, saving }: { prompt: AiPrompt; onSave: (p
             <div className="border-t border-border pt-4 mt-4">
               <button
                 type="button"
-                onClick={() => setShowTest(!showTest)}
+                onClick={() => { setShowTest(!showTest); }}
                 className="flex items-center gap-2 text-sm font-medium text-foreground hover:text-primary transition-colors"
               >
                 {showTest ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
@@ -189,7 +189,7 @@ function PromptEditor({ prompt, onSave, saving }: { prompt: AiPrompt; onSave: (p
                     <Label className="text-xs text-muted-foreground">Test variables (JSON)</Label>
                     <Textarea
                       value={testPayload}
-                      onChange={(e) => setTestPayload(e.target.value)}
+                      onChange={(e) => { setTestPayload(e.target.value); }}
                       className="bg-muted border-border font-mono text-xs min-h-[120px]"
                       placeholder='{"avatar_name": "Test User"}'
                     />
@@ -313,7 +313,7 @@ export default function AdminPromptsPage() {
                   <PromptEditor
                     key={prompt.id}
                     prompt={prompt}
-                    onSave={(p) => updateMutation.mutate(p)}
+                    onSave={(p) => { updateMutation.mutate(p); }}
                     saving={savingId === prompt.id && updateMutation.isPending}
                   />
                 ))}

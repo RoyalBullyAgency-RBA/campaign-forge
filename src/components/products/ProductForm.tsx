@@ -96,7 +96,7 @@ export function ProductForm({ initialData, onSubmit, onCancel, isSubmitting, sub
         <p className="text-xs text-muted-foreground">Add the standout features of your product</p>
         <TagInput
           value={keyFeatures}
-          onChange={(v) => setValue("key_features", v, { shouldValidate: true })}
+          onChange={(v) => { setValue("key_features", v, { shouldValidate: true }); }}
           placeholder="e.g. AI-powered analytics"
         />
       </div>
@@ -106,7 +106,7 @@ export function ProductForm({ initialData, onSubmit, onCancel, isSubmitting, sub
         <p className="text-xs text-muted-foreground">What outcomes does the customer get?</p>
         <TagInput
           value={benefits}
-          onChange={(v) => setValue("benefits", v, { shouldValidate: true })}
+          onChange={(v) => { setValue("benefits", v, { shouldValidate: true }); }}
           placeholder="e.g. 3x more leads in 30 days"
         />
       </div>

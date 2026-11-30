@@ -202,14 +202,14 @@ function VariationCarousel({ variations, renderCard, currentIndex, onIndexChange
       {variations.length > 1 && (
         <div className="flex items-center justify-center gap-3">
           <Button variant="outline" size="icon" className="h-8 w-8 border-border"
-            disabled={idx === 0} onClick={() => setIdx(idx - 1)}>
+            disabled={idx === 0} onClick={() => { setIdx(idx - 1); }}>
             <ChevronLeft className="h-4 w-4" />
           </Button>
           <span className="text-xs text-muted-foreground font-medium">
             {idx + 1} / {variations.length}
           </span>
           <Button variant="outline" size="icon" className="h-8 w-8 border-border"
-            disabled={idx === variations.length - 1} onClick={() => setIdx(idx + 1)}>
+            disabled={idx === variations.length - 1} onClick={() => { setIdx(idx + 1); }}>
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
@@ -542,7 +542,7 @@ function SocialCaptionsPlatformPreview({ textContent, images = [], imageAssociat
         {platforms.map((p) => (
           <button
             key={p.key}
-            onClick={() => setSelectedPlatform(p.key)}
+            onClick={() => { setSelectedPlatform(p.key); }}
             className={cn(
               "px-3 py-1.5 text-xs font-medium rounded-lg transition-all",
               selectedPlatform === p.key
@@ -813,14 +813,14 @@ function ImagePromptsPreview({ textContent, images }: { textContent: string; ima
       {prompts.length > 1 && (
         <div className="flex items-center justify-center gap-3">
           <Button variant="outline" size="icon" className="h-8 w-8 border-border"
-            disabled={currentIdx === 0} onClick={() => setCurrentIdx(currentIdx - 1)}>
+            disabled={currentIdx === 0} onClick={() => { setCurrentIdx(currentIdx - 1); }}>
             <ChevronLeft className="h-4 w-4" />
           </Button>
           <span className="text-xs text-muted-foreground font-medium">
             {currentIdx + 1} / {prompts.length}
           </span>
           <Button variant="outline" size="icon" className="h-8 w-8 border-border"
-            disabled={currentIdx === prompts.length - 1} onClick={() => setCurrentIdx(currentIdx + 1)}>
+            disabled={currentIdx === prompts.length - 1} onClick={() => { setCurrentIdx(currentIdx + 1); }}>
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
@@ -888,14 +888,14 @@ function BannerGraphicsPreview({ textContent, images }: { textContent: string; i
       {bannerVariations.length > 1 && (
         <div className="flex items-center justify-center gap-3">
           <Button variant="outline" size="icon" className="h-8 w-8 border-border"
-            disabled={currentIdx === 0} onClick={() => setCurrentIdx(currentIdx - 1)}>
+            disabled={currentIdx === 0} onClick={() => { setCurrentIdx(currentIdx - 1); }}>
             <ChevronLeft className="h-4 w-4" />
           </Button>
           <span className="text-xs text-muted-foreground font-medium">
             {currentIdx + 1} / {bannerVariations.length}
           </span>
           <Button variant="outline" size="icon" className="h-8 w-8 border-border"
-            disabled={currentIdx === bannerVariations.length - 1} onClick={() => setCurrentIdx(currentIdx + 1)}>
+            disabled={currentIdx === bannerVariations.length - 1} onClick={() => { setCurrentIdx(currentIdx + 1); }}>
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
@@ -1105,7 +1105,7 @@ function StructuredAdCopyPreview({ data, images }: { data: any; images: AssetIma
       {sortedKeys.length > 1 && (
         <div className="flex flex-wrap gap-1.5">
           {sortedKeys.map((key) => (
-            <button key={key} onClick={() => setActivePlatform(key)}
+            <button key={key} onClick={() => { setActivePlatform(key); }}
               className={cn("px-3 py-1.5 text-xs font-medium rounded-lg transition-all",
                 activePlatform === key ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground")}>
               {platformLabels[key] || key} ({groups[key].length})
@@ -1210,14 +1210,14 @@ function StructuredEmailPreview({ data }: { data: any }) {
       {emails.length > 1 && (
         <div className="flex items-center justify-center gap-3">
           <Button variant="outline" size="icon" className="h-8 w-8 border-border"
-            disabled={currentIdx === 0} onClick={() => setCurrentIdx(currentIdx - 1)}>
+            disabled={currentIdx === 0} onClick={() => { setCurrentIdx(currentIdx - 1); }}>
             <ChevronLeft className="h-4 w-4" />
           </Button>
           <span className="text-xs text-muted-foreground font-medium">
             {currentIdx + 1} / {emails.length}
           </span>
           <Button variant="outline" size="icon" className="h-8 w-8 border-border"
-            disabled={currentIdx === emails.length - 1} onClick={() => setCurrentIdx(currentIdx + 1)}>
+            disabled={currentIdx === emails.length - 1} onClick={() => { setCurrentIdx(currentIdx + 1); }}>
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
@@ -1261,7 +1261,7 @@ function StructuredSocialCaptionsPreview({ data, images, imageAssociations, imag
     <div className="space-y-4">
       <div className="flex flex-wrap gap-1.5">
         {platforms.map((p) => (
-          <button key={p.key} onClick={() => setSelectedPlatform(p.key)}
+          <button key={p.key} onClick={() => { setSelectedPlatform(p.key); }}
             className={cn("px-3 py-1.5 text-xs font-medium rounded-lg transition-all",
               selectedPlatform === p.key ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground")}>
             {p.label}
@@ -1304,9 +1304,9 @@ function StructuredImagePromptsPreview({ data, images }: { data: any; images: As
       </div>
       {prompts.length > 1 && (
         <div className="flex items-center justify-center gap-3">
-          <Button variant="outline" size="icon" className="h-8 w-8" disabled={currentIdx === 0} onClick={() => setCurrentIdx(currentIdx - 1)}><ChevronLeft className="h-4 w-4" /></Button>
+          <Button variant="outline" size="icon" className="h-8 w-8" disabled={currentIdx === 0} onClick={() => { setCurrentIdx(currentIdx - 1); }}><ChevronLeft className="h-4 w-4" /></Button>
           <span className="text-xs text-muted-foreground font-medium">{currentIdx + 1} / {prompts.length}</span>
-          <Button variant="outline" size="icon" className="h-8 w-8" disabled={currentIdx === prompts.length - 1} onClick={() => setCurrentIdx(currentIdx + 1)}><ChevronRight className="h-4 w-4" /></Button>
+          <Button variant="outline" size="icon" className="h-8 w-8" disabled={currentIdx === prompts.length - 1} onClick={() => { setCurrentIdx(currentIdx + 1); }}><ChevronRight className="h-4 w-4" /></Button>
         </div>
       )}
     </div>
@@ -1574,7 +1574,7 @@ function StructuredCtaVariationsPreview({ data }: { data: any }) {
       {groups.length > 1 && (
         <div className="flex flex-wrap gap-1.5">
           {groups.map((g: any, i: number) => (
-            <button key={i} onClick={() => setActiveGroup(i)}
+            <button key={i} onClick={() => { setActiveGroup(i); }}
               className={cn("px-3 py-1.5 text-xs font-medium rounded-lg transition-all",
                 activeGroup === i ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground")}>
               {g.intent_label}
@@ -1729,7 +1729,7 @@ export function PlatformPreviewPanel({ textContent, assetType, images = [], cont
           {sortedKeys.length > 1 && (
             <div className="flex flex-wrap gap-1.5">
               {sortedKeys.map((key) => (
-                <button key={key} onClick={() => setActivePlatform(key)}
+                <button key={key} onClick={() => { setActivePlatform(key); }}
                   className={cn("px-3 py-1.5 text-xs font-medium rounded-lg transition-all",
                     activePlatform === key ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground")}>
                   {platformLabels[key] || key} ({groups[key].length})

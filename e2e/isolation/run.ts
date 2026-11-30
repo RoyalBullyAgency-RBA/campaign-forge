@@ -53,7 +53,7 @@ function start(command: string[], env: NodeJS.ProcessEnv, ipc = false): ChildPro
 }
 
 const exited = (child: ChildProcess) =>
-  new Promise<number>((resolve) => child.once("exit", (code, signal) => resolve(code ?? (signal === null ? 0 : 1))));
+  new Promise<number>((resolve) => child.once("exit", (code, signal) => { resolve(code ?? (signal === null ? 0 : 1)); }));
 
 /** Whether something accepts a connection on the port at this address. One that doesn't answer counts as busy. */
 const answers = (host: string) =>
@@ -63,10 +63,10 @@ const answers = (host: string) =>
       socket.destroy();
       resolve(busy);
     };
-    socket.setTimeout(2_000, () => done(true));
-    socket.once("connect", () => done(true));
+    socket.setTimeout(2_000, () => { done(true); });
+    socket.once("connect", () => { done(true); });
     // Refused, or no such address on this machine (::1 without IPv6).
-    socket.once("error", () => done(false));
+    socket.once("error", () => { done(false); });
   });
 
 /**

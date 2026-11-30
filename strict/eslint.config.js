@@ -40,7 +40,6 @@ export default defineConfig(
     rules: {
       "strict/no-indirect-deprecated": "error",
       "no-restricted-syntax": ["error", ...noFixedWaits],
-      "@typescript-eslint/no-confusing-void-expression": "off",
       "@typescript-eslint/prefer-optional-chain": "off",
       // strictTypeChecked's options, with numbers allowed.
       "@typescript-eslint/restrict-template-expressions": [

@@ -51,7 +51,7 @@ export function KeyValueEditor({
           <span className="text-xs font-medium text-primary min-w-0 shrink-0">{k}</span>
           <span className="text-xs text-muted-foreground mx-1">→</span>
           <span className="text-xs text-foreground flex-1 truncate">{v}</span>
-          <button type="button" onClick={() => removeEntry(k)} className="text-muted-foreground hover:text-destructive">
+          <button type="button" onClick={() => { removeEntry(k); }} className="text-muted-foreground hover:text-destructive">
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
@@ -60,7 +60,7 @@ export function KeyValueEditor({
         <div className="flex-1 min-w-0">
           <Input
             value={newKey}
-            onChange={(e) => setNewKey(e.target.value)}
+            onChange={(e) => { setNewKey(e.target.value); }}
             onKeyDown={handleKeyDown}
             placeholder={keyPlaceholder}
             className="bg-card border-border text-sm h-8 w-full"
@@ -69,7 +69,7 @@ export function KeyValueEditor({
         <div className="flex-1 min-w-0">
           <Input
             value={newValue}
-            onChange={(e) => setNewValue(e.target.value)}
+            onChange={(e) => { setNewValue(e.target.value); }}
             onKeyDown={handleKeyDown}
             placeholder={valuePlaceholder}
             className="bg-card border-border text-sm h-8 w-full"

@@ -258,7 +258,7 @@ export default function AdminDashboardPage() {
           <Card
             key={stat.label}
             className="bg-card border-border cursor-pointer hover:border-primary/30 transition-colors"
-            onClick={() => navigate(stat.path)}
+            onClick={() => { navigate(stat.path); }}
           >
             <CardContent className="p-4">
               <div className="flex items-center justify-between mb-2">
@@ -288,7 +288,7 @@ export default function AdminDashboardPage() {
                 <button
                   key={p}
                   type="button"
-                  onClick={() => setSelectedPeriod(p)}
+                  onClick={() => { setSelectedPeriod(p); }}
                   className={cn(
                     "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
                     selectedPeriod === p
@@ -401,7 +401,7 @@ export default function AdminDashboardPage() {
                 <CardTitle className="text-sm text-destructive flex items-center gap-2">
                   <AlertTriangle className="h-4 w-4" /> Problem Jobs
                 </CardTitle>
-                <Button variant="ghost" size="sm" onClick={() => navigate("/admin/jobs")}>
+                <Button variant="ghost" size="sm" onClick={() => { navigate("/admin/jobs"); }}>
                   View All <ChevronRight className="h-4 w-4 ml-1" />
                 </Button>
               </div>
@@ -440,7 +440,7 @@ export default function AdminDashboardPage() {
               <CardTitle className="text-sm text-foreground flex items-center gap-2">
                 <Activity className="h-4 w-4 text-muted-foreground" /> Recent Activity
               </CardTitle>
-              <Button variant="ghost" size="sm" onClick={() => navigate("/admin/activity")}>
+              <Button variant="ghost" size="sm" onClick={() => { navigate("/admin/activity"); }}>
                 View All <ChevronRight className="h-4 w-4 ml-1" />
               </Button>
             </div>
@@ -470,7 +470,7 @@ export default function AdminDashboardPage() {
               <CardTitle className="text-sm text-foreground flex items-center gap-2">
                 <Megaphone className="h-4 w-4 text-muted-foreground" /> Recent Campaigns
               </CardTitle>
-              <Button variant="ghost" size="sm" onClick={() => navigate("/admin/campaigns")}>
+              <Button variant="ghost" size="sm" onClick={() => { navigate("/admin/campaigns"); }}>
                 View All <ChevronRight className="h-4 w-4 ml-1" />
               </Button>
             </div>

@@ -97,7 +97,7 @@ export function TransferOwnershipModal({ open, onOpenChange, team, members }: Tr
           <label className="flex items-start gap-2 cursor-pointer">
             <Checkbox
               checked={confirmed}
-              onCheckedChange={(c) => setConfirmed(c === true)}
+              onCheckedChange={(c) => { setConfirmed(c === true); }}
               className="mt-0.5"
             />
             <span className="text-sm text-foreground">
@@ -107,14 +107,14 @@ export function TransferOwnershipModal({ open, onOpenChange, team, members }: Tr
         </div>
 
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          <Button type="button" variant="outline" onClick={() => { onOpenChange(false); }}>
             Cancel
           </Button>
           <Button
             type="button"
             variant="destructive"
             disabled={!canSubmit}
-            onClick={() => transferMutation.mutate()}
+            onClick={() => { transferMutation.mutate(); }}
             className="gap-2"
           >
             {transferMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}

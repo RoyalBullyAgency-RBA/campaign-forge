@@ -103,7 +103,7 @@ export default function AdminUserDetailPage() {
 
   return (
     <div className="space-y-6">
-      <Button variant="ghost" size="sm" onClick={() => navigate("/admin/users")}>
+      <Button variant="ghost" size="sm" onClick={() => { navigate("/admin/users"); }}>
         <ArrowLeft className="h-4 w-4 mr-1" /> Back to Users
       </Button>
 
@@ -132,7 +132,7 @@ export default function AdminUserDetailPage() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => toggleRoleMutation.mutate(profile.role === "admin" ? "user" : "admin")}
+                onClick={() => { toggleRoleMutation.mutate(profile.role === "admin" ? "user" : "admin"); }}
                 disabled={toggleRoleMutation.isPending}
               >
                 {profile.role === "admin" ? "Demote to User" : "Promote to Admin"}

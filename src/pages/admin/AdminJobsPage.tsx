@@ -193,12 +193,12 @@ export default function AdminJobsPage() {
       <PageHeader title="Job Monitoring" description="Monitor all generation jobs across the system">
         <div className="flex gap-2">
           {(failedCount > 0 || deadCount > 0) && (
-            <Button variant="outline" size="sm" onClick={() => bulkRetryMutation.mutate()} disabled={bulkRetryMutation.isPending}>
+            <Button variant="outline" size="sm" onClick={() => { bulkRetryMutation.mutate(); }} disabled={bulkRetryMutation.isPending}>
               <RefreshCw className="h-4 w-4 mr-1" /> Retry All Failed
             </Button>
           )}
           {jobs.length > 0 && (
-            <Button variant="destructive" size="sm" onClick={() => clearJobsMutation.mutate()} disabled={clearJobsMutation.isPending}>
+            <Button variant="destructive" size="sm" onClick={() => { clearJobsMutation.mutate(); }} disabled={clearJobsMutation.isPending}>
               <Trash2 className="h-4 w-4 mr-1" /> Clear All Jobs
             </Button>
           )}
@@ -228,7 +228,7 @@ export default function AdminJobsPage() {
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input placeholder="Search by user, type, error..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9 bg-card border-border" />
+          <Input placeholder="Search by user, type, error..." value={search} onChange={(e) => { setSearch(e.target.value); }} className="pl-9 bg-card border-border" />
         </div>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
           <SelectTrigger className="w-full sm:w-40 bg-card border-border"><SelectValue placeholder="Status" /></SelectTrigger>
@@ -275,7 +275,7 @@ export default function AdminJobsPage() {
                   {filtered.map((job) => {
                     const visibleError = sanitizeIssueText(job.last_error);
                     return (
-                      <TableRow key={job.id} className="border-border cursor-pointer hover:bg-muted/50" onClick={() => setSelectedJob(job)}>
+                      <TableRow key={job.id} className="border-border cursor-pointer hover:bg-muted/50" onClick={() => { setSelectedJob(job); }}>
                         <TableCell className="font-mono text-xs">{formatJobType(job.job_type)}</TableCell>
                         <TableCell><StatusBadge status={job.status} /></TableCell>
                         <TableCell className="hidden sm:table-cell text-xs text-muted-foreground truncate max-w-[120px]">{profileMap[job.user_id] ?? job.user_id.slice(0, 8) + "…"}</TableCell>
@@ -295,7 +295,7 @@ export default function AdminJobsPage() {
         </TabsContent>
       </Tabs>
 
-      <Sheet open={!!selectedJob} onOpenChange={(o) => !o && setSelectedJob(null)}>
+      <Sheet open={!!selectedJob} onOpenChange={(o) => { if (!o) setSelectedJob(null); }}>
         <SheetContent className="w-full sm:max-w-lg bg-background border-border overflow-hidden flex flex-col">
           <SheetHeader><SheetTitle className="text-foreground">Job Detail</SheetTitle></SheetHeader>
           {selectedJob && (
@@ -327,7 +327,7 @@ export default function AdminJobsPage() {
                 )}
 
                 {(selectedJob.status === "failed" || selectedJob.status === "dead_letter") && (
-                  <Button variant="outline" className="w-full" onClick={() => retryMutation.mutate(selectedJob.id)} disabled={retryMutation.isPending}>
+                  <Button variant="outline" className="w-full" onClick={() => { retryMutation.mutate(selectedJob.id); }} disabled={retryMutation.isPending}>
                     <RefreshCw className="h-4 w-4 mr-2" /> Re-queue Job
                   </Button>
                 )}

@@ -226,11 +226,11 @@ export default function TeamPage() {
           />
           {!ownedTeam && (
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pb-8">
-              <Button onClick={() => setShowCreate(true)} className="gradient-primary text-primary-foreground gap-2">
+              <Button onClick={() => { setShowCreate(true); }} className="gradient-primary text-primary-foreground gap-2">
                 <Users className="h-4 w-4" />
                 Create a Team
               </Button>
-              <Button variant="outline" onClick={() => setShowInviteLink(true)}>
+              <Button variant="outline" onClick={() => { setShowInviteLink(true); }}>
                 I have an invite link
               </Button>
             </div>
@@ -251,11 +251,11 @@ export default function TeamPage() {
               autoFocus
               placeholder="https://.../accept-invite?token=..."
               value={inviteLinkInput}
-              onChange={(e) => setInviteLinkInput(e.target.value)}
+              onChange={(e) => { setInviteLinkInput(e.target.value); }}
               onKeyDown={(e) => { if (e.key === "Enter") handleSubmitInviteLink(); }}
             />
             <AlertDialogFooter>
-              <AlertDialogCancel onClick={() => setInviteLinkInput("")}>Cancel</AlertDialogCancel>
+              <AlertDialogCancel onClick={() => { setInviteLinkInput(""); }}>Cancel</AlertDialogCancel>
               <AlertDialogAction onClick={handleSubmitInviteLink} className="gradient-primary text-primary-foreground">
                 Continue
               </AlertDialogAction>
@@ -281,13 +281,13 @@ export default function TeamPage() {
           />
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pb-8">
             <Button
-              onClick={() => setShowCreate(true)}
+              onClick={() => { setShowCreate(true); }}
               className="gradient-primary text-primary-foreground gap-2"
             >
               <Users className="h-4 w-4" />
               Create a Team
             </Button>
-            <Button variant="outline" onClick={() => setShowInviteLink(true)}>
+            <Button variant="outline" onClick={() => { setShowInviteLink(true); }}>
               I have an invite link
             </Button>
           </div>
@@ -307,11 +307,11 @@ export default function TeamPage() {
               autoFocus
               placeholder="https://.../accept-invite?token=..."
               value={inviteLinkInput}
-              onChange={(e) => setInviteLinkInput(e.target.value)}
+              onChange={(e) => { setInviteLinkInput(e.target.value); }}
               onKeyDown={(e) => { if (e.key === "Enter") handleSubmitInviteLink(); }}
             />
             <AlertDialogFooter>
-              <AlertDialogCancel onClick={() => setInviteLinkInput("")}>Cancel</AlertDialogCancel>
+              <AlertDialogCancel onClick={() => { setInviteLinkInput(""); }}>Cancel</AlertDialogCancel>
               <AlertDialogAction onClick={handleSubmitInviteLink} className="gradient-primary text-primary-foreground">
                 Continue
               </AlertDialogAction>
@@ -343,7 +343,7 @@ export default function TeamPage() {
               </div>
               <Button
                 size="sm"
-                onClick={() => setShowInvite(true)}
+                onClick={() => { setShowInvite(true); }}
                 disabled={memberCount >= ownedTeam.max_members}
                 className="gradient-primary text-primary-foreground gap-1.5"
               >
@@ -389,7 +389,7 @@ export default function TeamPage() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => demoteMutation.mutate({ teamId: ownedTeam.id, userId: m.user_id })}
+                      onClick={() => { demoteMutation.mutate({ teamId: ownedTeam.id, userId: m.user_id }); }}
                       disabled={demoteMutation.isPending}
                     >
                       Demote
@@ -398,7 +398,7 @@ export default function TeamPage() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => promoteMutation.mutate({ teamId: ownedTeam.id, userId: m.user_id })}
+                      onClick={() => { promoteMutation.mutate({ teamId: ownedTeam.id, userId: m.user_id }); }}
                       disabled={promoteMutation.isPending}
                     >
                       Promote
@@ -407,7 +407,7 @@ export default function TeamPage() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => setRemoveMemberId(m.id)}
+                    onClick={() => { setRemoveMemberId(m.id); }}
                     className="text-destructive hover:text-destructive hover:bg-destructive/10"
                   >
                     Remove
@@ -441,7 +441,7 @@ export default function TeamPage() {
                     <Button
                       variant="ghost"
                       size="icon"
-                      onClick={() => setCancelInviteId(inv.id)}
+                      onClick={() => { setCancelInviteId(inv.id); }}
                       className="text-muted-foreground hover:text-destructive"
                       aria-label="Cancel invitation"
                     >
@@ -470,8 +470,8 @@ export default function TeamPage() {
                 <Input
                   autoFocus
                   value={nameDraft}
-                  onChange={(e) => setNameDraft(e.target.value.slice(0, 50))}
-                  onBlur={() => updateNameMutation.mutate(nameDraft)}
+                  onChange={(e) => { setNameDraft(e.target.value.slice(0, 50)); }}
+                  onBlur={() => { updateNameMutation.mutate(nameDraft); }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
                       e.preventDefault();
@@ -482,7 +482,7 @@ export default function TeamPage() {
                   }}
                   className="bg-muted border-border max-w-sm"
                 />
-                <Button size="icon" variant="ghost" onClick={() => updateNameMutation.mutate(nameDraft)}>
+                <Button size="icon" variant="ghost" onClick={() => { updateNameMutation.mutate(nameDraft); }}>
                   <Check className="h-4 w-4" />
                 </Button>
               </div>
@@ -515,7 +515,7 @@ export default function TeamPage() {
             <div className="flex flex-col sm:flex-row gap-2">
               <Button
                 variant="outline"
-                onClick={() => setShowTransfer(true)}
+                onClick={() => { setShowTransfer(true); }}
                 disabled={ownedTeamMembers.length === 0}
                 className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive gap-2"
               >
@@ -524,7 +524,7 @@ export default function TeamPage() {
               </Button>
               <Button
                 variant="destructive"
-                onClick={() => setConfirmDisband(true)}
+                onClick={() => { setConfirmDisband(true); }}
                 className="gap-2"
               >
                 <Trash2 className="h-3.5 w-3.5" />
@@ -548,7 +548,7 @@ export default function TeamPage() {
           members={ownedTeamMembers}
         />
 
-        <AlertDialog open={!!removeMemberId} onOpenChange={(o) => !o && setRemoveMemberId(null)}>
+        <AlertDialog open={!!removeMemberId} onOpenChange={(o) => { if (!o) setRemoveMemberId(null); }}>
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>Remove member?</AlertDialogTitle>
@@ -563,7 +563,7 @@ export default function TeamPage() {
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>
               <AlertDialogAction
-                onClick={() => removeMemberId && removeMemberMutation.mutate(removeMemberId)}
+                onClick={() => { if (removeMemberId) removeMemberMutation.mutate(removeMemberId); }}
                 className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               >
                 Remove
@@ -572,7 +572,7 @@ export default function TeamPage() {
           </AlertDialogContent>
         </AlertDialog>
 
-        <AlertDialog open={!!cancelInviteId} onOpenChange={(o) => !o && setCancelInviteId(null)}>
+        <AlertDialog open={!!cancelInviteId} onOpenChange={(o) => { if (!o) setCancelInviteId(null); }}>
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>Cancel invitation?</AlertDialogTitle>
@@ -583,7 +583,7 @@ export default function TeamPage() {
             <AlertDialogFooter>
               <AlertDialogCancel>Keep</AlertDialogCancel>
               <AlertDialogAction
-                onClick={() => cancelInviteId && cancelInviteMutation.mutate(cancelInviteId)}
+                onClick={() => { if (cancelInviteId) cancelInviteMutation.mutate(cancelInviteId); }}
                 className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               >
                 Cancel invite
@@ -603,7 +603,7 @@ export default function TeamPage() {
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>
               <AlertDialogAction
-                onClick={() => disbandMutation.mutate()}
+                onClick={() => { disbandMutation.mutate(); }}
                 className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               >
                 Disband team
@@ -631,7 +631,7 @@ export default function TeamPage() {
           <div className="flex justify-end">
             <Button
               size="sm"
-              onClick={() => setShowInvite(true)}
+              onClick={() => { setShowInvite(true); }}
               className="gradient-primary text-primary-foreground gap-1.5"
             >
               <UserPlus className="h-3.5 w-3.5" />
@@ -645,7 +645,7 @@ export default function TeamPage() {
         teamId={team.id}
         teamName={team.name}
         ownerId={team.owner_id}
-        onLeave={() => setConfirmLeave(team.id)}
+        onLeave={() => { setConfirmLeave(team.id); }}
       />
 
       <TeamFilesPanel teamId={team.id} canManageTeamFiles={isActiveTeamAdmin && profile?.active_team_id === team.id} currentUserId={user?.id ?? null} />
@@ -660,7 +660,7 @@ export default function TeamPage() {
         />
       )}
 
-      <AlertDialog open={!!confirmLeave} onOpenChange={(o) => !o && setConfirmLeave(null)}>
+      <AlertDialog open={!!confirmLeave} onOpenChange={(o) => { if (!o) setConfirmLeave(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Leave {team.name}?</AlertDialogTitle>
@@ -671,7 +671,7 @@ export default function TeamPage() {
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={() => confirmLeave && leaveMutation.mutate(confirmLeave)}
+              onClick={() => { if (confirmLeave) leaveMutation.mutate(confirmLeave); }}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               Leave team

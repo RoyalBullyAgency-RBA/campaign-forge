@@ -177,7 +177,7 @@ export default function ProductsPage() {
     <div>
       <PageHeader title="Products" description="Manage the products and services you market">
         {!isMemberMode && (
-          <Button onClick={() => setShowCreate(true)} className="gradient-primary text-primary-foreground gap-2">
+          <Button onClick={() => { setShowCreate(true); }} className="gradient-primary text-primary-foreground gap-2">
             <Plus className="h-4 w-4" /> New Product
           </Button>
         )}
@@ -198,9 +198,9 @@ export default function ProductsPage() {
         <div className="flex flex-col sm:flex-row gap-3 mb-6">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search products..." className="pl-10 bg-card border-border" />
+            <Input value={search} onChange={(e) => { setSearch(e.target.value); }} placeholder="Search products..." className="pl-10 bg-card border-border" />
           </div>
-          <Select value={sort} onValueChange={(v) => setSort(v as SortOption)}>
+          <Select value={sort} onValueChange={(v) => { setSort(v as SortOption); }}>
             <SelectTrigger className="w-full sm:w-[160px] bg-card border-border"><SelectValue /></SelectTrigger>
             <SelectContent className="bg-card border-border">
               <SelectItem value="newest">Newest first</SelectItem>
@@ -215,7 +215,7 @@ export default function ProductsPage() {
         isMemberMode ? (
           <EmptyState icon={Package} title="No products yet" description="The team owner hasn't created any products yet." />
         ) : (
-          <EmptyState icon={Package} title="No products yet" description="Add your first product or service to pair with avatars for campaign generation." actionLabel="Add Product" onAction={() => setShowCreate(true)} />
+          <EmptyState icon={Package} title="No products yet" description="Add your first product or service to pair with avatars for campaign generation." actionLabel="Add Product" onAction={() => { setShowCreate(true); }} />
         )
       ) : filtered.length === 0 ? (
         <EmptyState icon={Search} title="No results" description="Try a different search term." />
@@ -226,9 +226,9 @@ export default function ProductsPage() {
               key={product.id}
               product={product}
               campaignCount={campaignCounts[product.id] ?? 0}
-              onClick={() => navigate(`/products/${product.id}`)}
-              onEdit={isMemberMode ? undefined : () => setEditingProduct(product)}
-              onDuplicate={isMemberMode ? undefined : () => duplicateMutation.mutate(product)}
+              onClick={() => { navigate(`/products/${product.id}`); }}
+              onEdit={isMemberMode ? undefined : () => { setEditingProduct(product); }}
+              onDuplicate={isMemberMode ? undefined : () => { duplicateMutation.mutate(product); }}
               onDelete={isMemberMode ? undefined : () => openDeleteDialog(product.id)}
               readOnly={isMemberMode}
             />
@@ -245,7 +245,7 @@ export default function ProductsPage() {
             <div className="overflow-y-auto px-6 py-4 min-h-0">
               <ProductForm
                 onSubmit={async (d) => { await createMutation.mutateAsync(d); }}
-                onCancel={() => setShowCreate(false)}
+                onCancel={() => { setShowCreate(false); }}
                 isSubmitting={createMutation.isPending}
                 submitLabel="Create Product"
                 pendingSuggestions={pendingSuggestions}
@@ -254,23 +254,23 @@ export default function ProductsPage() {
             <div className="border-l border-border bg-card/20 p-3 min-h-0 hidden md:flex md:flex-col overflow-hidden">
               <AiFormGuide
                 formType="product"
-                onApplySuggestions={(items) => setPendingSuggestions({ id: Date.now(), items })}
+                onApplySuggestions={(items) => { setPendingSuggestions({ id: Date.now(), items }); }}
               />
             </div>
           </div>
         </DialogContent>
       </Dialog>
 
-      <Dialog open={!!editingProduct} onOpenChange={(o) => !o && setEditingProduct(null)}>
+      <Dialog open={!!editingProduct} onOpenChange={(o) => { if (!o) setEditingProduct(null); }}>
         <DialogContent className="bg-background border-border max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle className="text-foreground">Edit Product</DialogTitle></DialogHeader>
           {editingProduct && (
-            <ProductForm initialData={toFormData(editingProduct)} onSubmit={async (d) => { await updateMutation.mutateAsync({ id: editingProduct.id, data: d }); }} onCancel={() => setEditingProduct(null)} isSubmitting={updateMutation.isPending} submitLabel="Save Changes" />
+            <ProductForm initialData={toFormData(editingProduct)} onSubmit={async (d) => { await updateMutation.mutateAsync({ id: editingProduct.id, data: d }); }} onCancel={() => { setEditingProduct(null); }} isSubmitting={updateMutation.isPending} submitLabel="Save Changes" />
           )}
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={!!deletingId} onOpenChange={(o) => !o && setDeletingId(null)}>
+      <AlertDialog open={!!deletingId} onOpenChange={(o) => { if (!o) setDeletingId(null); }}>
         <AlertDialogContent className="bg-background border-border">
           <AlertDialogHeader>
             <AlertDialogTitle className="text-foreground">Delete Product</AlertDialogTitle>
@@ -282,7 +282,7 @@ export default function ProductsPage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel className="border-border">Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => deletingId && deleteMutation.mutate(deletingId)} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+            <AlertDialogAction onClick={() => { if (deletingId) deleteMutation.mutate(deletingId); }} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
               {affectedCampaignCount > 0 ? `Delete & Affect ${affectedCampaignCount} Campaign(s)` : "Delete Product"}
             </AlertDialogAction>
           </AlertDialogFooter>

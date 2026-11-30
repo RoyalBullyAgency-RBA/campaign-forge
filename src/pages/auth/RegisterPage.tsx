@@ -85,21 +85,21 @@ export default function RegisterPage() {
             <Label htmlFor="name" className="text-sm text-foreground">Full name</Label>
             <div className="relative">
               <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input id="name" placeholder="John Doe" value={name} onChange={(e) => setName(e.target.value)} className="pl-10 bg-card border-border" required />
+              <Input id="name" placeholder="John Doe" value={name} onChange={(e) => { setName(e.target.value); }} className="pl-10 bg-card border-border" required />
             </div>
           </div>
           <div className="space-y-2">
             <Label htmlFor="email" className="text-sm text-foreground">Email</Label>
             <div className="relative">
               <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input id="email" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} className="pl-10 bg-card border-border" required />
+              <Input id="email" type="email" placeholder="you@example.com" value={email} onChange={(e) => { setEmail(e.target.value); }} className="pl-10 bg-card border-border" required />
             </div>
           </div>
           <div className="space-y-2">
             <Label htmlFor="password" className="text-sm text-foreground">Password</Label>
             <div className="relative">
               <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input id="password" type="password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} className="pl-10 bg-card border-border" required minLength={6} />
+              <Input id="password" type="password" placeholder="••••••••" value={password} onChange={(e) => { setPassword(e.target.value); }} className="pl-10 bg-card border-border" required minLength={6} />
             </div>
           </div>
           <Button type="submit" disabled={loading} className="w-full gradient-primary text-primary-foreground font-semibold">

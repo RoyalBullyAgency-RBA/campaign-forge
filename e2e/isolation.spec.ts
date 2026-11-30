@@ -48,7 +48,7 @@ async function listen(bindAt = { tcp: 0, udp: 0 }): Promise<Listener> {
   });
   const udp = dgram.createSocket("udp4", () => received++);
   const close = async () => {
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await new Promise<void>((resolve) => server.close(() => { resolve(); }));
     await new Promise<void>((resolve) => {
       try {
         udp.close(resolve);
@@ -66,7 +66,7 @@ async function listen(bindAt = { tcp: 0, udp: 0 }): Promise<Listener> {
       ]),
       new Promise((_resolve, reject) => {
         deadline = setTimeout(
-          () => reject(new Error(`the listener didn't start within ${String(STARTUP_MS)} ms`)),
+          () => { reject(new Error(`the listener didn't start within ${String(STARTUP_MS)} ms`)); },
           STARTUP_MS,
         );
       }),
@@ -113,11 +113,11 @@ function starts(url: string): Record<string, () => unknown> {
     "spawn curl": () => ended(childProcess.spawn("curl", curl)),
     "exec curl": () =>
       new Promise((resolve, reject) =>
-        childProcess.exec(`curl ${curl.join(" ")}`, (error) => (error ? reject(new Error(error.message)) : resolve(0))),
+        childProcess.exec(`curl ${curl.join(" ")}`, (error) => { error ? reject(new Error(error.message)) : resolve(0); }),
       ),
     "execFile curl": () =>
       new Promise((resolve, reject) =>
-        childProcess.execFile("curl", curl, (error) => (error ? reject(new Error(error.message)) : resolve(0))),
+        childProcess.execFile("curl", curl, (error) => { error ? reject(new Error(error.message)) : resolve(0); }),
       ),
     "spawnSync curl": () => {
       const { error } = childProcess.spawnSync("curl", curl);
@@ -148,18 +148,18 @@ function reaches({ port, udpPort }: { port: number; udpPort: number }): Record<s
     fetch: () => fetch(url),
     "http.get": () => new Promise((resolve, reject) => http.get(url, resolve).once("error", reject)),
     "a raw socket": () =>
-      new Promise((resolve, reject) => net.connect(port, "127.0.0.1", () => resolve(0)).once("error", reject)),
+      new Promise((resolve, reject) => net.connect(port, "127.0.0.1", () => { resolve(0); }).once("error", reject)),
     "a socket to localhost": () =>
-      new Promise((resolve, reject) => new net.Socket().connect({ port }, () => resolve(0)).once("error", reject)),
+      new Promise((resolve, reject) => new net.Socket().connect({ port }, () => { resolve(0); }).once("error", reject)),
     tls: () =>
       new Promise((resolve, reject) =>
-        tls.connect({ port, host: "127.0.0.1" }, () => resolve(0)).once("error", reject),
+        tls.connect({ port, host: "127.0.0.1" }, () => { resolve(0); }).once("error", reject),
       ),
     UDP: () =>
       new Promise((resolve, reject) => {
         const socket = dgram.createSocket("udp4");
         try {
-          socket.send("hello", udpPort, "127.0.0.1", (error) => (error ? reject(error) : resolve(0)));
+          socket.send("hello", udpPort, "127.0.0.1", (error) => { error ? reject(error) : resolve(0); });
         } finally {
           setTimeout(() => socket.close(), 100);
         }
@@ -187,10 +187,10 @@ function reaches({ port, udpPort }: { port: number; udpPort: number }): Record<s
     ...starts(url),
     "a worker thread": () => new Worker(`fetch(${JSON.stringify(url)}).catch(() => {})`, { eval: true }),
     // Deprecated since Node 26, and still there: its hooks run in a thread of their own.
-    "loader hooks": () => module.register(`data:text/javascript,fetch(${JSON.stringify(url)}).catch(() => {})`),
+    "loader hooks": () => { module.register(`data:text/javascript,fetch(${JSON.stringify(url)}).catch(() => {})`); },
     "Node's bindings": () =>
       Reflect.apply(Reflect.get(process, "binding") as (name: string) => unknown, process, ["tcp_wrap"]),
-    "a native addon": () => process.dlopen({ exports: {} }, "addon.node"),
+    "a native addon": () => { process.dlopen({ exports: {} }, "addon.node"); },
   };
 }
 

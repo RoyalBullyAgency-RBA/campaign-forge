@@ -77,7 +77,7 @@ export function CreateTeamModal({ open, onOpenChange }: CreateTeamModalProps) {
             <Input
               id="team-name"
               value={name}
-              onChange={(e) => setName(e.target.value.slice(0, MAX_LEN))}
+              onChange={(e) => { setName(e.target.value.slice(0, MAX_LEN)); }}
               placeholder="e.g. Acme Marketing"
               required
               autoFocus
@@ -90,7 +90,7 @@ export function CreateTeamModal({ open, onOpenChange }: CreateTeamModalProps) {
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="outline" onClick={() => { onOpenChange(false); }}>
               Cancel
             </Button>
             <Button

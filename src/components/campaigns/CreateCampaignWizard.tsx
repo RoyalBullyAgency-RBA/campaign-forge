@@ -69,7 +69,7 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
     const def = brandKits.find((k: any) => k.is_default);
     if (def) {
       // schedule update via setForm but avoid mid-render setState by using a microtask
-      queueMicrotask(() => setForm((prev) => (prev.brand_kit_id === null ? { ...prev, brand_kit_id: def.id } : prev)));
+      queueMicrotask(() => { setForm((prev) => (prev.brand_kit_id === null ? { ...prev, brand_kit_id: def.id } : prev)); });
     }
   }
 
@@ -136,7 +136,7 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
     }));
   };
 
-  const set = (patch: Partial<typeof form>) => setForm((prev) => ({ ...prev, ...patch }));
+  const set = (patch: Partial<typeof form>) => { setForm((prev) => ({ ...prev, ...patch })); };
 
   const canNext = () => {
     if (step === 0) return !!form.avatar_id;
@@ -248,7 +248,7 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
       <div className="flex items-center gap-1 overflow-x-auto pb-2">
         {STEPS.map((s, i) => (
           <div key={s} className="flex items-center gap-1">
-            <button onClick={() => i < step && setStep(i)} className={`text-xs px-2.5 py-1 rounded-full font-medium transition-colors ${i === step ? "bg-primary text-primary-foreground" : i < step ? "bg-primary/20 text-primary cursor-pointer" : "bg-muted text-muted-foreground"}`}>
+            <button onClick={() => { if (i < step) setStep(i); }} className={`text-xs px-2.5 py-1 rounded-full font-medium transition-colors ${i === step ? "bg-primary text-primary-foreground" : i < step ? "bg-primary/20 text-primary cursor-pointer" : "bg-muted text-muted-foreground"}`}>
               {i < step ? <Check className="h-3 w-3 inline" /> : null} {s}
             </button>
             {i < STEPS.length - 1 && <div className="w-4 h-px bg-border shrink-0" />}
@@ -264,7 +264,7 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[300px] overflow-y-auto">
               {avatars.map((a) => (
-                <button key={a.id} onClick={() => set({ avatar_id: a.id })} className={`text-left rounded-lg border p-3 transition-all ${form.avatar_id === a.id ? "border-primary bg-primary/10" : "border-border hover:border-primary/30"}`}>
+                <button key={a.id} onClick={() => { set({ avatar_id: a.id }); }} className={`text-left rounded-lg border p-3 transition-all ${form.avatar_id === a.id ? "border-primary bg-primary/10" : "border-border hover:border-primary/30"}`}>
                   <p className="text-sm font-medium text-foreground">{a.name}</p>
                   {a.industry && <p className="text-xs text-muted-foreground">{a.industry}</p>}
                 </button>
@@ -292,7 +292,7 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[300px] overflow-y-auto">
               <button
-                onClick={() => set({ people_profile_version_id: null })}
+                onClick={() => { set({ people_profile_version_id: null }); }}
                 className={`text-left rounded-lg border p-3 transition-all ${form.people_profile_version_id === null ? "border-primary bg-primary/10" : "border-border hover:border-primary/30"}`}
               >
                 <p className="text-sm font-medium text-foreground">No People Profile</p>
@@ -301,7 +301,7 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
               {voiceProfiles.map((p) => (
                 <button
                   key={p.id}
-                  onClick={() => set({ people_profile_version_id: p.current_version_id })}
+                  onClick={() => { set({ people_profile_version_id: p.current_version_id }); }}
                   className={`text-left rounded-lg border p-3 transition-all ${form.people_profile_version_id === p.current_version_id ? "border-primary bg-primary/10" : "border-border hover:border-primary/30"}`}
                 >
                   <p className="text-sm font-medium text-foreground">{p.display_name}</p>
@@ -326,7 +326,7 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[300px] overflow-y-auto">
               {products.map((p) => (
-                <button key={p.id} onClick={() => set({ product_id: p.id })} className={`text-left rounded-lg border p-3 transition-all ${form.product_id === p.id ? "border-info bg-info/10" : "border-border hover:border-info/30"}`}>
+                <button key={p.id} onClick={() => { set({ product_id: p.id }); }} className={`text-left rounded-lg border p-3 transition-all ${form.product_id === p.id ? "border-info bg-info/10" : "border-border hover:border-info/30"}`}>
                   <p className="text-sm font-medium text-foreground">{p.name}</p>
                   {p.category && <p className="text-xs text-muted-foreground">{p.category}</p>}
                 </button>
@@ -346,21 +346,21 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
           </div>
           <div className="space-y-2">
             <Label className="text-sm text-foreground">Campaign Name *</Label>
-            <Input value={form.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Q1 Lead Gen Blitz" className="bg-card border-border" />
+            <Input value={form.name} onChange={(e) => { set({ name: e.target.value }); }} placeholder="e.g. Q1 Lead Gen Blitz" className="bg-card border-border" />
           </div>
           <div className="space-y-2">
             <Label className="text-sm text-foreground">Objective</Label>
-            <Textarea value={form.objective} onChange={(e) => set({ objective: e.target.value })} placeholder="What's the goal of this campaign?" className="bg-card border-border min-h-[80px] resize-y" />
+            <Textarea value={form.objective} onChange={(e) => { set({ objective: e.target.value }); }} placeholder="What's the goal of this campaign?" className="bg-card border-border min-h-[80px] resize-y" />
           </div>
           <div className="space-y-2">
             <Label className="text-sm text-foreground">Notes</Label>
-            <Textarea value={form.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="Internal notes..." className="bg-card border-border min-h-[60px] resize-y" />
+            <Textarea value={form.notes} onChange={(e) => { set({ notes: e.target.value }); }} placeholder="Internal notes..." className="bg-card border-border min-h-[60px] resize-y" />
           </div>
           <div className="space-y-2">
             <Label className="text-sm text-foreground flex items-center gap-2"><Palette className="h-3.5 w-3.5 text-primary" /> Brand Kit</Label>
             <select
               value={form.brand_kit_id ?? ""}
-              onChange={(e) => set({ brand_kit_id: e.target.value || null })}
+              onChange={(e) => { set({ brand_kit_id: e.target.value || null }); }}
               className="w-full bg-card border border-border rounded-md text-sm text-foreground px-2 py-2"
             >
               <option value="">None</option>
@@ -383,7 +383,7 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {ASSET_TYPE_OPTIONS.map((opt) => (
               <label key={opt.value} className={`flex items-center gap-2 rounded-lg border p-2.5 cursor-pointer transition-all ${form.channel_mix.includes(opt.value) ? "border-primary bg-primary/10" : "border-border hover:border-primary/30"}`}>
-                <Checkbox checked={form.channel_mix.includes(opt.value)} onCheckedChange={() => toggleChannel(opt.value)} />
+                <Checkbox checked={form.channel_mix.includes(opt.value)} onCheckedChange={() => { toggleChannel(opt.value); }} />
                 <span className="text-xs font-medium text-foreground">{opt.label}</span>
               </label>
             ))}
@@ -396,7 +396,7 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {GENERAL_ASSET_OPTIONS.map((opt) => (
               <label key={opt.value} className={`flex items-center gap-2 rounded-lg border p-2.5 cursor-pointer transition-all ${form.channel_mix.includes(opt.value) ? "border-primary bg-primary/10" : "border-border hover:border-primary/30"}`}>
-                <Checkbox checked={form.channel_mix.includes(opt.value)} onCheckedChange={() => toggleChannel(opt.value)} />
+                <Checkbox checked={form.channel_mix.includes(opt.value)} onCheckedChange={() => { toggleChannel(opt.value); }} />
                 <span className="text-xs font-medium text-foreground">{opt.label}</span>
               </label>
             ))}
@@ -409,7 +409,7 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
           <h3 className="text-sm font-semibold text-foreground flex items-center gap-2"><Upload className="h-4 w-4 text-primary" /> Optional Inputs</h3>
           <p className="text-xs text-muted-foreground">Upload logos, product images, brand guidelines, or reference creatives.</p>
           <div className="flex gap-2">
-            <select value={selectedInputType} onChange={(e) => setSelectedInputType(e.target.value)} className="bg-card border border-border rounded-md text-xs text-foreground px-2 py-1.5">
+            <select value={selectedInputType} onChange={(e) => { setSelectedInputType(e.target.value); }} className="bg-card border border-border rounded-md text-xs text-foreground px-2 py-1.5">
               {INPUT_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
             </select>
             <Button type="button" variant="outline" size="sm" className="border-border gap-1.5" onClick={() => fileRef.current?.click()}>
@@ -425,7 +425,7 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
                     <p className="text-foreground truncate">{inp.file.name}</p>
                     <p className="text-muted-foreground">{INPUT_TYPES.find((t) => t.value === inp.type)?.label}</p>
                   </div>
-                  <Button type="button" variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => removeFile(i)}>
+                  <Button type="button" variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => { removeFile(i); }}>
                     <X className="h-3 w-3" />
                   </Button>
                 </div>
@@ -451,11 +451,11 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
               emptyText="No team files uploaded."
               files={teamFiles as any[]}
               selectedIds={form.included_team_file_ids}
-              onToggle={(id) => set({
+              onToggle={(id) => { set({
                 included_team_file_ids: form.included_team_file_ids.includes(id)
                   ? form.included_team_file_ids.filter((x) => x !== id)
                   : [...form.included_team_file_ids, id],
-              })}
+              }); }}
             />
           ) : (
             <p className="text-xs text-muted-foreground italic">You're not in a team, so no team files are available.</p>
@@ -485,7 +485,7 @@ export function CreateCampaignWizard({ onComplete, onCancel }: Props) {
       )}
 
       <div className="flex items-center justify-between pt-2">
-        <Button type="button" variant="outline" className="border-border gap-1.5" onClick={step === 0 ? onCancel : () => setStep(step - 1)}>
+        <Button type="button" variant="outline" className="border-border gap-1.5" onClick={step === 0 ? onCancel : () => { setStep(step - 1); }}>
           <ArrowLeft className="h-4 w-4" /> {step === 0 ? "Cancel" : "Back"}
         </Button>
         {step < STEPS.length - 1 ? (
@@ -562,7 +562,7 @@ function FileToggleSection({
                 <Checkbox
                   checked={checked}
                   disabled={!usable}
-                  onCheckedChange={() => usable && onToggle(f.id)}
+                  onCheckedChange={() => { if (usable) onToggle(f.id); }}
                   className="mt-0.5 shrink-0"
                 />
                 <div className="min-w-0 flex-1">

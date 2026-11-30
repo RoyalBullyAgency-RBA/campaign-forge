@@ -97,7 +97,7 @@ export function ImageOverlayEditor({
     palette: DEFAULT_PALETTE,
   });
   const [, forceTick] = useState(0);
-  const rerender = useCallback(() => forceTick((n) => n + 1), []);
+  const rerender = useCallback(() => { forceTick((n) => n + 1); }, []);
 
   const [activeText, setActiveText] = useState<fabric.Textbox | null>(null);
   const qc = useQueryClient();
@@ -186,7 +186,7 @@ export function ImageOverlayEditor({
           const obj = e.selected?.[0];
           setActiveText(obj instanceof fabric.Textbox ? obj : null);
         });
-        canvas.on("selection:cleared", () => setActiveText(null));
+        canvas.on("selection:cleared", () => { setActiveText(null); });
       } catch (err: any) {
         toast.error(err?.message ?? "Failed to load image");
       } finally {
@@ -479,7 +479,7 @@ export function ImageOverlayEditor({
                     <Label className="text-xs">Font</Label>
                     <Select
                       value={activeText.fontFamily ?? brandKit.fonts[0]}
-                      onValueChange={(v) => applyTextProp({ fontFamily: v })}
+                      onValueChange={(v) => { applyTextProp({ fontFamily: v }); }}
                     >
                       <SelectTrigger className="h-8 text-xs">
                         <SelectValue />
@@ -499,8 +499,7 @@ export function ImageOverlayEditor({
                       type="number"
                       className="h-8 text-xs"
                       value={Math.round(activeText.fontSize ?? 32)}
-                      onChange={(e) =>
-                        applyTextProp({ fontSize: Number(e.target.value) || 32 })
+                      onChange={(e) => { applyTextProp({ fontSize: Number(e.target.value) || 32 }); }
                       }
                     />
                   </div>
@@ -512,7 +511,7 @@ export function ImageOverlayEditor({
                       value={
                         typeof activeText.fill === "string" ? activeText.fill : "#ffffff"
                       }
-                      onChange={(e) => applyTextProp({ fill: e.target.value })}
+                      onChange={(e) => { applyTextProp({ fill: e.target.value }); }}
                     />
                   </div>
                   <div className="flex gap-1.5">
@@ -520,11 +519,10 @@ export function ImageOverlayEditor({
                       size="sm"
                       variant={activeText.fontWeight === "bold" ? "default" : "outline"}
                       className="h-8 px-2"
-                      onClick={() =>
-                        applyTextProp({
+                      onClick={() => { applyTextProp({
                           fontWeight:
                             activeText.fontWeight === "bold" ? "normal" : "bold",
-                        })
+                        }); }
                       }
                     >
                       <Bold className="h-3.5 w-3.5" />
@@ -533,7 +531,7 @@ export function ImageOverlayEditor({
                       size="sm"
                       variant={activeText.textAlign === "left" ? "default" : "outline"}
                       className="h-8 px-2"
-                      onClick={() => applyTextProp({ textAlign: "left" })}
+                      onClick={() => { applyTextProp({ textAlign: "left" }); }}
                     >
                       <AlignLeft className="h-3.5 w-3.5" />
                     </Button>
@@ -541,7 +539,7 @@ export function ImageOverlayEditor({
                       size="sm"
                       variant={activeText.textAlign === "center" ? "default" : "outline"}
                       className="h-8 px-2"
-                      onClick={() => applyTextProp({ textAlign: "center" })}
+                      onClick={() => { applyTextProp({ textAlign: "center" }); }}
                     >
                       <AlignCenter className="h-3.5 w-3.5" />
                     </Button>
@@ -549,7 +547,7 @@ export function ImageOverlayEditor({
                       size="sm"
                       variant={activeText.textAlign === "right" ? "default" : "outline"}
                       className="h-8 px-2"
-                      onClick={() => applyTextProp({ textAlign: "right" })}
+                      onClick={() => { applyTextProp({ textAlign: "right" }); }}
                     >
                       <AlignRight className="h-3.5 w-3.5" />
                     </Button>
@@ -561,7 +559,7 @@ export function ImageOverlayEditor({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
+          <Button variant="outline" onClick={() => { onOpenChange(false); }} disabled={saving}>
             Cancel
           </Button>
           <Button

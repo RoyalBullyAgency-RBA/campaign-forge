@@ -115,7 +115,7 @@ test.concurrent.each([
   ["the signed-in spec", "e2e/signed-in.spec.ts", []],
 ])("changing %s (%s) changes the keys of %j", (_, path, specs) => {
   const repo = new Repo();
-  expect(repo.changedBy(() => repo.write(path, `${app[path] ?? ""}export const changed = 1;\n`))).toEqual(specs);
+  expect(repo.changedBy(() => { repo.write(path, `${app[path] ?? ""}export const changed = 1;\n`); })).toEqual(specs);
 });
 
 test.concurrent("a spec missing from the map, or whose entry names no file, always runs and reads everything", () => {
@@ -186,7 +186,7 @@ test.concurrent.each([
     specs: { ...map.specs, "e2e/smoke.spec.ts": ["src/pages/A.tsx"], "e2e/proof.spec.ts": ["src/pages/A.tsx"] },
   };
   const isolation = (specMap: SpecMap) => new Map([...repo.parts(specMap)].filter(([name]) => name === "isolation tests"));
-  const edit = () => repo.write(path, `${files[path] ?? app[path] ?? ""}export const changed = 1;\n`);
+  const edit = () => { repo.write(path, `${files[path] ?? app[path] ?? ""}export const changed = 1;\n`); };
   expect(repo.changedBy(edit, isolation, isolated)).toEqual(changes ? ["isolation tests"] : []);
 });
 

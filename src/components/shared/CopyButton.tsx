@@ -24,7 +24,7 @@ export function CopyButton({ getText, variant = "outline", size = "sm", label = 
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      setTimeout(() => { setCopied(false); }, 2000);
     } catch {
       toast.error("Could not copy to clipboard");
     }

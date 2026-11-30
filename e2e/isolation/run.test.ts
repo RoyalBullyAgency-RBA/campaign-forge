@@ -21,7 +21,7 @@ function run(port: string, args = ["e2e/isolation/run.ts", "e2e/smoke.spec.ts"],
     let output = "";
     child.stdout.on("data", (chunk: Buffer) => (output += chunk.toString()));
     child.stderr.on("data", (chunk: Buffer) => (output += chunk.toString()));
-    child.once("exit", (code) => resolve({ code, output }));
+    child.once("exit", (code) => { resolve({ code, output }); });
   });
 }
 

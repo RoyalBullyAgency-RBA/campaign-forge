@@ -100,12 +100,12 @@ export function TeamSwitcher() {
         <DropdownMenuSeparator />
 
         {ownedTeam ? (
-          <DropdownMenuItem onClick={() => navigate("/team")} className="gap-2 cursor-pointer">
+          <DropdownMenuItem onClick={() => { navigate("/team"); }} className="gap-2 cursor-pointer">
             <Settings className="h-4 w-4" />
             <span>Manage Team</span>
           </DropdownMenuItem>
         ) : (
-          <DropdownMenuItem onClick={() => navigate("/team")} className="gap-2 cursor-pointer">
+          <DropdownMenuItem onClick={() => { navigate("/team"); }} className="gap-2 cursor-pointer">
             <Plus className="h-4 w-4" />
             <span>Create a Team</span>
           </DropdownMenuItem>

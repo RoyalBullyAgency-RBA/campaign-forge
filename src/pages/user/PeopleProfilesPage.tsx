@@ -62,7 +62,7 @@ export default function PeopleProfilesPage() {
       invalidate();
       toast.success("People Cloner connected and synchronized");
     },
-    onError: (err: Error) => setDialogError(err.message),
+    onError: (err: Error) => { setDialogError(err.message); },
   });
 
   const syncMutation = useMutation({
@@ -97,7 +97,7 @@ export default function PeopleProfilesPage() {
           title="A team workspace is required"
           description="People Profiles belong to a team. Switch to a team in the workspace switcher, or create one, then connect People Cloner."
           actionLabel="Go to Team"
-          onAction={() => navigate("/team")}
+          onAction={() => { navigate("/team"); }}
         />
       </div>
     );
@@ -120,7 +120,7 @@ export default function PeopleProfilesPage() {
               <>
                 <Button
                   variant="outline"
-                  onClick={() => syncMutation.mutate()}
+                  onClick={() => { syncMutation.mutate(); }}
                   disabled={syncMutation.isPending}
                 >
                   {syncMutation.isPending
@@ -131,7 +131,7 @@ export default function PeopleProfilesPage() {
                 <Button variant="outline" onClick={() => { setDialogError(null); setDialogMode("rotate"); }}>
                   <KeyRound className="h-4 w-4 mr-2" /> Rotate token
                 </Button>
-                <Button variant="outline" onClick={() => setConfirmDisconnect(true)}>
+                <Button variant="outline" onClick={() => { setConfirmDisconnect(true); }}>
                   <Unplug className="h-4 w-4 mr-2" /> Disconnect
                 </Button>
               </>
@@ -176,7 +176,7 @@ export default function PeopleProfilesPage() {
             placeholder="Search profiles"
             aria-label="Search People Profiles"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setSearch(e.target.value); }}
           />
         </div>
       )}
@@ -197,7 +197,7 @@ export default function PeopleProfilesPage() {
             "Three steps: 1) create an integration token in People Cloner, 2) each participant grants consent and publishes their profile, 3) run a sync here to import them."
           }
           actionLabel={canManageActiveTeam && !isConnected ? "Connect People Cloner" : undefined}
-          onAction={canManageActiveTeam && !isConnected ? () => setDialogMode("connect") : undefined}
+          onAction={canManageActiveTeam && !isConnected ? () => { setDialogMode("connect"); } : undefined}
         />
       ) : filtered.length === 0 ? (
         <p className="text-sm text-muted-foreground py-10 text-center">No profiles match that search.</p>
@@ -208,7 +208,7 @@ export default function PeopleProfilesPage() {
               key={p.id}
               role="button"
               tabIndex={0}
-              onClick={() => navigate(`/people-profiles/${p.id}`)}
+              onClick={() => { navigate(`/people-profiles/${p.id}`); }}
               onKeyDown={(e) => { if (e.key === "Enter") navigate(`/people-profiles/${p.id}`); }}
               className="p-4 cursor-pointer hover:border-primary/40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >

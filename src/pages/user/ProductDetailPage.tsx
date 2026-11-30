@@ -81,7 +81,7 @@ export default function ProductDetailPage() {
       <div className="flex flex-col items-center justify-center py-20 gap-4 text-center">
         <Package className="h-12 w-12 text-muted-foreground" />
         <h2 className="text-xl font-bold text-foreground">Product not found</h2>
-        <Button variant="outline" onClick={() => navigate("/products")} className="border-border gap-2">
+        <Button variant="outline" onClick={() => { navigate("/products"); }} className="border-border gap-2">
           <ArrowLeft className="h-4 w-4" /> Back to Products
         </Button>
       </div>
@@ -112,14 +112,14 @@ export default function ProductDetailPage() {
   return (
     <div>
       <div className="mb-4">
-        <Button variant="ghost" onClick={() => navigate("/products")} className="text-muted-foreground gap-1.5 -ml-2">
+        <Button variant="ghost" onClick={() => { navigate("/products"); }} className="text-muted-foreground gap-1.5 -ml-2">
           <ArrowLeft className="h-4 w-4" /> Products
         </Button>
       </div>
 
       <PageHeader title={product.name} description={product.category || "Product / Service"}>
         {canEdit && (
-          <Button variant="outline" onClick={() => setShowEdit(true)} className="border-border">
+          <Button variant="outline" onClick={() => { setShowEdit(true); }} className="border-border">
             Edit
           </Button>
         )}
@@ -173,7 +173,7 @@ export default function ProductDetailPage() {
             productId={product.id}
             ownerId={product.user_id}
             currentUserId={user?.id ?? null}
-            onOpen={() => setFilesOpen(true)}
+            onOpen={() => { setFilesOpen(true); }}
           />
           <EntityFileExplorer
             entityType="product"
@@ -204,7 +204,7 @@ export default function ProductDetailPage() {
             ) : (
               <div className="space-y-2">
                 {campaigns.map((c: any) => (
-                  <button key={c.id} onClick={() => navigate(`/campaigns/${c.id}`)} className="w-full flex items-center justify-between rounded-lg border border-border p-2.5 text-left hover:bg-muted/50 transition-colors">
+                  <button key={c.id} onClick={() => { navigate(`/campaigns/${c.id}`); }} className="w-full flex items-center justify-between rounded-lg border border-border p-2.5 text-left hover:bg-muted/50 transition-colors">
                     <div className="min-w-0 flex-1">
                       <p className="text-xs font-medium text-foreground truncate">{c.name}</p>
                       <p className="text-[10px] text-muted-foreground">{formatDistanceToNow(new Date(c.created_at), { addSuffix: true })}</p>
@@ -246,7 +246,7 @@ export default function ProductDetailPage() {
               notes: product.notes ?? "",
             }}
             onSubmit={async (data) => { await updateMutation.mutateAsync(data); }}
-            onCancel={() => setShowEdit(false)}
+            onCancel={() => { setShowEdit(false); }}
             isSubmitting={updateMutation.isPending}
             submitLabel="Save Changes"
           />

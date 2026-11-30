@@ -133,9 +133,9 @@ export default function BrandKitPage() {
             <BrandKitCard
               key={k.id}
               kit={k}
-              onEdit={() => openEdit(k)}
-              onDelete={() => setDeleteId(k.id)}
-              onSetDefault={() => setDefaultMut.mutate(k.id)}
+              onEdit={() => { openEdit(k); }}
+              onDelete={() => { setDeleteId(k.id); }}
+              onSetDefault={() => { setDefaultMut.mutate(k.id); }}
               defaulting={setDefaultMut.isPending}
             />
           ))}
@@ -149,7 +149,7 @@ export default function BrandKitPage() {
         userId={user?.id ?? ""}
       />
 
-      <AlertDialog open={!!deleteId} onOpenChange={(o) => !o && setDeleteId(null)}>
+      <AlertDialog open={!!deleteId} onOpenChange={(o) => { if (!o) setDeleteId(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete brand kit?</AlertDialogTitle>
@@ -161,7 +161,7 @@ export default function BrandKitPage() {
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() => deleteId && deleteMut.mutate(deleteId)}
+              onClick={() => { if (deleteId) deleteMut.mutate(deleteId); }}
             >
               {deleteMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Delete"}
             </AlertDialogAction>
@@ -325,7 +325,7 @@ function BrandKitEditDialog({
     if (colors.includes(hex.toLowerCase())) return;
     setColors([...colors, hex.toLowerCase()]);
   };
-  const removeColor = (i: number) => setColors(colors.filter((_, idx) => idx !== i));
+  const removeColor = (i: number) => { setColors(colors.filter((_, idx) => idx !== i)); };
 
   const saveMut = useMutation({
     mutationFn: async (data: BrandKitFormData) => {
@@ -369,7 +369,7 @@ function BrandKitEditDialog({
     onError: (err: Error) => toast.error(err.message),
   });
 
-  const onSubmit = (data: BrandKitFormData) => saveMut.mutate(data);
+  const onSubmit = (data: BrandKitFormData) => { saveMut.mutate(data); };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -421,7 +421,7 @@ function BrandKitEditDialog({
                 <div key={i} className="flex items-center gap-1 bg-card border border-border rounded-md pl-1 pr-1.5 py-1 text-xs">
                   <span className="h-4 w-4 rounded border border-border/50" style={{ backgroundColor: c }} />
                   <span className="font-mono">{c}</span>
-                  <button type="button" onClick={() => removeColor(i)} className="text-muted-foreground hover:text-destructive">
+                  <button type="button" onClick={() => { removeColor(i); }} className="text-muted-foreground hover:text-destructive">
                     <X className="h-3 w-3" />
                   </button>
                 </div>
@@ -431,12 +431,12 @@ function BrandKitEditDialog({
               <input
                 type="color"
                 value={newColor}
-                onChange={(e) => setNewColor(e.target.value)}
+                onChange={(e) => { setNewColor(e.target.value); }}
                 className="h-8 w-12 bg-transparent border border-border rounded cursor-pointer"
               />
               <Input
                 value={newColor}
-                onChange={(e) => setNewColor(e.target.value)}
+                onChange={(e) => { setNewColor(e.target.value); }}
                 className="bg-card border-border h-8 w-28 font-mono text-xs"
                 placeholder="#0ea5e9"
               />
@@ -480,14 +480,14 @@ function BrandKitEditDialog({
             <input
               type="checkbox"
               checked={isDefault}
-              onChange={(e) => setIsDefault(e.target.checked)}
+              onChange={(e) => { setIsDefault(e.target.checked); }}
               className="rounded border-border"
             />
             <span className="text-sm text-foreground">Set as default brand kit</span>
           </label>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="border-border">
+            <Button type="button" variant="outline" onClick={() => { onOpenChange(false); }} className="border-border">
               Cancel
             </Button>
             <Button type="submit" disabled={saveMut.isPending} className="gradient-primary text-primary-foreground gap-2">

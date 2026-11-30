@@ -198,11 +198,11 @@ export default function AvatarsPage() {
       queryClient.invalidateQueries({ queryKey: ["dashboard-avatar-count"] });
       logActivity({ actorUserId: user!.id, entityType: "avatar", entityId: created.id, action: "created" });
     },
-    onError: (err: any) => setSubmissionError({
+    onError: (err: any) => { setSubmissionError({
       context: "Create Avatar",
       message: err?.message || "An unknown error occurred while creating the avatar.",
       details: err?.details || err?.hint || err?.code,
-    }),
+    }); },
   });
 
   const updateMutation = useMutation({
@@ -228,11 +228,11 @@ export default function AvatarsPage() {
       queryClient.invalidateQueries({ queryKey: ["avatars"] });
       logActivity({ actorUserId: user!.id, entityType: "avatar", entityId: editingAvatar?.id, action: "updated" });
     },
-    onError: (err: any) => setSubmissionError({
+    onError: (err: any) => { setSubmissionError({
       context: "Update Avatar",
       message: err?.message || "An unknown error occurred while saving changes.",
       details: err?.details || err?.hint || err?.code,
-    }),
+    }); },
   });
 
   const deleteMutation = useMutation({
@@ -320,13 +320,13 @@ export default function AvatarsPage() {
       key={avatar.id}
       avatar={avatar}
       campaignCount={campaignCounts[avatar.id] ?? 0}
-      onClick={() => navigate(`/avatars/${avatar.id}`)}
-      onEdit={opts.readOnly ? undefined : () => setEditingAvatar(avatar)}
-      onDuplicate={opts.readOnly ? undefined : () => duplicateMutation.mutate(avatar)}
+      onClick={() => { navigate(`/avatars/${avatar.id}`); }}
+      onEdit={opts.readOnly ? undefined : () => { setEditingAvatar(avatar); }}
+      onDuplicate={opts.readOnly ? undefined : () => { duplicateMutation.mutate(avatar); }}
       onDelete={opts.readOnly ? undefined : () => openDeleteDialog(avatar.id)}
       onShare={
         !opts.readOnly && activeTeamId && isActiveTeamOwner
-          ? () => setShareTarget({ id: avatar.id, name: avatar.name })
+          ? () => { setShareTarget({ id: avatar.id, name: avatar.name }); }
           : undefined
       }
       readOnly={opts.readOnly}
@@ -337,7 +337,7 @@ export default function AvatarsPage() {
   return (
     <div>
       <PageHeader title="Avatars" description="Manage your customer personas and ICPs">
-        <Button onClick={() => setShowCreate(true)} className="gradient-primary text-primary-foreground gap-2">
+        <Button onClick={() => { setShowCreate(true); }} className="gradient-primary text-primary-foreground gap-2">
           <Plus className="h-4 w-4" /> New Avatar
         </Button>
       </PageHeader>
@@ -366,7 +366,7 @@ export default function AvatarsPage() {
               </Tabs>
               <Select
                 value={teamMemberProfiles.find((m: any) => m.id === memberFilter) ? memberFilter : ""}
-                onValueChange={(v) => setMemberFilter(v)}
+                onValueChange={(v) => { setMemberFilter(v); }}
               >
                 <SelectTrigger className="w-[200px] bg-card border-border">
                   <SelectValue placeholder="Filter by member..." />
@@ -386,9 +386,9 @@ export default function AvatarsPage() {
         <div className="flex flex-col sm:flex-row gap-3 mb-6">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search avatars..." className="pl-10 bg-card border-border" />
+            <Input value={search} onChange={(e) => { setSearch(e.target.value); }} placeholder="Search avatars..." className="pl-10 bg-card border-border" />
           </div>
-          <Select value={sort} onValueChange={(v) => setSort(v as SortOption)}>
+          <Select value={sort} onValueChange={(v) => { setSort(v as SortOption); }}>
             <SelectTrigger className="w-full sm:w-[160px] bg-card border-border"><SelectValue /></SelectTrigger>
             <SelectContent className="bg-card border-border">
               <SelectItem value="newest">Newest first</SelectItem>
@@ -405,7 +405,7 @@ export default function AvatarsPage() {
           title="No avatars yet"
           description="Create your first customer persona to start building targeted campaigns."
           actionLabel="Create Avatar"
-          onAction={() => setShowCreate(true)}
+          onAction={() => { setShowCreate(true); }}
         />
       ) : filtered.length === 0 && (mode !== "member" || sharedAvatars.length === 0) ? (
         <EmptyState icon={Search} title="No results" description="Try a different search term." />
@@ -473,20 +473,20 @@ export default function AvatarsPage() {
             <div className="overflow-y-auto px-6 py-4 min-h-0">
               <AvatarForm
                 onSubmit={async (data) => { await createMutation.mutateAsync(data); }}
-                onCancel={() => setShowCreate(false)}
+                onCancel={() => { setShowCreate(false); }}
                 isSubmitting={createMutation.isPending}
                 submitLabel="Create Avatar"
                 pendingSuggestions={pendingSuggestions}
-                onInvalid={(errors) => setSubmissionError({
+                onInvalid={(errors) => { setSubmissionError({
                   context: "Create Avatar",
                   message: formatValidationErrors(errors),
-                })}
+                }); }}
               />
             </div>
             <div className="border-l border-border bg-card/20 p-3 min-h-0 hidden md:flex md:flex-col overflow-hidden">
               <AiFormGuide
                 formType="avatar"
-                onApplySuggestions={(items) => setPendingSuggestions({ id: Date.now(), items })}
+                onApplySuggestions={(items) => { setPendingSuggestions({ id: Date.now(), items }); }}
               />
             </div>
           </div>
@@ -516,20 +516,20 @@ export default function AvatarsPage() {
                     notes: editingAvatar.notes ?? "",
                   }}
                   onSubmit={async (data) => { await updateMutation.mutateAsync({ id: editingAvatar.id, data }); }}
-                  onCancel={() => setEditingAvatar(null)}
+                  onCancel={() => { setEditingAvatar(null); }}
                   isSubmitting={updateMutation.isPending}
                   submitLabel="Save Changes"
                   pendingSuggestions={pendingSuggestions}
-                  onInvalid={(errors) => setSubmissionError({
+                  onInvalid={(errors) => { setSubmissionError({
                     context: "Update Avatar",
                     message: formatValidationErrors(errors),
-                  })}
+                  }); }}
                 />
               </div>
               <div className="border-l border-border bg-card/20 p-3 min-h-0 hidden md:flex md:flex-col overflow-hidden">
                 <AiFormGuide
                   formType="avatar"
-                  onApplySuggestions={(items) => setPendingSuggestions({ id: Date.now(), items })}
+                  onApplySuggestions={(items) => { setPendingSuggestions({ id: Date.now(), items }); }}
                   currentValues={{
                     name: editingAvatar.name,
                     industry: editingAvatar.industry ?? "",
@@ -550,7 +550,7 @@ export default function AvatarsPage() {
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={!!deletingId} onOpenChange={(open) => !open && setDeletingId(null)}>
+      <AlertDialog open={!!deletingId} onOpenChange={(open) => { if (!open) setDeletingId(null); }}>
         <AlertDialogContent className="bg-background border-border">
           <AlertDialogHeader>
             <AlertDialogTitle className="text-foreground">Delete Avatar</AlertDialogTitle>
@@ -563,7 +563,7 @@ export default function AvatarsPage() {
           <AlertDialogFooter>
             <AlertDialogCancel className="border-border">Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={() => deletingId && deleteMutation.mutate(deletingId)}
+              onClick={() => { if (deletingId) deleteMutation.mutate(deletingId); }}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {affectedCampaignCount > 0
@@ -577,13 +577,13 @@ export default function AvatarsPage() {
       {shareTarget && (
         <ShareAssetModal
           open={!!shareTarget}
-          onOpenChange={(o) => !o && setShareTarget(null)}
+          onOpenChange={(o) => { if (!o) setShareTarget(null); }}
           resourceType="avatar"
           resourceId={shareTarget.id}
           resourceName={shareTarget.name}
         />
       )}
-      <SubmissionErrorDialog error={submissionError} onClose={() => setSubmissionError(null)} />
+      <SubmissionErrorDialog error={submissionError} onClose={() => { setSubmissionError(null); }} />
     </div>
   );
 }

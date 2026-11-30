@@ -123,8 +123,7 @@ function log(ok: boolean, message: string, ids: { userId: string | null; campaig
 }
 
 Deno.test("kickWorker: posts to automation-worker with the service-role key in the background, then logs the kick", async () => {
-  const { calls, inserts, tasks, errors } = await run(ENV, () => Promise.resolve(Response.json({ ok: true })), (supabase) =>
-    kickWorker({ supabase, ...IDS }));
+  const { calls, inserts, tasks, errors } = await run(ENV, () => Promise.resolve(Response.json({ ok: true })), (supabase) => { kickWorker({ supabase, ...IDS }); });
   assertEquals(tasks.length, 1);
   assertEquals(calls.length, 1);
   const [call] = calls;
@@ -147,21 +146,19 @@ Deno.test("kickWorker: the internal secret is used when there is no service-role
   const { calls } = await run(
     { SUPABASE_URL: "https://project.example", INTERNAL_FUNCTION_SECRET: "internal-secret" },
     () => Promise.resolve(new Response("ok")),
-    () => kickWorker(),
+    () => { kickWorker(); },
   );
   assertEquals(calls.map((c) => c.authorization), ["Bearer internal-secret"]);
 });
 
 Deno.test("kickWorker: a worker error status is logged as a failed kick", async () => {
-  const { inserts, errors } = await run(ENV, () => Promise.resolve(new Response("boom", { status: 500 })), (supabase) =>
-    kickWorker({ supabase, ...IDS }));
+  const { inserts, errors } = await run(ENV, () => Promise.resolve(new Response("boom", { status: 500 })), (supabase) => { kickWorker({ supabase, ...IDS }); });
   assertEquals(inserts, [log(false, "Worker kick failed: status 500")]);
   assertEquals(errors, [["[kickWorker] worker returned 500: boom"]]);
 });
 
 Deno.test("kickWorker: a network failure is logged as a failed kick with its message", async () => {
-  const { inserts, errors } = await run(ENV, () => Promise.reject(new TypeError("connection refused")), (supabase) =>
-    kickWorker({ supabase }));
+  const { inserts, errors } = await run(ENV, () => Promise.reject(new TypeError("connection refused")), (supabase) => { kickWorker({ supabase }); });
   assertEquals(inserts, [log(false, "Worker kick failed: connection refused", { userId: null, campaignId: null, jobId: null })]);
   assertEquals(errors, [["[kickWorker] error", "connection refused"]]);
 });
@@ -172,8 +169,7 @@ Deno.test("kickWorker: without SUPABASE_URL or a token nothing is called and the
     { SUPABASE_URL: "https://project.example" },
   ];
   for (const env of incomplete) {
-    const { calls, inserts, tasks, errors } = await run(env, () => Promise.resolve(new Response("ok")), (supabase) =>
-      kickWorker({ supabase, ...IDS }));
+    const { calls, inserts, tasks, errors } = await run(env, () => Promise.resolve(new Response("ok")), (supabase) => { kickWorker({ supabase, ...IDS }); });
     assertEquals(calls, []);
     assertEquals(tasks, []);
     assertEquals(inserts, [log(false, "Worker kick failed: missing SUPABASE_URL or internal token")]);
@@ -182,7 +178,7 @@ Deno.test("kickWorker: without SUPABASE_URL or a token nothing is called and the
 });
 
 Deno.test("kickWorker: without a Supabase client the kick still runs and nothing is logged", async () => {
-  const { calls, inserts } = await run(ENV, () => Promise.resolve(new Response("ok")), () => kickWorker());
+  const { calls, inserts } = await run(ENV, () => Promise.resolve(new Response("ok")), () => { kickWorker(); });
   assertEquals(calls.length, 1);
   assertEquals(inserts, []);
 });

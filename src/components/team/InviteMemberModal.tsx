@@ -114,13 +114,13 @@ export function InviteMemberModal({ open, onOpenChange, team, members, pendingIn
                   readOnly
                   value={inviteLink}
                   className="bg-muted border-border text-xs"
-                  onFocus={(e) => e.currentTarget.select()}
+                  onFocus={(e) => { e.currentTarget.select(); }}
                 />
                 <CopyButton getText={() => inviteLink} />
               </div>
             </div>
             <DialogFooter>
-              <Button onClick={() => onOpenChange(false)} className="gradient-primary text-primary-foreground">
+              <Button onClick={() => { onOpenChange(false); }} className="gradient-primary text-primary-foreground">
                 Done
               </Button>
             </DialogFooter>
@@ -149,7 +149,7 @@ export function InviteMemberModal({ open, onOpenChange, team, members, pendingIn
             </div>
 
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              <Button type="button" variant="outline" onClick={() => { onOpenChange(false); }}>
                 Cancel
               </Button>
               <Button

@@ -17,7 +17,7 @@ class ErrorBoundary extends React.Component<
   }
 
   componentDidCatch() {
-    setTimeout(() => this.setState({ hasError: false }), 100);
+    setTimeout(() => { this.setState({ hasError: false }); }, 100);
   }
 
   render() {

@@ -171,7 +171,7 @@ function captureServer(): { served: Promise<(request: Request) => Promise<Respon
     new Promise<Response>((resolve) => {
       const event = {
         request,
-        respondWith: async (response: Response | Promise<Response>) => resolve(await response),
+        respondWith: async (response: Response | Promise<Response>) => { resolve(await response); },
       };
       const reader = waiting.shift();
       if (reader) reader(event);

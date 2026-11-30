@@ -32,15 +32,15 @@ export function SaveAssetDialog({ open, onOpenChange, onSave, isSaving }: SaveAs
             <Input
               placeholder="e.g. Twitter Thread, Press Release, FAQ..."
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleSave()}
+              onChange={(e) => { setTitle(e.target.value); }}
+              onKeyDown={(e) => { if (e.key === "Enter") handleSave(); }}
               className="mt-1"
               autoFocus
             />
           </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button variant="outline" onClick={() => { onOpenChange(false); }}>Cancel</Button>
           <Button onClick={handleSave} disabled={!title.trim() || isSaving}>
             {isSaving ? "Saving..." : "Save Asset"}
           </Button>

@@ -140,7 +140,7 @@ export default function DashboardPage() {
       description: "Define your ideal customer persona",
       icon: UserCircle,
       done: avatarCount > 0,
-      action: () => navigate("/avatars"),
+      action: () => { navigate("/avatars"); },
       color: "text-primary",
     },
     {
@@ -149,7 +149,7 @@ export default function DashboardPage() {
       description: "Describe what you're marketing",
       icon: Package,
       done: productCount > 0,
-      action: () => navigate("/products"),
+      action: () => { navigate("/products"); },
       color: "text-info",
     },
     {
@@ -158,7 +158,7 @@ export default function DashboardPage() {
       description: "Generate all campaign assets",
       icon: Megaphone,
       done: campaignStats.total > 0,
-      action: () => navigate("/campaigns"),
+      action: () => { navigate("/campaigns"); },
       color: "text-success",
     },
   ];
@@ -208,7 +208,7 @@ export default function DashboardPage() {
                 You're just 3 steps away from generating your first full marketing campaign. Start by creating a customer avatar.
               </p>
               <Button
-                onClick={() => navigate("/avatars")}
+                onClick={() => { navigate("/avatars"); }}
                 className="mt-4 gradient-primary text-primary-foreground gap-2"
               >
                 Create Your First Avatar <ArrowRight className="h-4 w-4" />
@@ -284,13 +284,13 @@ export default function DashboardPage() {
       </div>
 
       <div className="flex flex-wrap gap-3">
-        <Button onClick={() => navigate("/avatars")} className="gradient-primary text-primary-foreground gap-2">
+        <Button onClick={() => { navigate("/avatars"); }} className="gradient-primary text-primary-foreground gap-2">
           <Plus className="h-4 w-4" /> New Avatar
         </Button>
-        <Button onClick={() => navigate("/products")} variant="outline" className="border-border gap-2">
+        <Button onClick={() => { navigate("/products"); }} variant="outline" className="border-border gap-2">
           <Plus className="h-4 w-4" /> New Product
         </Button>
-        <Button onClick={() => navigate("/campaigns")} variant="outline" className="border-border gap-2">
+        <Button onClick={() => { navigate("/campaigns"); }} variant="outline" className="border-border gap-2">
           <Plus className="h-4 w-4" /> New Campaign
         </Button>
       </div>
@@ -300,7 +300,7 @@ export default function DashboardPage() {
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-sm font-semibold text-foreground">Recent Campaigns</h2>
             {recentCampaigns.length > 0 && (
-              <Button variant="ghost" size="sm" onClick={() => navigate("/campaigns")} className="text-xs text-muted-foreground">
+              <Button variant="ghost" size="sm" onClick={() => { navigate("/campaigns"); }} className="text-xs text-muted-foreground">
                 View all
               </Button>
             )}
@@ -316,7 +316,7 @@ export default function DashboardPage() {
               {recentCampaigns.map((c: any) => (
                 <button
                   key={c.id}
-                  onClick={() => navigate(`/campaigns/${c.id}`)}
+                  onClick={() => { navigate(`/campaigns/${c.id}`); }}
                   className="w-full flex items-center justify-between rounded-lg border border-border p-3 text-left hover:bg-muted/50 transition-colors"
                 >
                   <div className="min-w-0 flex-1">
@@ -335,7 +335,7 @@ export default function DashboardPage() {
         <div className="glass-panel rounded-xl p-5">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-sm font-semibold text-foreground">Recent Jobs</h2>
-            <Button variant="ghost" size="sm" onClick={() => navigate("/jobs")} className="text-xs text-muted-foreground">
+            <Button variant="ghost" size="sm" onClick={() => { navigate("/jobs"); }} className="text-xs text-muted-foreground">
               View all
             </Button>
           </div>
@@ -350,7 +350,7 @@ export default function DashboardPage() {
               {recentJobs.map((j: any) => (
                 <button
                   key={j.id}
-                  onClick={() => navigate("/jobs")}
+                  onClick={() => { navigate("/jobs"); }}
                   className="w-full flex items-center justify-between rounded-lg border border-border p-3 hover:bg-muted/50 transition-colors cursor-pointer text-left"
                 >
                   <div className="min-w-0 flex-1">

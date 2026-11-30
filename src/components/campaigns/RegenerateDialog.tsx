@@ -48,11 +48,11 @@ export function RegenerateDialog({
         <Textarea
           placeholder="e.g. Make the tone more casual, use shorter sentences, focus on the urgency angle..."
           value={instructions}
-          onChange={(e) => setInstructions(e.target.value)}
+          onChange={(e) => { setInstructions(e.target.value); }}
           className="min-h-[120px] resize-y"
         />
         <DialogFooter className="gap-2 sm:gap-0">
-          <Button variant="outline" onClick={() => handleOpenChange(false)} disabled={isPending}>
+          <Button variant="outline" onClick={() => { handleOpenChange(false); }} disabled={isPending}>
             Cancel
           </Button>
           <Button onClick={handleConfirm} disabled={isPending} className="gap-1.5">

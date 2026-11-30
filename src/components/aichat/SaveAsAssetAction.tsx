@@ -51,7 +51,7 @@ export function SaveAsAssetAction({
         variant="ghost"
         size="sm"
         className="h-6 gap-1 px-1.5 text-[11px] text-muted-foreground hover:text-primary"
-        onClick={() => setOpen(true)}
+        onClick={() => { setOpen(true); }}
         disabled={save.isPending}
       >
         <BookmarkPlus className="h-3 w-3" />

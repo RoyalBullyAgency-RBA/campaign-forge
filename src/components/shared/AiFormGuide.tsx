@@ -168,7 +168,7 @@ export function AiFormGuide({ formType, onApplySuggestions, currentValues }: AiF
                   {msg.suggestions.some((s) => !appliedKeys.has(`${msgIdx}-${s.field}`)) && (
                     <button
                       type="button"
-                      onClick={() => handleApplyAll(msg.suggestions!, msgIdx)}
+                      onClick={() => { handleApplyAll(msg.suggestions!, msgIdx); }}
                       className="w-full rounded-lg border border-primary/40 bg-primary/10 hover:bg-primary/20 px-3 py-2 text-xs font-semibold text-primary transition-all flex items-center justify-center gap-1.5"
                     >
                       <CheckCheck className="h-3.5 w-3.5" />
@@ -182,7 +182,7 @@ export function AiFormGuide({ formType, onApplySuggestions, currentValues }: AiF
                       <button
                         key={sIdx}
                         type="button"
-                        onClick={() => !isApplied && handleApply(suggestion, msgIdx)}
+                        onClick={() => { if (!isApplied) handleApply(suggestion, msgIdx); }}
                         disabled={isApplied}
                         className={`w-full text-left rounded-lg border px-3 py-2 transition-all text-xs ${
                           isApplied
@@ -234,7 +234,7 @@ export function AiFormGuide({ formType, onApplySuggestions, currentValues }: AiF
         <div className="flex gap-2">
           <Textarea
             value={input}
-            onChange={(e) => setInput(e.target.value)}
+            onChange={(e) => { setInput(e.target.value); }}
             onKeyDown={handleKeyDown}
             placeholder="Describe your business or goals…"
             className="bg-card border-border text-sm resize-none min-h-[60px] max-h-[120px]"

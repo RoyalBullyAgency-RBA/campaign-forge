@@ -215,7 +215,7 @@ async function run(request: Request, world: Route[] = routes(), loaded: LoadedFu
     const result = loaded.call(request, world);
     const finished = result.then(() => "finished" as const);
     for (let steps = 0; steps <= 10_000; steps++) {
-      const waited = new Promise<"waiting">((resolve) => realSetTimeout(() => resolve("waiting"), 0));
+      const waited = new Promise<"waiting">((resolve) => realSetTimeout(() => { resolve("waiting"); }, 0));
       if (await Promise.race([finished, waited]) === "finished") return await result;
       await time.nextAsync();
     }

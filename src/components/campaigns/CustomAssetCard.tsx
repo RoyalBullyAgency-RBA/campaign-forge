@@ -197,7 +197,7 @@ export function CustomAssetCard({ asset, campaignId }: CustomAssetCardProps) {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem
-              onClick={() => setConfirmOpen(true)}
+              onClick={() => { setConfirmOpen(true); }}
               className="text-destructive focus:text-destructive"
             >
               <Trash2 className="h-3.5 w-3.5 mr-2" /> Delete
@@ -247,7 +247,7 @@ export function CustomAssetCard({ asset, campaignId }: CustomAssetCardProps) {
           variant="ghost"
           size="sm"
           className="h-7 text-xs gap-1 text-primary hover:text-primary"
-          onClick={() => navigate(`/campaigns/${campaignId}/custom-assets/${asset.id}`)}
+          onClick={() => { navigate(`/campaigns/${campaignId}/custom-assets/${asset.id}`); }}
         >
           Open <ArrowRight className="h-3 w-3" />
         </Button>

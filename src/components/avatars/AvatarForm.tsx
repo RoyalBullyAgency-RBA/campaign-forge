@@ -139,7 +139,7 @@ export function AvatarForm({ initialData, onSubmit, onCancel, isSubmitting, subm
         <p className="text-xs text-muted-foreground">Add key-value pairs like Age → 25-35, Location → USA</p>
         <KeyValueEditor
           value={demographics}
-          onChange={(v) => setValue("demographics", v, { shouldValidate: true })}
+          onChange={(v) => { setValue("demographics", v, { shouldValidate: true }); }}
           keyPlaceholder="e.g. Age"
           valuePlaceholder="e.g. 25-35"
         />
@@ -157,7 +157,7 @@ export function AvatarForm({ initialData, onSubmit, onCancel, isSubmitting, subm
         <p className="text-xs text-muted-foreground">Values, beliefs, lifestyle traits</p>
         <KeyValueEditor
           value={psychographics}
-          onChange={(v) => setValue("psychographics", v, { shouldValidate: true })}
+          onChange={(v) => { setValue("psychographics", v, { shouldValidate: true }); }}
           keyPlaceholder="e.g. Values"
           valuePlaceholder="e.g. Innovation, Efficiency"
         />
@@ -174,7 +174,7 @@ export function AvatarForm({ initialData, onSubmit, onCancel, isSubmitting, subm
         </div>
         <TagInput
           value={painPoints}
-          onChange={(v) => setValue("pain_points", v, { shouldValidate: true })}
+          onChange={(v) => { setValue("pain_points", v, { shouldValidate: true }); }}
           placeholder="e.g. Too many tools, No automation"
         />
       </div>
@@ -190,7 +190,7 @@ export function AvatarForm({ initialData, onSubmit, onCancel, isSubmitting, subm
         </div>
         <TagInput
           value={desires}
-          onChange={(v) => setValue("desires", v, { shouldValidate: true })}
+          onChange={(v) => { setValue("desires", v, { shouldValidate: true }); }}
           placeholder="e.g. More revenue, Better leads"
         />
       </div>
@@ -206,7 +206,7 @@ export function AvatarForm({ initialData, onSubmit, onCancel, isSubmitting, subm
         </div>
         <TagInput
           value={objections}
-          onChange={(v) => setValue("objections", v, { shouldValidate: true })}
+          onChange={(v) => { setValue("objections", v, { shouldValidate: true }); }}
           placeholder="e.g. Too expensive, Not sure it works"
         />
       </div>
@@ -222,7 +222,7 @@ export function AvatarForm({ initialData, onSubmit, onCancel, isSubmitting, subm
         </div>
         <TagInput
           value={buyingTriggers}
-          onChange={(v) => setValue("buying_triggers", v, { shouldValidate: true })}
+          onChange={(v) => { setValue("buying_triggers", v, { shouldValidate: true }); }}
           placeholder="e.g. Free trial, Case studies"
         />
       </div>
@@ -239,7 +239,7 @@ export function AvatarForm({ initialData, onSubmit, onCancel, isSubmitting, subm
         <p className="text-xs text-muted-foreground">Communication style for this persona</p>
         <KeyValueEditor
           value={tonePreferences}
-          onChange={(v) => setValue("tone_preferences", v, { shouldValidate: true })}
+          onChange={(v) => { setValue("tone_preferences", v, { shouldValidate: true }); }}
           keyPlaceholder="e.g. Formality"
           valuePlaceholder="e.g. Professional but friendly"
         />

@@ -68,7 +68,7 @@ function StatusLookup({ initialCode }: { initialCode: string | null }) {
       >
         <input
           value={code}
-          onChange={(e) => setCode(e.target.value)}
+          onChange={(e) => { setCode(e.target.value); }}
           placeholder="Confirmation code"
           className="flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm font-mono"
           autoComplete="off"

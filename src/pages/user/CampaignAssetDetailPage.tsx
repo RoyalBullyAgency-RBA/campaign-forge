@@ -395,7 +395,7 @@ export default function CampaignAssetDetailPage() {
       <div className="flex flex-col items-center justify-center py-20 gap-4 text-center">
         <FileText className="h-12 w-12 text-muted-foreground" />
         <h2 className="text-xl font-bold text-foreground">Asset not found</h2>
-        <Button variant="outline" onClick={() => navigate(`/campaigns/${campaignId}`)} className="border-border gap-2">
+        <Button variant="outline" onClick={() => { navigate(`/campaigns/${campaignId}`); }} className="border-border gap-2">
           <ArrowLeft className="h-4 w-4" /> Back to Campaign
         </Button>
       </div>
@@ -410,7 +410,7 @@ export default function CampaignAssetDetailPage() {
   return (
     <div>
       <div className="mb-4">
-        <Button variant="ghost" onClick={() => navigate(`/campaigns/${campaignId}`)} className="text-muted-foreground gap-1.5 -ml-2">
+        <Button variant="ghost" onClick={() => { navigate(`/campaigns/${campaignId}`); }} className="text-muted-foreground gap-1.5 -ml-2">
           <ArrowLeft className="h-4 w-4" /> {campaign?.name ?? "Campaign"}
         </Button>
       </div>
@@ -428,7 +428,7 @@ export default function CampaignAssetDetailPage() {
         <div className="flex items-center gap-2 flex-wrap">
           {isTextEditable && isDirty && (
             <Button size="sm" className="gradient-primary text-primary-foreground gap-1.5"
-              disabled={saveMutation.isPending} onClick={() => saveMutation.mutate()}>
+              disabled={saveMutation.isPending} onClick={() => { saveMutation.mutate(); }}>
               {saveMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
               Save Version
             </Button>
@@ -437,19 +437,19 @@ export default function CampaignAssetDetailPage() {
             <CopyButton getText={() => editedContent ?? asset.text_content} />
           )}
           <Button variant="outline" size="sm" className="border-border gap-1.5"
-            onClick={() => setShowVersions(!showVersions)}>
+            onClick={() => { setShowVersions(!showVersions); }}>
             <History className="h-3.5 w-3.5" /> History ({versions.length})
             {showVersions ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
           </Button>
           <Button variant="outline" size="sm" className="border-border gap-1.5"
             disabled={regenMutation.isPending || effectiveAssetStatus === "generating"}
-            onClick={() => setRegenDialogOpen(true)}>
+            onClick={() => { setRegenDialogOpen(true); }}>
             {regenMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
             Regenerate
           </Button>
           {isSocialAsset && effectiveAssetStatus === "completed" && (
             <Button size="sm" className="gradient-primary text-primary-foreground gap-1.5"
-              onClick={() => setScheduleDialogOpen(true)}>
+              onClick={() => { setScheduleDialogOpen(true); }}>
               <CalendarClock className="h-3.5 w-3.5" /> Publish / Schedule
             </Button>
           )}
@@ -477,7 +477,7 @@ export default function CampaignAssetDetailPage() {
             campaignAssetId={assetId!}
             caption={currentCaption}
             image={chosenImage}
-            onScheduled={() => navigate("/publishing")}
+            onScheduled={() => { navigate("/publishing"); }}
           />
         ) : null;
       })()}
@@ -486,14 +486,14 @@ export default function CampaignAssetDetailPage() {
       <RegenerateDialog
         open={regenDialogOpen}
         onOpenChange={setRegenDialogOpen}
-        onConfirm={(instructions) => regenMutation.mutate(instructions)}
+        onConfirm={(instructions) => { regenMutation.mutate(instructions); }}
         isPending={regenMutation.isPending}
         title="Regenerate Content"
       />
       <RegenerateDialog
         open={regenImageDialogOpen}
         onOpenChange={setRegenImageDialogOpen}
-        onConfirm={(instructions) => regenImageMutation.mutate({ variationIndex: pendingImageVariation, userInstructions: instructions })}
+        onConfirm={(instructions) => { regenImageMutation.mutate({ variationIndex: pendingImageVariation, userInstructions: instructions }); }}
         isPending={regenImageMutation.isPending}
         title="Regenerate Image"
         description="Provide optional instructions for how you'd like the image changed. Leave blank for a completely new variation."
@@ -596,10 +596,10 @@ export default function CampaignAssetDetailPage() {
                       setPendingImageVariation(variationIndex);
                       setRegenImageDialogOpen(true);
                     }}
-                    onAssign={(imageId) => assignImageMutation.mutate({ postIndex: socialPostIndex, imageId })}
+                    onAssign={(imageId) => { assignImageMutation.mutate({ postIndex: socialPostIndex, imageId }); }}
                     isAssigning={assignImageMutation.isPending}
                     regenerateDisabled={regenImageMutation.isPending}
-                    onEdit={(img) => setEditorImage(img)}
+                    onEdit={(img) => { setEditorImage(img); }}
                   />
                 )}
               </TabsContent>
@@ -609,7 +609,7 @@ export default function CampaignAssetDetailPage() {
                     images={assetImages}
                     onRegenerate={(variationIndex) => { setPendingImageVariation(variationIndex); setRegenImageDialogOpen(true); }}
                     isRegenerating={regenImageMutation.isPending}
-                    onEdit={(img) => setEditorImage(img)}
+                    onEdit={(img) => { setEditorImage(img); }}
                   />
                 </TabsContent>
               )}
@@ -621,7 +621,7 @@ export default function CampaignAssetDetailPage() {
                   </div>
                   <Textarea
                     value={editedContent ?? ""}
-                    onChange={(e) => handleContentChange(e.target.value)}
+                    onChange={(e) => { handleContentChange(e.target.value); }}
                     className="border-0 rounded-none bg-transparent text-foreground text-sm font-mono min-h-[500px] resize-y focus-visible:ring-0 focus-visible:ring-offset-0 p-4"
                   />
                   {(() => {
@@ -691,12 +691,12 @@ export default function CampaignAssetDetailPage() {
           <div className="glass-panel rounded-xl p-4 space-y-2">
             <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Actions</h3>
             <Button variant="outline" size="sm" className="w-full border-border gap-1.5 justify-start"
-              disabled={regenMutation.isPending} onClick={() => setRegenDialogOpen(true)}>
+              disabled={regenMutation.isPending} onClick={() => { setRegenDialogOpen(true); }}>
               <RefreshCw className="h-3.5 w-3.5" /> Regenerate This Asset
             </Button>
             <Button variant="outline" size="sm" className="w-full border-border gap-1.5 justify-start"
               disabled={regenAllPending}
-              onClick={() => setConfirmRegenAllOpen(true)}>
+              onClick={() => { setConfirmRegenAllOpen(true); }}>
               {regenAllPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
               Regenerate Full Campaign
             </Button>
@@ -735,7 +735,7 @@ export default function CampaignAssetDetailPage() {
                     </div>
                     <Button variant="outline" size="sm" className="border-border text-xs h-7 gap-1"
                       disabled={restoreMutation.isPending}
-                      onClick={() => restoreMutation.mutate(v)}>
+                      onClick={() => { restoreMutation.mutate(v); }}>
                       <RotateCcw className="h-3 w-3" /> Restore
                     </Button>
                   </div>
@@ -824,7 +824,7 @@ function AssetImageGallery({ images, onRegenerate, isRegenerating, onEdit }: {
                     variant="outline"
                     size="sm"
                     className="h-7 text-xs border-border gap-1"
-                    onClick={() => onEdit(img)}
+                    onClick={() => { onEdit(img); }}
                   >
                     <Wand2 className="h-3 w-3" /> Edit / Brand
                   </Button>
@@ -834,7 +834,7 @@ function AssetImageGallery({ images, onRegenerate, isRegenerating, onEdit }: {
                   size="sm"
                   className="h-7 text-xs border-border gap-1"
                   disabled={isRegenerating || img.status === "generating"}
-                  onClick={() => onRegenerate(img.variation_index)}
+                  onClick={() => { onRegenerate(img.variation_index); }}
                 >
                   <RefreshCw className="h-3 w-3" /> Regenerate
                 </Button>
@@ -924,7 +924,7 @@ function SocialPostImagePanel({
         </div>
         <div className="flex gap-1.5">
           <button
-            onClick={() => onTabChange("this")}
+            onClick={() => { onTabChange("this"); }}
             className={cn(
               "px-3 py-1.5 text-xs font-medium rounded-lg transition-all",
               tab === "this"
@@ -935,7 +935,7 @@ function SocialPostImagePanel({
             This Post
           </button>
           <button
-            onClick={() => onTabChange("library")}
+            onClick={() => { onTabChange("library"); }}
             className={cn(
               "px-3 py-1.5 text-xs font-medium rounded-lg transition-all",
               tab === "library"
@@ -971,7 +971,7 @@ function SocialPostImagePanel({
                 variant="outline"
                 size="sm"
                 className="border-border gap-1.5"
-                onClick={() => onEdit(currentImage)}
+                onClick={() => { onEdit(currentImage); }}
               >
                 <Wand2 className="h-3.5 w-3.5" /> Edit / Brand
               </Button>
@@ -1003,7 +1003,7 @@ function SocialPostImagePanel({
                 key={img.id}
                 type="button"
                 disabled={isAssigning}
-                onClick={() => onAssign(img.id)}
+                onClick={() => { onAssign(img.id); }}
                 className={cn(
                   "relative aspect-square rounded-lg overflow-hidden border bg-muted transition-all",
                   isSelected
@@ -1080,7 +1080,7 @@ function RefineComposer({
         <div className="glass-panel rounded-xl overflow-hidden">
           <button
             type="button"
-            onClick={() => setHistoryOpen((v) => !v)}
+            onClick={() => { setHistoryOpen((v) => !v); }}
             className="w-full flex items-center justify-between px-4 py-2 text-xs text-muted-foreground hover:text-foreground transition-colors"
           >
             <span className="inline-flex items-center gap-1.5">
@@ -1109,7 +1109,7 @@ function RefineComposer({
         <div className="flex items-end gap-2">
           <Textarea
             value={value}
-            onChange={(e) => setValue(e.target.value)}
+            onChange={(e) => { setValue(e.target.value); }}
             onKeyDown={handleKeyDown}
             disabled={isBusy}
             placeholder="Tell the AI how to change this… e.g. 'make it punchier', 'shorter', 'lead with the urgency angle'"

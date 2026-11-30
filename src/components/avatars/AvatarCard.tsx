@@ -88,7 +88,7 @@ export function AvatarCard({
           )}
           {!readOnly && (onEdit || onDuplicate || onDelete) && (
             <DropdownMenu>
-              <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+              <DropdownMenuTrigger asChild onClick={(e) => { e.stopPropagation(); }}>
                 <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground opacity-0 group-hover:opacity-100">
                   <MoreVertical className="h-3.5 w-3.5" />
                 </Button>

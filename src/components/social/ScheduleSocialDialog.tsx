@@ -305,7 +305,7 @@ export function ScheduleSocialDialog({ open, onOpenChange, campaignId, campaignA
                 )}
                 <div>
                   <Label htmlFor="cap">Caption</Label>
-                  <Textarea id="cap" rows={8} value={captionText} onChange={(e) => setCaptionText(e.target.value)} className="mt-1 font-mono text-sm" />
+                  <Textarea id="cap" rows={8} value={captionText} onChange={(e) => { setCaptionText(e.target.value); }} className="mt-1 font-mono text-sm" />
                   <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
                     <span>{captionLength.toLocaleString()} chars · {hashtagCount} hashtags</span>
                     <span>Instagram limits: {IG_CAPTION_MAX} chars, {IG_HASHTAG_MAX} hashtags</span>
@@ -332,7 +332,7 @@ export function ScheduleSocialDialog({ open, onOpenChange, campaignId, campaignA
                     <AlertDescription className="flex items-center justify-between gap-4">
                       <span>No Meta connection for this workspace.</span>
                       <Button size="sm" variant="outline" asChild>
-                        <Link to="/settings" onClick={() => onOpenChange(false)}>Connect Meta</Link>
+                        <Link to="/settings" onClick={() => { onOpenChange(false); }}>Connect Meta</Link>
                       </Button>
                     </AlertDescription>
                   </Alert>
@@ -349,7 +349,7 @@ export function ScheduleSocialDialog({ open, onOpenChange, campaignId, campaignA
                     <AlertDescription className="flex items-center justify-between gap-4">
                       <span>No active, selected Meta accounts can publish. Select accounts in Settings.</span>
                       <Button size="sm" variant="outline" asChild>
-                        <Link to="/settings" onClick={() => onOpenChange(false)}>Open Settings</Link>
+                        <Link to="/settings" onClick={() => { onOpenChange(false); }}>Open Settings</Link>
                       </Button>
                     </AlertDescription>
                   </Alert>
@@ -395,7 +395,7 @@ export function ScheduleSocialDialog({ open, onOpenChange, campaignId, campaignA
                               rows={3}
                               placeholder="Leave blank to use the shared caption"
                               value={perTargetOverrides[a.id] ?? ""}
-                              onChange={(e) => setPerTargetOverrides((prev) => ({ ...prev, [a.id]: e.target.value }))}
+                              onChange={(e) => { setPerTargetOverrides((prev) => ({ ...prev, [a.id]: e.target.value })); }}
                               className="mt-1 text-sm"
                             />
                           </div>
@@ -409,7 +409,7 @@ export function ScheduleSocialDialog({ open, onOpenChange, campaignId, campaignA
 
             {step === 3 && (
               <div className="space-y-4">
-                <RadioGroup value={timing} onValueChange={(v) => setTiming(v as any)}>
+                <RadioGroup value={timing} onValueChange={(v) => { setTiming(v as any); }}>
                   <div className="flex items-center gap-2">
                     <RadioGroupItem value="now" id="tnow" />
                     <Label htmlFor="tnow">Publish now (queued for immediate processing)</Label>
@@ -422,7 +422,7 @@ export function ScheduleSocialDialog({ open, onOpenChange, campaignId, campaignA
                 {timing === "later" && (
                   <div className="space-y-2">
                     <Label htmlFor="when">Date & time ({tz})</Label>
-                    <Input id="when" type="datetime-local" value={localWhen} onChange={(e) => setLocalWhen(e.target.value)} />
+                    <Input id="when" type="datetime-local" value={localWhen} onChange={(e) => { setLocalWhen(e.target.value); }} />
                     {scheduledDate && (
                       <p className="text-xs text-muted-foreground">
                         Will publish at <strong>{scheduledDate.toLocaleString("en-US", { timeZone: tz })}</strong> {tz}
@@ -501,10 +501,10 @@ export function ScheduleSocialDialog({ open, onOpenChange, campaignId, campaignA
         )}
 
         <DialogFooter className="gap-2">
-          {step > 1 && <Button variant="outline" onClick={() => setStep(step - 1)} disabled={submitting}>Back</Button>}
+          {step > 1 && <Button variant="outline" onClick={() => { setStep(step - 1); }} disabled={submitting}>Back</Button>}
           {step < 4 && (
             <Button
-              onClick={() => setStep(step + 1)}
+              onClick={() => { setStep(step + 1); }}
               disabled={
                 loading ||
                 (step === 1 && !canProceedStep1) ||

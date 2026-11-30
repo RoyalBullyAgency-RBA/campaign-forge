@@ -282,7 +282,7 @@ export function MetaConnectionsSection() {
                 )}
                 {canDisconnect && (
                   <Button size="sm" variant="outline" className="border-destructive/40 text-destructive gap-2"
-                    onClick={() => setDisconnectOpen(true)}>
+                    onClick={() => { setDisconnectOpen(true); }}>
                     <Unlink className="h-4 w-4" /> Disconnect
                   </Button>
                 )}

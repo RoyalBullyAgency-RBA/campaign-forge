@@ -30,7 +30,7 @@ export function TopBar() {
             variant="ghost"
             size="icon"
             className="md:hidden text-muted-foreground"
-            onClick={() => setMobileOpen(true)}
+            onClick={() => { setMobileOpen(true); }}
           >
             <Menu className="h-5 w-5" />
           </Button>
@@ -58,7 +58,7 @@ export function TopBar() {
             aria-label="Open AI Chat"
             aria-haspopup="dialog"
             aria-expanded={isChatOpen}
-            onClick={(e) => toggleChat(e.currentTarget)}
+            onClick={(e) => { toggleChat(e.currentTarget); }}
           >
             <Sparkles className="h-4 w-4" />
           </Button>
@@ -76,7 +76,7 @@ export function TopBar() {
         </div>
       </header>
 
-      <MobileNav open={mobileOpen} onClose={() => setMobileOpen(false)} />
+      <MobileNav open={mobileOpen} onClose={() => { setMobileOpen(false); }} />
     </>
   );
 }

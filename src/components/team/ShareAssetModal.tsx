@@ -154,7 +154,7 @@ export function ShareAssetModal({
                   </div>
                   <Switch
                     checked={checked}
-                    onCheckedChange={(v) => toggle(m.user_id, v)}
+                    onCheckedChange={(v) => { toggle(m.user_id, v); }}
                   />
                 </div>
               );
@@ -163,7 +163,7 @@ export function ShareAssetModal({
         )}
 
         <div className="flex justify-end gap-2 pt-2">
-          <Button variant="outline" onClick={() => handleOpenChange(false)} className="border-border">
+          <Button variant="outline" onClick={() => { handleOpenChange(false); }} className="border-border">
             Cancel
           </Button>
           <Button

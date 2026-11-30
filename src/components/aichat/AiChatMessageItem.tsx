@@ -21,7 +21,7 @@ function CopyAction({ text }: { text: string }) {
       onClick={async () => {
         await navigator.clipboard.writeText(text);
         setCopied(true);
-        window.setTimeout(() => setCopied(false), 1500);
+        window.setTimeout(() => { setCopied(false); }, 1500);
       }}
     >
       {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}

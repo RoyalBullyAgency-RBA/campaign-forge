@@ -614,7 +614,7 @@ export default function CampaignDetailPage() {
       <div className="flex flex-col items-center justify-center py-20 gap-4 text-center">
         <Megaphone className="h-12 w-12 text-muted-foreground" />
         <h2 className="text-xl font-bold text-foreground">Campaign not found</h2>
-        <Button variant="outline" onClick={() => navigate("/campaigns")} className="border-border gap-2"><ArrowLeft className="h-4 w-4" /> Back</Button>
+        <Button variant="outline" onClick={() => { navigate("/campaigns"); }} className="border-border gap-2"><ArrowLeft className="h-4 w-4" /> Back</Button>
       </div>
     );
   }
@@ -626,7 +626,7 @@ export default function CampaignDetailPage() {
   return (
     <div>
       <div className="mb-4">
-        <Button variant="ghost" onClick={() => navigate("/campaigns")} className="text-muted-foreground gap-1.5 -ml-2">
+        <Button variant="ghost" onClick={() => { navigate("/campaigns"); }} className="text-muted-foreground gap-1.5 -ml-2">
           <ArrowLeft className="h-4 w-4" /> Campaigns
         </Button>
       </div>
@@ -646,7 +646,7 @@ export default function CampaignDetailPage() {
       {showGeneratePrompt && effectiveCampaignStatus !== "generating" && effectiveCampaignStatus !== "queued" && (
         <div className="relative mb-6 rounded-xl p-5 border border-primary/30 bg-gradient-to-r from-success/10 via-primary/10 to-info/10">
           <button
-            onClick={() => setShowGeneratePrompt(false)}
+            onClick={() => { setShowGeneratePrompt(false); }}
             className="absolute top-3 right-3 p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-background/50 transition-colors"
             aria-label="Dismiss"
           >
@@ -687,23 +687,23 @@ export default function CampaignDetailPage() {
           <p className="text-sm text-muted-foreground mt-1">Created {safeDistanceToNow(campaign.created_at)}</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <Button variant="outline" size="sm" className="border-border gap-1.5" onClick={() => setShowEdit(true)}>Edit</Button>
+          <Button variant="outline" size="sm" className="border-border gap-1.5" onClick={() => { setShowEdit(true); }}>Edit</Button>
           {campaign.status !== "archived" && (
-            <Button variant="outline" size="sm" className="border-border gap-1.5" onClick={() => archiveMutation.mutate()}>
+            <Button variant="outline" size="sm" className="border-border gap-1.5" onClick={() => { archiveMutation.mutate(); }}>
               <Archive className="h-3.5 w-3.5" /> Archive
             </Button>
           )}
           {(effectiveCampaignStatus === "generating" || effectiveCampaignStatus === "queued") && (
             <Button variant="destructive" size="sm" className="gap-1.5"
               disabled={stopGenerationMutation.isPending}
-              onClick={() => stopGenerationMutation.mutate()}>
+              onClick={() => { stopGenerationMutation.mutate(); }}>
               {stopGenerationMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <X className="h-3.5 w-3.5" />}
               Stop Generating
             </Button>
           )}
           <Button size="sm" className="gradient-primary text-primary-foreground gap-1.5"
             disabled={generateMutation.isPending || voiceUnavailable || effectiveCampaignStatus === "generating" || effectiveCampaignStatus === "queued"}
-            onClick={() => generateMutation.mutate()}>
+            onClick={() => { generateMutation.mutate(); }}>
             {(generateMutation.isPending || effectiveCampaignStatus === "generating" || effectiveCampaignStatus === "queued") ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
             {effectiveCampaignStatus === "generating" ? "Generating..." : effectiveCampaignStatus === "completed" ? "Regenerate All" : "Generate"}
           </Button>
@@ -711,8 +711,8 @@ export default function CampaignDetailPage() {
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
-        <SummaryCard icon={<Users className="h-4 w-4 text-primary" />} label="Avatar" value={avatar?.name ?? "—"} sub={avatar?.industry} onClick={() => avatar && navigate(`/avatars/${avatar.id}`)} />
-        <SummaryCard icon={<Package className="h-4 w-4 text-info" />} label="Product" value={product?.name ?? "—"} sub={product?.category} onClick={() => product && navigate(`/products/${product.id}`)} />
+        <SummaryCard icon={<Users className="h-4 w-4 text-primary" />} label="Avatar" value={avatar?.name ?? "—"} sub={avatar?.industry} onClick={() => { if (avatar) navigate(`/avatars/${avatar.id}`); }} />
+        <SummaryCard icon={<Package className="h-4 w-4 text-info" />} label="Product" value={product?.name ?? "—"} sub={product?.category} onClick={() => { if (product) navigate(`/products/${product.id}`); }} />
         <SummaryCard icon={<Layers className="h-4 w-4 text-warning" />} label="Assets" value={String(assets.length + customAssets.length)} />
         <SummaryCard icon={<Clock className="h-4 w-4 text-muted-foreground" />} label="Version" value={`v${campaign.current_version_number}`} />
       </div>
@@ -752,7 +752,7 @@ export default function CampaignDetailPage() {
             A newer imported version (v{profilePin.latest_version}) of {profilePin.display_name} exists.
             This campaign keeps v{profilePin.version} unless you switch.
           </p>
-          <Button size="sm" variant="outline" className="border-border" onClick={() => setShowUseLatest(true)}>
+          <Button size="sm" variant="outline" className="border-border" onClick={() => { setShowUseLatest(true); }}>
             Use latest version
           </Button>
         </div>
@@ -880,7 +880,7 @@ export default function CampaignDetailPage() {
 
         <TabsContent value="inputs">
           <div className="flex flex-col sm:flex-row gap-2 mt-4 mb-4">
-            <select value={selectedInputType} onChange={(e) => setSelectedInputType(e.target.value)}
+            <select value={selectedInputType} onChange={(e) => { setSelectedInputType(e.target.value); }}
               className="bg-card border border-border rounded-md text-xs text-foreground px-2 py-1.5">
               {INPUT_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
             </select>
@@ -924,7 +924,7 @@ export default function CampaignDetailPage() {
                     <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" onClick={() => handleDownloadInput(inp)}>
                       <Download className="h-3.5 w-3.5" />
                     </Button>
-                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => deleteInputMutation.mutate(inp)}>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => { deleteInputMutation.mutate(inp); }}>
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
                   </div>
@@ -1013,14 +1013,14 @@ export default function CampaignDetailPage() {
                   </div>
                 )}
                 {(campaign.latest_zip_status === "failed" || campaign.latest_zip_status === "not_ready") && (
-                  <Button variant="outline" className="border-border gap-2" onClick={() => buildZipMutation.mutate()}
+                  <Button variant="outline" className="border-border gap-2" onClick={() => { buildZipMutation.mutate(); }}
                     disabled={buildZipMutation.isPending || completedAssets.length === 0}>
                     {buildZipMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
                     {campaign.latest_zip_status === "failed" ? "Retry Build" : "Build ZIP"}
                   </Button>
                 )}
                 {campaign.latest_zip_status === "ready" && (
-                  <Button variant="outline" className="border-border gap-2" onClick={() => buildZipMutation.mutate()}
+                  <Button variant="outline" className="border-border gap-2" onClick={() => { buildZipMutation.mutate(); }}
                     disabled={buildZipMutation.isPending}>
                     <RefreshCw className="h-4 w-4" /> Rebuild
                   </Button>
@@ -1095,8 +1095,8 @@ export default function CampaignDetailPage() {
             campaign history.
           </p>
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="outline" className="border-border" onClick={() => setShowUseLatest(false)}>Cancel</Button>
-            <Button disabled={useLatestVersionMutation.isPending} onClick={() => useLatestVersionMutation.mutate()}>
+            <Button variant="outline" className="border-border" onClick={() => { setShowUseLatest(false); }}>Cancel</Button>
+            <Button disabled={useLatestVersionMutation.isPending} onClick={() => { useLatestVersionMutation.mutate(); }}>
               {useLatestVersionMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : null}
               Confirm
             </Button>
@@ -1107,7 +1107,7 @@ export default function CampaignDetailPage() {
       <Dialog open={showEdit} onOpenChange={setShowEdit}>
         <DialogContent className="bg-background border-border max-w-lg">
           <DialogHeader><DialogTitle className="text-foreground">Edit Campaign</DialogTitle></DialogHeader>
-          <CampaignEditForm initialData={campaign} onSubmit={async (d) => { await updateMutation.mutateAsync({ name: d.name, objective: d.objective, notes: d.notes, brand_kit_id: d.brand_kit_id }); }} onCancel={() => setShowEdit(false)} isSubmitting={updateMutation.isPending} />
+          <CampaignEditForm initialData={campaign} onSubmit={async (d) => { await updateMutation.mutateAsync({ name: d.name, objective: d.objective, notes: d.notes, brand_kit_id: d.brand_kit_id }); }} onCancel={() => { setShowEdit(false); }} isSubmitting={updateMutation.isPending} />
         </DialogContent>
       </Dialog>
 
@@ -1258,7 +1258,7 @@ function AssetSections({
     if (typeof payload.asset_type === "string") {
       assets
         .filter((asset: any) => asset.asset_type === payload.asset_type)
-        .forEach((asset: any) => pushIssue(asset.id, message));
+        .forEach((asset: any) => { pushIssue(asset.id, message); });
       continue;
     }
 

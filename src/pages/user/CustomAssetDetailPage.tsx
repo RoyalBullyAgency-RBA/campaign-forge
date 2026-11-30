@@ -159,7 +159,7 @@ export default function CustomAssetDetailPage() {
       <ErrorState
         title="Custom asset not found"
         message="It may have been deleted or you don't have access."
-        onRetry={() => navigate(`/campaigns/${campaignId}`)}
+        onRetry={() => { navigate(`/campaigns/${campaignId}`); }}
       />
     );
   }
@@ -264,7 +264,7 @@ export default function CustomAssetDetailPage() {
         <Button
           variant="outline"
           size="sm"
-          onClick={() => navigate(`/campaigns/${campaignId}`)}
+          onClick={() => { navigate(`/campaigns/${campaignId}`); }}
         >
           <ArrowLeft className="h-3.5 w-3.5 mr-1.5" /> Back to Campaign
         </Button>

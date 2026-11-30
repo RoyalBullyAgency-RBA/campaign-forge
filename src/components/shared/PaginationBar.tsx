@@ -33,7 +33,7 @@ export function PaginationBar({ page, pageSize, total, onPageChange }: Paginatio
           size="sm"
           className="border-border h-8 px-2"
           disabled={page <= 1}
-          onClick={() => onPageChange(page - 1)}
+          onClick={() => { onPageChange(page - 1); }}
         >
           <ChevronLeft className="h-4 w-4" />
           <span className="hidden sm:inline ml-1">Previous</span>
@@ -44,7 +44,7 @@ export function PaginationBar({ page, pageSize, total, onPageChange }: Paginatio
             variant={n === page ? "default" : "outline"}
             size="sm"
             className={n === page ? "h-8 w-8 p-0" : "border-border h-8 w-8 p-0"}
-            onClick={() => onPageChange(n)}
+            onClick={() => { onPageChange(n); }}
           >
             {n}
           </Button>
@@ -54,7 +54,7 @@ export function PaginationBar({ page, pageSize, total, onPageChange }: Paginatio
           size="sm"
           className="border-border h-8 px-2"
           disabled={page >= totalPages}
-          onClick={() => onPageChange(page + 1)}
+          onClick={() => { onPageChange(page + 1); }}
         >
           <span className="hidden sm:inline mr-1">Next</span>
           <ChevronRight className="h-4 w-4" />

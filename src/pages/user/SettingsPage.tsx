@@ -207,7 +207,7 @@ export default function SettingsPage() {
             <Label className="text-sm text-foreground">Full name</Label>
             <Input
               value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
+              onChange={(e) => { setFullName(e.target.value); }}
               placeholder="Your name"
               className="bg-card border-border"
             />
@@ -232,7 +232,7 @@ export default function SettingsPage() {
           </div>
 
           {!showEmailForm ? (
-            <Button variant="outline" className="border-border" onClick={() => setShowEmailForm(true)}>
+            <Button variant="outline" className="border-border" onClick={() => { setShowEmailForm(true); }}>
               Change Email
             </Button>
           ) : (
@@ -243,7 +243,7 @@ export default function SettingsPage() {
                   type="email"
                   placeholder="new@example.com"
                   value={newEmail}
-                  onChange={(e) => setNewEmail(e.target.value)}
+                  onChange={(e) => { setNewEmail(e.target.value); }}
                   className="bg-card border-border"
                 />
                 <p className="text-xs text-muted-foreground">
@@ -283,7 +283,7 @@ export default function SettingsPage() {
               type="password"
               placeholder="••••••••"
               value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
+              onChange={(e) => { setCurrentPassword(e.target.value); }}
               className="bg-card border-border"
               autoComplete="current-password"
             />
@@ -295,7 +295,7 @@ export default function SettingsPage() {
               type="password"
               placeholder="••••••••"
               value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
+              onChange={(e) => { setNewPassword(e.target.value); }}
               className="bg-card border-border"
               autoComplete="new-password"
             />
@@ -307,7 +307,7 @@ export default function SettingsPage() {
               type="password"
               placeholder="••••••••"
               value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
+              onChange={(e) => { setConfirmPassword(e.target.value); }}
               className="bg-card border-border"
               autoComplete="new-password"
             />
@@ -371,7 +371,7 @@ export default function SettingsPage() {
           </AlertDialogHeader>
           <Input
             value={deleteConfirmText}
-            onChange={(e) => setDeleteConfirmText(e.target.value)}
+            onChange={(e) => { setDeleteConfirmText(e.target.value); }}
             placeholder="Type DELETE to confirm"
             className="bg-card border-border font-mono"
             autoFocus

@@ -90,7 +90,7 @@ function CopyButton({ text }: { text: string }) {
     navigator.clipboard.writeText(text);
     setCopied(true);
     toast.success("Copied to clipboard");
-    setTimeout(() => setCopied(false), 2000);
+    setTimeout(() => { setCopied(false); }, 2000);
   };
 
   return (

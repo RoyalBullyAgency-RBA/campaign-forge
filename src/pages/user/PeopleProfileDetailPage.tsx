@@ -79,7 +79,7 @@ export default function PeopleProfileDetailPage() {
 
   return (
     <div>
-      <Button variant="ghost" size="sm" className="mb-3 -ml-2" onClick={() => navigate("/people-profiles")}>
+      <Button variant="ghost" size="sm" className="mb-3 -ml-2" onClick={() => { navigate("/people-profiles"); }}>
         <ArrowLeft className="h-4 w-4 mr-1" /> People Profiles
       </Button>
 
@@ -90,7 +90,7 @@ export default function PeopleProfileDetailPage() {
         <div className="flex flex-wrap items-center gap-2">
           <PeopleProfileStatusBadge status={profile.status} />
           {canManageActiveTeam && (
-            <Button variant="outline" onClick={() => syncMutation.mutate()} disabled={syncMutation.isPending}>
+            <Button variant="outline" onClick={() => { syncMutation.mutate(); }} disabled={syncMutation.isPending}>
               {syncMutation.isPending
                 ? <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                 : <RefreshCw className="h-4 w-4 mr-2" />}
@@ -99,8 +99,7 @@ export default function PeopleProfileDetailPage() {
           )}
           {profile.status === "ready" && (
             <Button
-              onClick={() =>
-                navigate("/campaigns", { state: { peopleProfileId: profile.id, peopleProfileName: profile.display_name } })
+              onClick={() => { navigate("/campaigns", { state: { peopleProfileId: profile.id, peopleProfileName: profile.display_name } }); }
               }
             >
               <Megaphone className="h-4 w-4 mr-2" /> Use in new campaign

@@ -218,7 +218,7 @@ export function TeamFilesPanel({ teamId, canManageTeamFiles, currentUserId }: Pr
                   <Button
                     size="icon"
                     variant="ghost"
-                    onClick={() => deleteMutation.mutate(f)}
+                    onClick={() => { deleteMutation.mutate(f); }}
                     disabled={deleteMutation.isPending}
                     className="text-destructive hover:text-destructive hover:bg-destructive/10"
                     aria-label="Delete"

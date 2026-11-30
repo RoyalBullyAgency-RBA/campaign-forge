@@ -99,7 +99,7 @@ export default function AdminSettingsPage() {
               <Label className="text-sm text-foreground">App Name</Label>
               <Input
                 value={displayAppName}
-                onChange={(e) => setAppName(e.target.value)}
+                onChange={(e) => { setAppName(e.target.value); }}
                 className="bg-muted border-border"
               />
             </div>
@@ -108,7 +108,7 @@ export default function AdminSettingsPage() {
               <Input
                 type="number"
                 value={displayMaxCampaigns}
-                onChange={(e) => setMaxCampaigns(e.target.value)}
+                onChange={(e) => { setMaxCampaigns(e.target.value); }}
                 className="bg-muted border-border"
                 min={1}
                 max={1000}
@@ -119,7 +119,7 @@ export default function AdminSettingsPage() {
               <Label className="text-sm text-foreground">Leonardo Style ID</Label>
               <Input
                 value={displayLeonardoStyleId}
-                onChange={(e) => setLeonardoStyleId(e.target.value)}
+                onChange={(e) => { setLeonardoStyleId(e.target.value); }}
                 placeholder="111dc692-d470-4eec-b791-3475abac4c46"
                 className="bg-muted border-border font-mono text-xs"
               />
@@ -130,7 +130,7 @@ export default function AdminSettingsPage() {
               <Input
                 type="email"
                 value={displaySupportEmail}
-                onChange={(e) => setSupportEmail(e.target.value)}
+                onChange={(e) => { setSupportEmail(e.target.value); }}
                 placeholder="support@example.com"
                 className="bg-muted border-border"
               />
@@ -161,7 +161,7 @@ export default function AdminSettingsPage() {
               </div>
               <Switch
                 checked={maintenanceMode}
-                onCheckedChange={() => toggleSetting("maintenance_mode", maintenanceMode)}
+                onCheckedChange={() => { toggleSetting("maintenance_mode", maintenanceMode); }}
               />
             </div>
           </CardContent>

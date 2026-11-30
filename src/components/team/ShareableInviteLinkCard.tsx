@@ -56,7 +56,7 @@ export function ShareableInviteLinkCard({ teamId }: Props) {
       await navigator.clipboard.writeText(data.invite_url);
       setCopied(true);
       toast.success("Invite link copied to clipboard");
-      setTimeout(() => setCopied(false), 2000);
+      setTimeout(() => { setCopied(false); }, 2000);
     } catch {
       toast.error("Could not copy link");
     }
@@ -81,7 +81,7 @@ export function ShareableInviteLinkCard({ teamId }: Props) {
           readOnly
           value={isLoading ? "Generating link..." : (data?.invite_url ?? "")}
           className="bg-muted/40 border-border font-mono text-xs"
-          onFocus={(e) => e.currentTarget.select()}
+          onFocus={(e) => { e.currentTarget.select(); }}
         />
         <Button
           type="button"
@@ -98,7 +98,7 @@ export function ShareableInviteLinkCard({ teamId }: Props) {
           type="button"
           variant="ghost"
           size="sm"
-          onClick={() => regenerate.mutate()}
+          onClick={() => { regenerate.mutate(); }}
           disabled={regenerate.isPending || isFetching}
           className="gap-1.5 shrink-0 text-muted-foreground hover:text-foreground"
           title="Regenerate link (invalidates the previous one)"

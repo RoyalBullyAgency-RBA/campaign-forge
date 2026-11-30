@@ -27,7 +27,7 @@ export default function ResetPasswordPage() {
       }
     });
 
-    return () => subscription.unsubscribe();
+    return () => { subscription.unsubscribe(); };
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -73,14 +73,14 @@ export default function ResetPasswordPage() {
               <Label htmlFor="password" className="text-sm text-foreground">New password</Label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input id="password" type="password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} className="pl-10 bg-card border-border" required minLength={6} />
+                <Input id="password" type="password" placeholder="••••••••" value={password} onChange={(e) => { setPassword(e.target.value); }} className="pl-10 bg-card border-border" required minLength={6} />
               </div>
             </div>
             <div className="space-y-2">
               <Label htmlFor="confirmPassword" className="text-sm text-foreground">Confirm password</Label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input id="confirmPassword" type="password" placeholder="••••••••" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="pl-10 bg-card border-border" required minLength={6} />
+                <Input id="confirmPassword" type="password" placeholder="••••••••" value={confirmPassword} onChange={(e) => { setConfirmPassword(e.target.value); }} className="pl-10 bg-card border-border" required minLength={6} />
               </div>
             </div>
             <Button type="submit" disabled={loading} className="w-full gradient-primary text-primary-foreground font-semibold">

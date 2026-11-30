@@ -98,7 +98,7 @@ export function CampaignEditForm({ initialData, onSubmit, onCancel, isSubmitting
         <Label className="text-sm text-foreground flex items-center gap-2"><Palette className="h-3.5 w-3.5 text-primary" /> Brand Kit</Label>
         <select
           value={brandKitId ?? ""}
-          onChange={(e) => setBrandKitId(e.target.value || null)}
+          onChange={(e) => { setBrandKitId(e.target.value || null); }}
           className="w-full bg-card border border-border rounded-md text-sm text-foreground px-2 py-2"
         >
           <option value="">None</option>

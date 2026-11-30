@@ -66,7 +66,7 @@ export function PeopleConnectionDialog({
               spellCheck={false}
               placeholder="pc_live_..."
               value={credential}
-              onChange={(e) => setCredential(e.target.value)}
+              onChange={(e) => { setCredential(e.target.value); }}
               aria-describedby="people-cloner-token-help"
             />
             <p id="people-cloner-token-help" className="text-xs text-muted-foreground">
@@ -83,7 +83,7 @@ export function PeopleConnectionDialog({
             <Button
               type="button"
               variant="outline"
-              onClick={() => onOpenChange(false)}
+              onClick={() => { onOpenChange(false); }}
               disabled={submitting}
             >
               Cancel

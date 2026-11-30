@@ -206,7 +206,7 @@ export default function JobsPage() {
             variant="outline"
             size="sm"
             className="border-border gap-1.5"
-            onClick={() => setConfirmClearOpen(true)}
+            onClick={() => { setConfirmClearOpen(true); }}
           >
             <Trash2 className="h-3.5 w-3.5" /> Clear Completed ({succeededCount})
           </Button>
@@ -296,7 +296,7 @@ export default function JobsPage() {
                     <TableRow
                       key={job.id}
                       className="border-border cursor-pointer hover:bg-muted/50"
-                      onClick={() => setSelectedJob(job)}
+                      onClick={() => { setSelectedJob(job); }}
                     >
                       <TableCell className="font-mono text-xs">{formatJobType(job.job_type)}</TableCell>
                       <TableCell>
@@ -324,7 +324,7 @@ export default function JobsPage() {
         </>
       )}
 
-      <Sheet open={!!selectedJob} onOpenChange={(o) => !o && setSelectedJob(null)}>
+      <Sheet open={!!selectedJob} onOpenChange={(o) => { if (!o) setSelectedJob(null); }}>
         <SheetContent className="w-full sm:max-w-lg bg-background border-border overflow-hidden flex flex-col">
           <SheetHeader>
             <SheetTitle className="text-foreground">Job Detail</SheetTitle>
@@ -370,7 +370,7 @@ export default function JobsPage() {
                   <Button
                     variant="outline"
                     className="w-full"
-                    onClick={() => retryMutation.mutate(selectedJob.id)}
+                    onClick={() => { retryMutation.mutate(selectedJob.id); }}
                     disabled={retryMutation.isPending}
                   >
                     <RefreshCw className="h-4 w-4 mr-2" />
@@ -427,7 +427,7 @@ export default function JobsPage() {
                   <Button
                     variant="outline"
                     className="w-full border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                    onClick={() => setConfirmDeleteJobOpen(true)}
+                    onClick={() => { setConfirmDeleteJobOpen(true); }}
                     disabled={deleteJobMutation.isPending}
                   >
                     <Trash2 className="h-4 w-4 mr-2" />
@@ -452,7 +452,7 @@ export default function JobsPage() {
             <AlertDialogCancel className="border-border">Cancel</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() => clearCompletedMutation.mutate()}
+              onClick={() => { clearCompletedMutation.mutate(); }}
               disabled={clearCompletedMutation.isPending}
             >
               Clear Completed
@@ -473,7 +473,7 @@ export default function JobsPage() {
             <AlertDialogCancel className="border-border">Cancel</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() => selectedJob && deleteJobMutation.mutate(selectedJob.id)}
+              onClick={() => { if (selectedJob) deleteJobMutation.mutate(selectedJob.id); }}
               disabled={deleteJobMutation.isPending}
             >
               Delete Job

@@ -227,12 +227,12 @@ export default function CampaignsPage() {
       key={c.id} campaign={c}
       avatarName={c.avatars?.name} productName={c.products?.name}
       assetCount={assetCounts[c.id] ?? 0}
-      onClick={() => navigate(`/campaigns/${c.id}`)}
-      onEdit={opts.readOnly ? undefined : () => setEditingCampaign(c)}
-      onDuplicate={opts.readOnly ? undefined : () => duplicateMutation.mutate(c)}
-      onArchive={opts.readOnly ? undefined : () => archiveMutation.mutate(c.id)}
-      onDelete={opts.readOnly ? undefined : () => setDeletingId(c.id)}
-      onShare={!opts.readOnly && activeTeamId && isActiveTeamOwner ? () => setShareTarget({ id: c.id, name: c.name }) : undefined}
+      onClick={() => { navigate(`/campaigns/${c.id}`); }}
+      onEdit={opts.readOnly ? undefined : () => { setEditingCampaign(c); }}
+      onDuplicate={opts.readOnly ? undefined : () => { duplicateMutation.mutate(c); }}
+      onArchive={opts.readOnly ? undefined : () => { archiveMutation.mutate(c.id); }}
+      onDelete={opts.readOnly ? undefined : () => { setDeletingId(c.id); }}
+      onShare={!opts.readOnly && activeTeamId && isActiveTeamOwner ? () => { setShareTarget({ id: c.id, name: c.name }); } : undefined}
       readOnly={opts.readOnly}
       ownerInfo={opts.ownerInfo}
     />
@@ -241,7 +241,7 @@ export default function CampaignsPage() {
   return (
     <div>
       <PageHeader title="Campaigns" description="Combine avatars and products to generate marketing assets">
-        <Button onClick={() => setShowCreate(true)} className="gradient-primary text-primary-foreground gap-2">
+        <Button onClick={() => { setShowCreate(true); }} className="gradient-primary text-primary-foreground gap-2">
           <Plus className="h-4 w-4" /> New Campaign
         </Button>
       </PageHeader>
@@ -268,7 +268,7 @@ export default function CampaignsPage() {
                   <TabsTrigger value="mine">Mine</TabsTrigger>
                 </TabsList>
               </Tabs>
-              <Select value={teamMemberProfiles.find((m: any) => m.id === memberFilter) ? memberFilter : ""} onValueChange={(v) => setMemberFilter(v)}>
+              <Select value={teamMemberProfiles.find((m: any) => m.id === memberFilter) ? memberFilter : ""} onValueChange={(v) => { setMemberFilter(v); }}>
                 <SelectTrigger className="w-[200px] bg-card border-border"><SelectValue placeholder="Filter by member..." /></SelectTrigger>
                 <SelectContent className="bg-card border-border">
                   {teamMemberProfiles.map((m: any) => (
@@ -285,9 +285,9 @@ export default function CampaignsPage() {
         <div className="flex flex-col sm:flex-row gap-3 mb-6">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search campaigns..." className="pl-10 bg-card border-border" />
+            <Input value={search} onChange={(e) => { setSearch(e.target.value); }} placeholder="Search campaigns..." className="pl-10 bg-card border-border" />
           </div>
-          <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as FilterStatus)}>
+          <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v as FilterStatus); }}>
             <SelectTrigger className="w-full sm:w-[140px] bg-card border-border"><SelectValue /></SelectTrigger>
             <SelectContent className="bg-card border-border">
               <SelectItem value="all">All statuses</SelectItem>
@@ -299,7 +299,7 @@ export default function CampaignsPage() {
               <SelectItem value="archived">Archived</SelectItem>
             </SelectContent>
           </Select>
-          <Select value={sort} onValueChange={(v) => setSort(v as SortOption)}>
+          <Select value={sort} onValueChange={(v) => { setSort(v as SortOption); }}>
             <SelectTrigger className="w-full sm:w-[140px] bg-card border-border"><SelectValue /></SelectTrigger>
             <SelectContent className="bg-card border-border">
               <SelectItem value="newest">Newest</SelectItem>
@@ -311,7 +311,7 @@ export default function CampaignsPage() {
       )}
 
       {filtered.length === 0 && campaigns.length === 0 && sharedCampaigns.length === 0 ? (
-        <EmptyState icon={Megaphone} title="No campaigns yet" description="Create an avatar and product first, then generate your first campaign." actionLabel="Create Campaign" onAction={() => setShowCreate(true)} />
+        <EmptyState icon={Megaphone} title="No campaigns yet" description="Create an avatar and product first, then generate your first campaign." actionLabel="Create Campaign" onAction={() => { setShowCreate(true); }} />
       ) : filtered.length === 0 && (mode !== "member" || sharedCampaigns.length === 0) ? (
         <EmptyState icon={Search} title="No results" description="Try a different search or filter." />
       ) : mode === "owner" && memberFilter === "all" ? (
@@ -373,21 +373,21 @@ export default function CampaignsPage() {
             <DialogTitle className="text-foreground">New Campaign</DialogTitle>
           </DialogHeader>
           <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4">
-            <CreateCampaignWizard onComplete={(id) => { setShowCreate(false); invalidate(); navigate(`/campaigns/${id}`, { state: { promptGenerate: true } }); }} onCancel={() => setShowCreate(false)} />
+            <CreateCampaignWizard onComplete={(id) => { setShowCreate(false); invalidate(); navigate(`/campaigns/${id}`, { state: { promptGenerate: true } }); }} onCancel={() => { setShowCreate(false); }} />
           </div>
         </DialogContent>
       </Dialog>
 
-      <Dialog open={!!editingCampaign} onOpenChange={(o) => !o && setEditingCampaign(null)}>
+      <Dialog open={!!editingCampaign} onOpenChange={(o) => { if (!o) setEditingCampaign(null); }}>
         <DialogContent className="bg-background border-border max-w-lg">
           <DialogHeader><DialogTitle className="text-foreground">Edit Campaign</DialogTitle></DialogHeader>
           {editingCampaign && (
-            <CampaignEditForm initialData={editingCampaign} onSubmit={async (d) => { await updateMutation.mutateAsync({ id: editingCampaign.id, data: { name: d.name, objective: d.objective, notes: d.notes } }); }} onCancel={() => setEditingCampaign(null)} isSubmitting={updateMutation.isPending} />
+            <CampaignEditForm initialData={editingCampaign} onSubmit={async (d) => { await updateMutation.mutateAsync({ id: editingCampaign.id, data: { name: d.name, objective: d.objective, notes: d.notes } }); }} onCancel={() => { setEditingCampaign(null); }} isSubmitting={updateMutation.isPending} />
           )}
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={!!deletingId} onOpenChange={(o) => !o && setDeletingId(null)}>
+      <AlertDialog open={!!deletingId} onOpenChange={(o) => { if (!o) setDeletingId(null); }}>
         <AlertDialogContent className="bg-background border-border">
           <AlertDialogHeader>
             <AlertDialogTitle className="text-foreground">Delete Campaign</AlertDialogTitle>
@@ -395,7 +395,7 @@ export default function CampaignsPage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel className="border-border">Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => deletingId && deleteMutation.mutate(deletingId)} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Delete</AlertDialogAction>
+            <AlertDialogAction onClick={() => { if (deletingId) deleteMutation.mutate(deletingId); }} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Delete</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -403,7 +403,7 @@ export default function CampaignsPage() {
       {shareTarget && (
         <ShareAssetModal
           open={!!shareTarget}
-          onOpenChange={(o) => !o && setShareTarget(null)}
+          onOpenChange={(o) => { if (!o) setShareTarget(null); }}
           resourceType="campaign"
           resourceId={shareTarget.id}
           resourceName={shareTarget.name}

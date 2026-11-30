@@ -163,14 +163,14 @@ export default function AssetsPage() {
             Page {page + 1} of {totalPages} · {total} assets
           </span>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
+            <Button variant="outline" size="sm" disabled={page === 0} onClick={() => { setPage((p) => p - 1); }}>
               Previous
             </Button>
             <Button
               variant="outline"
               size="sm"
               disabled={page + 1 >= totalPages}
-              onClick={() => setPage((p) => p + 1)}
+              onClick={() => { setPage((p) => p + 1); }}
             >
               Next
             </Button>

@@ -78,7 +78,7 @@ export function AiChatPanelProvider({ children }: { children: React.ReactNode })
   }, []);
 
   const toggle = useCallback(
-    (trigger?: HTMLElement | null) => (isOpen ? close() : open(trigger)),
+    (trigger?: HTMLElement | null) => { isOpen ? close() : open(trigger); },
     [isOpen, open, close],
   );
 

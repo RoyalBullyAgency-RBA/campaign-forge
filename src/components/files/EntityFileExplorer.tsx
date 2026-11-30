@@ -403,7 +403,7 @@ export function EntityFileExplorer({
                 label="All Files"
                 icon={<FolderOpen className="h-4 w-4" />}
                 active={currentFolderId === null}
-                onClick={() => setCurrentFolderId(null)}
+                onClick={() => { setCurrentFolderId(null); }}
                 depth={0}
               />
               <FolderTree
@@ -419,7 +419,7 @@ export function EntityFileExplorer({
               <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-border/50">
                 <Breadcrumb
                   path={breadcrumb}
-                  onJump={(id) => setCurrentFolderId(id)}
+                  onJump={(id) => { setCurrentFolderId(id); }}
                 />
                 {canManage && (
                   <div className="flex items-center gap-1.5 shrink-0">
@@ -488,9 +488,9 @@ export function EntityFileExplorer({
                           {currentSubfolders.map((folder) => (
                             <div
                               key={folder.id}
-                              onDoubleClick={() => setCurrentFolderId(folder.id)}
+                              onDoubleClick={() => { setCurrentFolderId(folder.id); }}
                               className="group flex items-center gap-2 rounded-lg border border-border/50 bg-muted/10 p-2.5 cursor-pointer hover:border-primary/40"
-                              onClick={() => setCurrentFolderId(folder.id)}
+                              onClick={() => { setCurrentFolderId(folder.id); }}
                             >
                               <Folder className="h-4 w-4 text-primary shrink-0" />
                               <span className="text-sm text-foreground truncate flex-1">
@@ -498,7 +498,7 @@ export function EntityFileExplorer({
                               </span>
                               {canManage && (
                                 <DropdownMenu>
-                                  <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                                  <DropdownMenuTrigger asChild onClick={(e) => { e.stopPropagation(); }}>
                                     <Button
                                       size="icon"
                                       variant="ghost"
@@ -507,7 +507,7 @@ export function EntityFileExplorer({
                                       <MoreVertical className="h-3.5 w-3.5" />
                                     </Button>
                                   </DropdownMenuTrigger>
-                                  <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+                                  <DropdownMenuContent align="end" onClick={(e) => { e.stopPropagation(); }}>
                                     <DropdownMenuItem
                                       onClick={() => {
                                         setRenameTarget(folder);
@@ -518,7 +518,7 @@ export function EntityFileExplorer({
                                     </DropdownMenuItem>
                                     <DropdownMenuItem
                                       className="text-destructive focus:text-destructive"
-                                      onClick={() => setDeleteFolderTarget(folder)}
+                                      onClick={() => { setDeleteFolderTarget(folder); }}
                                     >
                                       <Trash2 className="h-3.5 w-3.5 mr-2" /> Delete
                                     </DropdownMenuItem>
@@ -543,7 +543,7 @@ export function EntityFileExplorer({
                               <li
                                 key={f.id}
                                 className="flex items-center gap-3 rounded-lg border border-border/50 bg-muted/10 p-3 hover:border-primary/40 cursor-pointer transition-colors"
-                                onClick={() => setPreviewFile(f)}
+                                onClick={() => { setPreviewFile(f); }}
                               >
                                 <div className="rounded-md bg-muted/50 p-2 shrink-0">
                                   <FileText className="h-4 w-4 text-muted-foreground" />
@@ -580,19 +580,18 @@ export function EntityFileExplorer({
                                 </Button>
                                 {canManage && (
                                   <DropdownMenu>
-                                    <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                                    <DropdownMenuTrigger asChild onClick={(e) => { e.stopPropagation(); }}>
                                       <Button size="icon" variant="ghost" aria-label="More">
                                         <MoreVertical className="h-4 w-4" />
                                       </Button>
                                     </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+                                    <DropdownMenuContent align="end" onClick={(e) => { e.stopPropagation(); }}>
                                       <DropdownMenuLabel className="text-xs">
                                         <Move className="h-3 w-3 inline mr-1" /> Move to
                                       </DropdownMenuLabel>
                                       <DropdownMenuItem
                                         disabled={f.folder_id === null}
-                                        onClick={() =>
-                                          moveFileMutation.mutate({ file: f, folderId: null })
+                                        onClick={() => { moveFileMutation.mutate({ file: f, folderId: null }); }
                                         }
                                       >
                                         All Files (root)
@@ -602,11 +601,10 @@ export function EntityFileExplorer({
                                         .map((fo) => (
                                           <DropdownMenuItem
                                             key={fo.id}
-                                            onClick={() =>
-                                              moveFileMutation.mutate({
+                                            onClick={() => { moveFileMutation.mutate({
                                                 file: f,
                                                 folderId: fo.id,
-                                              })
+                                              }); }
                                             }
                                           >
                                             {folderPath(fo, foldersById)}
@@ -615,7 +613,7 @@ export function EntityFileExplorer({
                                       <DropdownMenuSeparator />
                                       <DropdownMenuItem
                                         className="text-destructive focus:text-destructive"
-                                        onClick={() => setDeleteFileTarget(f)}
+                                        onClick={() => { setDeleteFileTarget(f); }}
                                       >
                                         <Trash2 className="h-3.5 w-3.5 mr-2" /> Delete
                                       </DropdownMenuItem>
@@ -643,7 +641,7 @@ export function EntityFileExplorer({
           </DialogHeader>
           <Input
             value={newFolderName}
-            onChange={(e) => setNewFolderName(e.target.value)}
+            onChange={(e) => { setNewFolderName(e.target.value); }}
             placeholder="Folder name"
             autoFocus
             onKeyDown={(e) => {
@@ -654,11 +652,11 @@ export function EntityFileExplorer({
             }}
           />
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setNewFolderOpen(false)}>
+            <Button variant="outline" onClick={() => { setNewFolderOpen(false); }}>
               Cancel
             </Button>
             <Button
-              onClick={() => createFolderMutation.mutate(newFolderName)}
+              onClick={() => { createFolderMutation.mutate(newFolderName); }}
               disabled={createFolderMutation.isPending || !newFolderName.trim()}
               className="gradient-primary text-primary-foreground"
             >
@@ -668,14 +666,14 @@ export function EntityFileExplorer({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={!!renameTarget} onOpenChange={(o) => !o && setRenameTarget(null)}>
+      <Dialog open={!!renameTarget} onOpenChange={(o) => { if (!o) setRenameTarget(null); }}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle>Rename Folder</DialogTitle>
           </DialogHeader>
           <Input
             value={renameValue}
-            onChange={(e) => setRenameValue(e.target.value)}
+            onChange={(e) => { setRenameValue(e.target.value); }}
             autoFocus
             onKeyDown={(e) => {
               if (e.key === "Enter" && renameTarget) {
@@ -685,13 +683,12 @@ export function EntityFileExplorer({
             }}
           />
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setRenameTarget(null)}>
+            <Button variant="outline" onClick={() => { setRenameTarget(null); }}>
               Cancel
             </Button>
             <Button
               onClick={() =>
-                renameTarget &&
-                renameFolderMutation.mutate({ id: renameTarget.id, name: renameValue })
+                { if (renameTarget) renameFolderMutation.mutate({ id: renameTarget.id, name: renameValue }); }
               }
               disabled={renameFolderMutation.isPending || !renameValue.trim()}
               className="gradient-primary text-primary-foreground"
@@ -704,7 +701,7 @@ export function EntityFileExplorer({
 
       <AlertDialog
         open={!!deleteFolderTarget}
-        onOpenChange={(o) => !o && setDeleteFolderTarget(null)}
+        onOpenChange={(o) => { if (!o) setDeleteFolderTarget(null); }}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -719,7 +716,7 @@ export function EntityFileExplorer({
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() =>
-                deleteFolderTarget && deleteFolderMutation.mutate(deleteFolderTarget)
+                { if (deleteFolderTarget) deleteFolderMutation.mutate(deleteFolderTarget); }
               }
             >
               Delete
@@ -730,7 +727,7 @@ export function EntityFileExplorer({
 
       <AlertDialog
         open={!!deleteFileTarget}
-        onOpenChange={(o) => !o && setDeleteFileTarget(null)}
+        onOpenChange={(o) => { if (!o) setDeleteFileTarget(null); }}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -743,7 +740,7 @@ export function EntityFileExplorer({
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() => deleteFileTarget && deleteFileMutation.mutate(deleteFileTarget)}
+              onClick={() => { if (deleteFileTarget) deleteFileMutation.mutate(deleteFileTarget); }}
             >
               Delete
             </AlertDialogAction>
@@ -826,7 +823,7 @@ function FolderTree({
             label={c.name}
             icon={<Folder className="h-4 w-4" />}
             active={currentFolderId === c.id}
-            onClick={() => onSelect(c.id)}
+            onClick={() => { onSelect(c.id); }}
             depth={depth}
           />
           <FolderTree
@@ -852,7 +849,7 @@ function Breadcrumb({
   return (
     <div className="flex items-center gap-1 text-xs text-muted-foreground min-w-0 overflow-hidden">
       <button
-        onClick={() => onJump(null)}
+        onClick={() => { onJump(null); }}
         className="hover:text-foreground truncate"
       >
         All Files
@@ -861,7 +858,7 @@ function Breadcrumb({
         <span key={p.id} className="flex items-center gap-1 min-w-0">
           <ChevronRight className="h-3 w-3 shrink-0" />
           <button
-            onClick={() => onJump(p.id)}
+            onClick={() => { onJump(p.id); }}
             className="hover:text-foreground truncate"
           >
             {p.name}

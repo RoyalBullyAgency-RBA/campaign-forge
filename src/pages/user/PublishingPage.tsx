@@ -238,7 +238,7 @@ export default function PublishingPage() {
               <SelectItem value="instagram">Instagram</SelectItem>
             </SelectContent>
           </Select>
-          <Input placeholder="Search caption or campaign" className="max-w-sm" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Input placeholder="Search caption or campaign" className="max-w-sm" value={search} onChange={(e) => { setSearch(e.target.value); }} />
         </div>
 
         <TabsContent value={tab} className="mt-4">
@@ -251,7 +251,7 @@ export default function PublishingPage() {
               {filtered.map((p) => (
                 <button
                   key={p.id}
-                  onClick={() => setDetailPost(p)}
+                  onClick={() => { setDetailPost(p); }}
                   className="w-full text-left p-3 border border-border rounded-lg hover:bg-muted/30 transition flex items-start gap-3"
                 >
                   <div className="flex-1 min-w-0">
@@ -270,7 +270,7 @@ export default function PublishingPage() {
                         </span>
                       ))}
                       {p.campaign_id && p.campaigns?.name && (
-                        <Link to={`/campaigns/${p.campaign_id}`} onClick={(e) => e.stopPropagation()} className="underline hover:text-foreground">
+                        <Link to={`/campaigns/${p.campaign_id}`} onClick={(e) => { e.stopPropagation(); }} className="underline hover:text-foreground">
                           {p.campaigns.name}
                         </Link>
                       )}
@@ -283,7 +283,7 @@ export default function PublishingPage() {
         </TabsContent>
       </Tabs>
 
-      <Dialog open={!!detailPost} onOpenChange={(o) => !o && setDetailPost(null)}>
+      <Dialog open={!!detailPost} onOpenChange={(o) => { if (!o) setDetailPost(null); }}>
         <DialogContent className="max-w-2xl">
           {detailPost && (
             <>
@@ -353,14 +353,14 @@ export default function PublishingPage() {
                     </Button>
                   </>
                 )}
-                <Button variant="secondary" onClick={() => setDetailPost(null)}>Close</Button>
+                <Button variant="secondary" onClick={() => { setDetailPost(null); }}>Close</Button>
               </DialogFooter>
             </>
           )}
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={!!cancelPost} onOpenChange={(o) => !o && setCancelPost(null)}>
+      <AlertDialog open={!!cancelPost} onOpenChange={(o) => { if (!o) setCancelPost(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Cancel this scheduled post?</AlertDialogTitle>
@@ -373,7 +373,7 @@ export default function PublishingPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <Dialog open={!!reschedulePost} onOpenChange={(o) => !o && setReschedulePost(null)}>
+      <Dialog open={!!reschedulePost} onOpenChange={(o) => { if (!o) setReschedulePost(null); }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Reschedule post</DialogTitle>
@@ -381,11 +381,11 @@ export default function PublishingPage() {
           {reschedulePost && (
             <div className="space-y-3">
               <div className="text-xs text-muted-foreground">Timezone: {reschedulePost.scheduled_timezone}</div>
-              <Input type="datetime-local" value={rescheduleLocal} onChange={(e) => setRescheduleLocal(e.target.value)} />
+              <Input type="datetime-local" value={rescheduleLocal} onChange={(e) => { setRescheduleLocal(e.target.value); }} />
             </div>
           )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setReschedulePost(null)}>Cancel</Button>
+            <Button variant="outline" onClick={() => { setReschedulePost(null); }}>Cancel</Button>
             <Button onClick={doReschedule}>Save new time</Button>
           </DialogFooter>
         </DialogContent>

@@ -12,8 +12,8 @@ function ImageTile({ image }: { image: AiChatMessageImage }) {
     let cancelled = false;
     if (image.status === "completed" && image.file_path) {
       getChatFileUrl(image.file_path)
-        .then((u) => !cancelled && setUrl(u))
-        .catch(() => !cancelled && setUrl(null));
+        .then((u) => { if (!cancelled) setUrl(u); })
+        .catch(() => { if (!cancelled) setUrl(null); });
     } else {
       setUrl(null);
     }

@@ -194,7 +194,7 @@ Deno.test("timeout maps to retryable", async () => {
     timeoutMs: 10,
     fetchImpl: (_input, init) =>
       new Promise<Response>((_res, rej) => {
-        init?.signal?.addEventListener("abort", () => rej(new Error("aborted")));
+        init?.signal?.addEventListener("abort", () => { rej(new Error("aborted")); });
       }),
   });
   const e = await adapter.listPeople().catch((x: unknown) => x);

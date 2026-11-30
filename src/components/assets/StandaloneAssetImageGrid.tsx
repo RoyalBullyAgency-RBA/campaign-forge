@@ -18,8 +18,8 @@ function ImageTile({
     let cancelled = false;
     if (image.status === "completed" && image.file_path) {
       getStandaloneImageUrl(image.file_path)
-        .then((u) => !cancelled && setUrl(u))
-        .catch(() => !cancelled && setUrl(null));
+        .then((u) => { if (!cancelled) setUrl(u); })
+        .catch(() => { if (!cancelled) setUrl(null); });
     } else {
       setUrl(null);
     }
@@ -77,7 +77,7 @@ function ImageTile({
               className="h-6 w-6"
               disabled={retrying}
               aria-label={`Retry image ${image.variation_index + 1}`}
-              onClick={() => onRetry(image.variation_index)}
+              onClick={() => { onRetry(image.variation_index); }}
             >
               <RefreshCw className={`h-3 w-3 ${retrying ? "animate-spin" : ""}`} />
             </Button>
@@ -116,7 +116,7 @@ export function StandaloneAssetImageGrid({
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold">Generated images</h3>
         {anyFailed && (
-          <Button variant="outline" size="sm" disabled={retrying} onClick={() => onRetry()}>
+          <Button variant="outline" size="sm" disabled={retrying} onClick={() => { onRetry(); }}>
             <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${retrying ? "animate-spin" : ""}`} />
             Retry failed
           </Button>
@@ -124,7 +124,7 @@ export function StandaloneAssetImageGrid({
       </div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {images.map((img) => (
-          <ImageTile key={img.id} image={img} onRetry={(i) => onRetry(i)} retrying={retrying} />
+          <ImageTile key={img.id} image={img} onRetry={(i) => { onRetry(i); }} retrying={retrying} />
         ))}
       </div>
     </div>

@@ -25,7 +25,7 @@ export function ChatSidebar({ conversations, activeId, onSelect, onNew }: ChatSi
         {conversations.map((c) => (
           <button
             key={c.id}
-            onClick={() => onSelect(c.id)}
+            onClick={() => { onSelect(c.id); }}
             className={`w-full text-left rounded-lg px-3 py-2 text-xs transition-colors ${
               activeId === c.id ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted"
             }`}

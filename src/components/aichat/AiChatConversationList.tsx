@@ -66,7 +66,7 @@ export function AiChatConversationList({
                       value={draft}
                       autoFocus
                       className="h-7 text-xs"
-                      onChange={(e) => setDraft(e.target.value)}
+                      onChange={(e) => { setDraft(e.target.value); }}
                       onKeyDown={(e) => {
                         if (e.key === "Enter" && draft.trim()) {
                           onRename(conversation.id, draft.trim());
@@ -93,7 +93,7 @@ export function AiChatConversationList({
                       variant="ghost"
                       className="h-7 w-7 shrink-0"
                       aria-label="Cancel rename"
-                      onClick={() => setEditingId(null)}
+                      onClick={() => { setEditingId(null); }}
                     >
                       <X className="h-3 w-3" />
                     </Button>
@@ -102,7 +102,7 @@ export function AiChatConversationList({
                   <>
                     <button
                       type="button"
-                      onClick={() => onSelect(conversation.id)}
+                      onClick={() => { onSelect(conversation.id); }}
                       className="flex min-w-0 flex-1 items-center gap-2 py-1 text-left"
                     >
                       <MessageSquare
@@ -127,7 +127,7 @@ export function AiChatConversationList({
                       variant="ghost"
                       className="h-7 w-7 shrink-0 text-muted-foreground opacity-0 hover:text-destructive group-hover:opacity-100 focus-visible:opacity-100"
                       aria-label={`Delete ${conversation.title}`}
-                      onClick={() => setPendingDelete(conversation)}
+                      onClick={() => { setPendingDelete(conversation); }}
                     >
                       <Trash2 className="h-3 w-3" />
                     </Button>
@@ -139,7 +139,7 @@ export function AiChatConversationList({
         </ul>
       </ScrollArea>
 
-      <AlertDialog open={!!pendingDelete} onOpenChange={(o) => !o && setPendingDelete(null)}>
+      <AlertDialog open={!!pendingDelete} onOpenChange={(o) => { if (!o) setPendingDelete(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete conversation?</AlertDialogTitle>

@@ -436,7 +436,7 @@ export function CampaignChat({ campaignId, campaignAvatarId, campaignProductId }
               isStreaming={isStreaming && i === messages.length - 1 && msg.role === "assistant" && !msg.pending && !msg.failed && !msg.customAsset}
               onSaveAsAsset={
                 msg.role === "assistant" && !msg.customAsset && !msg.pending && !msg.failed
-                  ? () => handleSaveAsAsset(msg.content, msg.id)
+                  ? () => { handleSaveAsAsset(msg.content, msg.id); }
                   : undefined
               }
             />
@@ -449,7 +449,7 @@ export function CampaignChat({ campaignId, campaignAvatarId, campaignProductId }
             <Textarea
               ref={textareaRef}
               value={input}
-              onChange={(e) => setInput(e.target.value)}
+              onChange={(e) => { setInput(e.target.value); }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
@@ -476,7 +476,7 @@ export function CampaignChat({ campaignId, campaignAvatarId, campaignProductId }
       <SaveAssetDialog
         open={saveDialogOpen}
         onOpenChange={setSaveDialogOpen}
-        onSave={(title) => saveAssetMutation.mutate(title)}
+        onSave={(title) => { saveAssetMutation.mutate(title); }}
         isSaving={saveAssetMutation.isPending}
       />
     </div>

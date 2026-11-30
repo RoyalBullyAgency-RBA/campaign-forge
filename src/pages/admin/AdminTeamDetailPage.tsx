@@ -217,7 +217,7 @@ export default function AdminTeamDetailPage() {
 
   return (
     <div className="space-y-6">
-      <Button variant="ghost" size="sm" onClick={() => navigate("/admin/teams")} className="gap-1.5 -ml-2">
+      <Button variant="ghost" size="sm" onClick={() => { navigate("/admin/teams"); }} className="gap-1.5 -ml-2">
         <ArrowLeft className="h-4 w-4" /> All teams
       </Button>
 
@@ -226,11 +226,11 @@ export default function AdminTeamDetailPage() {
           {joined ? "Joined" : "Not joined"}
         </Badge>
         {joined ? (
-          <Button variant="outline" size="sm" className="gap-1.5 border-border" onClick={() => setLeaveOpen(true)}>
+          <Button variant="outline" size="sm" className="gap-1.5 border-border" onClick={() => { setLeaveOpen(true); }}>
             <LogOut className="h-3.5 w-3.5" /> Leave
           </Button>
         ) : (
-          <Button variant="outline" size="sm" className="gap-1.5 border-border" onClick={() => joinMutation.mutate()} disabled={joinMutation.isPending}>
+          <Button variant="outline" size="sm" className="gap-1.5 border-border" onClick={() => { joinMutation.mutate(); }} disabled={joinMutation.isPending}>
             {joinMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <LogIn className="h-3.5 w-3.5" />} Join
           </Button>
         )}
@@ -329,7 +329,7 @@ export default function AdminTeamDetailPage() {
                   {campaigns.map((c: any) => {
                     const creator = profileMap[c.user_id];
                     return (
-                      <TableRow key={c.id} className="border-border hover:bg-muted/50 cursor-pointer" onClick={() => navigate(`/campaigns/${c.id}`)}>
+                      <TableRow key={c.id} className="border-border hover:bg-muted/50 cursor-pointer" onClick={() => { navigate(`/campaigns/${c.id}`); }}>
                         <TableCell className="text-sm font-medium text-foreground">{c.name}</TableCell>
                         <TableCell><StatusBadge status={c.status} /></TableCell>
                         <TableCell className="text-xs text-muted-foreground">{creator?.full_name ?? creator?.email ?? c.user_id.slice(0, 8)}</TableCell>
@@ -349,7 +349,7 @@ export default function AdminTeamDetailPage() {
           <div className="flex justify-end">
             <Button
               className="gradient-primary text-primary-foreground gap-2"
-              onClick={() => setShowCreateProduct(true)}
+              onClick={() => { setShowCreateProduct(true); }}
               disabled={!joined}
               title={!joined ? "Join this team to create products" : undefined}
             >
@@ -459,7 +459,7 @@ export default function AdminTeamDetailPage() {
           <DialogHeader><DialogTitle>Create product for {team.name}</DialogTitle></DialogHeader>
           <ProductForm
             onSubmit={async (data) => { await createProductMutation.mutateAsync(data); }}
-            onCancel={() => setShowCreateProduct(false)}
+            onCancel={() => { setShowCreateProduct(false); }}
             isSubmitting={createProductMutation.isPending}
             submitLabel="Create Product"
           />
@@ -474,7 +474,7 @@ export default function AdminTeamDetailPage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => leaveMutation.mutate()} disabled={leaveMutation.isPending}>
+            <AlertDialogAction onClick={() => { leaveMutation.mutate(); }} disabled={leaveMutation.isPending}>
               {leaveMutation.isPending ? "Leaving..." : "Leave"}
             </AlertDialogAction>
           </AlertDialogFooter>

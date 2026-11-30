@@ -188,11 +188,11 @@ export default function AdminTeamsPage() {
           <Input
             placeholder="Search by team, owner name or email..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setSearch(e.target.value); }}
             className="pl-9 bg-card border-border"
           />
         </div>
-        <Select value={sort} onValueChange={(v) => setSort(v as SortOption)}>
+        <Select value={sort} onValueChange={(v) => { setSort(v as SortOption); }}>
           <SelectTrigger className="w-full sm:w-44 bg-card border-border"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="newest">Newest first</SelectItem>
@@ -224,7 +224,7 @@ export default function AdminTeamsPage() {
                 const owner = ownerMap[t.owner_id];
                 const joined = isJoined(t.id);
                 return (
-                  <TableRow key={t.id} className="border-border hover:bg-muted/50 cursor-pointer" onClick={() => navigate(`/admin/teams/${t.id}`)}>
+                  <TableRow key={t.id} className="border-border hover:bg-muted/50 cursor-pointer" onClick={() => { navigate(`/admin/teams/${t.id}`); }}>
                     <TableCell>
                       <p className="text-sm font-medium text-foreground">{t.name}</p>
                       <p className="text-[10px] text-muted-foreground font-mono">{t.id.slice(0, 8)}</p>
@@ -244,14 +244,14 @@ export default function AdminTeamsPage() {
                         {joined ? "Joined" : "Not joined"}
                       </Badge>
                     </TableCell>
-                    <TableCell onClick={(e) => e.stopPropagation()}>
+                    <TableCell onClick={(e) => { e.stopPropagation(); }}>
                       <div className="flex items-center gap-2">
                         {joined ? (
                           <Button
                             variant="outline"
                             size="sm"
                             className="text-xs gap-1.5 border-border"
-                            onClick={() => setLeavingTeamId(t.id)}
+                            onClick={() => { setLeavingTeamId(t.id); }}
                             disabled={leaveMutation.isPending}
                           >
                             <LogOut className="h-3.5 w-3.5" /> Leave
@@ -261,7 +261,7 @@ export default function AdminTeamsPage() {
                             variant="outline"
                             size="sm"
                             className="text-xs gap-1.5 border-border"
-                            onClick={() => joinMutation.mutate(t.id)}
+                            onClick={() => { joinMutation.mutate(t.id); }}
                             disabled={joinMutation.isPending}
                           >
                             {joinMutation.isPending && joinMutation.variables === t.id
@@ -270,7 +270,7 @@ export default function AdminTeamsPage() {
                             Join
                           </Button>
                         )}
-                        <Button variant="ghost" size="icon" onClick={() => navigate(`/admin/teams/${t.id}`)}>
+                        <Button variant="ghost" size="icon" onClick={() => { navigate(`/admin/teams/${t.id}`); }}>
                           <ChevronRight className="h-4 w-4 text-muted-foreground" />
                         </Button>
                       </div>
@@ -283,7 +283,7 @@ export default function AdminTeamsPage() {
         </Card>
       )}
 
-      <AlertDialog open={!!leavingTeamId} onOpenChange={(open) => !open && setLeavingTeamId(null)}>
+      <AlertDialog open={!!leavingTeamId} onOpenChange={(open) => { if (!open) setLeavingTeamId(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Leave this team?</AlertDialogTitle>
@@ -294,7 +294,7 @@ export default function AdminTeamsPage() {
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={() => leavingTeamId && leaveMutation.mutate(leavingTeamId)}
+              onClick={() => { if (leavingTeamId) leaveMutation.mutate(leavingTeamId); }}
               disabled={leaveMutation.isPending}
             >
               {leaveMutation.isPending ? "Leaving..." : "Leave team"}

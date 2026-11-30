@@ -45,7 +45,7 @@ export function TagInput({ value, onChange, placeholder = "Type and press Enter.
             {tag}
             <button
               type="button"
-              onClick={() => removeTag(i)}
+              onClick={() => { removeTag(i); }}
               className="hover:text-destructive transition-colors"
             >
               <X className="h-3 w-3" />
@@ -55,9 +55,9 @@ export function TagInput({ value, onChange, placeholder = "Type and press Enter.
       </div>
       <Input
         value={input}
-        onChange={(e) => setInput(e.target.value)}
+        onChange={(e) => { setInput(e.target.value); }}
         onKeyDown={handleKeyDown}
-        onBlur={() => input && addTag(input)}
+        onBlur={() => { if (input) addTag(input); }}
         placeholder={value.length === 0 ? placeholder : "Add more..."}
         className="border-0 bg-transparent p-0 h-7 text-sm focus-visible:ring-0 focus-visible:ring-offset-0"
       />

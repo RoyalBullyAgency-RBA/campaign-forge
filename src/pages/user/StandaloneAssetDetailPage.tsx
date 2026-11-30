@@ -163,7 +163,7 @@ export default function StandaloneAssetDetailPage() {
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div className="space-y-2 min-w-0">
-          <Button variant="ghost" size="sm" className="-ml-2" onClick={() => navigate("/assets")}>
+          <Button variant="ghost" size="sm" className="-ml-2" onClick={() => { navigate("/assets"); }}>
             <ArrowLeft className="h-4 w-4 mr-1.5" />
             Assets
           </Button>
@@ -171,26 +171,25 @@ export default function StandaloneAssetDetailPage() {
             <div className="flex items-center gap-2">
               <Input
                 value={titleDraft}
-                onChange={(e) => setTitleDraft(e.target.value)}
+                onChange={(e) => { setTitleDraft(e.target.value); }}
                 className="max-w-md"
                 aria-label="Asset title"
               />
               <Button
                 size="sm"
                 disabled={rename.isPending || !titleDraft.trim()}
-                onClick={() =>
-                  rename.mutate(titleDraft, {
+                onClick={() => { rename.mutate(titleDraft, {
                     onSuccess: () => {
                       setRenaming(false);
                       toast.success("Title updated");
                     },
                     onError: (e) => toast.error(errText(e, "Could not rename this asset")),
-                  })
+                  }); }
                 }
               >
                 Save
               </Button>
-              <Button variant="ghost" size="sm" onClick={() => setRenaming(false)}>
+              <Button variant="ghost" size="sm" onClick={() => { setRenaming(false); }}>
                 Cancel
               </Button>
             </div>
@@ -202,7 +201,7 @@ export default function StandaloneAssetDetailPage() {
                 size="icon"
                 className="h-7 w-7"
                 aria-label="Rename asset"
-                onClick={() => setRenaming(true)}
+                onClick={() => { setRenaming(true); }}
               >
                 <Pencil className="h-3.5 w-3.5" />
               </Button>
@@ -229,7 +228,7 @@ export default function StandaloneAssetDetailPage() {
             variant="outline"
             size="sm"
             disabled={regenerate.isPending}
-            onClick={() => setRegenOpen(true)}
+            onClick={() => { setRegenOpen(true); }}
           >
             {regenerate.isPending ? (
               <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
@@ -238,7 +237,7 @@ export default function StandaloneAssetDetailPage() {
             )}
             Regenerate
           </Button>
-          <Button variant="destructive" size="sm" onClick={() => setDeleteOpen(true)}>
+          <Button variant="destructive" size="sm" onClick={() => { setDeleteOpen(true); }}>
             <Trash2 className="h-3.5 w-3.5 mr-1.5" />
             Delete
           </Button>
@@ -277,11 +276,10 @@ export default function StandaloneAssetDetailPage() {
           <StandaloneAssetImageGrid
             images={images}
             retrying={retryImages.isPending}
-            onRetry={(index) =>
-              retryImages.mutate(index, {
+            onRetry={(index) => { retryImages.mutate(index, {
                 onSuccess: () => toast.success("Image generation restarted"),
                 onError: (e) => toast.error(errText(e, "Could not retry image generation")),
-              })
+              }); }
             }
           />
         </TabsContent>
@@ -313,7 +311,7 @@ export default function StandaloneAssetDetailPage() {
                   </Button>
                 </div>
               ) : (
-                <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+                <Button variant="outline" size="sm" onClick={() => { setEditing(true); }}>
                   <Pencil className="h-3.5 w-3.5 mr-1.5" />
                   Edit
                 </Button>
@@ -324,7 +322,7 @@ export default function StandaloneAssetDetailPage() {
                 <>
                   <Textarea
                     value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
+                    onChange={(e) => { setDraft(e.target.value); }}
                     className="font-mono text-xs min-h-[420px]"
                     spellCheck={false}
                     aria-label="Asset content"
@@ -368,11 +366,10 @@ export default function StandaloneAssetDetailPage() {
                         variant="outline"
                         size="sm"
                         disabled={restore.isPending}
-                        onClick={() =>
-                          restore.mutate(v.version_number, {
+                        onClick={() => { restore.mutate(v.version_number, {
                             onSuccess: () => toast.success(`Restored version ${v.version_number}`),
                             onError: (e) => toast.error(errText(e, "Could not restore that version")),
-                          })
+                          }); }
                         }
                       >
                         <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
@@ -398,19 +395,18 @@ export default function StandaloneAssetDetailPage() {
           </DialogHeader>
           <Textarea
             value={regenInstructions}
-            onChange={(e) => setRegenInstructions(e.target.value)}
+            onChange={(e) => { setRegenInstructions(e.target.value); }}
             placeholder="Optional: how should this version be different? (e.g. shorter, more playful, focus on pricing)"
             className="min-h-[110px]"
             aria-label="Regeneration instructions"
           />
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setRegenOpen(false)}>
+            <Button variant="ghost" onClick={() => { setRegenOpen(false); }}>
               Cancel
             </Button>
             <Button
               disabled={regenerate.isPending}
-              onClick={() =>
-                regenerate.mutate(regenInstructions.trim() || undefined, {
+              onClick={() => { regenerate.mutate(regenInstructions.trim() || undefined, {
                   onSuccess: (res) => {
                     setRegenOpen(false);
                     setRegenInstructions("");
@@ -421,7 +417,7 @@ export default function StandaloneAssetDetailPage() {
                     );
                   },
                   onError: (e) => toast.error(errText(e, "Regeneration failed")),
-                })
+                }); }
               }
             >
               {regenerate.isPending && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />}
@@ -443,14 +439,13 @@ export default function StandaloneAssetDetailPage() {
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={() =>
-                remove.mutate(undefined, {
+              onClick={() => { remove.mutate(undefined, {
                   onSuccess: () => {
                     toast.success("Asset deleted");
                     navigate("/assets");
                   },
                   onError: (e) => toast.error(errText(e, "Could not delete this asset")),
-                })
+                }); }
               }
             >
               Delete
