@@ -637,8 +637,9 @@ function ObjectEditor({ c, o, isNew, onDone }: { c: Client; o: RefObject; isNew:
 
 export function ClientSettingsPage() {
   const c = useCurrentClient();
-  const { renameClient, deleteClient, viewAs, setVoiceModel } = useStore();
+  const { renameClient, deleteClient, viewAs, setVoiceModel, setTone } = useStore();
   const [name, setName] = useState(c?.name ?? "");
+  const [tone, setToneText] = useState(c?.tone ?? "");
   const [confirm, setConfirm] = useState(false);
   const navigate = useNavigate();
   if (!c) return <Navigate to="/v2/clients" replace />;
@@ -707,6 +708,21 @@ export function ClientSettingsPage() {
                 ))}
               </SelectContent>
             </Select>
+          </SettingRow>
+          <SettingRow label="Tone" htmlFor="voice-tone" description="How this client sounds in every reel. Set once here; nobody picks a tone per reel." end>
+            <Input
+              id="voice-tone"
+              className="h-9 md:w-72"
+              value={tone}
+              placeholder="Calm, steady, confident"
+              onChange={(e) => setToneText(e.target.value)}
+              onBlur={() => {
+                if (tone.trim() && tone.trim() !== c.tone) {
+                  setTone(c.id, tone.trim());
+                  toast.success("Tone saved");
+                }
+              }}
+            />
           </SettingRow>
         </Panel>
         <Section title="Danger zone">

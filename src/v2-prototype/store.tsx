@@ -19,7 +19,7 @@ import {
   type Role,
   type VoiceModelId,
 } from "./data";
-import { basisNow, newReel, restoreValues, seedReels, valuesOf, type Reel, type StepKey } from "./reelData";
+import { basisNow, clipValues, fingerprint, newReel, restoreValues, seedReels, valuesOf, type Reel, type StepKey } from "./reelData";
 
 export type ViewAs = Role | "Not staff";
 export type LogLine = { id: string; at: string; text: string };
@@ -80,7 +80,7 @@ function useStoreValue() {
 
     createClient(name: string): string {
       const id = slugify(name, s.clients.map((c) => c.id));
-      const c: Client = { id, name, createdAt: today(), updatedAt: now(), updatedBy: ME, business: emptyBusiness(), brand: emptyBrand(), people: [], objects: [], voiceModel: "eleven_v4" };
+      const c: Client = { id, name, createdAt: today(), updatedAt: now(), updatedBy: ME, business: emptyBusiness(), brand: emptyBrand(), people: [], objects: [], voiceModel: "eleven_v4", tone: "Calm, steady, confident" };
       set((p) => ({ ...p, clients: [...p.clients, c] }));
       log(`Would insert client "${name}" with only its internal name.`);
       return id;
@@ -122,6 +122,10 @@ function useStoreValue() {
         voices: p.voices.some((x) => x.voice_id === v.voice_id) ? p.voices : [v, ...p.voices],
         subscription: usesSlot ? { ...p.subscription, voice_slots_used: p.subscription.voice_slots_used + 1 } : p.subscription,
       }));
+    },
+    setTone(id: string, tone: string) {
+      touch(id, (c) => ({ ...c, tone }));
+      log(`Would save this client's tone: "${tone}". Every reel's voice uses it; nobody picks a tone per reel.`);
     },
     setVoiceModel(id: string, model: VoiceModelId, name: string) {
       touch(id, (c) => ({ ...c, voiceModel: model }));
@@ -174,6 +178,22 @@ function useStoreValue() {
           }),
         }));
       }, WORK_MS[key]);
+    },
+    // Make one clip again. The Video step's version goes up with every clip take, so Voice and Finish see the change.
+    runClip(id: string, clipId: string) {
+      const setClip = (r: Reel, fn: (k: Reel["video"]["clips"][number]) => Reel["video"]["clips"][number]): Reel => ({ ...r, video: { ...r.video, clips: r.video.clips.map((k) => (k.id === clipId ? fn(k) : k)) } });
+      set((p) => ({ ...p, reels: p.reels.map((r) => (r.id === id ? { ...setClip(r, (k) => ({ ...k, working: true })), updatedAt: now() } : r)) }));
+      window.setTimeout(() => {
+        set((p) => ({
+          ...p,
+          reels: p.reels.map((r) => {
+            if (r.id !== id) return r;
+            const next = setClip(r, (k) => (k.working ? { ...k, working: false, takes: k.takes + 1, madeWith: clipValues(r, k), madeFrame: fingerprint(r, "frame") } : k));
+            const st = next.steps.video;
+            return { ...next, updatedAt: now(), steps: { ...next.steps, video: { ...st, made: st.made + 1, madeWith: valuesOf(next, "video"), madeBasis: basisNow(next, "video") } } };
+          }),
+        }));
+      }, WORK_MS.video);
     },
     // "Looks good" and "Save": take the step's current values and latest output.
     acceptStep(id: string, key: StepKey) {

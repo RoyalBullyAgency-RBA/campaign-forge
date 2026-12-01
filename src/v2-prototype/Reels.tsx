@@ -3,7 +3,7 @@
 // the steps made from it out of date. Every model here is a timer and a placeholder: no API, no credits.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
-import { AlertTriangle, ArrowLeft, ArrowRight, Check, Copy, Download, Image as ImageIcon, Loader2, Pause, Play, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Copy, Download, GripVertical, Image as ImageIcon, Loader2, Pause, Play, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -18,11 +18,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { newId, voiceModel, type Client } from "./data";
+import { newId, type Client } from "./data";
 import type { ReelKind } from "./reelData";
 import { ClientHeader, useCurrentClient } from "./ClientPages";
 import { MentionInput, PromptView } from "./MentionInput";
@@ -30,8 +32,13 @@ import {
   DEP_FROM,
   DEP_LABEL,
   IMAGE_MODELS,
+  POSTED_RANGE,
   REEL_KINDS,
   audioModels,
+  clipState,
+  lineSeconds,
+  newClip,
+  reelSeconds,
   STEPS,
   VIDEO_MODELS,
   availablePhotos,
@@ -50,7 +57,9 @@ import {
   syncChecked,
   videoModel,
   viewOf,
+  type Clip,
   type Prompt,
+  type ClipState,
   type Reel,
   type StepKey,
   type VideoModelId,
@@ -338,13 +347,21 @@ function acceptCheck(c: Client, r: Reel, k: StepKey): { ok: boolean; why?: strin
   const s = r.steps[k];
   if (s.working) return { ok: false, why: "Still working." };
   if (k === "words") {
-    const missing = (["topic", "hook", "script", "caption"] as const).filter((f) => !r.words[f].trim());
+    const missing = (["topic", "hook", "caption"] as const).filter((f) => !r.words[f].trim());
     if (missing.length) return { ok: false, why: `Needs the ${missing.join(", ").replace(/, ([^,]*)$/, " and $1")}.` };
     return { ok: true };
   }
   if (k === "finish") {
     const notDone = STEPS.slice(0, 4).filter((x) => viewOf(r, x.key) !== "done");
     if (notDone.length) return { ok: false, why: `${notDone.map((x) => x.title).join(", ")} ${notDone.length === 1 ? "isn't" : "aren't"} done yet.` };
+    return { ok: true };
+  }
+  if (k === "video") {
+    const states = r.video.clips.map((x) => clipState(r, x));
+    if (states.includes("working")) return { ok: false, why: "Still making a clip." };
+    if (states.includes("empty")) return { ok: false, why: "Every clip needs a take." };
+    if (states.includes("stale")) return { ok: false, why: "The starting frame changed. Make the marked clips again." };
+    if (states.includes("changed")) return { ok: false, why: "A clip changed since its take. Make it again, or discard." };
     return { ok: true };
   }
   if (s.made === 0) return { ok: false, why: "Nothing made yet." };
@@ -587,13 +604,13 @@ function ReelSoFar({ c, r, at }: { c: Client; r: Reel; at: StepKey }) {
   const frameV = s.frame.accepted?.made ?? 0;
   const videoV = s.video.accepted?.made ?? 0;
   const withOverlay = videoV > 0 && (at === "finish" || !!s.finish.accepted);
-  const status = withOverlay ? "Video with the layout on top" : videoV ? `Video v${videoV}, no layout yet` : frameV ? `Starting frame v${frameV}, no video yet` : "Nothing to see yet";
+  const status = withOverlay ? "Clips with the layout on top" : videoV ? `${r.video.clips.length} clips, no layout yet` : frameV ? `Starting frame v${frameV}, no video yet` : "Nothing to see yet";
   return (
     <div className="hidden lg:block" aria-label="The reel so far">
       <p className="mb-2 px-2.5 text-xs font-medium text-muted-foreground">The reel so far</p>
       <div className="max-w-[11rem] px-2.5">
         {videoV ? (
-          <MockMedia kind="video" version={videoV} label={status} seconds={r.video.seconds} overlay={withOverlay ? overlayOf(c, r) : undefined} />
+          <MockMedia kind="video" version={videoV} label={status} seconds={reelSeconds(r)} overlay={withOverlay ? overlayOf(c, r) : undefined} />
         ) : frameV ? (
           <MockMedia kind="frame" version={frameV} label={status} />
         ) : (
@@ -619,9 +636,6 @@ function WordsStep(p: StepProps) {
         </Field>
         <Field id="w-hook" label="Hook" where="On screen at the start." extra={`${w.hook.length} characters`}>
           <Input id="w-hook" className="h-9" value={w.hook} placeholder="Does this roof look brand new to you?" onChange={(e) => set({ hook: e.target.value })} />
-        </Field>
-        <Field id="w-script" label="Script" where="Spoken in the video." extra={w.script ? `About ${readSeconds(w.script)} s` : undefined}>
-          <Textarea id="w-script" rows={4} value={w.script} placeholder="Most roofs look perfect until we check…" onChange={(e) => set({ script: e.target.value })} />
         </Field>
         <Field id="w-caption" label="Caption" where="Posted under the video." extra={`${w.caption.length} characters`}>
           <Textarea id="w-caption" rows={3} value={w.caption} placeholder="Free inspection in Springfield. Comment ROOF and we'll DM you. #RoofRepair" onChange={(e) => set({ caption: e.target.value })} />
@@ -783,231 +797,349 @@ function FrameStep(p: StepProps) {
   );
 }
 
-// ---- 3. Video ----
+// ---- 3. Video: an ordered list of clips ----
+// A one-shot reel is a list of one. Each clip is what we see and what's said, made and checked on its own,
+// with its takes kept. Drag (or the arrows) to reorder; reordering never needs a clip made again.
+
+const CLIP_LABEL: Record<ClipState, string> = { empty: "No take yet", working: "Making…", made: "Made", changed: "Changed since its take", stale: "Starting frame changed" };
+
+const clampSeconds = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 
 function VideoStep(p: StepProps) {
-  const { c, r, epoch, go } = p;
-  const { updateReel, runStep, log } = useStore();
-  const st = r.steps.video;
-  const busy = st.working;
-  const models = audioModels();
+  const { c, r, epoch } = p;
+  const { updateReel, runClip, log } = useStore();
   const model = videoModel(r.video.model);
-  const silentPick = !model.audio;
-  const [shown, setShown] = useState<number | null>(null);
-  const prose = proseOf(r.video.prompt, c);
-  const tooLong = prose.length > model.promptLimit;
-  const reads = readSeconds(r.words.script);
-  const blocked = !prose || tooLong || silentPick || missingIn(r.video.prompt, c).length > 0;
-  const changed = st.made > 0 && !madeFromCurrent(r, "video");
+  const models = audioModels();
+  const total = reelSeconds(r);
+  const anyWorking = r.video.clips.some((k) => k.working);
   const frameV = r.steps.frame.accepted?.made ?? 0;
-  const set = (patch: Partial<Reel["video"]>) => updateReel(r.id, (x) => ({ ...x, video: { ...x.video, ...patch } }));
+  const [grab, setGrab] = useState<string | null>(null);
+  const [over, setOver] = useState<number | null>(null);
+  const setVideo = (fn: (v: Reel["video"]) => Reel["video"]) => updateReel(r.id, (x) => ({ ...x, video: fn(x.video) }));
   const setModel = (id: VideoModelId) =>
-    updateReel(r.id, (x) => {
+    setVideo((v) => {
       const m = videoModel(id);
-      return { ...x, video: { ...x.video, model: id, resolution: m.resolutions.includes(x.video.resolution) ? x.video.resolution : m.resolutions.includes("720p") ? "720p" : m.resolutions[0], seconds: Math.max(m.minSeconds, Math.min(x.video.seconds, m.maxSeconds)) } };
+      return { ...v, model: id, resolution: m.resolutions.includes(v.resolution) ? v.resolution : m.resolutions.includes("720p") ? "720p" : m.resolutions[0], clips: v.clips.map((k) => ({ ...k, seconds: clampSeconds(k.seconds, m.minSeconds, m.maxSeconds) })) };
     });
-  const make = () => {
-    log(`Mock: would call ${model.name} (image to video) with starting frame v${frameV}, "${prose} They say: \"${r.words.script}\"", ${r.video.seconds} s, ${r.video.resolution}, 9:16, motion_has_audio true. No credits used.`);
-    setShown(null);
-    runStep(r.id, "video", undefined, (x) => x);
+  const move = (from: number, to: number) =>
+    setVideo((v) => {
+      if (to < 0 || to >= v.clips.length || from === to) return v;
+      const clips = [...v.clips];
+      const [k] = clips.splice(from, 1);
+      clips.splice(to, 0, k);
+      return { ...v, clips };
+    });
+  const todo = r.video.clips.filter((k) => clipState(r, k) !== "made" && clipState(r, k) !== "working" && proseOf(k.see, c));
+  const makeAll = () => {
+    log(`Mock: would make ${todo.length} clip${todo.length === 1 ? "" : "s"} at once through Lovable's AI gateway. No credits used.`);
+    todo.forEach((k) => runClip(r.id, k.id));
   };
+
   return (
     <StepBody {...p} step="video">
-      <div className="mb-6 space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="text-sm font-medium">Video model</p>
-          <span className="text-xs text-muted-foreground">Models that make sound.</span>
-        </div>
-        <div className="overflow-x-auto rounded-md border">
-          <table className="w-full text-sm" role="radiogroup" aria-label="Video model">
-            <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
-              <tr>
-                <th className="px-3 py-2 font-medium">Model</th>
-                <th className="px-3 py-2 font-medium">Length</th>
-                <th className="px-3 py-2 font-medium">Sizes</th>
-                <th className="whitespace-nowrap px-3 py-2 font-medium">$ / s</th>
-                <th className="px-3 py-2 font-medium" />
-              </tr>
-            </thead>
-            <tbody>
-              {models.map((m) => {
-                const on = m.id === model.id;
-                return (
-                  <tr key={m.id} role="radio" aria-checked={on} tabIndex={0} onClick={() => !busy && setModel(m.id)} onKeyDown={(e) => (e.key === " " || e.key === "Enter") && !busy && (e.preventDefault(), setModel(m.id))} className={cn("cursor-pointer border-t outline-none focus-visible:bg-accent/60", on ? "bg-accent" : "hover:bg-accent/40")}>
-                    <td className="whitespace-nowrap px-3 py-2">
-                      <span className="flex items-center gap-2">
-                        <span className={cn("flex h-4 w-4 items-center justify-center rounded-full border", on ? "border-foreground" : "border-muted-foreground/50")} aria-hidden>
-                          {on && <span className="h-2 w-2 rounded-full bg-foreground" />}
-                        </span>
-                        <span className="font-medium">{m.name}</span>
-                      </span>
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2 tabular-nums">
-                      {m.minSeconds}–{m.maxSeconds} s
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2">{m.resolutions.join(", ")}</td>
-                    <td className="whitespace-nowrap px-3 py-2 tabular-nums">${m.usdPerSec.toFixed(3)}</td>
-                    <td className="px-3 py-2 text-[0.8125rem] text-muted-foreground">{m.note}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        {silentPick && <Hint className="text-destructive">{model.name} makes no sound. Pick a model above.</Hint>}
-      </div>
-      <PreviewLayout
-        preview={
-          busy ? (
-            <Placeholder working>Making the video…</Placeholder>
-          ) : st.made ? (
-            <div className="space-y-2">
-              <MockMedia kind="video" version={shown ?? st.made} label={`Video v${shown ?? st.made}`} seconds={r.video.seconds} />
-              <EarlierTakes made={st.made} shown={shown} noun="v" onShow={setShown} onUse={(n) => log(`Would make video v${n} the current take.`)} />
-            </div>
-          ) : frameV ? (
-            <MockMedia kind="frame" version={frameV} label={`Starts from frame v${frameV}`} />
-          ) : (
-            <Placeholder>No video yet.</Placeholder>
-          )
-        }
-      >
-        {(
-          <div className="grid gap-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <Label>Says</Label>
-              <button type="button" onClick={() => go("words")} className="ml-auto text-[0.8125rem] text-muted-foreground underline underline-offset-2 hover:text-foreground">
-                Edit in Words
-              </button>
-            </div>
-            <p className="rounded-md border bg-muted/40 px-3 py-2 text-sm leading-6">{r.words.script || "No script yet."}</p>
-          </div>
-        )}
-
-        <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-          <div className="grid gap-1.5">
-            <p className="text-sm font-medium">Size</p>
-            <div className="flex gap-1.5" role="radiogroup" aria-label="Size">
-              {model.resolutions.map((res) => (
-                <button key={res} type="button" role="radio" aria-checked={r.video.resolution === res} disabled={busy} onClick={() => set({ resolution: res })} className={cn("h-8 rounded-md border px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring", r.video.resolution === res ? "border-foreground/60 bg-accent font-medium" : "text-muted-foreground hover:bg-accent/50")}>
-                  {res}
-                </button>
-              ))}
-            </div>
-            {r.video.resolution === "480p" && <Hint>Cheap test. Make the real one at 720p or above.</Hint>}
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="video-len">
-              Length <span className="font-normal tabular-nums text-muted-foreground">{r.video.seconds} s</span>
-            </Label>
-            <input id="video-len" type="range" min={model.minSeconds} max={model.maxSeconds} step={1} disabled={busy} value={r.video.seconds} onChange={(e) => set({ seconds: Number(e.target.value) })} className="h-8 w-full max-w-xs accent-[hsl(var(--foreground))]" />
-            {reads > r.video.seconds && <Hint className="text-warning">The script needs about {reads} s.</Hint>}
-          </div>
-        </div>
-
-        <div className="grid gap-1.5">
+      <div className="mb-6 grid gap-x-8 gap-y-4 lg:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <Label>Motion</Label>
-            <span className={cn("ml-auto text-xs tabular-nums", tooLong ? "font-medium text-destructive" : "text-muted-foreground")}>
-              {prose.length.toLocaleString()} / {model.promptLimit.toLocaleString()}
-            </span>
+            <p className="text-sm font-medium">Video model</p>
+            <span className="text-xs text-muted-foreground">Models that make sound.</span>
           </div>
-          <MentionInput key={`${r.id}-video-${epoch}`} c={c} label="Motion prompt" value={r.video.prompt} onChange={(prompt) => set({ prompt })} placeholder="Slow push in as Dale taps the roof cricket…" disabled={busy} />
+          <div className="overflow-x-auto rounded-md border">
+            <table className="w-full text-sm" role="radiogroup" aria-label="Video model">
+              <tbody>
+                {models.map((m) => {
+                  const on = m.id === model.id;
+                  return (
+                    <tr key={m.id} role="radio" aria-checked={on} tabIndex={0} onClick={() => !anyWorking && setModel(m.id)} onKeyDown={(e) => (e.key === " " || e.key === "Enter") && !anyWorking && (e.preventDefault(), setModel(m.id))} className={cn("cursor-pointer border-t outline-none first:border-t-0 focus-visible:bg-accent/60", on ? "bg-accent" : "hover:bg-accent/40")}>
+                      <td className="whitespace-nowrap px-3 py-2">
+                        <span className="flex items-center gap-2">
+                          <span className={cn("flex h-4 w-4 items-center justify-center rounded-full border", on ? "border-foreground" : "border-muted-foreground/50")} aria-hidden>
+                            {on && <span className="h-2 w-2 rounded-full bg-foreground" />}
+                          </span>
+                          <span className="font-medium">{m.name}</span>
+                        </span>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 tabular-nums">
+                        {m.minSeconds}–{m.maxSeconds} s a clip
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 tabular-nums">~${m.usdPerSec.toFixed(2)} / s</td>
+                      <td className="px-3 py-2 text-[0.8125rem] text-muted-foreground">{m.note}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
+        <div className="grid content-start gap-1.5">
+          <p className="text-sm font-medium">Size</p>
+          <div className="flex gap-1.5" role="radiogroup" aria-label="Size">
+            {model.resolutions.map((res) => (
+              <button key={res} type="button" role="radio" aria-checked={r.video.resolution === res} disabled={anyWorking} onClick={() => setVideo((v) => ({ ...v, resolution: res }))} className={cn("h-8 rounded-md border px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring", r.video.resolution === res ? "border-foreground/60 bg-accent font-medium" : "text-muted-foreground hover:bg-accent/50")}>
+                {res}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
 
-        <div className="flex flex-wrap items-center gap-3 border-t pt-4">
-          {!busy && (
-            <Button size="sm" variant={st.made ? "outline" : "default"} disabled={blocked} onClick={make}>
-              {st.made ? "Generate again" : "Generate"}
-            </Button>
-          )}
-          <MockTag />
-          {changed && !busy && <Hint>Changed since v{st.made}.</Hint>}
-        </div>
-      </PreviewLayout>
+      <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h3 className="text-sm font-semibold">Clips</h3>
+        <span className="text-[0.8125rem] tabular-nums text-muted-foreground">
+          {r.video.clips.length} clip{r.video.clips.length === 1 ? "" : "s"} · {total} s
+        </span>
+        <span className="text-xs text-muted-foreground">Flying Cow's posted reels run {POSTED_RANGE}.</span>
+        {!frameV && <Hint className="text-warning">Accept a starting frame first.</Hint>}
+      </div>
+
+      <ol className="space-y-3" aria-label="Clips, in order">
+        {r.video.clips.map((k, i) => (
+          <li
+            key={k.id}
+            draggable={grab === k.id}
+            onDragStart={(e) => {
+              e.dataTransfer.effectAllowed = "move";
+              e.dataTransfer.setData("text/plain", String(i));
+            }}
+            onDragOver={(e) => {
+              if (grab === null) return;
+              e.preventDefault();
+              setOver(i);
+            }}
+            onDragLeave={() => setOver((o) => (o === i ? null : o))}
+            onDrop={(e) => {
+              e.preventDefault();
+              move(Number(e.dataTransfer.getData("text/plain")), i);
+              setGrab(null);
+              setOver(null);
+            }}
+            onDragEnd={() => {
+              setGrab(null);
+              setOver(null);
+            }}
+            className={cn("rounded-lg transition-shadow", over === i && grab !== k.id && "ring-2 ring-ring")}
+          >
+            <ClipCard
+              c={c}
+              r={r}
+              k={k}
+              i={i}
+              n={r.video.clips.length}
+              epoch={epoch}
+              frameV={frameV}
+              onGrab={(on) => setGrab(on ? k.id : null)}
+              onMove={(to) => move(i, to)}
+              onRemove={() => setVideo((v) => ({ ...v, clips: v.clips.filter((x) => x.id !== k.id) }))}
+            />
+          </li>
+        ))}
+      </ol>
+
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <Button size="sm" variant="outline" disabled={anyWorking} onClick={() => setVideo((v) => ({ ...v, clips: [...v.clips, newClip(r)] }))}>
+          <Plus aria-hidden /> Add a clip
+        </Button>
+        {todo.length > 1 && frameV > 0 && (
+          <Button size="sm" onClick={makeAll}>
+            Make the {todo.length} clips without a current take
+          </Button>
+        )}
+        <MockTag />
+      </div>
     </StepBody>
   );
 }
 
-// ---- 4. Voice ----
+function ClipCard({ c, r, k, i, n, epoch, frameV, onGrab, onMove, onRemove }: { c: Client; r: Reel; k: Clip; i: number; n: number; epoch: number; frameV: number; onGrab: (on: boolean) => void; onMove: (to: number) => void; onRemove: () => void }) {
+  const { updateReel, runClip, log } = useStore();
+  const model = videoModel(r.video.model);
+  const state = clipState(r, k);
+  const [shown, setShown] = useState<number | null>(null);
+  const set = (patch: Partial<Clip>) => updateReel(r.id, (x) => ({ ...x, video: { ...x.video, clips: x.video.clips.map((y) => (y.id === k.id ? { ...y, ...patch } : y)) } }));
+  const line = k.says.trim();
+  const need = lineSeconds(k.says);
+  const tooLong = need > model.maxSeconds;
+  const prose = proseOf(k.see, c);
+  const blocked = !prose || missingIn(k.see, c).length > 0 || k.working || !frameV || tooLong;
+  const make = () => {
+    log(`Mock: would call ${model.name} through Lovable's AI gateway: starting frame v${frameV}, prompt "${prose}${line ? ` "${line}"` : ""}", ${k.seconds} s, ${r.video.resolution}, 9:16, with sound. Then speech-to-text on the take: if the words aren't the line, it makes the clip again on its own. No credits used.`);
+    setShown(null);
+    runClip(r.id, k.id);
+  };
+  return (
+    <div className="grid gap-4 rounded-lg border bg-background/40 p-3 sm:grid-cols-[7.5rem_minmax(0,1fr)] sm:p-4">
+      <div className="space-y-1.5">
+        {k.working ? (
+          <Placeholder working className="w-full">
+            Making…
+          </Placeholder>
+        ) : k.takes ? (
+          <MockMedia kind="video" version={(shown ?? k.takes) * 3 + i} label={`Take ${shown ?? k.takes}`} seconds={k.seconds} />
+        ) : (
+          <Placeholder className="w-full">No take</Placeholder>
+        )}
+        <EarlierTakes made={k.takes} shown={shown} noun="Take " onShow={setShown} onUse={(t) => log(`Would make take ${t} of clip ${i + 1} the current one.`)} />
+      </div>
+
+      <div className="min-w-0 space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            aria-label={`Drag to move clip ${i + 1}`}
+            title="Drag to reorder"
+            onMouseDown={() => onGrab(true)}
+            onMouseUp={() => onGrab(false)}
+            className="-ml-1 cursor-grab rounded p-0.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
+          >
+            <GripVertical className="h-4 w-4" aria-hidden />
+          </button>
+          <span className="text-sm font-semibold">Clip {i + 1}</span>
+          {state !== "made" && state !== "working" && (
+            <Tag tone={state === "empty" ? "neutral" : "warning"} icon={state === "empty" ? undefined : AlertTriangle}>
+              {CLIP_LABEL[state]}
+            </Tag>
+          )}
+          {state === "made" && line && (
+            <span className="flex items-center gap-1 text-xs text-muted-foreground">
+              <Check className="h-3.5 w-3.5 text-primary" aria-hidden /> Says the line
+            </span>
+          )}
+          <span className="ml-auto flex items-center gap-0.5">
+            <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Move up" disabled={i === 0} onClick={() => onMove(i - 1)}>
+              <ArrowUp aria-hidden />
+            </Button>
+            <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Move down" disabled={i === n - 1} onClick={() => onMove(i + 1)}>
+              <ArrowDown aria-hidden />
+            </Button>
+            <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground hover:text-destructive" aria-label={`Delete clip ${i + 1}`} disabled={n === 1 || k.working} onClick={onRemove}>
+              <Trash2 aria-hidden />
+            </Button>
+          </span>
+        </div>
+
+        <div className="grid gap-3 xl:grid-cols-2">
+        <div className="grid content-start gap-1.5">
+          <Label>What we see</Label>
+          <MentionInput key={`${r.id}-${k.id}-${epoch}`} c={c} label={`What we see in clip ${i + 1}`} value={k.see} onChange={(see) => set({ see })} placeholder="Dale taps the roof cricket and looks up at the camera…" disabled={k.working} />
+        </div>
+
+        <div className="grid content-start gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <Label htmlFor={`says-${k.id}`}>What's said</Label>
+            <span className={cn("ml-auto text-xs tabular-nums", tooLong ? "font-medium text-destructive" : "text-muted-foreground")}>{line ? `About ${need} s` : "Nobody speaks"}</span>
+          </div>
+          <Textarea id={`says-${k.id}`} rows={2} value={k.says} disabled={k.working} placeholder="The exact words. Leave empty if nobody speaks." onChange={(e) => set({ says: e.target.value })} />
+          {tooLong && <Hint className="text-destructive">Too long for one clip ({model.name} makes up to {model.maxSeconds} s). Split it into two clips.</Hint>}
+        </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Label htmlFor={`len-${k.id}`} className="shrink-0">
+            Length <span className="font-normal tabular-nums text-muted-foreground">{k.seconds} s</span>
+          </Label>
+          <input id={`len-${k.id}`} type="range" min={model.minSeconds} max={model.maxSeconds} step={1} disabled={k.working} value={k.seconds} onChange={(e) => set({ seconds: Number(e.target.value) })} className="h-8 w-40 accent-[hsl(var(--foreground))]" />
+          {!tooLong && need > k.seconds && <Hint className="text-warning">The line needs about {need} s.</Hint>}
+          <span className="ml-auto">
+            {!k.working && (
+              <Button size="sm" variant={k.takes ? "outline" : "default"} disabled={blocked} onClick={make}>
+                {k.takes ? "Generate again" : "Generate"}
+              </Button>
+            )}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---- 4. Voice: nothing to choose ----
+// Each clip's own speech goes through ElevenLabs Voice Changer into the client's voice, keeping its timing, so the lips
+// still match. Loudness is evened out and the tone is checked against the client's tone. It starts on its own.
+
+// Whose voice: the first person in the starting frame who has one, else the first person in the Profile who does.
+function speakerOf(c: Client, r: Reel) {
+  const inFrame = r.frame.prompt.flatMap((x) => (x.t === "mention" && x.kind === "person" ? [x.id] : []));
+  return c.people.find((x) => inFrame.includes(x.id) && x.voiceId) ?? c.people.find((x) => x.voiceId) ?? null;
+}
 
 function VoiceStep(p: StepProps) {
   const { c, r } = p;
-  const { voices, updateReel, runStep, log } = useStore();
+  const { voices, runStep, log } = useStore();
   const st = r.steps.voice;
   const busy = st.working;
-  const person = c.people.find((x) => x.id === r.voice.personId);
+  const person = speakerOf(c, r);
   const voice = voices.find((v) => v.voice_id === person?.voiceId);
   const videoV = r.steps.video.accepted?.made ?? 0;
-  const changed = st.made > 0 && !madeFromCurrent(r, "voice");
-  const withVoice = c.people.filter((x) => x.voiceId);
   const [shown, setShown] = useState<number | null>(null);
   const first = person?.name.split(" ")[0];
+  const speaking = r.video.clips.filter((k) => k.says.trim()).length;
   const make = () => {
-    if (!person || !voice) return;
-    log(`Mock: would take the audio track of video v${videoV}, POST it to /v1/voice-changer/${voice.voice_id} (ElevenLabs Voice Changer), and put the result back on the video. No credits used.`);
+    if (!voice) return;
+    log(`Mock: would send the sound of the ${speaking} clips with a line to ElevenLabs Voice Changer (/v1/speech-to-speech/${voice.voice_id}), same settings every time, then even out the loudness and compare pitch and pace with "${c.tone}". A clip outside the range is converted again. No credits used.`);
     runStep(r.id, "voice", undefined, (x) => x);
     setShown(null);
   };
+  // Nobody presses anything to get a voice: it starts when the step opens.
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current || st.made > 0 || busy || !voice || !videoV) return;
+    started.current = true;
+    make();
+  });
   const take = shown ?? st.made;
   return (
     <StepBody {...p} step="voice">
       <div className="grid max-w-[52rem] gap-5">
-        {withVoice.length === 0 ? (
-          <Hint>
-            No one has a voice yet.{" "}
-            <Link to={profilePath(c, "people")} className="font-medium text-foreground underline underline-offset-2">
-              Add one in the Profile
-            </Link>
-          </Hint>
-        ) : (
-          <div className="grid gap-1.5">
-            <Label htmlFor="voice-person">In the voice of</Label>
-            <div className="flex flex-wrap items-center gap-2">
-              <Select value={r.voice.personId ?? undefined} disabled={busy} onValueChange={(v) => updateReel(r.id, (x) => ({ ...x, voice: { personId: v } }))}>
-                <SelectTrigger id="voice-person" className="h-9 w-full max-w-sm">
-                  <SelectValue placeholder="Choose a person" />
-                </SelectTrigger>
-                <SelectContent>
-                  {c.people.map((x) => {
-                    const v = voices.find((y) => y.voice_id === x.voiceId);
-                    return (
-                      <SelectItem key={x.id} value={x.id} disabled={!v}>
-                        {x.name}
-                        {!v && <span className="ml-2 text-xs text-muted-foreground">no voice</span>}
-                      </SelectItem>
-                    );
-                  })}
-                </SelectContent>
-              </Select>
-              <Button size="sm" variant="outline" className="h-9" disabled={!voice} onClick={() => speak(`Hi, this is ${first ?? "me"}. Here's how I sound.`, { gender: voice?.labels.gender })}>
-                <Play aria-hidden /> Play demo
-              </Button>
-            </div>
-          </div>
-        )}
-
-        <div className="flex flex-wrap items-center gap-3">
-          {busy ? (
-            <span className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Converting…
-            </span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          {person && voice ? (
+            <>
+              <span>
+                In <span className="font-medium">{person.name}</span>'s voice, <span className="text-muted-foreground">{c.tone.toLowerCase()}</span>
+              </span>
+              <Link to={`/v2/clients/${c.id}/settings`} className="text-[0.8125rem] text-muted-foreground underline underline-offset-2 hover:text-foreground">
+                Tone is set in Settings
+              </Link>
+            </>
           ) : (
-            <Button size="sm" variant={st.made ? "outline" : "default"} disabled={!voice || !videoV} onClick={make}>
-              {st.made ? "Convert again" : `Convert video v${videoV} to ${first ? `${first}'s` : "their"} voice`}
-            </Button>
+            <Hint>
+              No one in the starting frame has a voice.{" "}
+              <Link to={profilePath(c, "people")} className="font-medium text-foreground underline underline-offset-2">
+                Add one in the Profile
+              </Link>
+            </Hint>
           )}
-          <MockTag />
-          {changed && !busy && <Hint>Changed since take {st.made}.</Hint>}
         </div>
 
-        {st.made > 0 && !busy && (
-          <div className="grid gap-2 border-t pt-4">
-            <Label>Take {take}</Label>
-            <AudioPlayer key={take} seconds={r.video.seconds} onPlay={() => speak(r.words.script, { gender: voice?.labels.gender })} />
-            <EarlierTakes made={st.made} shown={shown} noun="Take " onShow={setShown} onUse={(n) => log(`Would make voice take ${n} the current take.`)} />
-          </div>
-        )}
+        {busy ? (
+          <span className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Putting each clip into {first ? `${first}'s` : "their"} voice…
+          </span>
+        ) : st.made > 0 ? (
+          <>
+            <ul className="divide-y rounded-md border">
+              {r.video.clips.map((k, i) => (
+                <li key={k.id} className="grid gap-2 px-3 py-2.5 sm:grid-cols-[4rem_minmax(0,1fr)_minmax(12rem,16rem)] sm:items-center">
+                  <span className="text-sm font-medium">Clip {i + 1}</span>
+                  <span className="min-w-0 text-sm text-muted-foreground">{k.says.trim() ? `“${k.says.trim()}”` : "Nobody speaks: the clip's own sound."}</span>
+                  {k.says.trim() ? <AudioPlayer key={`${take}-${k.id}`} seconds={k.seconds} onPlay={() => speak(k.says, { gender: voice?.labels.gender })} /> : <span />}
+                </li>
+              ))}
+            </ul>
+            <ul className="flex flex-wrap gap-x-5 gap-y-1 text-[0.8125rem] text-muted-foreground" aria-label="Checks">
+              {["Timing kept, so the lips match", "Loudness even across clips", `Tone within ${first ?? "the client"}'s range`].map((x) => (
+                <li key={x} className="flex items-center gap-1.5">
+                  <Check className="h-3.5 w-3.5 text-primary" aria-hidden /> {x}
+                </li>
+              ))}
+            </ul>
+            <div className="flex flex-wrap items-center gap-3 border-t pt-4">
+              <Button size="sm" variant="outline" disabled={!voice || !videoV} onClick={make}>
+                Convert again
+              </Button>
+              <MockTag />
+              <EarlierTakes made={st.made} shown={shown} noun="Take " onShow={setShown} onUse={(n) => log(`Would make voice take ${n} the current one.`)} />
+            </div>
+          </>
+        ) : null}
       </div>
     </StepBody>
   );
@@ -1120,21 +1252,26 @@ function FinishStep(p: StepProps) {
   const { c, r, go } = p;
   const { updateReel, log } = useStore();
   const [moment, setMoment] = useState<Moment>("main");
+  const [exporting, setExporting] = useState<number | null>(null);
   const ov = overlayOf(c, r);
-  const videoV = r.steps.video.accepted?.made ?? r.steps.video.made;
   const voiceV = r.steps.voice.accepted?.made ?? 0;
   const done = viewOf(r, "finish") === "done";
   const spec = REEL_KINDS.presenter;
-  const total = r.video.seconds + spec.endSeconds;
+  const clipsSec = reelSeconds(r);
+  const startSec = r.finish.startCard ? 1 : 0;
+  const endSec = r.finish.endCard ? spec.endSeconds : 0;
+  const total = startSec + clipsSec + endSec;
   const file = `${c.id}-${reelTitle(r).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}.mp4`;
   const logo = c.brand.logos[0];
-  const speaker = c.people.find((x) => x.id === r.voice.personId);
+  const speaker = speakerOf(c, r);
+  const setFinish = (patch: Partial<Reel["finish"]>) => updateReel(r.id, (x) => ({ ...x, finish: { ...x.finish, ...patch } }));
+  const firstClipV = r.video.clips[0]?.takes ?? 0;
 
   const phonePicker =
     c.business.phones.length === 0 ? (
       <span className="text-warning">No phone in the Profile</span>
     ) : (
-      <Select value={r.finish.phoneId ?? undefined} onValueChange={(v) => updateReel(r.id, (x) => ({ ...x, finish: { phoneId: v } }))}>
+      <Select value={r.finish.phoneId ?? undefined} onValueChange={(v) => setFinish({ phoneId: v })}>
         <SelectTrigger aria-label="Phone shown" className="h-8 w-full max-w-[16rem]">
           <SelectValue placeholder="Choose a phone" />
         </SelectTrigger>
@@ -1153,6 +1290,12 @@ function FinishStep(p: StepProps) {
       <span className="h-3.5 w-3.5 rounded-sm border" style={{ background: hex }} aria-hidden /> {hex}
     </span>
   );
+  const onOff = (id: string, on: boolean, set: (v: boolean) => void, label: string) => (
+    <span className="flex items-center gap-2">
+      <Switch id={id} checked={on} onCheckedChange={set} aria-label={label} />
+      <span className={on ? "" : "text-muted-foreground"}>{on ? "On" : "Off"}</span>
+    </span>
+  );
 
   type Row = { part: string; value: ReactNode; edit: ReactNode };
   const groups: { moment: Moment; title: string; when: string; rows: Row[] }[] = [
@@ -1160,36 +1303,87 @@ function FinishStep(p: StepProps) {
       moment: "hook",
       title: "Start",
       when: "0–4 s",
-      rows: [{ part: "Hook", value: ov.hook ? `“${ov.hook}”` : <span className="text-warning">None</span>, edit: <Source onClick={() => go("words")}>Words</Source> }],
+      rows: [
+        { part: "Hook", value: ov.hook ? `“${ov.hook}”` : <span className="text-warning">None</span>, edit: <Source onClick={() => go("words")}>Words</Source> },
+        { part: "Start card", value: <span className="flex flex-wrap items-center gap-3">{onOff("start-card", r.finish.startCard, (v) => setFinish({ startCard: v }), "Start card")}{r.finish.startCard && <span className="text-muted-foreground">Logo, 1 s before clip 1</span>}</span>, edit: null },
+      ],
     },
     {
       moment: "main",
       title: "Throughout",
-      when: `0–${r.video.seconds} s`,
+      when: `${startSec}–${startSec + clipsSec} s`,
       rows: [
-        { part: "Video", value: `v${videoV} · ${r.video.seconds} s · ${r.video.resolution}`, edit: <Source onClick={() => go("video")}>Video</Source> },
-        { part: "Voice", value: `${speaker?.name ?? "No one"}, take ${voiceV}`, edit: <Source onClick={() => go("voice")}>Voice</Source> },
+        { part: "Clips", value: `${r.video.clips.length} clips · ${clipsSec} s · hard cuts, in order`, edit: <Source onClick={() => go("video")}>Video</Source> },
+        { part: "Voice", value: `${speaker?.name ?? "No one"}, take ${voiceV} · loudness evened`, edit: <Source onClick={() => go("voice")}>Voice</Source> },
+        { part: "Captions", value: "Each clip's line, timed to the words", edit: <Source onClick={() => go("video")}>Video</Source> },
         { part: "Logo", value: logo ? `Top right · ${logo.value}` : <span className="text-warning">No logo in the Profile</span>, edit: <Source to={profilePath(c, "brand")}>Profile</Source> },
         { part: "Call badge", value: phonePicker, edit: <Source to={profilePath(c, "business", true)}>Profile</Source> },
+        {
+          part: "Music",
+          value: (
+            <span className="flex flex-wrap items-center gap-3">
+              <Select value={r.finish.music} onValueChange={(v) => setFinish({ music: v })}>
+                <SelectTrigger aria-label="Music" className="h-8 w-full max-w-[16rem]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {MUSIC.map((m) => (
+                    <SelectItem key={m.id} value={m.id}>
+                      {m.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {r.finish.music !== "none" && <span className="text-muted-foreground">Under the voice, quieter</span>}
+            </span>
+          ),
+          edit: null,
+        },
       ],
     },
     {
       moment: "end",
       title: "End card",
-      when: `last ${spec.endSeconds} s`,
+      when: r.finish.endCard ? `last ${spec.endSeconds} s` : "off",
       rows: [
-        { part: "Contact", value: [ov.tagline && `“${ov.tagline}”`, ov.phone, ov.email, ov.website].filter(Boolean).join(" · "), edit: <Source to={profilePath(c, "business")}>Profile</Source> },
-        { part: "Colours", value: <span className="inline-flex flex-wrap gap-3">{swatch(ov.main)}{swatch(ov.accent)}</span>, edit: <Source to={profilePath(c, "brand")}>Profile</Source> },
+        { part: "End card", value: onOff("end-card", r.finish.endCard, (v) => setFinish({ endCard: v }), "End card"), edit: null },
+        ...(r.finish.endCard
+          ? [
+              { part: "Contact", value: [ov.tagline && `“${ov.tagline}”`, ov.phone, ov.email, ov.website].filter(Boolean).join(" · "), edit: <Source to={profilePath(c, "business")}>Profile</Source> },
+              { part: "Colours", value: <span className="inline-flex flex-wrap gap-3">{swatch(ov.main)}{swatch(ov.accent)}</span>, edit: <Source to={profilePath(c, "brand")}>Profile</Source> },
+            ]
+          : []),
       ],
     },
   ];
+
+  // The export runs in this browser: join the clips, lay the parts on top, encode the MP4. No render service.
+  const exportMp4 = () => {
+    log(`Would export ${file} in this browser (WebCodecs): ${r.video.clips.length} clips joined with hard cuts${r.finish.startCard ? ", start card" : ""}, voice at even loudness${r.finish.music !== "none" ? ", music under it" : ""}, captions, logo, call badge${r.finish.endCard ? ", end card" : ""}. ${PIXELS[r.video.resolution] ?? r.video.resolution}, ${total} s. Nothing is uploaded.`);
+    setExporting(0);
+    const t = window.setInterval(() => {
+      setExporting((x) => {
+        if (x === null) return null;
+        if (x >= 100) {
+          window.clearInterval(t);
+          toast.success(`${file} downloaded`);
+          return null;
+        }
+        return x + 5;
+      });
+    }, 120);
+  };
 
   return (
     <StepBody {...p} step="finish">
       <PreviewLayout
         preview={
           <div className="space-y-2">
-            {videoV ? <MockMedia kind="video" version={videoV} label={moment === "hook" ? "Start" : moment === "main" ? "Throughout" : "End card"} seconds={moment === "end" ? undefined : r.video.seconds} overlay={ov} moment={moment} /> : <Placeholder>No video yet.</Placeholder>}
+            {firstClipV ? (
+              <MockMedia kind="video" version={firstClipV * 3} label={moment === "hook" ? "Start" : moment === "main" ? "Throughout" : "End card"} seconds={moment === "end" ? undefined : clipsSec} overlay={ov} moment={moment === "end" && !r.finish.endCard ? "main" : moment} />
+            ) : (
+              <Placeholder>No clips yet.</Placeholder>
+            )}
             <p className="text-center text-xs tabular-nums text-muted-foreground">
               {total} s · {PIXELS[r.video.resolution] ?? r.video.resolution}
             </p>
@@ -1221,21 +1415,14 @@ function FinishStep(p: StepProps) {
             </section>
           ))}
         </div>
-        {r.video.resolution === "480p" && <Hint className="text-warning">The video is the 480p test.</Hint>}
+        {r.video.resolution === "480p" && <Hint className="text-warning">The clips are the 480p test size.</Hint>}
 
         <div className="space-y-3 border-t pt-4">
           <p className="text-sm font-medium">Caption</p>
           <p className="rounded-md bg-muted/40 px-3 py-2 text-sm">{r.words.caption}</p>
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              size="sm"
-              disabled={!done}
-              onClick={() => {
-                log(`Would download ${file}: ${PIXELS[r.video.resolution] ?? r.video.resolution}, ${total} s, with the voice, hook, logo, call badge and end card.`);
-                toast("In the real app this downloads the reel");
-              }}
-            >
-              <Download aria-hidden /> Download MP4
+            <Button size="sm" disabled={!done || exporting !== null} onClick={exportMp4}>
+              {exporting !== null ? <Loader2 className="animate-spin" aria-hidden /> : <Download aria-hidden />} {exporting !== null ? "Exporting…" : "Download MP4"}
             </Button>
             <Button
               size="sm"
@@ -1249,8 +1436,22 @@ function FinishStep(p: StepProps) {
             </Button>
             {!done && <Hint>Accept the reel to download it.</Hint>}
           </div>
+          {exporting !== null && (
+            <div className="grid max-w-sm gap-1.5">
+              <Progress value={exporting} aria-label="Export progress" className="h-1.5" />
+              <Hint>Exporting in this browser. Keep this tab open.</Hint>
+            </div>
+          )}
         </div>
       </PreviewLayout>
     </StepBody>
   );
 }
+
+// Stock tracks, not generated. "None" is the default.
+const MUSIC = [
+  { id: "none", name: "No music" },
+  { id: "calm-acoustic", name: "Calm acoustic" },
+  { id: "upbeat-light", name: "Upbeat, light" },
+  { id: "warm-piano", name: "Warm piano" },
+];

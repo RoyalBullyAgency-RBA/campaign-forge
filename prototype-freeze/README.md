@@ -1,5 +1,7 @@
 # Reels prototype, frozen
 
+> **Unfrozen 2026-12-02** for the clip revision: the script moved into an ordered list of clips (what we see, what's said), Voice runs on its own, tone is a client setting, Finish exports in the browser with optional start card, end card and music. The spec below is the 1 Dec freeze and is out of date until this is frozen again. The screenshots show the revision.
+
 Frozen at `e209462` on `prototype/v2-mock`, 2026-12-01. This folder only adds the notes and screenshots. Nothing in this branch merges: the real build reconstructs it.
 
 Run it: `bun run prototype` in this worktree, then open `/v2/clients/riverside-roofing/reels/reel-hail` (finished reel) or `/reel-cricket` (stopped partway). Screenshots are in `screens/` (1440×900); `node prototype-freeze/shoot.mjs` retakes them.
