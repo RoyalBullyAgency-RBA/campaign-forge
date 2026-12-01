@@ -12,7 +12,7 @@ permissions:
 jobs:
   automerge:
     if: github.event.pull_request.user.login == 'dependabot[bot]'
-    # A few seconds of work, so it takes no slot on the PC runner. Free on a public repo.
+    # A few seconds of work.
     runs-on: ubuntu-latest
     steps:
       - run: gh pr merge --auto --merge "$PR_URL"

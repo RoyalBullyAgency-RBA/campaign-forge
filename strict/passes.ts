@@ -83,13 +83,13 @@ function toolVersions(): string {
   ].join("\n");
 }
 
+const claimed = (check: Check, path: string) =>
+  check.global(path) || check.affectsNoCheck(path) || check.parts.some((part) => part.reads(path));
+
 /** Each part's key, in the order of `check.parts`. */
-export function partKeys(root: string, check: Check): string[] {
-  const entries = objectIds(root);
+export function partKeys(root: string, check: Check, entries = objectIds(root)): string[] {
   const tools = toolVersions();
-  const unclaimed = entries.some(
-    ({ path }) => !check.global(path) && !check.affectsNoCheck(path) && !check.parts.some((part) => part.reads(path)),
-  );
+  const unclaimed = entries.some(({ path }) => !claimed(check, path));
   return check.parts.map((part) => {
     // A path no part claims could change what any part does, so then each reads the whole tree.
     const read = entries.filter(({ path }) => unclaimed || check.global(path) || part.reads(path)).map(({ entry }) => entry);
@@ -141,7 +141,8 @@ export function partNames(check: Check): string[] {
 }
 
 /**
- * Runs each part in order, unless its key has a pass, and stops at the first that fails. Under CHECK_FULL=1 only a
+ * Fails at once, naming them, while a path no part claims is there. Otherwise runs each part in order, unless its key
+ * has a pass, and stops at the first that fails. Under CHECK_FULL=1 only a
  * part reused when full may skip, and a part that always runs never does. Only the orchestrator's run (ORCHESTRATOR_TRUSTED=1) records a pass.
  * CHECK_PART=<name> runs only that part, with the key it has in the whole check, and isn't passed on to it, so a check
  * the part runs inside runs whole. Returns the exit status.
@@ -154,7 +155,14 @@ export function runCheck(root: string, check: Check, options: RunOptions = {}): 
     log(`no part is named ${only}`);
     return 1;
   }
-  const keys = partKeys(root, check);
+  const entries = objectIds(root);
+  // While a path no part claims is there, every part reads the whole tree, so no edit could reuse a pass.
+  const unclaimed = entries.filter(({ path }) => !claimed(check, path)).map(({ path }) => path);
+  if (unclaimed.length > 0) {
+    log(`no part reads ${unclaimed.join(", ")}: add each to a part's reads, or to affectsNoCheck, in strict/parts.ts`);
+    return 1;
+  }
+  const keys = partKeys(root, check, entries);
   for (const [index, part] of check.parts.entries()) {
     if (only !== undefined && part.name !== only) continue;
     const key = keys[index] ?? "";
