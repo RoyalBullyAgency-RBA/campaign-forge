@@ -59,13 +59,13 @@ import {
 
 beforeEach(() => {
   rpcMock.mockClear();
-  tables.people_profiles = [
+  tables["people_profiles"] = [
     { id: "p1", team_id: "team-1", display_name: "Ada", availability: "active", current_version_id: "v1" },
     { id: "p2", team_id: "team-1", display_name: "No import", availability: "active", current_version_id: null },
     { id: "p3", team_id: "team-1", display_name: "Gone", availability: "revoked", current_version_id: "v3" },
     { id: "p4", team_id: "team-2", display_name: "Other team", availability: "active", current_version_id: "v4" },
   ];
-  tables.people_profile_versions = [
+  tables["people_profile_versions"] = [
     { id: "v1", version: 2, people_profile_id: "p1" },
     { id: "v0", version: 1, people_profile_id: "p1" },
     { id: "v3", version: 1, people_profile_id: "p3" },

@@ -55,7 +55,7 @@ function embed(table: TableName, key: string, target: string, select: string): E
       if (references !== table) continue;
       found.push(
         made(other, (row, db) => {
-          const rows = db.values(other).filter((candidate) => candidate[column] === row.id);
+          const rows = db.values(other).filter((candidate) => candidate[column] === row["id"]);
           return isOneToOne ? (rows[0] ?? null) : rows;
         }),
       );
@@ -233,7 +233,7 @@ function parseQuery(table: TableName, params: URLSearchParams): Query {
 }
 
 function parsePrefer(request: FakeRequest): { returning: boolean; counting: boolean } {
-  const preferences = (request.headers.prefer ?? "").split(",").filter((one) => one !== "");
+  const preferences = (request.headers["prefer"] ?? "").split(",").filter((one) => one !== "");
   const known = ["return=representation", "return=minimal", "count=exact"];
   const unknown = preferences.find((one) => !known.includes(one.trim()));
   if (unknown !== undefined) throw new UnknownRequest(`Prefer: ${unknown} on ${request.url.pathname}`);
@@ -245,7 +245,7 @@ const OBJECT = "application/vnd.pgrst.object+json";
 
 /** `.single()`: exactly one row, or an error. */
 function bodyFor(request: FakeRequest, rows: readonly Values[]): unknown {
-  const accept = request.headers.accept ?? "*/*";
+  const accept = request.headers["accept"] ?? "*/*";
   if (accept === OBJECT) {
     if (rows.length === 1) return rows[0];
     throw new BackendError(

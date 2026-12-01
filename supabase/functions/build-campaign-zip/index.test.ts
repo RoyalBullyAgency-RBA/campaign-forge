@@ -187,7 +187,7 @@ async function run(request: Request, world: World = {}): Promise<Run> {
   }));
   const missing = [...(world.assets ?? [asset()]), ...(world.inputs ?? [])]
     .map((row) => {
-      const path = row.file_path;
+      const path = row["file_path"];
       if (typeof path !== "string") return undefined;
       const bucket = "input_type" in row ? "campaign-inputs" : "campaign-assets";
       return `${bucket}/${path}`;
@@ -326,10 +326,10 @@ Deno.test("build-campaign-zip: it marks the ZIP building, reads, zips, uploads, 
   assertEquals(response.status, 200);
   assertEquals(summary(requests), [BUILDING, LOG, CAMPAIGN, ASSETS, INPUTS, UPLOAD, BUILDING, LOG, ACTIVITY]);
   for (const request of requests) {
-    assertEquals(request.headers.authorization, "Bearer service-role-key");
-    assertEquals(request.headers.apikey, "service-role-key");
+    assertEquals(request.headers["authorization"], "Bearer service-role-key");
+    assertEquals(request.headers["apikey"], "service-role-key");
   }
-  assertEquals(requests[2]?.headers.accept, "application/vnd.pgrst.object+json");
+  assertEquals(requests[2]?.headers["accept"], "application/vnd.pgrst.object+json");
   assertEquals(bodiesOf(requests, "PATCH", "campaigns"), [
     { latest_zip_status: "building" },
     { latest_zip_path: ZIP_PATH, latest_zip_status: "ready" },

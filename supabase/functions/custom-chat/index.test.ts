@@ -262,12 +262,12 @@ async function events(response: Response): Promise<unknown[]> {
 /** The gateway call's messages. */
 function aiMessages(requests: RecordedRequest[]): unknown[] {
   const body = bodyOf(find(requests, "POST", AI_URL)[0]);
-  return isRecord(body) && Array.isArray(body.messages) ? body.messages : [];
+  return isRecord(body) && Array.isArray(body["messages"]) ? body["messages"] : [];
 }
 
 function systemPrompt(requests: RecordedRequest[]): string {
   const [system] = aiMessages(requests);
-  return isRecord(system) && typeof system.content === "string" ? system.content : "";
+  return isRecord(system) && typeof system["content"] === "string" ? system["content"] : "";
 }
 
 function contextFor(campaign: Row = campaignRow(), avatar: unknown = AVATAR, product: unknown = PRODUCT, brandKit: Row | null = null) {
@@ -340,13 +340,13 @@ Deno.test("custom-chat: any Authorization, or none, goes to the auth server, and
     assertEquals(response.status, 401, authorization);
     assertEquals(await response.json(), { error: "Unauthorized" });
     assertEquals(summary(requests), [AUTH]);
-    assertEquals(requests[0]?.headers.authorization, authorization);
+    assertEquals(requests[0]?.headers["authorization"], authorization);
   }
   // Without a header the client sends an empty one, so the auth server still decides.
   const { response, requests } = await fn.call(chatRequest(BODY, null), [rejected]);
   assertEquals(response.status, 401);
   assertEquals(summary(requests), [AUTH]);
-  assertEquals(requests[0]?.headers.authorization, "");
+  assertEquals(requests[0]?.headers["authorization"], "");
 });
 
 Deno.test("custom-chat: a missing message or campaign_id is 400 after the auth check", async () => {
@@ -378,7 +378,7 @@ Deno.test("custom-chat: a campaign the caller's client can't read, or whose read
     assertEquals(response.status, 403);
     assertEquals(await response.json(), { error: "Forbidden: campaign not accessible" });
     assertEquals(summary(requests), [AUTH, ACCESS]);
-    assertEquals(requests[1]?.headers.authorization, "Bearer user-jwt");
+    assertEquals(requests[1]?.headers["authorization"], "Bearer user-jwt");
   }
 });
 
@@ -393,7 +393,7 @@ Deno.test("custom-chat: a conversation that is missing, another user's or anothe
     assertEquals(response.status, 403, JSON.stringify(conversation));
     assertEquals(await response.json(), { error: "Forbidden: conversation not accessible" });
     assertEquals(summary(requests), [AUTH, ACCESS, CONVERSATION_READ]);
-    assertEquals(requests[2]?.headers.authorization, "Bearer service-role-key");
+    assertEquals(requests[2]?.headers["authorization"], "Bearer service-role-key");
   }
 });
 
@@ -420,14 +420,14 @@ Deno.test("custom-chat: a valid asset is saved with its assistant message and an
   ]);
   assertEquals(summary(requests), [...SETUP, ASSISTANT_MESSAGE, ASSET_INSERT, JOB_INSERT]);
   for (const request of requests.slice(2)) {
-    if (request.url !== AI_URL) assertEquals(request.headers.authorization, "Bearer service-role-key", request.url);
+    if (request.url !== AI_URL) assertEquals(request.headers["authorization"], "Bearer service-role-key", request.url);
   }
 
   assertEquals(bodyOf(requests[2]), { user_id: USER_ID, campaign_id: CAMPAIGN_ID, title: "Make a spring flyer." });
   assertEquals(bodyOf(requests[3]), { conversation_id: CONVERSATION_ID, role: "user", content: "Make a spring flyer." });
 
   const ai = find(requests, "POST", AI_URL)[0];
-  assertEquals(ai?.headers.authorization, "Bearer lovable-key");
+  assertEquals(ai?.headers["authorization"], "Bearer lovable-key");
   assertEquals(bodyOf(ai), {
     model: "google/gemini-2.5-flash",
     messages: [{ role: "system", content: builtInPrompt(contextFor()) }, ...HISTORY],
@@ -464,7 +464,7 @@ Deno.test("custom-chat: the new conversation's title is the message's first 80 c
   const message = "x".repeat(100);
   const { requests } = await fn.call(chatRequest({ ...BODY, message }), routes());
   const insert = bodyOf(requests[2]);
-  assertEquals(isRecord(insert) ? insert.title : insert, "x".repeat(80));
+  assertEquals(isRecord(insert) ? insert["title"] : insert, "x".repeat(80));
 });
 
 Deno.test("custom-chat: an asset with no image prompt is saved with no images and no job", async () => {
@@ -474,7 +474,7 @@ Deno.test("custom-chat: an asset with no image prompt is saved with no images an
     assertEquals((await events(response)).at(-1), { custom_asset_created: { id: ASSET_ID, label: "Flyer", chat_message_id: MESSAGE_ID } });
     assertEquals(summary(requests), [...SETUP, ASSISTANT_MESSAGE, ASSET_INSERT]);
     const insert = bodyOf(find(requests, "POST", `${R}/custom_assets`)[0]);
-    assertEquals(isRecord(insert) ? insert.images_status : insert, "none");
+    assertEquals(isRecord(insert) ? insert["images_status"] : insert, "none");
   }
 });
 
@@ -552,9 +552,9 @@ Deno.test("custom-chat: JSON that fails the custom_asset schema is logged with i
     message: "Custom asset JSON failed schema validation",
     metadata: undefined,
   });
-  const metadata = isRecord(log) && isRecord(log.metadata) ? log.metadata : {};
-  assertEquals(metadata.errors, ["Missing required key: summary", "items must be indexed contiguously from 1 (got 2)"]);
-  assertEquals(metadata.preview, JSON.stringify(JSON.parse(JSON.stringify(invalid))).slice(0, 500));
+  const metadata = isRecord(log) && isRecord(log["metadata"]) ? log["metadata"] : {};
+  assertEquals(metadata["errors"], ["Missing required key: summary", "items must be indexed contiguously from 1 (got 2)"]);
+  assertEquals(metadata["preview"], JSON.stringify(JSON.parse(JSON.stringify(invalid))).slice(0, 500));
   assertEquals(bodyOf(requests.at(-1)), { content: "[failed: I couldn't generate that asset. Please try rephrasing.]" });
 });
 
@@ -605,7 +605,7 @@ Deno.test("custom-chat: the campaign's brand kit is read with the service role a
   const campaign = campaignRow({ brand_kit_id: BRAND_KIT_ID });
   const { requests } = await fn.call(chatRequest(BODY), routes({ campaign }));
   assertEquals(summary(requests).slice(7, 8), [`GET ${R}/brand_kits?select=id,name,tagline,voice_tone,colors,fonts,banned_words&id=eq.${BRAND_KIT_ID}`]);
-  assertEquals(requests[7]?.headers.authorization, "Bearer service-role-key");
+  assertEquals(requests[7]?.headers["authorization"], "Bearer service-role-key");
   const brandKit = { id: BRAND_KIT_ID, name: "Example Brand", banned_words: ["cheap"] };
   assertEquals(systemPrompt(requests), builtInPrompt(contextFor(campaign, AVATAR, PRODUCT, brandKit)));
 });
@@ -627,8 +627,8 @@ Deno.test("custom-chat: the conversation's avatar and product overrides, read by
     AVATAR_FILES.replace(AVATAR_ID, OTHER_AVATAR_ID),
     PRODUCT_FILES.replace(PRODUCT_ID, OTHER_PRODUCT_ID),
   ]);
-  assertEquals(requests[7]?.headers.authorization, "Bearer user-jwt");
-  assertEquals(requests[8]?.headers.authorization, "Bearer user-jwt");
+  assertEquals(requests[7]?.headers["authorization"], "Bearer user-jwt");
+  assertEquals(requests[8]?.headers["authorization"], "Bearer user-jwt");
   assertEquals(systemPrompt(requests), builtInPrompt(contextFor(campaignRow(), otherAvatar, otherProduct)));
 
   // An override equal to the campaign's own is not read again.

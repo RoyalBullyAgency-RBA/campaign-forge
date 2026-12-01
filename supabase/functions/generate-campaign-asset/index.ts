@@ -158,7 +158,7 @@ serve(async (req) => {
           metadata: voice.stats as unknown as Record<string, unknown>,
         });
       }
-      vars.context = contextStr;
+      vars["context"] = contextStr;
 
       await writeLog(supabase, {
         userId: job.user_id, campaignId, jobId: job_id,
@@ -287,10 +287,10 @@ Fill in ALL fields with high-quality content. Do not add or remove any keys.`;
           conversation_history: savedHistory,
         };
         if (structuredData && Object.keys(structuredData).length > 0) {
-          contentObj.structured = structuredData;
+          contentObj["structured"] = structuredData;
         }
         if (validationErrors && validationErrors.length > 0) {
-          contentObj.validation_errors = validationErrors;
+          contentObj["validation_errors"] = validationErrors;
         }
 
         await supabase.from('campaign_assets')

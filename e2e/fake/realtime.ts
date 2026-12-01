@@ -94,8 +94,8 @@ export class FakeRealtime {
   }
 
   #join(socket: Socket, joinRef: string | null, topic: string, payload: unknown, reply: (response: unknown) => void) {
-    const config = isRecord(payload) && isRecord(payload.config) ? payload.config : {};
-    const wanted = Array.isArray(config.postgres_changes) ? (config.postgres_changes as unknown[]) : [];
+    const config = isRecord(payload) && isRecord(payload["config"]) ? payload["config"] : {};
+    const wanted = Array.isArray(config["postgres_changes"]) ? (config["postgres_changes"] as unknown[]) : [];
     if (wanted.length === 0) throw new UnknownRequest(`realtime channel ${topic} without postgres_changes`);
     const bindings = wanted.map((binding) => readBinding(binding, this.#nextId++));
     reply({

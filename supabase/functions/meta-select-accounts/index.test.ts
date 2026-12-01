@@ -165,7 +165,7 @@ Deno.test("meta-select-accounts: without a Bearer token, with one that isn't a J
   assertEquals(refused.response.status, 401);
   assertEquals(await refused.response.json(), { error: "Unauthorized" });
   assertEquals(summary(refused.requests), [AUTH]);
-  assertEquals([refused.requests[0]?.headers.authorization, refused.requests[0]?.headers.apikey], [`Bearer ${TOKEN}`, "anon-key"]);
+  assertEquals([refused.requests[0]?.headers["authorization"], refused.requests[0]?.headers["apikey"]], [`Bearer ${TOKEN}`, "anon-key"]);
 });
 
 Deno.test("meta-select-accounts: an expired token throws, which the runtime answers with a plain 500", async () => {
@@ -203,7 +203,7 @@ Deno.test("meta-select-accounts: the owner of a personal connection writes each 
   assertEquals(await response.json(), { ok: true });
   assertEquals(summary(requests), [AUTH, LOAD, READ_ACCOUNTS([PAGE_ACCOUNT_ID, IG_ACCOUNT_ID]), SELECT(PAGE_ACCOUNT_ID), SELECT(IG_ACCOUNT_ID)]);
   for (const request of requests.slice(1)) {
-    assertEquals([request.headers.authorization, request.headers.apikey], ["Bearer service-role-key", "service-role-key"]);
+    assertEquals([request.headers["authorization"], request.headers["apikey"]], ["Bearer service-role-key", "service-role-key"]);
   }
   assertEquals(requests.slice(3).map((r) => r.body), [JSON.stringify({ is_selected: true }), JSON.stringify({ is_selected: false })]);
   assertEquals(logs, []);

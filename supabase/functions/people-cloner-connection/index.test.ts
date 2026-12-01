@@ -296,7 +296,7 @@ Deno.test("people-cloner-connection: without a Bearer token, with one that isn't
   const refused = await fn.call(connectionRequest({ action: "status", team_id: TEAM_ID }), [rejected, ...routes().slice(1)]);
   assertEquals(refused.response.status, 401);
   assertEquals(summary(refused.requests), [AUTH]);
-  assertEquals([refused.requests[0]?.headers.authorization, refused.requests[0]?.headers.apikey], [`Bearer ${TOKEN}`, "anon-key"]);
+  assertEquals([refused.requests[0]?.headers["authorization"], refused.requests[0]?.headers["apikey"]], [`Bearer ${TOKEN}`, "anon-key"]);
 });
 
 Deno.test("people-cloner-connection: an expired token throws, which the runtime answers with a plain 500", async () => {
@@ -331,7 +331,7 @@ Deno.test("people-cloner-connection: someone outside the team is 403 for every a
     assertEquals(await response.json(), { error: "Not authorized for this team" });
     assertEquals(summary(requests), [AUTH, MEMBER]);
     assertEquals(bodyOf(requests[1]), { _team_id: TEAM_ID, _actor_uid: USER_ID });
-    assertEquals(requests[1]?.headers.authorization, "Bearer service-role-key");
+    assertEquals(requests[1]?.headers["authorization"], "Bearer service-role-key");
   }
 });
 
@@ -377,7 +377,7 @@ Deno.test("people-cloner-connection: status answers the connection without who m
   assertEquals(Object.fromEntries(response.headers), { ...CORS, "content-type": "application/json" });
   assertEquals(await response.json(), { connected: true, connection: answered(connectionRow()), profile_count: 3, active_profile_count: 2 });
   assertEquals(summary(requests), [AUTH, MEMBER, LOAD, ...COUNTS]);
-  assertEquals(requests.filter((r) => r.method === "HEAD").map((r) => r.headers.prefer), ["count=exact", "count=exact"]);
+  assertEquals(requests.filter((r) => r.method === "HEAD").map((r) => r.headers["prefer"]), ["count=exact", "count=exact"]);
   assertEquals(logs, []);
 });
 
@@ -411,9 +411,9 @@ Deno.test("people-cloner-connection: connect tries the token, saves the connecti
   assertEquals(summary(requests), [AUTH, MEMBER, MANAGER, LIST, LOAD, INSERT_CONNECTION, STORE_SECRET, ...SYNC, CLEANUP, LOAD, ...COUNTS]);
 
   const providerCalls = requests.filter((r) => r.url.startsWith(PEOPLE_CLONER));
-  assertEquals(providerCalls.map((r) => [r.headers.authorization, r.headers.accept]), providerCalls.map(() => [`Bearer ${CREDENTIAL}`, "application/json"]));
+  assertEquals(providerCalls.map((r) => [r.headers["authorization"], r.headers["accept"]]), providerCalls.map(() => [`Bearer ${CREDENTIAL}`, "application/json"]));
   for (const request of requests.filter((r) => r.url.startsWith(REST))) {
-    assertEquals([request.headers.authorization, request.headers.apikey], ["Bearer service-role-key", "service-role-key"]);
+    assertEquals([request.headers["authorization"], request.headers["apikey"]], ["Bearer service-role-key", "service-role-key"]);
   }
 
   assertEquals(sent(requests, "POST", "people_profile_connections"), [{
@@ -424,13 +424,13 @@ Deno.test("people-cloner-connection: connect tries the token, saves the connecti
     token_prefix: "pc_live_mad",
   }]);
   const store = requests.find((r) => r.url.includes("people_profile_connection_secrets?on_conflict"));
-  assert(store?.headers.prefer?.includes("resolution=merge-duplicates"), store?.headers.prefer);
+  assert(store?.headers["prefer"]?.includes("resolution=merge-duplicates"), store?.headers["prefer"]);
   const [secret] = sent(requests, "POST", "people_profile_connection_secrets");
   assertEquals(Object.keys(secret ?? {}), ["connection_id", "credential_ciphertext", "credential_iv", "credential_key_version", "rotated_at"]);
-  assertEquals([secret?.connection_id, secret?.credential_key_version], [CONNECTION_ID, 1]);
-  const rotatedAt = Date.parse(String(secret?.rotated_at));
-  assert(rotatedAt >= before && rotatedAt <= after, String(secret?.rotated_at));
-  assertEquals(await decryptCredential(String(secret?.credential_ciphertext), String(secret?.credential_iv), ENCRYPTION_KEY), CREDENTIAL);
+  assertEquals([secret?.["connection_id"], secret?.["credential_key_version"]], [CONNECTION_ID, 1]);
+  const rotatedAt = Date.parse(String(secret?.["rotated_at"]));
+  assert(rotatedAt >= before && rotatedAt <= after, String(secret?.["rotated_at"]));
+  assertEquals(await decryptCredential(String(secret?.["credential_ciphertext"]), String(secret?.["credential_iv"]), ENCRYPTION_KEY), CREDENTIAL);
 
   assertEquals(logged(logs), [
     event("connected", { team_id: TEAM_ID, connection_id: CONNECTION_ID, key_version: 1 }),
@@ -451,8 +451,8 @@ Deno.test("people-cloner-connection: rotate updates the existing connection, kee
   assertEquals(response.status, 200);
   assertEquals(summary(requests), [AUTH, MEMBER, MANAGER, LIST, LOAD, UPDATE_CONNECTION, STORE_SECRET, ...SYNC, CLEANUP, LOAD, ...COUNTS]);
   const [update] = sent(requests, "PATCH", "people_profile_connections");
-  const updatedAt = Date.parse(String(update?.updated_at));
-  assert(updatedAt >= before && updatedAt <= after, String(update?.updated_at));
+  const updatedAt = Date.parse(String(update?.["updated_at"]));
+  assert(updatedAt >= before && updatedAt <= after, String(update?.["updated_at"]));
   assertEquals({ ...update, updated_at: "NOW" }, { status: "connected", token_prefix: "pc_live_mad", last_error_code: null, updated_at: "NOW" });
   assertEquals(logged(logs)[0], event("rotated", { team_id: TEAM_ID, connection_id: CONNECTION_ID, key_version: 1 }));
 });
@@ -460,7 +460,7 @@ Deno.test("people-cloner-connection: rotate updates the existing connection, kee
 Deno.test("people-cloner-connection: the stored key version follows PEOPLE_CLONER_CREDENTIAL_KEY_VERSION", async () => {
   const versioned = await loadFunction("people-cloner-connection", { ...ENV, PEOPLE_CLONER_CREDENTIAL_KEY_VERSION: "3" });
   const { requests, logs } = await versioned.call(connectionRequest({ action: "rotate", team_id: TEAM_ID, credential: CREDENTIAL }), routes());
-  assertEquals(sent(requests, "POST", "people_profile_connection_secrets")[0]?.credential_key_version, 3);
+  assertEquals(sent(requests, "POST", "people_profile_connection_secrets")[0]?.["credential_key_version"], 3);
   assertEquals(logged(logs)[0], event("rotated", { team_id: TEAM_ID, connection_id: CONNECTION_ID, key_version: 3 }));
 });
 
@@ -529,7 +529,7 @@ Deno.test("people-cloner-connection: sync runs with the stored token and answers
   assertEquals(await response.json(), { connected: true, connection: answered(synced), profile_count: 3, active_profile_count: 2, sync: SYNCED });
   assertEquals(summary(requests), [AUTH, MEMBER, MANAGER, LOAD, READ_SECRET, ...SYNC, CLEANUP, LOAD, ...COUNTS]);
   const providerCalls = requests.filter((r) => r.url.startsWith(PEOPLE_CLONER));
-  assertEquals(providerCalls.map((r) => r.headers.authorization), providerCalls.map(() => `Bearer ${STORED_CREDENTIAL}`));
+  assertEquals(providerCalls.map((r) => r.headers["authorization"]), providerCalls.map(() => `Bearer ${STORED_CREDENTIAL}`));
   assertEquals(logged(logs), [event("sync_complete", { connection_id: CONNECTION_ID, ...SYNCED, cleanup: NO_CLEANUP })]);
 });
 
@@ -538,7 +538,7 @@ Deno.test("people-cloner-connection: sync of a person People Cloner no longer li
   const { response, requests } = await fn.call(connectionRequest({ action: "sync", team_id: TEAM_ID }), routes({ known }));
   assertEquals(response.status, 200);
   const body: unknown = await response.json();
-  assertEquals(isRecord(body) ? body.sync : body, { ...SYNCED, unavailableCount: 1 });
+  assertEquals(isRecord(body) ? body["sync"] : body, { ...SYNCED, unavailableCount: 1 });
   assertEquals(sent(requests, "POST", "rpc/people_profile_record_revocations"), [{
     p_connection_id: CONNECTION_ID,
     p_person_ids: [GONE_PERSON_ID],
@@ -610,8 +610,8 @@ Deno.test("people-cloner-connection: disconnect revokes every known person, dele
     p_connection_revoked: false,
   });
   const update = bodyOf(requests[7]);
-  const updatedAt = Date.parse(String(update.updated_at));
-  assert(updatedAt >= before && updatedAt <= after, String(update.updated_at));
+  const updatedAt = Date.parse(String(update["updated_at"]));
+  assert(updatedAt >= before && updatedAt <= after, String(update["updated_at"]));
   assertEquals({ ...update, updated_at: "NOW" }, { status: "disconnected", token_prefix: null, last_error_code: null, updated_at: "NOW" });
   assertEquals(logged(logs), [event("disconnected", {
     team_id: TEAM_ID,
@@ -635,7 +635,7 @@ Deno.test("people-cloner-connection: a failed revocation or connection update du
   );
   assertEquals(response.status, 200);
   const body: unknown = await response.json();
-  assertEquals(isRecord(body) ? [body.ok, body.people_marked_unavailable] : body, [true, 0]);
+  assertEquals(isRecord(body) ? [body["ok"], body["people_marked_unavailable"]] : body, [true, 0]);
   assertEquals(requests.length, 9);
 });
 
@@ -646,13 +646,13 @@ Deno.test("people-cloner-connection: a failed token delete during disconnect sti
   );
   assertEquals(response.status, 200);
   const body: unknown = await response.json();
-  assertEquals(isRecord(body) ? [body.ok, body.people_marked_unavailable] : body, [true, 1]);
+  assertEquals(isRecord(body) ? [body["ok"], body["people_marked_unavailable"]] : body, [true, 1]);
   assertEquals(summary(requests).slice(-3), [
     `DELETE ${REST}/people_profile_connection_secrets?connection_id=eq.${CONNECTION_ID}`,
     UPDATE_CONNECTION,
     CLEANUP,
   ]);
-  assertEquals(bodyOf(requests[7]).status, "disconnected");
+  assertEquals(bodyOf(requests[7])["status"], "disconnected");
   assertEquals(logged(logs), [event("disconnected", {
     team_id: TEAM_ID,
     connection_id: CONNECTION_ID,

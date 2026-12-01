@@ -104,7 +104,7 @@ export default function ProductDetailPage() {
       {items.length === 0 ? (
         <span className="text-xs text-muted-foreground italic">None added</span>
       ) : items.map((item, i) => (
-        <span key={i} className={`inline-block text-xs rounded-md px-2 py-0.5 ${TAG_COLOR_MAP[color] ?? TAG_COLOR_MAP.info}`}>{item}</span>
+        <span key={i} className={`inline-block text-xs rounded-md px-2 py-0.5 ${TAG_COLOR_MAP[color] ?? TAG_COLOR_MAP["info"]}`}>{item}</span>
       ))}
     </div>
   );

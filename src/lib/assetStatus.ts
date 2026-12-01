@@ -33,7 +33,7 @@ function getStructuredContent(asset: AssetStatusLike | null | undefined) {
   const content = asset?.content;
   if (!content || typeof content !== "object" || Array.isArray(content)) return null;
 
-  const structured = (content as Record<string, unknown>).structured;
+  const structured = (content as Record<string, unknown>)["structured"];
   if (!structured || typeof structured !== "object" || Array.isArray(structured)) return null;
 
   return structured as Record<string, unknown>;
@@ -56,11 +56,11 @@ export function getExpectedImageCount(asset: AssetStatusLike | null | undefined)
 
   switch (assetType) {
     case "banner_graphics":
-      return Math.max(1, getArrayLength(structured.banner_items));
+      return Math.max(1, getArrayLength(structured["banner_items"]));
     case "image_prompts":
-      return Math.max(1, getArrayLength(structured.image_prompts));
+      return Math.max(1, getArrayLength(structured["image_prompts"]));
     case "landing_page_copy": {
-      const benefitCount = getArrayLength(structured.benefit_sections);
+      const benefitCount = getArrayLength(structured["benefit_sections"]);
       return Math.max(1, Math.min(10, 1 + benefitCount + 1 + 1));
     }
     default:
@@ -104,7 +104,7 @@ export function getEffectiveAssetStatus(
 
     if (job.job_type === "campaign_regenerate_image") {
       const payload = job.payload as Record<string, unknown> | null | undefined;
-      return assetId !== null && payload?.asset_id === assetId;
+      return assetId !== null && payload?.["asset_id"] === assetId;
     }
 
     return false;

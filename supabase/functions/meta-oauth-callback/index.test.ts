@@ -157,7 +157,7 @@ function routes(world: World = {}): Route[] {
     rest("PATCH", "meta_accounts", world.updateAccount ?? noContent),
     rest("POST", "meta_accounts", world.insertAccount ?? (async (request) => {
       const body: unknown = await request.json();
-      const id = isRecord(body) && body.platform === "instagram" ? IG_ACCOUNT_ID : PAGE_ACCOUNT_ID;
+      const id = isRecord(body) && body["platform"] === "instagram" ? IG_ACCOUNT_ID : PAGE_ACCOUNT_ID;
       return Response.json({ id }, { status: 201 });
     })),
   ];
@@ -268,10 +268,10 @@ Deno.test("meta-oauth-callback: a fresh connection is saved with its tokens encr
 
   assertEquals(bodyOf(requests[0]), { _state_hash: await sha256Hex(STATE) });
   for (const request of requests.filter((r) => r.url.startsWith(URL_BASE))) {
-    assertEquals([request.headers.authorization, request.headers.apikey], ["Bearer service-role-key", "service-role-key"]);
+    assertEquals([request.headers["authorization"], request.headers["apikey"]], ["Bearer service-role-key", "service-role-key"]);
   }
   const graphCalls = requests.filter((r) => r.url.startsWith(GRAPH));
-  assertEquals(graphCalls.map((r) => r.headers.authorization), [
+  assertEquals(graphCalls.map((r) => r.headers["authorization"]), [
     undefined,
     undefined,
     `Bearer ${LONG_TOKEN}`,
@@ -281,8 +281,8 @@ Deno.test("meta-oauth-callback: a fresh connection is saved with its tokens encr
   ]);
 
   const [connection] = sent(requests, "POST", "meta_connections");
-  const expiry = Date.parse(String(connection?.token_expires_at));
-  assert(expiry >= before + 5183944_000 && expiry <= after + 5183944_000, String(connection?.token_expires_at));
+  const expiry = Date.parse(String(connection?.["token_expires_at"]));
+  assert(expiry >= before + 5183944_000 && expiry <= after + 5183944_000, String(connection?.["token_expires_at"]));
   assertEquals(stamped(connection ?? {}, ["token_expires_at", "last_validated_at"], before, after + 5183944_000), {
     user_id: USER_ID,
     team_id: null,
@@ -307,14 +307,14 @@ Deno.test("meta-oauth-callback: a fresh connection is saved with its tokens encr
     "encryption_version",
   ]));
   assertEquals(
-    credentials.map((c) => [c.connection_id, c.meta_account_id, c.credential_kind, c.token_expires_at, c.encryption_version]),
+    credentials.map((c) => [c["connection_id"], c["meta_account_id"], c["credential_kind"], c["token_expires_at"], c["encryption_version"]]),
     [
-      [CONNECTION_ID, null, "facebook_user", connection?.token_expires_at, 1],
+      [CONNECTION_ID, null, "facebook_user", connection?.["token_expires_at"], 1],
       [CONNECTION_ID, PAGE_ACCOUNT_ID, "facebook_page", null, 1],
     ],
   );
   const plaintexts = await Promise.all(
-    credentials.map((c) => decryptToken(String(c.token_ciphertext), String(c.token_iv), ENCRYPTION_KEY)),
+    credentials.map((c) => decryptToken(String(c["token_ciphertext"]), String(c["token_iv"]), ENCRYPTION_KEY)),
   );
   assertEquals(plaintexts, [LONG_TOKEN, PAGE_TOKEN]);
   assert(!requests.some((r) => r.url.startsWith(URL_BASE) && (r.body.includes(LONG_TOKEN) || r.body.includes(PAGE_TOKEN))));
@@ -388,7 +388,7 @@ Deno.test("meta-oauth-callback: an existing connection and accounts are updated 
   ]);
   const updates = requests.filter((r) => r.method === "PATCH").map(bodyOf);
   assertEquals(updates.map((u) => "is_selected" in u), [false, false, false, true]);
-  assertEquals(updates[0]?.status, "active");
+  assertEquals(updates[0]?.["status"], "active");
 });
 
 Deno.test("meta-oauth-callback: a team state is re-checked against the team's owner and saved for the team", async () => {
@@ -396,7 +396,7 @@ Deno.test("meta-oauth-callback: a team state is re-checked against the team's ow
   const { response, requests } = await fn.call(callbackRequest(), routes({ consume }));
   assertEquals(location(response), connected("/settings"));
   assertEquals(summary(requests).slice(0, 8), [CONSUME, TEAM, ...META_READS, FIND_CONNECTION(`team_id=eq.${TEAM_ID}`)]);
-  assertEquals(sent(requests, "POST", "meta_connections")[0]?.team_id, TEAM_ID);
+  assertEquals(sent(requests, "POST", "meta_connections")[0]?.["team_id"], TEAM_ID);
 });
 
 Deno.test("meta-oauth-callback: a team the caller no longer owns, or that can't be read, redirects to the state's return path", async () => {
@@ -462,18 +462,18 @@ Deno.test("meta-oauth-callback: when the token can't be lengthened the short one
     const { response, requests } = await fn.call(callbackRequest(), routes({ long }));
     assertEquals(location(response), connected());
     const graphCalls = requests.filter((r) => r.url.startsWith(GRAPH) && !r.url.includes("/oauth/"));
-    assertEquals(graphCalls.slice(0, 3).map((r) => r.headers.authorization), graphCalls.slice(0, 3).map(() => `Bearer ${SHORT_TOKEN}`));
-    assertEquals(sent(requests, "POST", "meta_connections")[0]?.token_expires_at, null);
+    assertEquals(graphCalls.slice(0, 3).map((r) => r.headers["authorization"]), graphCalls.slice(0, 3).map(() => `Bearer ${SHORT_TOKEN}`));
+    assertEquals(sent(requests, "POST", "meta_connections")[0]?.["token_expires_at"], null);
     const [userCredential] = sent(requests, "POST", "meta_credentials");
-    assertEquals(userCredential?.token_expires_at, null);
-    assertEquals(await decryptToken(String(userCredential?.token_ciphertext), String(userCredential?.token_iv), ENCRYPTION_KEY), SHORT_TOKEN);
+    assertEquals(userCredential?.["token_expires_at"], null);
+    assertEquals(await decryptToken(String(userCredential?.["token_ciphertext"]), String(userCredential?.["token_iv"]), ENCRYPTION_KEY), SHORT_TOKEN);
   }
 });
 
 Deno.test("meta-oauth-callback: a long token without expires_in is stored with no expiry", async () => {
   const long = () => Response.json({ access_token: LONG_TOKEN, token_type: "bearer" });
   const { requests } = await fn.call(callbackRequest(), routes({ long }));
-  assertEquals(sent(requests, "POST", "meta_connections")[0]?.token_expires_at, null);
+  assertEquals(sent(requests, "POST", "meta_connections")[0]?.["token_expires_at"], null);
 });
 
 Deno.test("meta-oauth-callback: failed identity, permission or Page reads redirect with their code before anything is saved", async () => {
@@ -515,10 +515,10 @@ Deno.test("meta-oauth-callback: a missing required scope saves the connection as
   const { response, requests } = await fn.call(callbackRequest(), routes({ permissions }));
   assertEquals(location(response), connected());
   const [connection] = sent(requests, "POST", "meta_connections");
-  assertEquals(connection?.status, "reconnect_required");
-  assertEquals(connection?.granted_scopes, SCOPES.slice(0, 4));
-  assertEquals(connection?.declined_scopes, ["instagram_content_publish", "email"]);
-  assertEquals(sent(requests, "POST", "meta_accounts").map((a) => a.can_publish), [false, false]);
+  assertEquals(connection?.["status"], "reconnect_required");
+  assertEquals(connection?.["granted_scopes"], SCOPES.slice(0, 4));
+  assertEquals(connection?.["declined_scopes"], ["instagram_content_publish", "email"]);
+  assertEquals(sent(requests, "POST", "meta_accounts").map((a) => a["can_publish"]), [false, false]);
 });
 
 Deno.test("meta-oauth-callback: a Page without a publishing task is saved unable to publish, and one without tasks or picture gets empty ones", async () => {
@@ -531,9 +531,9 @@ Deno.test("meta-oauth-callback: a Page without a publishing task is saved unable
     });
   const insertAccount = async (request: Request) => {
     const body: unknown = await request.json();
-    const id = isRecord(body) && body.platform === "instagram"
+    const id = isRecord(body) && body["platform"] === "instagram"
       ? IG_ACCOUNT_ID
-      : isRecord(body) && body.external_account_id === PAGE_ID
+      : isRecord(body) && body["external_account_id"] === PAGE_ID
       ? PAGE_ACCOUNT_ID
       : "c5d6e7f8-a9b0-4c1d-93e4-b5c6d7e8f9a0";
     return Response.json({ id }, { status: 201 });
@@ -541,7 +541,7 @@ Deno.test("meta-oauth-callback: a Page without a publishing task is saved unable
   const { response, requests } = await fn.call(callbackRequest(), routes({ accounts, insertAccount }));
   assertEquals(location(response), connected());
   const saved = sent(requests, "POST", "meta_accounts");
-  assertEquals(saved.map((a) => [a.platform, a.can_publish, a.tasks, a.profile_picture_url]), [
+  assertEquals(saved.map((a) => [a["platform"], a["can_publish"], a["tasks"], a["profile_picture_url"]]), [
     ["facebook_page", false, ["ANALYZE", "advertise"], "https://scontent.example/page.jpg"],
     ["instagram", false, ["ANALYZE", "advertise"], "https://scontent.example/ig.jpg"],
     ["facebook_page", false, [], null],
@@ -549,7 +549,7 @@ Deno.test("meta-oauth-callback: a Page without a publishing task is saved unable
   assertEquals(summary(requests).at(-1), REVOKE_UNSEEN([PAGE_ACCOUNT_ID, IG_ACCOUNT_ID, "c5d6e7f8-a9b0-4c1d-93e4-b5c6d7e8f9a0"]));
   assertEquals(
     await Promise.all(
-      sent(requests, "POST", "meta_credentials").map((c) => decryptToken(String(c.token_ciphertext), String(c.token_iv), ENCRYPTION_KEY)),
+      sent(requests, "POST", "meta_credentials").map((c) => decryptToken(String(c["token_ciphertext"]), String(c["token_iv"]), ENCRYPTION_KEY)),
     ),
     [LONG_TOKEN, PAGE_TOKEN, "bare-page-token"],
   );
@@ -564,8 +564,8 @@ Deno.test("meta-oauth-callback: the Instagram name falls back to its username, t
   for (const [instagram, expected] of cases) {
     const { response, requests } = await fn.call(callbackRequest(), routes({ instagram }));
     assertEquals(location(response), connected());
-    const ig = sent(requests, "POST", "meta_accounts").find((a) => a.platform === "instagram");
-    assertEquals([ig?.account_name, ig?.username, ig?.profile_picture_url], expected);
+    const ig = sent(requests, "POST", "meta_accounts").find((a) => a["platform"] === "instagram");
+    assertEquals([ig?.["account_name"], ig?.["username"], ig?.["profile_picture_url"]], expected);
   }
 });
 
@@ -607,7 +607,7 @@ Deno.test("meta-oauth-callback: failed Page credential and Instagram saves redir
   };
   const igOnly = (respond: Route["respond"]): Route["respond"] => async (request) => {
     const body: unknown = await request.clone().json();
-    if (isRecord(body) && body.platform === "instagram") return denied();
+    if (isRecord(body) && body["platform"] === "instagram") return denied();
     return respond(request);
   };
   const cases: [World, number, string][] = [

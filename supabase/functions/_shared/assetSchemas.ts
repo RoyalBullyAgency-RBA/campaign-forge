@@ -172,7 +172,7 @@ export function structuredToText(assetType: string, data: Record<string, unknown
   try {
     switch (assetType) {
       case 'ad_copy': {
-        const channels = (data.channels as any[]) || [];
+        const channels = (data["channels"] as any[]) || [];
         return channels.map((ch: any) => {
           const vars = (ch.variations || []).map((v: any) =>
             `### ${ch.channel_label} - Variation ${v.index}\n**Angle:** ${v.angle}\n**Headline:** ${v.headline}\n**Body:** ${v.body_text}\n**CTA:** ${v.call_to_action}`
@@ -181,39 +181,39 @@ export function structuredToText(assetType: string, data: Record<string, unknown
         }).join('\n\n');
       }
       case 'banner_graphics': {
-        const items = (data.banner_items as any[]) || [];
+        const items = (data["banner_items"] as any[]) || [];
         return items.map((b: any) =>
           `### Banner ${b.index}: ${b.size}\n**Headline:** ${b.headline}\n**Body:** ${b.body_text}\n**CTA:** ${b.cta_text}\n**Visual Direction:** ${b.visual_direction}\n**Angle:** ${b.primary_angle}`
         ).join('\n\n---\n\n');
       }
       case 'blog_post':
-        return (data.body_markdown as string) || JSON.stringify(data, null, 2);
+        return (data["body_markdown"] as string) || JSON.stringify(data, null, 2);
       case 'email_copy': {
-        const emails = (data.emails as any[]) || [];
+        const emails = (data["emails"] as any[]) || [];
         return emails.map((e: any) =>
           `### ${e.email_label}\n**Subject:** ${e.subject_line}\n**Preview:** ${e.preview_text}\n\n${e.body_copy}\n\n**CTA:** ${e.primary_cta_text}`
         ).join('\n\n---\n\n');
       }
       case 'social_captions': {
-        const captions = (data.captions as any[]) || [];
+        const captions = (data["captions"] as any[]) || [];
         return captions.map((c: any, i: number) =>
           `${String(i + 1)}. ${c.caption_text}\n\n${c.cta_text}\n\n${(c.hashtags || []).join(' ')}\n\nPlatforms: ${(c.platform_fit || []).join(', ')} | Tone: ${c.tone_style}`
         ).join('\n\n---\n\n');
       }
       case 'video_script': {
-        return (data.full_script_text as string) || JSON.stringify(data, null, 2);
+        return (data["full_script_text"] as string) || JSON.stringify(data, null, 2);
       }
       case 'landing_page_copy': {
-        return (data.full_page_markdown as string) || JSON.stringify(data, null, 2);
+        return (data["full_page_markdown"] as string) || JSON.stringify(data, null, 2);
       }
       case 'image_prompts': {
-        const prompts = (data.image_prompts as any[]) || [];
+        const prompts = (data["image_prompts"] as any[]) || [];
         return prompts.map((p: any) =>
           `${p.index}. **${p.category_label}** (${p.orientation}, ${p.recommended_aspect_ratio})\n${p.prompt_text}`
         ).join('\n\n');
       }
       case 'offer_variations': {
-        const vars = (data.offer_variations as any[]) || [];
+        const vars = (data["offer_variations"] as any[]) || [];
         return vars.map((v: any) =>
           `## ${v.offer_name}\n**Angle:** ${v.core_angle}\n**Hook:** ${v.primary_hook}\n**Value Prop:** ${v.value_proposition_framing}\n**Pain Point:** ${v.target_pain_point_or_desire}\n**Buyer Trigger:** ${v.key_buyer_trigger}\n**Objection Addressed:** ${v.objection_addressed}\n**Urgency:** ${v.urgency_mechanism_or_alternative}\n**Bonus:** ${v.bonus_structure_or_included_value_alternative}\n**Appeal:** ${v.audience_appeal_explanation}\n**CTA Direction:** ${v.cta_direction}`
         ).join('\n\n---\n\n');

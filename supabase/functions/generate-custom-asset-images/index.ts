@@ -134,7 +134,7 @@ serve(async (req) => {
         .select('id, user_id, payload, job_type')
         .eq('id', job_id)
         .single();
-      const payloadAssetId = (job?.payload as Record<string, unknown> | null | undefined)?.custom_asset_id;
+      const payloadAssetId = (job?.payload as Record<string, unknown> | null | undefined)?.["custom_asset_id"];
       if (!job || job.job_type !== 'custom_asset_image' || job.user_id !== row.user_id || payloadAssetId !== custom_asset_id) {
         return new Response(JSON.stringify({ error: 'Forbidden' }), {
           status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },

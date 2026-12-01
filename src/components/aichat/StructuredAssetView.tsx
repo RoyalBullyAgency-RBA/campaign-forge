@@ -223,7 +223,7 @@ function ObjectFields({ value, skipKeys = [] }: { value: Json; skipKeys?: string
 function ItemCard({ item, position }: { item: Json; position: number }) {
   const obj = isPlainObject(item) ? item : null;
   const { title, usedKey } = obj ? pickTitle(obj) : { title: null, usedKey: null };
-  const number = obj && typeof obj.index === "number" ? obj.index : position;
+  const number = obj && typeof obj["index"] === "number" ? obj["index"] : position;
 
   return (
     <article className="rounded-lg border border-border bg-background/50 p-3">

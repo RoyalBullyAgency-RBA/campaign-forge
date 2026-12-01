@@ -186,16 +186,16 @@ export function CampaignChat({ campaignId, campaignAvatarId, campaignProductId }
       }
 
       const { data: { session: currentSession } } = await supabase.auth.getSession();
-      const bearerToken = currentSession?.access_token ?? import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+      const bearerToken = currentSession?.access_token ?? import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"];
 
       const resp = await fetch(
-        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/custom-chat`,
+        `${import.meta.env["VITE_SUPABASE_URL"]}/functions/v1/custom-chat`,
         {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${bearerToken}`,
-            apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+            apikey: import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"],
           },
           body: JSON.stringify({
             conversation_id: activeConvId,

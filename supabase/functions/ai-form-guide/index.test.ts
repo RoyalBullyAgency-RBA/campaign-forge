@@ -90,12 +90,12 @@ function bodyOf(request: RecordedRequest | undefined): unknown {
 /** The gateway call's messages. */
 function aiMessages(requests: RecordedRequest[]): unknown[] {
   const body = bodyOf(requests.find((r) => r.url === AI_URL));
-  return isRecord(body) && Array.isArray(body.messages) ? body.messages : [];
+  return isRecord(body) && Array.isArray(body["messages"]) ? body["messages"] : [];
 }
 
 function systemPrompt(requests: RecordedRequest[]): string {
   const [system] = aiMessages(requests);
-  return isRecord(system) && typeof system.content === "string" ? system.content : "";
+  return isRecord(system) && typeof system["content"] === "string" ? system["content"] : "";
 }
 
 const AUTH = `GET ${URL_BASE}/auth/v1/user`;
@@ -151,7 +151,7 @@ Deno.test("ai-form-guide: without an Authorization header it is 401 and calls no
     assertEquals(response.status, 401, authorization);
     assertEquals(await response.json(), { error: "Unauthorized" });
     assertEquals(summary(requests), [AUTH]);
-    assertEquals(requests[0]?.headers.authorization, authorization);
+    assertEquals(requests[0]?.headers["authorization"], authorization);
   }
 });
 
@@ -208,9 +208,9 @@ Deno.test("ai-form-guide: each form's built-in prompt and the caller's messages 
     assertEquals(response.headers.get("Access-Control-Allow-Origin"), "*");
     assertEquals(await response.json(), { ...ANSWER, welcomeMessage: WELCOME[formType] });
     assertEquals(summary(requests), [AUTH, AI]);
-    assertEquals(requests[0]?.headers.authorization, "Bearer user-jwt");
+    assertEquals(requests[0]?.headers["authorization"], "Bearer user-jwt");
     const ai = requests[1];
-    assertEquals(ai?.headers.authorization, "Bearer lovable-key");
+    assertEquals(ai?.headers["authorization"], "Bearer lovable-key");
     const body = bodyOf(ai);
     assertEquals(isRecord(body) ? { ...body, messages: undefined } : body, {
       model: "google/gemini-3-flash-preview",

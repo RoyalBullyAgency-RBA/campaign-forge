@@ -49,15 +49,15 @@ export default function CustomAssetDetailPage() {
     setRerunning(true);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const bearerToken = session?.access_token ?? import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+      const bearerToken = session?.access_token ?? import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"];
       const resp = await fetch(
-        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/generate-custom-asset-images`,
+        `${import.meta.env["VITE_SUPABASE_URL"]}/functions/v1/generate-custom-asset-images`,
         {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${bearerToken}`,
-            apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+            apikey: import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"],
           },
           body: JSON.stringify({ custom_asset_id: customAssetId }),
         }

@@ -794,8 +794,8 @@ function AssetImageGallery({ images, onRegenerate, isRegenerating, onEdit }: {
                 onError={async (e) => {
                   if (!img.file_path) return;
                   const target = e.target as HTMLImageElement;
-                  if (target.dataset.refreshed === "1") return;
-                  target.dataset.refreshed = "1";
+                  if (target.dataset["refreshed"] === "1") return;
+                  target.dataset["refreshed"] = "1";
                   const { data } = await supabase.storage
                     .from("campaign-assets")
                     .createSignedUrl(img.file_path, 86400);
@@ -905,8 +905,8 @@ function SocialPostImagePanel({
   ) => {
     if (!file_path) return;
     const target = e.target as HTMLImageElement;
-    if (target.dataset.refreshed === "1") return;
-    target.dataset.refreshed = "1";
+    if (target.dataset["refreshed"] === "1") return;
+    target.dataset["refreshed"] = "1";
     const { data } = await supabase.storage
       .from("campaign-assets")
       .createSignedUrl(file_path, 86400);

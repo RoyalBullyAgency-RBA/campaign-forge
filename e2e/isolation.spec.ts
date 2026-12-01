@@ -239,7 +239,7 @@ test.describe("setup code in the fake run", () => {
 
 // The runner loads this file before it starts its workers: what a test file runs as it loads is checked too.
 // So is the one process the runner may start: Node, under the permission model and the guard.
-if (process.env.TEST_WORKER_INDEX === undefined) {
+if (process.env["TEST_WORKER_INDEX"] === undefined) {
   const listener = await listen();
   try {
     const [passed, received] = await through(listener, reaches(listener));

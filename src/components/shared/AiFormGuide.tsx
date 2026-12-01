@@ -57,7 +57,7 @@ export function AiFormGuide({ formType, onApplySuggestions, currentValues }: AiF
   const [appliedKeys, setAppliedKeys] = useState<Set<string>>(new Set());
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const welcomeMessage = DEFAULT_WELCOMES[formType] ?? DEFAULT_WELCOMES.avatar;
+  const welcomeMessage = DEFAULT_WELCOMES[formType] ?? DEFAULT_WELCOMES["avatar"];
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });

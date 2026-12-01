@@ -512,7 +512,7 @@ export default function CampaignDetailPage() {
   const campaignLevelIssues = assetIssueJobs
     .filter((job: any) => {
       const payload = (job.payload ?? {}) as Record<string, unknown>;
-      return typeof payload.asset_id !== "string" && typeof payload.asset_type !== "string";
+      return typeof payload["asset_id"] !== "string" && typeof payload["asset_type"] !== "string";
     })
     .map((job: any) => {
       const message = getVisibleJobError(job) ?? "Issue detected";
@@ -527,8 +527,8 @@ export default function CampaignDetailPage() {
   const activeWorkItems = [
     ...meaningfulActiveJobs.map((job: any) => {
       const payload = (job.payload ?? {}) as Record<string, unknown>;
-      const assetId = typeof payload.asset_id === "string" ? payload.asset_id : null;
-      const rawVariation = payload.variation_index;
+      const assetId = typeof payload["asset_id"] === "string" ? payload["asset_id"] : null;
+      const rawVariation = payload["variation_index"];
       const variationIndex = typeof rawVariation === "number"
         ? rawVariation
         : typeof rawVariation === "string"
@@ -541,7 +541,7 @@ export default function CampaignDetailPage() {
       if (job.job_type === "campaign_generate_images") return "Campaign image generation";
       if (job.job_type === "campaign_build_zip") return "ZIP export build";
       if (job.job_type === "campaign_regenerate_asset") {
-        const assetType = typeof payload.asset_type === "string" ? payload.asset_type.replace(/_/g, " ") : "asset regeneration";
+        const assetType = typeof payload["asset_type"] === "string" ? payload["asset_type"].replace(/_/g, " ") : "asset regeneration";
         return assetType.replace(/\b\w/g, (c) => c.toUpperCase());
       }
       return job.job_type.replace(/_/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase());
@@ -1202,12 +1202,12 @@ function AssetSections({
   }
   for (const job of activeJobs) {
     const payload = (job.payload ?? {}) as Record<string, unknown>;
-    if (typeof payload.asset_id === "string") {
-      const items = assetActiveWork.get(payload.asset_id) ?? [];
+    if (typeof payload["asset_id"] === "string") {
+      const items = assetActiveWork.get(payload["asset_id"]) ?? [];
       items.push(job.job_type.replace(/_/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase()));
-      assetActiveWork.set(payload.asset_id, items);
-    } else if (typeof payload.asset_type === "string") {
-      assets.filter((a: any) => a.asset_type === payload.asset_type).forEach((a: any) => {
+      assetActiveWork.set(payload["asset_id"], items);
+    } else if (typeof payload["asset_type"] === "string") {
+      assets.filter((a: any) => a.asset_type === payload["asset_type"]).forEach((a: any) => {
         const items = assetActiveWork.get(a.id) ?? [];
         items.push(job.job_type.replace(/_/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase()));
         assetActiveWork.set(a.id, items);
@@ -1250,14 +1250,14 @@ function AssetSections({
       assetIssuesById.set(assetId, issues);
     };
 
-    if (typeof payload.asset_id === "string") {
-      pushIssue(payload.asset_id, message);
+    if (typeof payload["asset_id"] === "string") {
+      pushIssue(payload["asset_id"], message);
       continue;
     }
 
-    if (typeof payload.asset_type === "string") {
+    if (typeof payload["asset_type"] === "string") {
       assets
-        .filter((asset: any) => asset.asset_type === payload.asset_type)
+        .filter((asset: any) => asset.asset_type === payload["asset_type"])
         .forEach((asset: any) => { pushIssue(asset.id, message); });
       continue;
     }
@@ -1367,8 +1367,8 @@ function AssetCard({
               loading="lazy"
               onError={async (e) => {
                 const target = e.target as HTMLImageElement;
-                if (target.dataset.refreshed === "1") return;
-                target.dataset.refreshed = "1";
+                if (target.dataset["refreshed"] === "1") return;
+                target.dataset["refreshed"] = "1";
                 const { data } = await supabase.storage
                   .from("campaign-assets")
                   .createSignedUrl(thumb.file_path, 86400);

@@ -174,7 +174,7 @@ Deno.test("create-team-invite-link: a token the auth server rejects is 401 after
   assertEquals(response.status, 401);
   assertEquals(await response.json(), { error: "Unauthorized" });
   assertEquals(summary(requests), [AUTH]);
-  assertEquals([requests[0]?.headers.authorization, requests[0]?.headers.apikey], [`Bearer ${TOKEN}`, "anon-key"]);
+  assertEquals([requests[0]?.headers["authorization"], requests[0]?.headers["apikey"]], [`Bearer ${TOKEN}`, "anon-key"]);
 });
 
 Deno.test("create-team-invite-link: an expired token is 500 with getClaims' error, before the auth server is asked", async () => {
@@ -243,7 +243,7 @@ Deno.test("create-team-invite-link: the newest live generic invitation is looked
   assertEquals(query, `?select=token,expires_at&team_id=eq.${TEAM_ID}&email=is.null&status=eq.pending&expires_at=gt.NOW&order=created_at.desc&limit=1`);
   assert(cutoff >= before && cutoff <= after);
   for (const request of requests.slice(1)) {
-    assertEquals([request.headers.authorization, request.headers.apikey], ["Bearer service-role-key", "service-role-key"]);
+    assertEquals([request.headers["authorization"], request.headers["apikey"]], ["Bearer service-role-key", "service-role-key"]);
   }
 });
 

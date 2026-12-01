@@ -121,7 +121,7 @@ Deno.test("people-profile-cleanup: a run purges a pending event, deletes its obj
   assertEquals(await response.json(), result);
   const patched = requests.filter((r) => r.method === "PATCH").map((r): unknown => JSON.parse(r.body));
   assertEquals(
-    patched.map((p) => isRecord(p) ? [p.last_error, typeof p.deleted_at] : p),
+    patched.map((p) => isRecord(p) ? [p["last_error"], typeof p["deleted_at"]] : p),
     [[null, "string"], [null, "string"]],
   );
   assertEquals(summary(requests.filter((r) => r.method !== "PATCH")), [
@@ -134,7 +134,7 @@ Deno.test("people-profile-cleanup: a run purges a pending event, deletes its obj
     `POST ${URL_BASE}/rest/v1/rpc/people_profile_complete_event {"p_event_id":"${EVENT_ID}"}`,
   ]);
   assertEquals(
-    requests.map((r) => r.headers.authorization),
+    requests.map((r) => r.headers["authorization"]),
     requests.map(() => "Bearer service-role-key"),
   );
   assertEquals(logs, [{ level: "log", args: ["[people-profile-cleanup]", JSON.stringify(result)] }]);

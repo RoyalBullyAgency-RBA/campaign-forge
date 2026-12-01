@@ -145,9 +145,9 @@ Choose "asset" ONLY when the user clearly asks you to produce a finished marketi
     );
     const { parsed } = extractJson(raw);
     const obj = (parsed ?? {}) as Record<string, unknown>;
-    const mode = obj.mode === 'asset' ? 'asset' : 'text';
-    const assetType = isCanonicalAssetType(obj.asset_type) ? obj.asset_type : null;
-    const confident = obj.confident !== false;
+    const mode = obj["mode"] === 'asset' ? 'asset' : 'text';
+    const assetType = isCanonicalAssetType(obj["asset_type"]) ? obj["asset_type"] : null;
+    const confident = obj["confident"] !== false;
     if (mode === 'asset' && (!assetType || !confident)) {
       return { mode: 'text', assetType: null, ambiguous: true };
     }
@@ -299,9 +299,9 @@ serve(async (req) => {
       .in('generation_status', ['pending', 'generating'])
       .lt('created_at', staleCutoff);
 
-    const effectiveAvatarId = avatarId === undefined ? conversation.selected_avatar_id : avatarId;
-    const effectiveProductId = productId === undefined ? conversation.selected_product_id : productId;
-    const effectiveBrandKitId = brandKitId === undefined ? conversation.selected_brand_kit_id : brandKitId;
+    const effectiveAvatarId = avatarId === undefined ? conversation["selected_avatar_id"] : avatarId;
+    const effectiveProductId = productId === undefined ? conversation["selected_product_id"] : productId;
+    const effectiveBrandKitId = brandKitId === undefined ? conversation["selected_brand_kit_id"] : brandKitId;
 
     let avatar: Record<string, unknown> | null = null;
     let product: Record<string, unknown> | null = null;
@@ -331,9 +331,9 @@ serve(async (req) => {
     }
 
     const selectionPatch: Record<string, unknown> = {};
-    if (avatarId !== undefined && avatarId !== conversation.selected_avatar_id) selectionPatch.selected_avatar_id = avatarId;
-    if (productId !== undefined && productId !== conversation.selected_product_id) selectionPatch.selected_product_id = productId;
-    if (brandKitId !== undefined && brandKitId !== conversation.selected_brand_kit_id) selectionPatch.selected_brand_kit_id = brandKitId;
+    if (avatarId !== undefined && avatarId !== conversation["selected_avatar_id"]) selectionPatch["selected_avatar_id"] = avatarId;
+    if (productId !== undefined && productId !== conversation["selected_product_id"]) selectionPatch["selected_product_id"] = productId;
+    if (brandKitId !== undefined && brandKitId !== conversation["selected_brand_kit_id"]) selectionPatch["selected_brand_kit_id"] = brandKitId;
     if (Object.keys(selectionPatch).length > 0) {
       await userClient.from('ai_chat_conversations').update(selectionPatch).eq('id', convId);
     }
@@ -448,7 +448,7 @@ serve(async (req) => {
         await write({ type: 'status', status: 'generating' });
 
         if (mode === 'text') {
-          const dbPrompt = promptsMap.standalone_chat_system;
+          const dbPrompt = promptsMap["standalone_chat_system"];
           let systemPrompt = (dbPrompt?.system_prompt ?? DEFAULT_TEXT_SYSTEM_PROMPT);
           systemPrompt = interpolatePrompt(systemPrompt.replace(/\{\{\s*context\s*\}\}/g, ctx.section), {
             context: ctx.section,
@@ -523,13 +523,13 @@ serve(async (req) => {
         const type = assetType!;
         await svc.from('ai_chat_messages').update({ message_kind: 'asset', asset_type: type }).eq('id', assistantId);
 
-        const workingTitle = (conversation.title as string) || message.slice(0, 80) || 'Standalone deliverable';
+        const workingTitle = (conversation["title"] as string) || message.slice(0, 80) || 'Standalone deliverable';
         // ad_copy / metadata templates are channel-driven; standalone chats have
         // no campaign channel mix, so use a sensible default set.
         const channels = ['Facebook', 'Instagram', 'Email', 'Google Ads'];
         const schemaTemplate = getSchemaTemplate(type, workingTitle, channels);
 
-        const dbAssetPrompt = promptsMap.standalone_chat_asset_system ?? promptsMap.standalone_chat_system;
+        const dbAssetPrompt = promptsMap["standalone_chat_asset_system"] ?? promptsMap["standalone_chat_system"];
         let systemPrompt = dbAssetPrompt?.system_prompt
           ? dbAssetPrompt.system_prompt.replace(/\{\{\s*context\s*\}\}/g, ctx.section)
           : DEFAULT_ASSET_SYSTEM_PROMPT.replace(/\{\{\s*context\s*\}\}/g, ctx.section);

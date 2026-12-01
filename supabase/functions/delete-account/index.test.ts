@@ -188,7 +188,7 @@ Deno.test("delete-account: a token the auth server rejects, or one without a sub
   assertEquals(refused.response.status, 401);
   assertEquals(await refused.response.json(), { error: "Unauthorized" });
   assertEquals(summary(refused.requests), [AUTH]);
-  assertEquals([refused.requests[0]?.headers.authorization, refused.requests[0]?.headers.apikey], [`Bearer ${TOKEN}`, "anon-key"]);
+  assertEquals([refused.requests[0]?.headers["authorization"], refused.requests[0]?.headers["apikey"]], [`Bearer ${TOKEN}`, "anon-key"]);
 
   const noSub = accessToken({ email: "leaving@example.test", role: "authenticated", aud: "authenticated", exp: 4102444800 });
   const missingSub: Route = {
@@ -219,12 +219,12 @@ Deno.test("delete-account: the Meta connection is revoked and wiped, then the au
   assertEquals(await response.json(), { success: true });
   assertEquals(summary(requests), [AUTH, READ_CONNECTIONS, ...disconnect(CONNECTION_ID), DELETE_USER]);
   for (const request of requests.filter((r) => r.url.startsWith(URL_BASE)).slice(1)) {
-    assertEquals([request.headers.authorization, request.headers.apikey], ["Bearer service-role-key", "service-role-key"]);
+    assertEquals([request.headers["authorization"], request.headers["apikey"]], ["Bearer service-role-key", "service-role-key"]);
   }
   const revoke = requests.find((r) => r.url.startsWith(GRAPH));
-  assertEquals(revoke?.headers.authorization, `Bearer ${USER_TOKEN}`);
+  assertEquals(revoke?.headers["authorization"], `Bearer ${USER_TOKEN}`);
   assertEquals(requests.find((r) => r.url.endsWith("/rpc/meta_disconnect_local"))?.body, JSON.stringify({ _connection_id: CONNECTION_ID }));
-  assertEquals(requests.find((r) => r.method === "HEAD")?.headers.prefer, "count=exact");
+  assertEquals(requests.find((r) => r.method === "HEAD")?.headers["prefer"], "count=exact");
   assertEquals(requests.at(-1)?.body, JSON.stringify({ should_soft_delete: false }));
   assertEquals(logs, []);
 });

@@ -22,7 +22,7 @@ export default defineConfig({
   // Those need the live test account: playwright.signed-in.config.ts. The isolation tests run on Vitest.
   testIgnore: ["**/*signed-in.spec.ts", "e2e/isolation/**"],
   fullyParallel: true,
-  forbidOnly: !!process.env.CI,
+  forbidOnly: !!process.env["CI"],
   retries: 0,
   // A run that hangs fails instead: the whole suite takes under 4 minutes on CI.
   globalTimeout: 20 * 60_000,

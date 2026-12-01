@@ -109,7 +109,7 @@ Deno.test("social-media-cleanup: with nothing past retention it answers zero cou
   const retention = read.searchParams.get("retention_until") ?? "";
   const before = Date.parse(retention.replace(/^lt\./, ""));
   assert(Math.abs(before - Date.now()) < 5_000, `retention_until ${retention}`);
-  assertEquals(requests[0]?.headers.authorization, "Bearer service-role-key");
+  assertEquals(requests[0]?.headers["authorization"], "Bearer service-role-key");
 });
 
 Deno.test("social-media-cleanup: any method runs it, not only POST", async () => {
@@ -142,7 +142,7 @@ Deno.test("social-media-cleanup: expired media is deleted file first, then row; 
     `DELETE ${URL_BASE}/rest/v1/social_post_prepared_media?id=eq.m1`,
     `GET ${URL_BASE}/rest/v1/social_post_targets?select=id&social_post_id=eq.${POST_ACTIVE}&status=in.(scheduled,retry_wait,publishing)&limit=1`,
   ]);
-  assertEquals(requests.map((r) => r.headers.authorization), requests.map(() => "Bearer service-role-key"));
+  assertEquals(requests.map((r) => r.headers["authorization"]), requests.map(() => "Bearer service-role-key"));
 });
 
 Deno.test("social-media-cleanup: a row outside the prepared bucket loses only its row; storage isn't touched", async () => {

@@ -185,7 +185,7 @@ Deno.test("meta-disconnect: without a Bearer token, with one that isn't a JWT, o
   const refused = await fn.call(disconnectRequest(), [rejected, ...routes().slice(1)]);
   assertEquals(refused.response.status, 401);
   assertEquals(summary(refused.requests), [AUTH]);
-  assertEquals([refused.requests[0]?.headers.authorization, refused.requests[0]?.headers.apikey], [`Bearer ${TOKEN}`, "anon-key"]);
+  assertEquals([refused.requests[0]?.headers["authorization"], refused.requests[0]?.headers["apikey"]], [`Bearer ${TOKEN}`, "anon-key"]);
 });
 
 Deno.test("meta-disconnect: an expired token throws, which the runtime answers with a plain 500", async () => {
@@ -223,11 +223,11 @@ Deno.test("meta-disconnect: the owner's connection is revoked at Meta, wiped and
   assertEquals(await response.json(), { ok: true, upstream_revoked: true });
   assertEquals(summary(requests), [AUTH, LOAD, ...DISCONNECT]);
   for (const request of requests.filter((r) => r.url.startsWith(URL_BASE)).slice(1)) {
-    assertEquals([request.headers.authorization, request.headers.apikey], ["Bearer service-role-key", "service-role-key"]);
+    assertEquals([request.headers["authorization"], request.headers["apikey"]], ["Bearer service-role-key", "service-role-key"]);
   }
-  assertEquals(requests.find((r) => r.url.startsWith(GRAPH))?.headers.authorization, `Bearer ${USER_TOKEN}`);
+  assertEquals(requests.find((r) => r.url.startsWith(GRAPH))?.headers["authorization"], `Bearer ${USER_TOKEN}`);
   assertEquals(requests.find((r) => r.url.endsWith("/rpc/meta_disconnect_local"))?.body, JSON.stringify({ _connection_id: CONNECTION_ID }));
-  assertEquals(requests.find((r) => r.method === "HEAD")?.headers.prefer, "count=exact");
+  assertEquals(requests.find((r) => r.method === "HEAD")?.headers["prefer"], "count=exact");
   assertEquals(logs, []);
 });
 

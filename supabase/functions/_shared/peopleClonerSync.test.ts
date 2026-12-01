@@ -79,13 +79,13 @@ function fakeAdmin(opts: { importFails?: Set<string>; knownActive?: string[] } =
     rpcCalls.push({ name: rpc, args });
     if (
       rpc === "people_profile_import_snapshot" &&
-      typeof args.p_external_person_id === "string" &&
-      opts.importFails?.has(args.p_external_person_id)
+      typeof args["p_external_person_id"] === "string" &&
+      opts.importFails?.has(args["p_external_person_id"])
     ) {
       return jsonRes({ code: "P0001", details: null, hint: null, message: "boom" }, 400);
     }
     if (rpc === "people_profile_record_revocations") {
-      return jsonRes(stringsIn(args.p_person_ids).length);
+      return jsonRes(stringsIn(args["p_person_ids"]).length);
     }
     return jsonRes(PROFILE_ID);
   };
@@ -288,10 +288,10 @@ Deno.test("successful sync imports each person and reconciles", async () => {
   assert(outcome.reconciled);
   const imports = rpcCalls.filter((c) => c.name === "people_profile_import_snapshot");
   assertEquals(imports.length, 2);
-  const files = imports[0]?.args.p_files;
+  const files = imports[0]?.args["p_files"];
   assert(Array.isArray(files));
   assertEquals(files.length, 6);
-  assert(files.every((f) => isRecord(f) && /^[0-9a-f]{64}$/.test(String(f.content_sha256))));
+  assert(files.every((f) => isRecord(f) && /^[0-9a-f]{64}$/.test(String(f["content_sha256"]))));
 });
 
 Deno.test("duplicate retry is delegated to the atomic RPC", async () => {
@@ -304,7 +304,7 @@ Deno.test("duplicate retry is delegated to the atomic RPC", async () => {
   await runSync(admin, "conn-1", adapter);
   const imports = rpcCalls.filter((c) => c.name === "people_profile_import_snapshot");
   assertEquals(imports.length, 2);
-  assertEquals(imports[0]?.args.p_version, imports[1]?.args.p_version);
+  assertEquals(imports[0]?.args["p_version"], imports[1]?.args["p_version"]);
 });
 
 Deno.test("401 during list revokes the connection and skips presence reconciliation", async () => {
@@ -317,8 +317,8 @@ Deno.test("401 during list revokes the connection and skips presence reconciliat
   assertEquals(outcome.reconciled, false);
   const rev = rpcCalls.find((c) => c.name === "people_profile_record_revocations");
   assert(rev);
-  assertEquals(rev.args.p_connection_revoked, true);
-  assertEquals(rev.args.p_trigger, "provider_401");
+  assertEquals(rev.args["p_connection_revoked"], true);
+  assertEquals(rev.args["p_trigger"], "provider_401");
 });
 
 Deno.test("404 for a known person reconciles them as unavailable", async () => {
@@ -337,8 +337,8 @@ Deno.test("404 for a known person reconciles them as unavailable", async () => {
   assert(outcome.reconciled);
   const rec = rpcCalls.find((c) => c.name === "people_profile_record_revocations");
   assert(rec);
-  assertEquals(rec.args.p_person_ids, [PERSON_B]);
-  assertEquals(rec.args.p_trigger, "absent_from_list");
+  assertEquals(rec.args["p_person_ids"], [PERSON_B]);
+  assertEquals(rec.args["p_trigger"], "absent_from_list");
 });
 
 Deno.test("mid-sync retryable failure keeps the last snapshot and blocks reconciliation", async () => {
@@ -377,7 +377,7 @@ Deno.test("validation failure is non-retryable and does not revoke consent", asy
     (c) => c.name === "people_profile_record_revocations",
   );
   assertEquals(revs.length, 1);
-  assertEquals(revs[0]?.args.p_person_ids, [PERSON_B]);
+  assertEquals(revs[0]?.args["p_person_ids"], [PERSON_B]);
 });
 
 Deno.test("import rejection is recorded without leaking content", async () => {

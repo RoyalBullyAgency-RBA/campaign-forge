@@ -107,7 +107,7 @@ function runner(extra: string[], ports: number[], env: NodeJS.ProcessEnv = {}): 
   return start([cli, "test", ...args, ...extra], {
     NODE_OPTIONS: [...permissions, "--allow-child-process", `--import=${guard}`].join(" "),
     [ALLOWED_PORTS]: ports.join(","),
-    [LIVE_URL]: loadEnv("production", process.cwd(), "VITE_").VITE_SUPABASE_URL ?? "",
+    [LIVE_URL]: loadEnv("production", process.cwd(), "VITE_")["VITE_SUPABASE_URL"] ?? "",
     E2E_PORT: String(port),
     ...env,
   });

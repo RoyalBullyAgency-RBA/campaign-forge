@@ -169,8 +169,8 @@ export default function PublishingPage() {
     const fmt = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour12: false,
       year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
     const parts = fmt.formatToParts(new Date(guess)).reduce<Record<string, string>>((a, p) => { if (p.type !== "literal") a[p.type] = p.value; return a; }, {});
-    const asIf = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day),
-      Number(parts.hour === "24" ? "0" : parts.hour), Number(parts.minute), Number(parts.second));
+    const asIf = Date.UTC(Number(parts["year"]), Number(parts["month"]) - 1, Number(parts["day"]),
+      Number(parts["hour"] === "24" ? "0" : parts["hour"]), Number(parts["minute"]), Number(parts["second"]));
     const utc = new Date(guess - (asIf - guess));
     if (utc.getTime() < Date.now() + 60_000) { toast.error("Must be at least a minute in the future"); return; }
     setBusy(true);
@@ -343,7 +343,7 @@ export default function PublishingPage() {
                         year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit"
                       });
                       const parts = fmt.formatToParts(d).reduce<Record<string, string>>((a, p) => { if (p.type !== "literal") a[p.type] = p.value; return a; }, {});
-                      setRescheduleLocal(`${parts.year}-${parts.month}-${parts.day}T${parts.hour === "24" ? "00" : parts.hour}:${parts.minute}`);
+                      setRescheduleLocal(`${parts["year"]}-${parts["month"]}-${parts["day"]}T${parts["hour"] === "24" ? "00" : parts["hour"]}:${parts["minute"]}`);
                       setReschedulePost(detailPost); setDetailPost(null);
                     }}>
                       Reschedule

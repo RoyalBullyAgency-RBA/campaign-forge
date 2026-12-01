@@ -109,8 +109,8 @@ function insertedState(requests: RecordedRequest[]): Row {
 
 async function authorizationUrl(response: Response): Promise<URL> {
   const body: unknown = await response.json();
-  if (!isRecord(body) || typeof body.authorization_url !== "string") throw new Error(`no authorization_url in ${JSON.stringify(body)}`);
-  return new URL(body.authorization_url);
+  if (!isRecord(body) || typeof body["authorization_url"] !== "string") throw new Error(`no authorization_url in ${JSON.stringify(body)}`);
+  return new URL(body["authorization_url"]);
 }
 
 const AUTH = `GET ${URL_BASE}/auth/v1/user`;
@@ -172,7 +172,7 @@ Deno.test("meta-oauth-start: a token the auth server rejects is 401 after the au
   assertEquals(response.status, 401);
   assertEquals(await response.json(), { error: "Unauthorized" });
   assertEquals(summary(requests), [AUTH]);
-  assertEquals([requests[0]?.headers.authorization, requests[0]?.headers.apikey], [`Bearer ${TOKEN}`, "anon-key"]);
+  assertEquals([requests[0]?.headers["authorization"], requests[0]?.headers["apikey"]], [`Bearer ${TOKEN}`, "anon-key"]);
 });
 
 Deno.test("meta-oauth-start: an expired token is 500 'not configured', logging only its message", async () => {
@@ -206,13 +206,13 @@ Deno.test("meta-oauth-start: a personal start stores the state's hash and answer
   assert(/^[A-Za-z0-9_-]{43}$/.test(state), state);
 
   assertEquals(summary(requests), [AUTH, INSERT]);
-  assertEquals([requests[1]?.headers.authorization, requests[1]?.headers.apikey], ["Bearer service-role-key", "service-role-key"]);
+  assertEquals([requests[1]?.headers["authorization"], requests[1]?.headers["apikey"]], ["Bearer service-role-key", "service-role-key"]);
   const inserted = insertedState(requests);
   assertEquals(Object.keys(inserted), ["state_hash", "user_id", "team_id", "return_path", "expires_at"]);
-  assertEquals(inserted.state_hash, await sha256Hex(state));
-  assertEquals([inserted.user_id, inserted.team_id, inserted.return_path], [USER_ID, null, "/settings"]);
-  const expiresAt = Date.parse(String(inserted.expires_at));
-  assert(expiresAt >= before + 600_000 && expiresAt <= after + 600_000, String(inserted.expires_at));
+  assertEquals(inserted["state_hash"], await sha256Hex(state));
+  assertEquals([inserted["user_id"], inserted["team_id"], inserted["return_path"]], [USER_ID, null, "/settings"]);
+  const expiresAt = Date.parse(String(inserted["expires_at"]));
+  assert(expiresAt >= before + 600_000 && expiresAt <= after + 600_000, String(inserted["expires_at"]));
   assertEquals(logs, []);
 });
 
@@ -227,7 +227,7 @@ Deno.test("meta-oauth-start: no body, or one that isn't JSON, starts a personal 
     const { response, requests } = await fn.call(startRequest(body), routes());
     assertEquals(response.status, 200, String(body));
     assertEquals(summary(requests), [AUTH, INSERT]);
-    assertEquals([insertedState(requests).team_id, insertedState(requests).return_path], [null, "/settings"]);
+    assertEquals([insertedState(requests)["team_id"], insertedState(requests)["return_path"]], [null, "/settings"]);
   }
 });
 
@@ -244,7 +244,7 @@ Deno.test("meta-oauth-start: an allowed return path is kept with its query, and 
   for (const [returnPath, stored] of cases) {
     const { response, requests } = await fn.call(startRequest(JSON.stringify({ return_path: returnPath })), routes());
     assertEquals(response.status, 200, String(returnPath));
-    assertEquals(insertedState(requests).return_path, stored, String(returnPath));
+    assertEquals(insertedState(requests)["return_path"], stored, String(returnPath));
   }
 });
 
@@ -252,8 +252,8 @@ Deno.test("meta-oauth-start: a team start is allowed for the team's owner and st
   const { response, requests } = await fn.call(startRequest(JSON.stringify({ team_id: TEAM_ID })), routes());
   assertEquals(response.status, 200);
   assertEquals(summary(requests), [AUTH, TEAM, INSERT]);
-  assertEquals(requests[1]?.headers.authorization, "Bearer service-role-key");
-  assertEquals(insertedState(requests).team_id, TEAM_ID);
+  assertEquals(requests[1]?.headers["authorization"], "Bearer service-role-key");
+  assertEquals(insertedState(requests)["team_id"], TEAM_ID);
 });
 
 Deno.test("meta-oauth-start: a team start by anyone but the owner, or for a team that can't be read, is 403 and stores nothing", async () => {

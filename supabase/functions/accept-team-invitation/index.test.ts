@@ -195,7 +195,7 @@ Deno.test("accept-team-invitation: a token the auth server rejects is 401 after 
   assertEquals(response.status, 401);
   assertEquals(await response.json(), { error: "Unauthorized" });
   assertEquals(summary(requests), [AUTH]);
-  assertEquals([requests[0]?.headers.authorization, requests[0]?.headers.apikey], [`Bearer ${TOKEN}`, "anon-key"]);
+  assertEquals([requests[0]?.headers["authorization"], requests[0]?.headers["apikey"]], [`Bearer ${TOKEN}`, "anon-key"]);
 });
 
 Deno.test("accept-team-invitation: an expired token is 500 with getClaims' error, before the auth server is asked", async () => {
@@ -229,7 +229,7 @@ Deno.test("accept-team-invitation: the invitation is read by token with the serv
   const { requests } = await fn.call(acceptRequest(), routes());
   assertEquals(summary(requests)[1], READ_INVITATION);
   for (const request of requests.slice(1)) {
-    assertEquals([request.headers.authorization, request.headers.apikey], ["Bearer service-role-key", "service-role-key"]);
+    assertEquals([request.headers["authorization"], request.headers["apikey"]], ["Bearer service-role-key", "service-role-key"]);
   }
 });
 
@@ -317,7 +317,7 @@ Deno.test("accept-team-invitation: a team at or over its member limit is 400, co
     assertEquals(response.status, 400, String(count));
     assertEquals(await response.json(), { error: "Team is now full." });
     assertEquals(summary(requests), [AUTH, READ_INVITATION, READ_TEAM, COUNT_MEMBERS]);
-    assertEquals(requests[3]?.headers.prefer, "count=exact");
+    assertEquals(requests[3]?.headers["prefer"], "count=exact");
   }
 });
 

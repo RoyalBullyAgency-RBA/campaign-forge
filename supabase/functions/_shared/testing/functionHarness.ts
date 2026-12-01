@@ -136,9 +136,9 @@ function captureServer(): { served: Promise<(request: Request) => Promise<Respon
 
   const denoServe = (...args: unknown[]) => {
     const options = args.find(isRecord);
-    const handler = args.find(isHandler) ?? (isHandler(options?.handler) ? options.handler : undefined);
+    const handler = args.find(isHandler) ?? (isHandler(options?.["handler"]) ? options["handler"] : undefined);
     if (!handler) throw new Error("Deno.serve was called without a handler");
-    const onError = isErrorHandler(options?.onError) ? options.onError : defaultOnError;
+    const onError = isErrorHandler(options?.["onError"]) ? options["onError"] : defaultOnError;
     resolveServed(async (request) => {
       try {
         const response: unknown = await handler(request, { remoteAddr: ADDR, completed: Promise.resolve() });

@@ -125,7 +125,7 @@ export default function AvatarDetailPage() {
         <span className="text-xs text-muted-foreground italic">None added</span>
       ) : (
         items.map((item, i) => (
-          <span key={i} className={`inline-block text-xs rounded-md px-2 py-0.5 ${tagColorMap[color] ?? tagColorMap.primary}`}>
+          <span key={i} className={`inline-block text-xs rounded-md px-2 py-0.5 ${tagColorMap[color] ?? tagColorMap["primary"]}`}>
             {item}
           </span>
         ))

@@ -183,8 +183,8 @@ Deno.test("createServiceClient and createUserClient: keys and Authorization from
 Deno.test("asset types: twelve, each with a title", () => {
   assertEquals(ASSET_TYPES.length, 12);
   assertEquals(Object.keys(ASSET_TITLES).sort(), [...ASSET_TYPES].sort());
-  assertEquals(ASSET_TITLES.social_captions, "Social Media Captions");
-  assertEquals(ASSET_TITLES.metadata, "Campaign Metadata");
+  assertEquals(ASSET_TITLES["social_captions"], "Social Media Captions");
+  assertEquals(ASSET_TITLES["metadata"], "Campaign Metadata");
 });
 
 Deno.test("getAssetTypesForChannels: keeps known asset types in canonical order and drops the rest", () => {
@@ -356,16 +356,16 @@ Deno.test("buildPromptVars: JSON-encodes structured fields and joins brand lists
     [],
     { name: "Acme", colors: ["#111", "#222"], banned_words: ["cheap"], fonts: { body: "Lora" }, voice_tone: "Warm", tagline: "T" },
   );
-  assertEquals(vars.campaign_channels, "");
-  assertEquals(vars.avatar_pain_points, '["time"]');
-  assertEquals(vars.avatar_demographics, '{"age":"30s"}');
-  assertEquals(vars.product_key_features, '["fast"]');
-  assertEquals(vars.product_pricing, "$9");
-  assertEquals(vars.brand_colors, "#111, #222");
-  assertEquals(vars.brand_banned_words, "cheap");
-  assertEquals(vars.brand_fonts, "heading: Inter, body: Lora");
-  assertEquals(buildPromptVars(null, null, null, [], { colors: "red", fonts: "Lora" }).brand_colors, "");
-  assertEquals(buildPromptVars(null, null, null, [], { colors: "red", fonts: "Lora" }).brand_fonts, "");
+  assertEquals(vars["campaign_channels"], "");
+  assertEquals(vars["avatar_pain_points"], '["time"]');
+  assertEquals(vars["avatar_demographics"], '{"age":"30s"}');
+  assertEquals(vars["product_key_features"], '["fast"]');
+  assertEquals(vars["product_pricing"], "$9");
+  assertEquals(vars["brand_colors"], "#111, #222");
+  assertEquals(vars["brand_banned_words"], "cheap");
+  assertEquals(vars["brand_fonts"], "heading: Inter, body: Lora");
+  assertEquals(buildPromptVars(null, null, null, [], { colors: "red", fonts: "Lora" })["brand_colors"], "");
+  assertEquals(buildPromptVars(null, null, null, [], { colors: "red", fonts: "Lora" })["brand_fonts"], "");
 });
 
 Deno.test("buildContextFromVars: renders the campaign, avatar and product block", () => {

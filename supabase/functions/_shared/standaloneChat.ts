@@ -182,8 +182,8 @@ export function buildStandaloneContext(sel: ContextSelections): StandaloneContex
     }
     if (rendered.length > 0) {
       parts.push(`ATTACHED REFERENCE FILES:\n${FILE_DISCLAIMER}\n\n${rendered.join('\n\n---\n\n')}`);
-      stats.attachments_used = rendered.length;
-      stats.attachment_chars = chars;
+      stats["attachments_used"] = rendered.length;
+      stats["attachment_chars"] = chars;
     }
   }
 

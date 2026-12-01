@@ -102,8 +102,8 @@ function bodyOf(request: RecordedRequest | undefined): Row {
 
 /** Checks last_checked_at is a timestamp in [from, to] and puts NOW in its place. */
 function stamped(row: Row, from: number, to: number): Row {
-  const at = Date.parse(String(row.last_checked_at));
-  assert(at >= from && at <= to, String(row.last_checked_at));
+  const at = Date.parse(String(row["last_checked_at"]));
+  assert(at >= from && at <= to, String(row["last_checked_at"]));
   return { ...row, last_checked_at: "NOW" };
 }
 
@@ -173,9 +173,9 @@ Deno.test("people-cloner-reconcile: a connection whose list matches is stamped c
   assertEquals(await response.json(), { reconcile, cleanup: NO_CLEANUP });
   assertEquals(summary(requests), [CONNECTIONS, SECRET(), LIST, KNOWN(), STAMP(), CLEANUP]);
   for (const request of requests.filter((r) => r.url.startsWith(REST))) {
-    assertEquals([request.headers.authorization, request.headers.apikey], ["Bearer service-role-key", "service-role-key"]);
+    assertEquals([request.headers["authorization"], request.headers["apikey"]], ["Bearer service-role-key", "service-role-key"]);
   }
-  assertEquals(requests.find((r) => r.url.startsWith(PEOPLE_CLONER))?.headers.authorization, `Bearer ${TOKEN}`);
+  assertEquals(requests.find((r) => r.url.startsWith(PEOPLE_CLONER))?.headers["authorization"], `Bearer ${TOKEN}`);
   assertEquals(stamped(bodyOf(requests[4]), before, after), { last_checked_at: "NOW", last_error_code: null });
   assertEquals(logs, [{
     level: "log",

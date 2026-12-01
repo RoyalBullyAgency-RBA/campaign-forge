@@ -155,7 +155,7 @@ Deno.test("delete-standalone-asset: a token auth rejects gets 401 after only the
   assertEquals(response.status, 401);
   assertEquals(await response.json(), { error: "Unauthorized" });
   assertEquals(summary(requests), [`GET ${URL_BASE}/auth/v1/user`]);
-  assertEquals(requests[0]?.headers.authorization, "Bearer not-a-jwt");
+  assertEquals(requests[0]?.headers["authorization"], "Bearer not-a-jwt");
 });
 
 Deno.test("delete-standalone-asset: a missing, non-uuid or unreadable asset_id is 400 after only the auth check", async () => {
@@ -172,7 +172,7 @@ Deno.test("delete-standalone-asset: an asset the caller can't read is 404 and a 
   assertEquals(missing.response.status, 404);
   assertEquals(await missing.response.json(), { error: "Asset not found" });
   assertEquals(summary(missing.requests), [`GET ${URL_BASE}/auth/v1/user`, ASSET_READ]);
-  assertEquals(missing.requests[1]?.headers.authorization, "Bearer user-jwt");
+  assertEquals(missing.requests[1]?.headers["authorization"], "Bearer user-jwt");
 
   const failed = await fn.call(
     deleteRequest({ asset_id: ASSET_ID }),
@@ -206,7 +206,7 @@ Deno.test("delete-standalone-asset: it removes only the owner's image files, del
     prefixes: [`${USER_ID}/standalone-assets/${ASSET_ID}/v0-1.png`, `${USER_ID}/standalone-assets/${ASSET_ID}/v2-1.jpg`],
   });
   for (const request of requests.slice(2)) {
-    assertEquals(request.headers.authorization, "Bearer service-role-key", request.url);
+    assertEquals(request.headers["authorization"], "Bearer service-role-key", request.url);
   }
   assertEquals(bodyOf(find(requests, "POST", `${URL_BASE}/rest/v1/generation_logs`)[0]), [{
     user_id: USER_ID,

@@ -87,8 +87,8 @@ function fakeAdmin(opts: {
     if (method === "GET") return jsonRes(rows(name));
     if (method !== "PATCH" || !isRecord(body)) throw new Error(`unexpected ${method} ${name}`);
     const id = url.searchParams.get("id")?.replace(/^eq\./, "");
-    if (name === "people_profile_purge_objects" && body.deleted_at) {
-      for (const o of objects) if (o.id === id) o.deleted_at = body.deleted_at;
+    if (name === "people_profile_purge_objects" && body["deleted_at"]) {
+      for (const o of objects) if (o.id === id) o.deleted_at = body["deleted_at"];
     }
     return new Response(null, { status: 204 });
   };
@@ -100,27 +100,27 @@ function fakeAdmin(opts: {
       if (opts.purgeFails) {
         return jsonRes({ code: "P0001", details: null, hint: null, message: "boom" }, 400);
       }
-      for (const e of events) if (e.id === args.p_event_id) e.state = "awaiting_storage";
+      for (const e of events) if (e.id === args["p_event_id"]) e.state = "awaiting_storage";
       return jsonRes({ assets_deleted: 1 });
     }
     if (name === "people_profile_complete_event") {
       const pending = objects.filter((o) => !o.deleted_at).length;
       if (pending === 0) {
-        for (const e of events) if (e.id === args.p_event_id) e.state = "completed";
+        for (const e of events) if (e.id === args["p_event_id"]) e.state = "completed";
         return jsonRes(true);
       }
       return jsonRes(false);
     }
     if (name === "people_profile_record_revocations") {
       return jsonRes(
-        args.p_connection_revoked ? (opts.activePeople ?? []).length : stringsIn(args.p_person_ids).length,
+        args["p_connection_revoked"] ? (opts.activePeople ?? []).length : stringsIn(args["p_person_ids"]).length,
       );
     }
     return jsonRes(null);
   };
 
   const storageRemove = (bucket: string, body: unknown): Response => {
-    const paths = isRecord(body) ? stringsIn(body.prefixes) : [];
+    const paths = isRecord(body) ? stringsIn(body["prefixes"]) : [];
     const key = `${bucket}:${paths[0] ?? ""}`;
     if (opts.storageFailsOnce?.has(key) && !failedOnce.has(key)) {
       failedOnce.add(key);
@@ -171,8 +171,8 @@ Deno.test("provider 401 revokes the whole connection", async () => {
   assertEquals(res.outcome, "connection_revoked");
   const call = fake.rpcCalls.find((c) => c.name === "people_profile_record_revocations");
   assert(call);
-  assertEquals(call.args.p_connection_revoked, true);
-  assertEquals(call.args.p_trigger, "provider_401");
+  assertEquals(call.args["p_connection_revoked"], true);
+  assertEquals(call.args["p_trigger"], "provider_401");
 });
 
 Deno.test("a person absent from a complete list is revoked", async () => {
@@ -181,8 +181,8 @@ Deno.test("a person absent from a complete list is revoked", async () => {
   assertEquals(res.outcome, "people_revoked");
   const call = fake.rpcCalls.find((c) => c.name === "people_profile_record_revocations");
   assert(call);
-  assertEquals(call.args.p_person_ids, [PERSON_B]);
-  assertEquals(call.args.p_connection_revoked, false);
+  assertEquals(call.args["p_person_ids"], [PERSON_B]);
+  assertEquals(call.args["p_connection_revoked"], false);
 });
 
 Deno.test("retryable provider failure never revokes anything", async () => {

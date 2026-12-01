@@ -304,8 +304,8 @@ serve(async (req) => {
       const structured = asset.content?.structured as Record<string, unknown> | undefined;
 
       if (asset.asset_type === 'image_prompts') {
-        if (structured?.image_prompts && Array.isArray(structured.image_prompts)) {
-          const items = structured.image_prompts;
+        if (structured?.["image_prompts"] && Array.isArray(structured["image_prompts"])) {
+          const items = structured["image_prompts"];
           for (let i = 0; i < items.length; i++) {
             if (isNearDeadline()) { hitDeadline = true; break; }
             const p = items[i];
@@ -323,8 +323,8 @@ serve(async (req) => {
           }
         }
       } else if (asset.asset_type === 'landing_page_copy') {
-        if (structured?.benefit_sections && Array.isArray(structured.benefit_sections)) {
-          const sections = structured.benefit_sections;
+        if (structured?.["benefit_sections"] && Array.isArray(structured["benefit_sections"])) {
+          const sections = structured["benefit_sections"];
           const sectionCount = 1 + sections.length + 1 + 1; // hero, benefits, credibility, final cta
           for (let i = 0; i < Math.min(10, sectionCount); i++) {
             if (isNearDeadline()) { hitDeadline = true; break; }
@@ -348,8 +348,8 @@ serve(async (req) => {
           }
         }
       } else if (asset.asset_type === 'banner_graphics') {
-        if (structured?.banner_items && Array.isArray(structured.banner_items)) {
-          const items = structured.banner_items;
+        if (structured?.["banner_items"] && Array.isArray(structured["banner_items"])) {
+          const items = structured["banner_items"];
           for (let i = 0; i < items.length; i++) {
             if (isNearDeadline()) { hitDeadline = true; break; }
             if (!shouldProcessVariation(i)) continue;

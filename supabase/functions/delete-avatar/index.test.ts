@@ -151,13 +151,13 @@ Deno.test("delete-avatar: any Authorization header is sent to the auth server as
   const bearer = await fn.call(deleteRequest(undefined, "Bearer user-jwt"), routes());
   assertEquals(bearer.response.status, 200);
   assertEquals(summary(bearer.requests)[0], AUTH);
-  assertEquals([bearer.requests[0]?.headers.authorization, bearer.requests[0]?.headers.apikey], ["Bearer user-jwt", "anon-key"]);
+  assertEquals([bearer.requests[0]?.headers["authorization"], bearer.requests[0]?.headers["apikey"]], ["Bearer user-jwt", "anon-key"]);
   for (const authorization of ["Basic abc", "user-jwt"]) {
     const { response, requests } = await fn.call(deleteRequest(undefined, authorization), routes());
     assertEquals(response.status, 401, authorization);
     assertEquals(await response.json(), { error: "Unauthorized" });
     assertEquals(summary(requests), [AUTH], authorization);
-    assertEquals([requests[0]?.headers.authorization, requests[0]?.headers.apikey], [authorization, "anon-key"]);
+    assertEquals([requests[0]?.headers["authorization"], requests[0]?.headers["apikey"]], [authorization, "anon-key"]);
   }
 });
 
@@ -220,7 +220,7 @@ Deno.test("delete-avatar: the owner's avatar files are removed from storage, the
   assertEquals(summary(requests), [AUTH, READ_AVATAR, READ_FILES, REMOVE_FILES, DELETE_AVATAR]);
   assertEquals(requests[3]?.body, JSON.stringify({ prefixes: PATHS }));
   for (const request of requests.slice(1)) {
-    assertEquals([request.headers.authorization, request.headers.apikey], ["Bearer service-role-key", "service-role-key"]);
+    assertEquals([request.headers["authorization"], request.headers["apikey"]], ["Bearer service-role-key", "service-role-key"]);
   }
 });
 

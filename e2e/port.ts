@@ -9,10 +9,10 @@ const askFreePort =
  * checkouts can run their tests at once.
  */
 export function appPort(): number {
-  process.env.E2E_PORT ??= execFileSync(process.execPath, ["-e", askFreePort], { encoding: "utf8" });
-  const port = Number(process.env.E2E_PORT);
+  process.env["E2E_PORT"] ??= execFileSync(process.execPath, ["-e", askFreePort], { encoding: "utf8" });
+  const port = Number(process.env["E2E_PORT"]);
   if (!Number.isInteger(port) || port < 1 || port > 65_535) {
-    throw new Error(`E2E_PORT must be a port number from 1 to 65535, not "${process.env.E2E_PORT}"`);
+    throw new Error(`E2E_PORT must be a port number from 1 to 65535, not "${process.env["E2E_PORT"]}"`);
   }
   return port;
 }

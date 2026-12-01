@@ -192,13 +192,13 @@ export async function sendAiChatMessage(payload: {
   const token = sessionData.session?.access_token;
   if (!token) throw new Error("You must be signed in to use AI Chat");
 
-  const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/ai-chat`;
+  const url = `${import.meta.env["VITE_SUPABASE_URL"]}/functions/v1/ai-chat`;
   return fetch(url, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${token}`,
-      apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+      apikey: import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"],
     },
     body: JSON.stringify({
       client_request_id: crypto.randomUUID(),

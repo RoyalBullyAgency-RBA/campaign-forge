@@ -25,7 +25,7 @@ interface StatusBadgeProps {
 
 export function StatusBadge({ status, className }: StatusBadgeProps) {
   const safeStatus = status ?? "draft";
-  const style = statusStyles[safeStatus] ?? statusStyles.draft;
+  const style = statusStyles[safeStatus] ?? statusStyles["draft"];
   const label = safeStatus.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
   return (

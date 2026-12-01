@@ -153,7 +153,7 @@ Deno.test("social-publish-diagnose: a token auth rejects gets 401 before the pro
   const { response, requests } = await fn.call(diagnoseRequest({ target_id: TARGET_ID }, "Bearer not-a-jwt"), [rejected]);
   assertEquals(response.status, 401);
   assertEquals(await response.json(), { error: "Invalid session" });
-  assertEquals(requests.map((r) => [r.url, r.headers.authorization, r.headers.apikey]), [
+  assertEquals(requests.map((r) => [r.url, r.headers["authorization"], r.headers["apikey"]]), [
     [`${URL_BASE}/auth/v1/user`, "Bearer not-a-jwt", "anon-key"],
   ]);
 });
@@ -167,7 +167,7 @@ Deno.test("social-publish-diagnose: a user whose profile isn't admin, or who has
       `GET ${URL_BASE}/auth/v1/user`,
       `GET ${URL_BASE}/rest/v1/profiles?select=role&id=eq.${USER_ID}`,
     ]);
-    assertEquals(requests[1]?.headers.authorization, "Bearer service-role-key");
+    assertEquals(requests[1]?.headers["authorization"], "Bearer service-role-key");
   }
 });
 
@@ -216,7 +216,7 @@ Deno.test("social-publish-diagnose: a target's diagnosis has its state, post, ac
     `GET ${URL_BASE}/rest/v1/social_post_prepared_media?select=bucket, path, mime_type, width, height, byte_size, prepared_at, retention_until&social_post_id=eq.${POST_ID}&order=prepared_at.desc&limit=1`,
     `GET ${URL_BASE}/rest/v1/social_publish_attempts?select=attempt_number, http_status, meta_error_code, meta_error_subcode, outcome, message, metadata, completed_at&target_id=eq.${TARGET_ID}&order=attempt_number.desc&limit=3`,
   ].map((line) => line.replaceAll(", ", ",")));
-  assertEquals(requests.slice(1).map((r) => r.headers.authorization), requests.slice(1).map(() => "Bearer service-role-key"));
+  assertEquals(requests.slice(1).map((r) => r.headers["authorization"]), requests.slice(1).map(() => "Bearer service-role-key"));
 });
 
 Deno.test("social-publish-diagnose: a target with nothing around it answers nulls and no attempts; a missing target 404", async () => {

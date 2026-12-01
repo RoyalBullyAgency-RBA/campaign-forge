@@ -192,7 +192,7 @@ function routes(world: World = {}, caller = OWNER_ID): Route[] {
     rest("PATCH", "automation_jobs", noContent),
     rest("GET", "ai_chat_message_images", (request) => {
       const only = new URL(request.url).searchParams.get("variation_index");
-      return Response.json(images.filter((image) => only === null || `eq.${String(image.variation_index)}` === only));
+      return Response.json(images.filter((image) => only === null || `eq.${String(image["variation_index"])}` === only));
     }),
     rest("PATCH", "ai_chat_message_images", noContent),
     rest("GET", "app_settings", () => Response.json(styleSetting ? [styleSetting] : [])),
@@ -301,7 +301,7 @@ Deno.test("generate-ai-chat-images: a JSON null body throws reading message_id a
   const { response, requests, logs } = await run(imagesRequest(null));
   assertEquals(response.status, 500);
   const answer: unknown = await response.json();
-  assertEquals(isRecord(answer) && typeof answer.error === "string" && answer.error.includes("message_id"), true, JSON.stringify(answer));
+  assertEquals(isRecord(answer) && typeof answer["error"] === "string" && answer["error"].includes("message_id"), true, JSON.stringify(answer));
   assertEquals(requests, []);
   assertEquals(logs.map((line) => [line.level, line.args[0]]), [["error", "generate-ai-chat-images error:"]]);
 });
@@ -349,7 +349,7 @@ Deno.test("generate-ai-chat-images: a signed-in user who doesn't own the convers
   assertEquals(owner.response.status, 200);
   assertEquals(await owner.response.json(), { ok: true, processed: 0, success: 0, failure: 0 });
   assertEquals(summary(owner.requests), [`GET ${URL_BASE}/auth/v1/user`, MESSAGE_READ, CONVERSATION_READ, IMAGES_READ]);
-  assertEquals(owner.requests[1]?.headers.authorization, "Bearer service-role-key");
+  assertEquals(owner.requests[1]?.headers["authorization"], "Bearer service-role-key");
 });
 
 Deno.test("generate-ai-chat-images: a message that isn't a completed asset is 400 before its images are read", async () => {
@@ -397,7 +397,7 @@ Deno.test("generate-ai-chat-images: it generates each image, stores it under the
   ]);
 
   const [create] = find(requests, "POST", `${LEONARDO}/v2/generations`);
-  assertEquals(create?.headers.authorization, "Bearer leonardo-key");
+  assertEquals(create?.headers["authorization"], "Bearer leonardo-key");
   assertEquals(bodyOf(create), {
     model: "gemini-2.5-flash-image",
     parameters: {
@@ -410,9 +410,9 @@ Deno.test("generate-ai-chat-images: it generates each image, stores it under the
     },
     public: false,
   });
-  assertEquals(find(requests, "GET", `${LEONARDO}/v1/generations/`)[0]?.headers.authorization, "Bearer leonardo-key");
+  assertEquals(find(requests, "GET", `${LEONARDO}/v1/generations/`)[0]?.headers["authorization"], "Bearer leonardo-key");
   const [upload] = find(requests, "POST", `${URL_BASE}/storage/`);
-  assertEquals(upload?.headers.authorization, "Bearer service-role-key");
+  assertEquals(upload?.headers["authorization"], "Bearer service-role-key");
   assertEquals(upload?.headers["x-upsert"], "true");
 
   assertEquals(imageUpdates(requests), [
@@ -453,7 +453,7 @@ Deno.test("generate-ai-chat-images: the style comes from app_settings as a strin
   for (const [styleSetting, styleId] of cases) {
     const { requests } = await run(imagesRequest(BODY), routes({ styleSetting }));
     const body = bodyOf(find(requests, "POST", `${LEONARDO}/v2/generations`)[0]);
-    assertEquals(isRecord(body) && isRecord(body.parameters) ? body.parameters.style_ids : body, [styleId], JSON.stringify(styleSetting));
+    assertEquals(isRecord(body) && isRecord(body["parameters"]) ? body["parameters"]["style_ids"] : body, [styleId], JSON.stringify(styleSetting));
   }
 });
 
@@ -545,8 +545,8 @@ Deno.test("generate-ai-chat-images: no generation id, a FAILED generation, a tim
     assertEquals(await response.json(), { error: "All image generations failed", success: 0, failure: 1 });
     assertEquals(imageUpdates(requests)[1], [`?id=eq.${IMAGE_0}`, { status: "failed", error_message: error }]);
     const [failed, done] = logRows(requests);
-    assertEquals(isRecord(failed) && isRecord(failed.metadata) ? failed.metadata.error : failed, error);
-    assertEquals(isRecord(done) ? [done.level, done.message] : done, ["error", "Chat images finished — 0 succeeded, 1 failed"]);
+    assertEquals(isRecord(failed) && isRecord(failed["metadata"]) ? failed["metadata"]["error"] : failed, error);
+    assertEquals(isRecord(done) ? [done["level"], done["message"]] : done, ["error", "Chat images finished — 0 succeeded, 1 failed"]);
   }
 });
 

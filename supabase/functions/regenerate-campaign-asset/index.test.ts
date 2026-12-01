@@ -145,7 +145,7 @@ function find(requests: RecordedRequest[], method: string, prefix: string) {
 
 function jobPayload(requests: RecordedRequest[]): unknown {
   const rows = bodyOf(find(requests, "POST", `${URL_BASE}/rest/v1/automation_jobs`)[0]);
-  return Array.isArray(rows) && isRecord(rows[0]) ? rows[0].payload : rows;
+  return Array.isArray(rows) && isRecord(rows[0]) ? rows[0]["payload"] : rows;
 }
 
 const BODY = { campaign_id: CAMPAIGN_ID, asset_type: "ad_copy", user_instructions: "Make it punchier" };
@@ -201,7 +201,7 @@ Deno.test("regenerate-campaign-asset: a body without campaign_id or asset_type i
   const broken = await fn.call(regenerateRequest("not json"), routes());
   assertEquals(broken.response.status, 500);
   const answer: unknown = await broken.response.json();
-  assert(isRecord(answer) && typeof answer.error === "string" && answer.error.length > 0, JSON.stringify(answer));
+  assert(isRecord(answer) && typeof answer["error"] === "string" && answer["error"].length > 0, JSON.stringify(answer));
   assertEquals(summary(broken.requests), [`GET ${URL_BASE}/auth/v1/user`]);
 });
 
@@ -210,7 +210,7 @@ Deno.test("regenerate-campaign-asset: a campaign the user can't read is 404, rea
   assertEquals(response.status, 404);
   assertEquals(await response.json(), { error: "Campaign not found" });
   assertEquals(summary(requests), READS);
-  assertEquals(requests[1]?.headers.authorization, "Bearer user-jwt");
+  assertEquals(requests[1]?.headers["authorization"], "Bearer user-jwt");
 });
 
 Deno.test("regenerate-campaign-asset: a campaign whose People Profile was revoked is 409 and nothing is written", async () => {
@@ -250,11 +250,11 @@ Deno.test("regenerate-campaign-asset: a regeneration bumps the version, queues a
     `POST ${URL_BASE}/rest/v1/generation_logs`,
   ]);
   for (const request of requests.slice(2)) {
-    assertEquals(request.headers.authorization, "Bearer service-role-key", request.url);
+    assertEquals(request.headers["authorization"], "Bearer service-role-key", request.url);
   }
   const rows = bodyOf(find(requests, "POST", `${URL_BASE}/rest/v1/automation_jobs`)[0]);
   const job = Array.isArray(rows) && isRecord(rows[0]) ? rows[0] : {};
-  assertMatch(String(job.idempotency_key), new RegExp(`^campaign_regenerate_asset:${CAMPAIGN_ID}:ad_copy:v3:\\d+$`));
+  assertMatch(String(job["idempotency_key"]), new RegExp(`^campaign_regenerate_asset:${CAMPAIGN_ID}:ad_copy:v3:\\d+$`));
   assertEquals({ ...job, idempotency_key: "" }, {
     user_id: USER_ID,
     campaign_id: CAMPAIGN_ID,
@@ -291,7 +291,7 @@ Deno.test("regenerate-campaign-asset: a regeneration bumps the version, queues a
     level: "info",
     metadata: {},
   }]);
-  assertEquals(isRecord(kicked) ? [kicked.event_type, kicked.automation_job_id] : kicked, ["worker_kicked", JOB_ID]);
+  assertEquals(isRecord(kicked) ? [kicked["event_type"], kicked["automation_job_id"]] : kicked, ["worker_kicked", JOB_ID]);
   assertEquals(logs, []);
 });
 
@@ -311,7 +311,7 @@ Deno.test("regenerate-campaign-asset: without an asset at the version, a history
     const payload = jobPayload(requests);
     assertEquals(
       isRecord(payload)
-        ? { asset_id: payload.asset_id, history: payload.conversation_history, instructions: payload.user_instructions }
+        ? { asset_id: payload["asset_id"], history: payload["conversation_history"], instructions: payload["user_instructions"] }
         : payload,
       expected,
     );

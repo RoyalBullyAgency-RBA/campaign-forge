@@ -67,7 +67,7 @@ export class FakeAuth {
 
   /** Who sent a request, or null when signed out. */
   caller(request: FakeRequest, publishableKey: string): string | null {
-    const header = request.headers.authorization ?? "";
+    const header = request.headers["authorization"] ?? "";
     const token = header.replace(/^Bearer /, "");
     if (token === "" || token === publishableKey) return null;
     const account = this.#tokens.get(token);
@@ -83,7 +83,7 @@ export class FakeAuth {
         return this.#signUp(request);
       case "POST recover":
         this.recoveries.push({
-          email: text(readObject(request).email) ?? "",
+          email: text(readObject(request)["email"]) ?? "",
           redirectTo: request.url.searchParams.get("redirect_to"),
         });
         return json({});
@@ -92,7 +92,7 @@ export class FakeAuth {
       case "PUT user":
         return this.#updateUser(request, this.#current(caller));
       case "POST logout":
-        this.#tokens.delete((request.headers.authorization ?? "").replace(/^Bearer /, ""));
+        this.#tokens.delete((request.headers["authorization"] ?? "").replace(/^Bearer /, ""));
         return { status: 204 };
       default:
         throw new UnknownRequest(`${request.method} auth/v1/${path}`);
@@ -122,13 +122,13 @@ export class FakeAuth {
     const grant = request.url.searchParams.get("grant_type") ?? "";
     const body = readObject(request);
     if (grant === "password") {
-      const account = this.#accounts.find(({ email, password }) => email === body.email && password === body.password);
+      const account = this.#accounts.find(({ email, password }) => email === body["email"] && password === body["password"]);
       if (account === undefined) throw authError(400, "invalid_credentials", "Invalid login credentials");
       if (!account.confirmed) throw authError(400, "email_not_confirmed", "Email not confirmed");
       return json(this.#startSession(account));
     }
     if (grant === "refresh_token") {
-      const account = this.#refreshTokens.get(text(body.refresh_token) ?? "");
+      const account = this.#refreshTokens.get(text(body["refresh_token"]) ?? "");
       if (account === undefined) throw authError(400, "refresh_token_not_found", "Invalid Refresh Token");
       return json(this.#startSession(account));
     }

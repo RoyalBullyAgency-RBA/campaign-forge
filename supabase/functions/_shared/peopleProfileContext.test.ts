@@ -256,16 +256,16 @@ Deno.test("revoked provider connection blocks and purges context", async () => {
   assertEquals(res.status, "blocked");
   assertEquals(res.reason, "connection_revoked");
   assertEquals(res.section, "");
-  assertEquals(db.updates[0].people_profile_access_status, "revoked");
+  assertEquals(db.updates[0]["people_profile_access_status"], "revoked");
 });
 
 Deno.test("unavailable person blocks and purges context", async () => {
   const db = makeDb();
-  db.profiles[0].availability = "revoked";
+  db.profiles[0]["availability"] = "revoked";
   const res = await loadPeopleProfileContext(fakeClient(db), CAMPAIGN, "ad_copy");
   assertEquals(res.status, "blocked");
   assertEquals(res.reason, "profile_unavailable");
-  assertEquals(db.updates[0].people_profile_access_status, "revoked");
+  assertEquals(db.updates[0]["people_profile_access_status"], "revoked");
 });
 
 Deno.test("cross-team pinned profile is refused", async () => {

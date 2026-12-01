@@ -321,7 +321,7 @@ test.concurrent.each(tools)("$name: a raise listed in strict/raises.json passes 
   repo.write(tool.file, tool.text(4));
   const raise = (name: string, rule: string, count: number) => ({ tool: name, file: tool.file, rule, count, reason: "an upgrade raised it" });
   // Each problem in an edge function's file is an export too, which knip counts.
-  const knipExports = knipOthers[tool.file]?.exports;
+  const knipExports = knipOthers[tool.file]?.["exports"];
   const raises = [raise(tool.name, tool.rule, 4), ...(knipExports === undefined ? [] : [raise("knip", "exports", knipExports + 1)])];
   repo.write("strict/raises.json", JSON.stringify(raises));
   expectCounts(await repo.check(), low, counts(tool, tool.file, 3, 4));

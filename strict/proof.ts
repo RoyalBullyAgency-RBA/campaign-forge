@@ -54,7 +54,7 @@ if (repeated.length > 0) {
   process.exit(1);
 }
 
-const remote = process.env.PROOF_REMOTE ?? "origin";
+const remote = process.env["PROOF_REMOTE"] ?? "origin";
 const url = remote === "origin" ? git(["remote", "get-url", "origin"]) : remote;
 const proof = { cwd: root, remote, directory, screenshots, message: `Screenshots of ${file} at ${head}` };
 const commit = publishProof(proof);

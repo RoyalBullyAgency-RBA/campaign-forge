@@ -14,6 +14,6 @@ if (Reflect.get(globalThis, INSTALLED) !== true) {
   blockNetwork(ports);
   guardProcesses(import.meta.url);
   // The runner may start its workers. What it starts may start nothing.
-  const options = process.env.NODE_OPTIONS ?? "";
-  process.env.NODE_OPTIONS = options.replace(/(^|\s)--allow-child-process(?=\s|$)/g, "").trim();
+  const options = process.env["NODE_OPTIONS"] ?? "";
+  process.env["NODE_OPTIONS"] = options.replace(/(^|\s)--allow-child-process(?=\s|$)/g, "").trim();
 }

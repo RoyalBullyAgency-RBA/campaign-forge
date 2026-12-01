@@ -134,7 +134,7 @@ serve(async (req) => {
         .select('id, user_id, job_type, payload')
         .eq('id', jobId)
         .maybeSingle();
-      const payloadAssetId = (job?.payload as Record<string, unknown> | null)?.standalone_asset_id;
+      const payloadAssetId = (job?.payload as Record<string, unknown> | null)?.["standalone_asset_id"];
       if (!job || job.job_type !== 'standalone_asset_image' || job.user_id !== ownerId || payloadAssetId !== assetId) {
         return json({ error: 'Forbidden' }, 403);
       }

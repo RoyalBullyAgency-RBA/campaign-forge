@@ -82,7 +82,7 @@ Deno.test("meta-deletion-status: a known code answers only its code, status and 
   assertEquals(Object.fromEntries(response.headers), { ...CORS, "content-type": "application/json" });
   assertEquals(await response.text(), JSON.stringify({ confirmation_code: CODE, ...REQUEST_ROW }));
   assertEquals(summary(requests), [await LOOKUP(CODE)]);
-  assertEquals([requests[0]?.headers.authorization, requests[0]?.headers.apikey], ["Bearer service-role-key", "service-role-key"]);
+  assertEquals([requests[0]?.headers["authorization"], requests[0]?.headers["apikey"]], ["Bearer service-role-key", "service-role-key"]);
   assertEquals(logs, []);
 });
 

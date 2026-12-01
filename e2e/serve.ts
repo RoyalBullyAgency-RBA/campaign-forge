@@ -6,12 +6,12 @@ import { builtApp, FAKE_PUBLISHABLE_KEY, FAKE_URL } from "./fake/host.ts";
 
 const port = Number(process.argv[2]);
 const outDir = builtApp(String(port));
-const live = loadEnv("production", process.cwd(), "VITE_").VITE_SUPABASE_URL;
+const live = loadEnv("production", process.cwd(), "VITE_")["VITE_SUPABASE_URL"];
 
 // What the process has wins over the .env files.
-process.env.VITE_SUPABASE_URL = FAKE_URL;
-process.env.VITE_SUPABASE_PUBLISHABLE_KEY = FAKE_PUBLISHABLE_KEY;
-process.env.VITE_SUPABASE_PROJECT_ID = "fake-backend";
+process.env["VITE_SUPABASE_URL"] = FAKE_URL;
+process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] = FAKE_PUBLISHABLE_KEY;
+process.env["VITE_SUPABASE_PROJECT_ID"] = "fake-backend";
 
 // Not minified, so that an error names the app's own functions.
 await build({ logLevel: "error", build: { outDir, emptyOutDir: true, minify: false, reportCompressedSize: false } });

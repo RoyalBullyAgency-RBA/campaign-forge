@@ -194,7 +194,7 @@ Deno.test("people-cloner-webhook: a person's revoked access is recorded on their
   assertEquals(await response.json(), { ok: true });
   assertEquals(summary(requests), [BY_PERSON, RECORD, CLEANUP]);
   for (const request of requests) {
-    assertEquals([request.headers.authorization, request.headers.apikey], ["Bearer service-role-key", "service-role-key"]);
+    assertEquals([request.headers["authorization"], request.headers["apikey"]], ["Bearer service-role-key", "service-role-key"]);
   }
   assertEquals(bodyOf(requests[1]), {
     p_connection_id: CONNECTION_ID,
@@ -230,7 +230,7 @@ Deno.test("people-cloner-webhook: a person id that isn't a UUID falls back to th
   const { response, requests } = await fn.call(await delivery({ body }), routes());
   assertEquals(response.status, 200);
   assertEquals(summary(requests), [BY_PREFIX, RECORD, CLEANUP]);
-  assertEquals(bodyOf(requests[1]).p_person_ids, []);
+  assertEquals(bodyOf(requests[1])["p_person_ids"], []);
 });
 
 Deno.test("people-cloner-webhook: an event that names no known connection is acknowledged as ignored", async () => {

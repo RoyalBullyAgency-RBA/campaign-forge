@@ -141,7 +141,7 @@ serve(async (req) => {
     const schemaTemplate = getSchemaTemplate(type, workingTitle, channels);
 
     const promptsMap = await fetchPrompts(svc);
-    const dbPrompt = promptsMap.standalone_chat_asset_system ?? promptsMap.standalone_chat_system;
+    const dbPrompt = promptsMap["standalone_chat_asset_system"] ?? promptsMap["standalone_chat_system"];
     let systemPrompt = (dbPrompt?.system_prompt ?? DEFAULT_SYSTEM_PROMPT)
       .replace(/\{\{\s*context\s*\}\}/g, ctx.section);
     systemPrompt += `\n\nWORKING TITLE (use for the campaign_name compatibility field): ${workingTitle}`;

@@ -561,7 +561,7 @@ Deno.test("social-publish-target: a Facebook Page post publishes the prepared im
   assertEquals(logs, []);
 
   const graphCalls = requests.filter((r) => r.url.startsWith(GRAPH));
-  assertEquals(graphCalls.map((r) => r.headers.authorization), [`Bearer ${PAGE_TOKEN}`, `Bearer ${PAGE_TOKEN}`]);
+  assertEquals(graphCalls.map((r) => r.headers["authorization"]), [`Bearer ${PAGE_TOKEN}`, `Bearer ${PAGE_TOKEN}`]);
   assertEquals(Object.fromEntries(new URLSearchParams(graphCalls[0]?.body)), {
     url: SIGNED_URL,
     caption: "Launch day #spring",
@@ -569,7 +569,7 @@ Deno.test("social-publish-target: a Facebook Page post publishes the prepared im
   });
 
   const preparedRows = bodyOf(requests, "POST", "/social_post_prepared_media").map(withoutTimes);
-  const byteSize = isRecord(preparedRows[0]) ? preparedRows[0].byte_size : undefined;
+  const byteSize = isRecord(preparedRows[0]) ? preparedRows[0]["byte_size"] : undefined;
   assert(typeof byteSize === "number" && byteSize > 0, `byte_size ${String(byteSize)}`);
   assertEquals(preparedRows.map((row) => isRecord(row) ? { ...row, byte_size: "<size>" } : row), [{
     social_post_id: POST_ID,
@@ -638,7 +638,7 @@ Deno.test("social-publish-target: without the ANALYZE task the permalink isn't l
   assertEquals(summary(graphCalls), [`POST ${GRAPH}/${PAGE_ID}/photos`]);
   assertEquals(new URLSearchParams(graphCalls[0]?.body).get("caption"), "Page-only caption");
   const published = bodyOf(requests, "PATCH", "/social_post_targets")[0];
-  assertEquals(isRecord(published) ? published.external_permalink : published, null);
+  assertEquals(isRecord(published) ? published["external_permalink"] : published, null);
 });
 
 Deno.test("social-publish-target: a publish that finds the row no longer publishing warns and still logs and notifies", async () => {
@@ -685,14 +685,14 @@ Deno.test("social-publish-target: an Instagram post creates a container with the
     `POST ${URL_BASE}/rest/v1/notifications`,
   ]);
   const graphCalls = requests.filter((r) => r.url.startsWith(GRAPH));
-  assertEquals(graphCalls.map((r) => r.headers.authorization), graphCalls.map(() => `Bearer ${PAGE_TOKEN}`));
+  assertEquals(graphCalls.map((r) => r.headers["authorization"]), graphCalls.map(() => `Bearer ${PAGE_TOKEN}`));
   assertEquals(Object.fromEntries(new URLSearchParams(graphCalls[0]?.body)), { image_url: SIGNED_URL, caption: "Launch day #spring" });
   assertEquals(Object.fromEntries(new URLSearchParams(graphCalls[2]?.body)), { creation_id: CONTAINER_ID });
   assertEquals(bodyOf(requests, "PATCH", "/social_post_targets")[0], { instagram_container_id: CONTAINER_ID });
   const attempt = bodyOf(requests, "POST", "/social_publish_attempts")[0];
-  assertEquals(isRecord(attempt) ? [attempt.outcome, attempt.message] : attempt, ["succeeded", "Instagram publish succeeded"]);
+  assertEquals(isRecord(attempt) ? [attempt["outcome"], attempt["message"]] : attempt, ["succeeded", "Instagram publish succeeded"]);
   const notification = bodyOf(requests, "POST", "/notifications")[0];
-  assertEquals(isRecord(notification) ? notification.title : notification, "Published to Instagram");
+  assertEquals(isRecord(notification) ? notification["title"] : notification, "Published to Instagram");
 });
 
 Deno.test("social-publish-target: an Instagram retry reuses the saved container instead of creating another", async () => {
@@ -744,7 +744,7 @@ Deno.test("social-publish-target: Instagram without a container id schedules a r
     }),
   );
   const noIdAnswer: unknown = await noId.response.json();
-  assertEquals(isRecord(noIdAnswer) ? [noIdAnswer.retry_scheduled, noIdAnswer.target_id] : noIdAnswer, [true, TARGET_ID]);
+  assertEquals(isRecord(noIdAnswer) ? [noIdAnswer["retry_scheduled"], noIdAnswer["target_id"]] : noIdAnswer, [true, TARGET_ID]);
   assertEquals(
     bodyOf(noId.requests, "PATCH", "/social_post_targets").map(withoutTimes),
     [{ status: "retry_wait", next_attempt_at: "<time>", locked_at: null, locked_by: null, last_error: "Instagram did not return a container id." }],
@@ -765,7 +765,7 @@ Deno.test("social-publish-target: Instagram without a container id schedules a r
   assertEquals(summary(unsaved.requests.filter((r) => r.url.startsWith(GRAPH))), [`POST ${GRAPH}/${IG_USER_ID}/media`]);
   const retry = bodyOf(unsaved.requests, "PATCH", "/social_post_targets").at(-1);
   assertEquals(
-    isRecord(retry) ? retry.last_error : retry,
+    isRecord(retry) ? retry["last_error"] : retry,
     "Could not persist Instagram container id: permission denied for table social_post_targets",
   );
 });
@@ -866,8 +866,8 @@ Deno.test("social-publish-target: a source image storage can't read schedules a 
     last_error: "Could not read source image ({})",
   });
   // The first retry waits computeBackoff(1): 60s plus up to 25% jitter.
-  const wait = isRecord(retry) && typeof retry.next_attempt_at === "string"
-    ? Date.parse(retry.next_attempt_at) - Date.now()
+  const wait = isRecord(retry) && typeof retry["next_attempt_at"] === "string"
+    ? Date.parse(retry["next_attempt_at"]) - Date.now()
     : NaN;
   assert(wait > 55_000 && wait <= 75_000, `waits ${String(wait)}ms`);
 
@@ -896,7 +896,7 @@ Deno.test("social-publish-target: a prepared-media row or signed URL that fails 
   const noRow = await fn.call(publishRequest(), [rowFails, ...routes({})]);
   const noRowRetry = bodyOf(noRow.requests, "PATCH", "/social_post_targets")[0];
   assertEquals(
-    isRecord(noRowRetry) ? [noRowRetry.status, noRowRetry.last_error] : noRowRetry,
+    isRecord(noRowRetry) ? [noRowRetry["status"], noRowRetry["last_error"]] : noRowRetry,
     ["retry_wait", "Could not persist prepared media record: insert violates foreign key"],
   );
   assertEquals(noRow.requests.filter((r) => r.url.includes("/object/sign/")), []);
@@ -909,7 +909,7 @@ Deno.test("social-publish-target: a prepared-media row or signed URL that fails 
   const unsigned = await fn.call(publishRequest(), [headFails, ...routes({})]);
   const unsignedRetry = bodyOf(unsigned.requests, "PATCH", "/social_post_targets")[0];
   assertEquals(
-    isRecord(unsignedRetry) ? [unsignedRetry.status, unsignedRetry.last_error] : unsignedRetry,
+    isRecord(unsignedRetry) ? [unsignedRetry["status"], unsignedRetry["last_error"]] : unsignedRetry,
     ["retry_wait", "Signed URL verification failed: Signed URL HEAD returned 403"],
   );
   assertEquals(unsigned.requests.filter((r) => r.url.startsWith(GRAPH) || r.url.includes("/meta_credentials")), []);
@@ -950,10 +950,10 @@ Deno.test("social-publish-target: a Graph server error or rate limit schedules a
   ] as const) {
     const { response, requests } = await fn.call(publishRequest(), routes({ graph: [graph("POST", `${PAGE_ID}/photos`, respond)] }));
     const answer: unknown = await response.json();
-    assertEquals(isRecord(answer) ? answer.retry_scheduled : answer, true);
+    assertEquals(isRecord(answer) ? answer["retry_scheduled"] : answer, true);
     const attempt = bodyOf(requests, "POST", "/social_publish_attempts")[0];
     assertEquals(
-      isRecord(attempt) ? [attempt.outcome, attempt.message, attempt.meta_error_code, attempt.metadata] : attempt,
+      isRecord(attempt) ? [attempt["outcome"], attempt["message"], attempt["meta_error_code"], attempt["metadata"]] : attempt,
       ["retry", message, code, { category, transient: true }],
     );
   }

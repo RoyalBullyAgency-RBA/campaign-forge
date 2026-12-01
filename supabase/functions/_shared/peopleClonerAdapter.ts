@@ -103,8 +103,8 @@ export function parseProfile(externalPersonId: string, raw: unknown): ProviderPr
     throw new ProviderError("validation", "invalid_profile_shape");
   }
   const envelope = raw as Record<string, unknown>;
-  const body = (envelope.profile && typeof envelope.profile === "object"
-    ? envelope.profile
+  const body = (envelope["profile"] && typeof envelope["profile"] === "object"
+    ? envelope["profile"]
     : envelope) as Record<string, unknown>;
 
   const profileId = pick(body, ["id", "profile_id", "profileId", "external_profile_id"]);
@@ -124,8 +124,8 @@ export function parseProfile(externalPersonId: string, raw: unknown): ProviderPr
     throw new ProviderError("validation", "invalid_schema_version");
   }
 
-  const consent = (body.consent && typeof body.consent === "object"
-    ? body.consent
+  const consent = (body["consent"] && typeof body["consent"] === "object"
+    ? body["consent"]
     : {}) as Record<string, unknown>;
   const retentionRaw = pick(body, ["allow_output_retention", "allowOutputRetention"]) ??
     pick(consent, ["allow_output_retention", "allowOutputRetention"]);
@@ -294,9 +294,9 @@ export function createHttpAdapter(opts: HttpAdapterOptions): PeopleClonerAdapter
       const list = Array.isArray(raw)
         ? raw
         : raw && typeof raw === "object"
-        ? ((raw as Record<string, unknown>).people ??
-          (raw as Record<string, unknown>).data ??
-          (raw as Record<string, unknown>).items)
+        ? ((raw as Record<string, unknown>)["people"] ??
+          (raw as Record<string, unknown>)["data"] ??
+          (raw as Record<string, unknown>)["items"])
         : undefined;
       if (!Array.isArray(list)) throw new ProviderError("validation", "invalid_list_shape");
       return list.map(parsePersonSummary);

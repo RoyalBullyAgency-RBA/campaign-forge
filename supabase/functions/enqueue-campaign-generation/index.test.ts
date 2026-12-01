@@ -175,8 +175,8 @@ Deno.test("enqueue-campaign-generation: a token auth rejects gets 401 after only
   assertEquals(response.status, 401);
   assertEquals(await response.json(), { error: "Unauthorized" });
   assertEquals(summary(requests), [`GET ${URL_BASE}/auth/v1/user`]);
-  assertEquals(requests[0]?.headers.authorization, "Bearer not-a-jwt");
-  assertEquals(requests[0]?.headers.apikey, "anon-key");
+  assertEquals(requests[0]?.headers["authorization"], "Bearer not-a-jwt");
+  assertEquals(requests[0]?.headers["apikey"], "anon-key");
 });
 
 Deno.test("enqueue-campaign-generation: a body without campaign_id is 400 and one that isn't JSON is 500, after the auth check", async () => {
@@ -188,7 +188,7 @@ Deno.test("enqueue-campaign-generation: a body without campaign_id is 400 and on
   const broken = await fn.call(enqueueRequest("not json"), routes());
   assertEquals(broken.response.status, 500);
   const answer: unknown = await broken.response.json();
-  assert(isRecord(answer) && typeof answer.error === "string" && answer.error.length > 0, JSON.stringify(answer));
+  assert(isRecord(answer) && typeof answer["error"] === "string" && answer["error"].length > 0, JSON.stringify(answer));
   assertEquals(summary(broken.requests), [`GET ${URL_BASE}/auth/v1/user`]);
 });
 
@@ -197,8 +197,8 @@ Deno.test("enqueue-campaign-generation: a campaign the user can't read is 404, r
   assertEquals(response.status, 404);
   assertEquals(await response.json(), { error: "Campaign not found" });
   assertEquals(summary(requests), READS);
-  assertEquals(requests[1]?.headers.authorization, "Bearer user-jwt");
-  assertEquals(requests[1]?.headers.apikey, "anon-key");
+  assertEquals(requests[1]?.headers["authorization"], "Bearer user-jwt");
+  assertEquals(requests[1]?.headers["apikey"], "anon-key");
 });
 
 Deno.test("enqueue-campaign-generation: a campaign whose People Profile was revoked is 409 and nothing is written", async () => {
@@ -227,8 +227,8 @@ Deno.test("enqueue-campaign-generation: a full generation already queued or runn
     `POST ${URL_BASE}/functions/v1/automation-worker`,
     `POST ${URL_BASE}/rest/v1/generation_logs`,
   ]);
-  assertEquals(requests[2]?.headers.authorization, "Bearer service-role-key");
-  assertEquals(requests[3]?.headers.authorization, "Bearer service-role-key");
+  assertEquals(requests[2]?.headers["authorization"], "Bearer service-role-key");
+  assertEquals(requests[3]?.headers["authorization"], "Bearer service-role-key");
   assertEquals(bodyOf(requests[4]), {
     user_id: USER_ID,
     campaign_id: CAMPAIGN_ID,
@@ -259,7 +259,7 @@ Deno.test("enqueue-campaign-generation: a new generation clears the version, que
   ]);
   for (const request of requests.slice(2)) {
     if (request.url.includes("/functions/v1/")) continue;
-    assertEquals(request.headers.authorization, "Bearer service-role-key", request.url);
+    assertEquals(request.headers["authorization"], "Bearer service-role-key", request.url);
   }
   assertEquals(bodyOf(find(requests, "PATCH", `${URL_BASE}/rest/v1/campaigns`)[0]), { status: "queued" });
   // Asset types come from the channel mix in ASSET_TYPES order; a channel that isn't an asset type is dropped.
@@ -299,7 +299,7 @@ Deno.test("enqueue-campaign-generation: a new generation clears the version, que
     level: "info",
     metadata: {},
   }]);
-  assertEquals(isRecord(kicked) ? [kicked.event_type, kicked.automation_job_id] : kicked, ["worker_kicked", JOB_ID]);
+  assertEquals(isRecord(kicked) ? [kicked["event_type"], kicked["automation_job_id"]] : kicked, ["worker_kicked", JOB_ID]);
   assertEquals(bodyOf(find(requests, "POST", `${URL_BASE}/rest/v1/activity_logs`)[0]), [{
     actor_user_id: USER_ID,
     entity_type: "campaign",
@@ -321,7 +321,7 @@ Deno.test("enqueue-campaign-generation: a channel mix with no asset types, or no
     assertEquals(bodyOf(find(requests, "POST", `${URL_BASE}/rest/v1/campaign_assets`)[0]), []);
     const job = bodyOf(find(requests, "POST", `${URL_BASE}/rest/v1/automation_jobs`)[0]);
     assertEquals(
-      Array.isArray(job) && isRecord(job[0]) && isRecord(job[0].payload) ? job[0].payload : job,
+      Array.isArray(job) && isRecord(job[0]) && isRecord(job[0]["payload"]) ? job[0]["payload"] : job,
       { campaign_id: CAMPAIGN_ID, version_number: 3, asset_types: [], channel_mix: channel_mix ?? [] },
     );
   }
@@ -356,7 +356,7 @@ Deno.test("enqueue-campaign-generation: a kick the worker refuses still answers 
   );
   assertEquals(await response.json(), { message: "Generation enqueued", job_id: JOB_ID });
   const kicked = bodyOf(find(requests, "POST", `${URL_BASE}/rest/v1/generation_logs`)[1]);
-  assertEquals(isRecord(kicked) ? [kicked.level, kicked.event_type, kicked.message] : kicked, [
+  assertEquals(isRecord(kicked) ? [kicked["level"], kicked["event_type"], kicked["message"]] : kicked, [
     "error",
     "worker_kick_failed",
     "Worker kick failed: status 401",

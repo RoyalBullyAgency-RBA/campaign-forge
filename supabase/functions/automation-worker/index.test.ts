@@ -169,7 +169,7 @@ function logEvents(requests: RecordedRequest[]): unknown[] {
   return find(requests, "POST", `${URL_BASE}/rest/v1/generation_logs`).map((r) => {
     const body = bodyOf(r);
     const row: unknown = Array.isArray(body) ? body[0] : body;
-    return isRecord(row) ? [row.event_type, row.level, row.message] : body;
+    return isRecord(row) ? [row["event_type"], row["level"], row["message"]] : body;
   });
 }
 
@@ -188,10 +188,10 @@ interface RunSummary {
 
 async function answerOf(response: Response): Promise<RunSummary> {
   const answer: unknown = await response.json();
-  if (!isRecord(answer) || typeof answer.processed !== "number" || !Array.isArray(answer.results)) {
+  if (!isRecord(answer) || typeof answer["processed"] !== "number" || !Array.isArray(answer["results"])) {
     throw new Error(`not a run summary: ${JSON.stringify(answer)}`);
   }
-  return { processed: answer.processed, results: answer.results };
+  return { processed: answer["processed"], results: answer["results"] };
 }
 
 Deno.test("automation-worker: a preflight request gets the CORS headers and nothing is called", async () => {
@@ -225,14 +225,14 @@ Deno.test("automation-worker: with nothing due it picks once, counts the queue a
   assertEquals(first.response.status, 200);
   assertEquals(await answerOf(first.response), { processed: 0, results: [] });
   assertEquals(summary(first.requests), [PICK, COUNT]);
-  for (const request of first.requests) assertEquals(request.headers.authorization, "Bearer service-role-key");
-  assertEquals(first.requests[1]?.headers.prefer, "count=exact");
+  for (const request of first.requests) assertEquals(request.headers["authorization"], "Bearer service-role-key");
+  assertEquals(first.requests[1]?.headers["prefer"], "count=exact");
 
   // The worker id is made once when the function loads and sent with every pick.
   const second = await fn.call(workerRequest(), routes());
   const [a, b] = [bodyOf(first.requests[0]), bodyOf(second.requests[0])];
-  assert(isRecord(a) && typeof a.worker_id === "string", JSON.stringify(a));
-  assertMatch(a.worker_id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert(isRecord(a) && typeof a["worker_id"] === "string", JSON.stringify(a));
+  assertMatch(a["worker_id"], /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   assertEquals(b, a);
 });
 
@@ -268,7 +268,7 @@ Deno.test("automation-worker: a succeeded campaign job is sent with the job, mar
     COUNT,
   ]);
   const [call] = find(requests, "POST", `${URL_BASE}/functions/v1/generate-campaign-asset`);
-  assertEquals(call?.headers.authorization, "Bearer service-role-key");
+  assertEquals(call?.headers["authorization"], "Bearer service-role-key");
   assertEquals(call?.headers["content-type"], "application/json");
   assertEquals(bodyOf(call), { job_id: JOB_ID, job });
   assertEquals(jobUpdates(requests), [{ status: "succeeded", locked_at: null, locked_by: null, attempts: 2, last_error: null }]);
@@ -325,7 +325,7 @@ Deno.test("automation-worker: each job type goes to its function with the servic
     assertEquals(await answerOf(response), { processed: 1, results: [{ jobId: JOB_ID, status: "succeeded" }] }, jobType);
     const calls = find(requests, "POST", `${URL_BASE}/functions/v1/`);
     assertEquals(calls.map((r) => r.url), [`${URL_BASE}/functions/v1/${target}`], jobType);
-    assertEquals(calls[0]?.headers.authorization, "Bearer service-role-key", jobType);
+    assertEquals(calls[0]?.headers["authorization"], "Bearer service-role-key", jobType);
     assertEquals(bodyOf(calls[0]), expectedBody(job), jobType);
     // Only a campaign job reads its campaign first, and only a job with a campaign reconciles it.
     assertEquals(summary(requests).includes(CAMPAIGN_READ), jobType.startsWith("campaign_"), jobType);
@@ -405,9 +405,9 @@ Deno.test("automation-worker: a 202 from the function re-queues the job to run n
     ...KICK,
   ]);
   const [update] = jobUpdates(requests);
-  assert(isRecord(update) && typeof update.run_after === "string", JSON.stringify(update));
-  const runAfter = Date.parse(update.run_after);
-  assert(runAfter >= before && runAfter <= after, update.run_after);
+  assert(isRecord(update) && typeof update["run_after"] === "string", JSON.stringify(update));
+  const runAfter = Date.parse(update["run_after"]);
+  assert(runAfter >= before && runAfter <= after, update["run_after"]);
   assertEquals({ ...update, run_after: "" }, {
     status: "queued",
     locked_at: null,
@@ -449,10 +449,10 @@ Deno.test("automation-worker: a failing function retries the job with backoff, r
     ...KICK,
   ]);
   const [update] = jobUpdates(requests);
-  assert(isRecord(update) && typeof update.run_after === "string", JSON.stringify(update));
+  assert(isRecord(update) && typeof update["run_after"] === "string", JSON.stringify(update));
   // nextRunAfter(1): 60 s, plus up to 30% jitter.
-  const delay = Date.parse(update.run_after);
-  assert(delay >= before + 60_000 && delay <= after + 78_000, update.run_after);
+  const delay = Date.parse(update["run_after"]);
+  assert(delay >= before + 60_000 && delay <= after + 78_000, update["run_after"]);
   assertEquals({ ...update, run_after: "" }, {
     status: "queued",
     locked_at: null,
@@ -514,9 +514,9 @@ Deno.test("automation-worker: a job's last attempt makes it dead_letter, fails t
     COUNT,
   ]);
   const [update] = jobUpdates(requests);
-  assert(isRecord(update) && typeof update.run_after === "string", JSON.stringify(update));
-  const runAfter = Date.parse(update.run_after);
-  assert(runAfter >= before && runAfter <= after, update.run_after);
+  assert(isRecord(update) && typeof update["run_after"] === "string", JSON.stringify(update));
+  const runAfter = Date.parse(update["run_after"]);
+  assert(runAfter >= before && runAfter <= after, update["run_after"]);
   assertEquals({ ...update, run_after: "" }, {
     status: "dead_letter",
     locked_at: null,
@@ -602,10 +602,10 @@ Deno.test("automation-worker: a job row without a job type is retried with the T
   assertEquals(response.status, 200);
   const answer = await answerOf(response);
   const [result] = answer.results;
-  assert(isRecord(result) && typeof result.error === "string", JSON.stringify(answer));
-  assertMatch(result.error, /null/);
+  assert(isRecord(result) && typeof result["error"] === "string", JSON.stringify(answer));
+  assertMatch(result["error"], /null/);
   assertEquals({ ...result, error: "" }, { jobId: JOB_ID, status: "retry", error: "" });
   assertEquals(summary(requests), [PICK, JOB_UPDATE, ...RECONCILE, LOG_INSERT, PICK, ...KICK]);
-  assertEquals(logEvents(requests)[0], ["job_failed_retry", "error", `null failed: ${result.error}`]);
+  assertEquals(logEvents(requests)[0], ["job_failed_retry", "error", `null failed: ${result["error"]}`]);
   assertEquals(logs, []);
 });

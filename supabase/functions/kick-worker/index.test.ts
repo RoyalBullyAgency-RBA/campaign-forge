@@ -57,7 +57,7 @@ const logInsert: Route = {
 };
 
 function summary(requests: RecordedRequest[]) {
-  return requests.map((r) => ({ method: r.method, url: r.url, authorization: r.headers.authorization, apikey: r.headers.apikey }));
+  return requests.map((r) => ({ method: r.method, url: r.url, authorization: r.headers["authorization"], apikey: r.headers["apikey"] }));
 }
 
 Deno.test("kick-worker: a preflight request gets the CORS headers and nothing is called", async () => {

@@ -262,8 +262,8 @@ Deno.test("extract-file-text: a token the auth server rejects is 401 after the a
   assertEquals(response.status, 401);
   assertEquals(await response.json(), { error: "Unauthorized" });
   assertEquals(summary(requests), [AUTH]);
-  assertEquals(requests[0]?.headers.authorization, `Bearer ${TOKEN}`);
-  assertEquals(requests[0]?.headers.apikey, "anon-key");
+  assertEquals(requests[0]?.headers["authorization"], `Bearer ${TOKEN}`);
+  assertEquals(requests[0]?.headers["apikey"], "anon-key");
 });
 
 Deno.test("extract-file-text: an unknown table, a bucket that isn't the table's, or a missing id or path is 400 after the auth check", async () => {
@@ -292,7 +292,7 @@ Deno.test("extract-file-text: each table's row is read with its own columns by t
     );
     assertEquals(response.status, 200, table);
     assertEquals(summary(requests), [AUTH, readRow(table), download(table), update(table)]);
-    assertEquals(requests.map((r) => [r.headers.authorization, r.headers.apikey]), [
+    assertEquals(requests.map((r) => [r.headers["authorization"], r.headers["apikey"]]), [
       [`Bearer ${TOKEN}`, "anon-key"],
       [`Bearer ${TOKEN}`, "anon-key"],
       ["Bearer service-role-key", "service-role-key"],

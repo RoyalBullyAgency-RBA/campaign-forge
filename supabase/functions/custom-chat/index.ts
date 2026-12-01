@@ -105,9 +105,9 @@ serve(async (req) => {
     let avatar = campaign?.avatars;
     let product = campaign?.products;
 
-    if (contextConfig.avatar_id && contextConfig.avatar_id !== campaign?.avatar_id) {
+    if (contextConfig["avatar_id"] && contextConfig["avatar_id"] !== campaign?.avatar_id) {
       // Verify caller can access this avatar via RLS.
-      const { data: a, error: aErr } = await userClient.from("avatars").select("*").eq("id", contextConfig.avatar_id).maybeSingle();
+      const { data: a, error: aErr } = await userClient.from("avatars").select("*").eq("id", contextConfig["avatar_id"]).maybeSingle();
       if (aErr || !a) {
         return new Response(JSON.stringify({ error: "Forbidden: avatar override not accessible" }), {
           status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -115,8 +115,8 @@ serve(async (req) => {
       }
       avatar = a;
     }
-    if (contextConfig.product_id && contextConfig.product_id !== campaign?.product_id) {
-      const { data: p, error: pErr } = await userClient.from("products").select("*").eq("id", contextConfig.product_id).maybeSingle();
+    if (contextConfig["product_id"] && contextConfig["product_id"] !== campaign?.product_id) {
+      const { data: p, error: pErr } = await userClient.from("products").select("*").eq("id", contextConfig["product_id"]).maybeSingle();
       if (pErr || !p) {
         return new Response(JSON.stringify({ error: "Forbidden: product override not accessible" }), {
           status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },

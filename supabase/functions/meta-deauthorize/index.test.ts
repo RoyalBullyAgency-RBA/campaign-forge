@@ -146,9 +146,9 @@ Deno.test("meta-deauthorize: a valid form post disconnects the Meta user's conne
   assertEquals(await response.json(), { success: true });
   assertEquals(summary(requests), [READ_CONNECTIONS, ...disconnect(CONNECTION_ID)]);
   for (const request of requests.filter((r) => r.url.startsWith(URL_BASE))) {
-    assertEquals([request.headers.authorization, request.headers.apikey], ["Bearer service-role-key", "service-role-key"]);
+    assertEquals([request.headers["authorization"], request.headers["apikey"]], ["Bearer service-role-key", "service-role-key"]);
   }
-  assertEquals(requests.find((r) => r.url.startsWith(GRAPH))?.headers.authorization, `Bearer ${USER_TOKEN}`);
+  assertEquals(requests.find((r) => r.url.startsWith(GRAPH))?.headers["authorization"], `Bearer ${USER_TOKEN}`);
   assertEquals(requests.find((r) => r.url.endsWith("/rpc/meta_disconnect_local"))?.body, JSON.stringify({ _connection_id: CONNECTION_ID }));
   assertEquals(logs, []);
 });

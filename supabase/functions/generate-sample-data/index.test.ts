@@ -185,7 +185,7 @@ Deno.test("generate-sample-data: a token the auth server rejects is 401 after th
   assertEquals(response.status, 401);
   assertEquals(await response.json(), { error: "Unauthorized" });
   assertEquals(summary(requests), [AUTH]);
-  assertEquals([requests[0]?.headers.authorization, requests[0]?.headers.apikey], ["Bearer user-jwt", "anon-key"]);
+  assertEquals([requests[0]?.headers["authorization"], requests[0]?.headers["apikey"]], ["Bearer user-jwt", "anon-key"]);
 });
 
 Deno.test("generate-sample-data: a body that isn't JSON is 500 with the parse error, after the auth check", async () => {
@@ -222,7 +222,7 @@ Deno.test("generate-sample-data: a type other than avatar, product or campaign i
 Deno.test("generate-sample-data: the prompts are read with the service role and the gateway is called with the Lovable key", async () => {
   const { requests } = await fn.call(sampleRequest({ type: "avatar" }), routes());
   assertEquals(summary(requests), [AUTH, PROMPTS, AI]);
-  assertEquals(requests.map((r) => [r.headers.authorization, r.headers.apikey]), [
+  assertEquals(requests.map((r) => [r.headers["authorization"], r.headers["apikey"]]), [
     ["Bearer user-jwt", "anon-key"],
     ["Bearer service-role-key", "service-role-key"],
     ["Bearer lovable-key", undefined],

@@ -81,12 +81,12 @@ export class FakeDatabase {
   }
 
   update<T extends TableName>(table: T, matching: Matching<T>, patch: Update<T>): Row<T>[] {
-    const ids = new Set(this.rows(table, matching).map((row) => (row as Values).id));
+    const ids = new Set(this.rows(table, matching).map((row) => (row as Values)["id"]));
     return this.updateValues(table, ({ id }) => ids.has(id), patch) as Row<T>[];
   }
 
   delete<T extends TableName>(table: T, matching: Matching<T>): Row<T>[] {
-    const ids = new Set(this.rows(table, matching).map((row) => (row as Values).id));
+    const ids = new Set(this.rows(table, matching).map((row) => (row as Values)["id"]));
     return this.deleteValues(table, ({ id }) => ids.has(id)) as Row<T>[];
   }
 
@@ -145,7 +145,7 @@ export class FakeDatabase {
             table,
             this.values(table).map((row) => (row === old ? written : row)),
           );
-          this.#changes.push({ table, type: "UPDATE", record: written, old: { id: old.id } });
+          this.#changes.push({ table, type: "UPDATE", record: written, old: { id: old["id"] } });
           this.#triggers.afterWrite(this, table, written, old);
           return written;
         }),
@@ -165,11 +165,11 @@ export class FakeDatabase {
       table,
       this.values(table).filter((other) => other !== row),
     );
-    this.#changes.push({ table, type: "DELETE", record: {}, old: { id: row.id } });
+    this.#changes.push({ table, type: "DELETE", record: {}, old: { id: row["id"] } });
     for (const other of tableNames()) {
       for (const { column, references } of tableSchema(other).relationships) {
         if (references !== table) continue;
-        const refers = (candidate: Values) => candidate[column] === row.id;
+        const refers = (candidate: Values) => candidate[column] === row["id"];
         if (!this.values(other).some(refers)) continue;
         if (perTable(restricts, other)?.includes(column) === true) {
           throw new BackendError(
@@ -227,7 +227,7 @@ export class FakeDatabase {
       const value = row[column];
       const target = tableNames().find((name) => name === references);
       if (value === null || target === undefined) continue;
-      if (value === row.id && target === table) continue;
+      if (value === row["id"] && target === table) continue;
       if (!this.values(target).some(({ id }) => id === value)) {
         throw new BackendError(
           409,

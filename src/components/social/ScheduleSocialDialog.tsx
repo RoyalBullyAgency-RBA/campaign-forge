@@ -101,8 +101,8 @@ function wallClockInTzToUtc(local: string, tz: string): Date | null {
     if (p.type !== "literal") acc[p.type] = p.value; return acc;
   }, {});
   const asIfInTz = Date.UTC(
-    Number(parts.year), Number(parts.month) - 1, Number(parts.day),
-    Number(parts.hour === "24" ? "0" : parts.hour), Number(parts.minute), Number(parts.second),
+    Number(parts["year"]), Number(parts["month"]) - 1, Number(parts["day"]),
+    Number(parts["hour"] === "24" ? "0" : parts["hour"]), Number(parts["minute"]), Number(parts["second"]),
   );
   const offset = asIfInTz - guess; // ms
   return new Date(guess - offset);

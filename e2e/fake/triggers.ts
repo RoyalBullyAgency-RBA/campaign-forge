@@ -8,7 +8,7 @@ const isTable = <T extends TableName>(table: TableName, name: T, row: Values | u
 
 function maxCampaigns(value: Json | undefined): number | undefined {
   if (typeof value === "number") return value;
-  if (typeof value === "object" && value !== null && !Array.isArray(value)) return Number(value.value);
+  if (typeof value === "object" && value !== null && !Array.isArray(value)) return Number(value["value"]);
   return undefined;
 }
 
@@ -31,9 +31,9 @@ function beforeWrite(db: FakeDatabase, table: TableName, next: Values, old: Valu
     }
   }
   const pinned = next.people_profile_version_id;
-  if (old !== undefined && pinned === old.people_profile_version_id) return {};
+  if (old !== undefined && pinned === old["people_profile_version_id"]) return {};
   const hasAssets = db.find("campaign_assets", { campaign_id: next.id }) !== undefined;
-  if (old !== undefined && (hasAssets || old.status !== "draft")) {
+  if (old !== undefined && (hasAssets || old["status"] !== "draft")) {
     throw raised("The People Profile cannot be changed after generation has begun");
   }
   if (pinned === null) return { people_profile_access_status: "not_selected" };
@@ -122,7 +122,7 @@ function afterWrite(db: FakeDatabase, table: TableName, next: Values | undefined
       owner_id: user_id,
     });
   }
-  if (isTable(table, "campaigns", next) && !isInsert && next.status === "completed" && old.status !== "completed") {
+  if (isTable(table, "campaigns", next) && !isInsert && next.status === "completed" && old["status"] !== "completed") {
     const { id, name, user_id } = next;
     const data = { campaign_id: id, member_id: user_id };
     notifyOwner(db, user_id, "member_campaign_complete", "Campaign Completed", `completed campaign: ${name}`, data);
@@ -155,13 +155,13 @@ function afterWrite(db: FakeDatabase, table: TableName, next: Values | undefined
     const isOther = (kit: Row<"brand_kits">) => kit.owner_id === next.owner_id && kit.id !== next.id && kit.is_default;
     if (db.find("brand_kits", isOther) !== undefined) db.update("brand_kits", isOther, { is_default: false });
   }
-  if (isTable(table, "team_members", old) && (next === undefined || next.status === "removed")) {
+  if (isTable(table, "team_members", old) && (next === undefined || next["status"] === "removed")) {
     const isThere = db.find("teams", { id: old.team_id }) !== undefined;
     if (isThere) db.update("profiles", { id: old.user_id, active_team_id: old.team_id }, { active_team_id: null });
   }
   if (table === "social_post_targets") {
-    const postId = (next ?? old)?.social_post_id;
-    if (typeof postId === "string" && next?.status !== old?.status) reconcilePost(db, postId);
+    const postId = (next ?? old)?.["social_post_id"];
+    if (typeof postId === "string" && next?.["status"] !== old?.["status"]) reconcilePost(db, postId);
   }
   if (isTable(table, "ai_chat_messages", next)) {
     db.update("ai_chat_conversations", { id: next.conversation_id }, {});

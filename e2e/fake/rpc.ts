@@ -119,8 +119,8 @@ const handlers: { [F in FunctionName]?: Handler<F> } = {
       name,
       category: textOf("category"),
       description: textOf("description") ?? "",
-      key_features: payload.key_features ?? [],
-      benefits: payload.benefits ?? [],
+      key_features: payload["key_features"] ?? [],
+      benefits: payload["benefits"] ?? [],
       pricing: textOf("pricing"),
       usp: textOf("usp"),
       offer_details: textOf("offer_details"),
@@ -253,7 +253,7 @@ const handlers: { [F in FunctionName]?: Handler<F> } = {
     if (message.asset_type === null || content === null || !isObject(content)) {
       throw raised("Message does not contain a valid structured asset", "22023");
     }
-    const title = typeof content.title === "string" ? content.title.trim() : "";
+    const title = typeof content["title"] === "string" ? content["title"].trim() : "";
     const fallback = message.asset_type.replaceAll("_", " ").replaceAll(/\b\w/g, (letter) => letter.toUpperCase());
     const text_content = message.content === "" ? null : message.content;
     const asset = db.insert("standalone_assets", {

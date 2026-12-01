@@ -225,8 +225,8 @@ function routes(world: World = {}): Route[] {
     rest("PATCH", "campaign_assets", async (request) => {
       const body: unknown = await request.json();
       const params = new URL(request.url).searchParams;
-      if (isRecord(body) && typeof body.status === "string") {
-        for (const asset of matching(params)) asset.status = body.status;
+      if (isRecord(body) && typeof body["status"] === "string") {
+        for (const asset of matching(params)) asset.status = body["status"];
       }
       return noContent();
     }),
@@ -303,7 +303,7 @@ function logEvents(requests: RecordedRequest[]): unknown[] {
   return find(requests, "POST", `${URL_BASE}/rest/v1/generation_logs`).map((r) => {
     const body = bodyOf(r);
     const row: unknown = Array.isArray(body) ? body[0] : body;
-    return isRecord(row) ? [row.event_type, row.level, row.message] : body;
+    return isRecord(row) ? [row["event_type"], row["level"], row["message"]] : body;
   });
 }
 
@@ -324,12 +324,12 @@ interface ChatRequest {
 function aiRequests(requests: RecordedRequest[]): ChatRequest[] {
   return find(requests, "POST", AI_URL).map((r) => {
     const body = bodyOf(r);
-    if (!isRecord(body) || !Array.isArray(body.messages)) throw new Error(`not a chat request: ${r.body}`);
-    const messages = body.messages.map((m: unknown) => {
-      if (!isRecord(m) || typeof m.role !== "string" || typeof m.content !== "string") throw new Error("bad message");
-      return { role: m.role, content: m.content };
+    if (!isRecord(body) || !Array.isArray(body["messages"])) throw new Error(`not a chat request: ${r.body}`);
+    const messages = body["messages"].map((m: unknown) => {
+      if (!isRecord(m) || typeof m["role"] !== "string" || typeof m["content"] !== "string") throw new Error("bad message");
+      return { role: m["role"], content: m["content"] };
     });
-    return { model: body.model, temperature: body.temperature, max_tokens: body.max_tokens, messages };
+    return { model: body["model"], temperature: body["temperature"], max_tokens: body["max_tokens"], messages };
   });
 }
 
@@ -342,7 +342,7 @@ const BLOG_TEMPLATE = getSchemaTemplate("blog_post", "Spring launch", CHANNELS);
 const VIDEO_TEMPLATE = getSchemaTemplate("video_script", "Spring launch", CHANNELS);
 
 function contextFor(campaign: Row = campaignRow(), brandKit: Row | null = null): string {
-  return buildContextFromVars(buildPromptVars(campaign, campaign.avatars, campaign.products, CHANNELS, brandKit));
+  return buildContextFromVars(buildPromptVars(campaign, campaign["avatars"], campaign["products"], CHANNELS, brandKit));
 }
 
 /** The built-in prompt for an asset type without a stored prompt. */
@@ -438,7 +438,7 @@ Deno.test("generate-campaign-asset: a body without a job is 400; one that isn't 
     const { response, requests } = await fn.call(jobRequest(body));
     assertEquals(response.status, 500, body);
     const answer: unknown = await response.json();
-    assert(isRecord(answer) && typeof answer.error === "string" && answer.error.length > 0, JSON.stringify(answer));
+    assert(isRecord(answer) && typeof answer["error"] === "string" && answer["error"].length > 0, JSON.stringify(answer));
     assertEquals(requests, []);
   }
 });
@@ -448,7 +448,7 @@ Deno.test("generate-campaign-asset: a missing campaign answers 500 after reading
   assertEquals(response.status, 500);
   assertEquals(await response.json(), { error: "Campaign not found" });
   assertEquals(summary(requests), [SETUP[0]]);
-  assertEquals(requests[0]?.headers.authorization, "Bearer service-role-key");
+  assertEquals(requests[0]?.headers["authorization"], "Bearer service-role-key");
 });
 
 Deno.test("generate-campaign-asset: the first of two assets is generated from the built-in prompt and stored, and it answers 202 for the rest", async () => {
@@ -468,7 +468,7 @@ Deno.test("generate-campaign-asset: the first of two assets is generated from th
   assertEquals(bodyOf(find(requests, "PATCH", `${R}/campaigns`)[0]), { status: "generating" });
 
   const [ai] = find(requests, "POST", AI_URL);
-  assertEquals(ai?.headers.authorization, "Bearer lovable-key");
+  assertEquals(ai?.headers["authorization"], "Bearer lovable-key");
   const userPrompt = builtInPrompt(BLOG_INSTRUCTION, contextFor(), BLOG_TEMPLATE);
   assertEquals(aiRequests(requests), [{
     model: "google/gemini-3-flash-preview",
@@ -512,9 +512,9 @@ Deno.test("generate-campaign-asset: the first of two assets is generated from th
     ["asset_completed", "info", "blog_post generated successfully"],
   ]);
   const [fileLog] = find(requests, "POST", `${R}/generation_logs`).map(bodyOf);
-  assertEquals(Array.isArray(fileLog) && isRecord(fileLog[0]) ? fileLog[0].metadata : fileLog, FILE_STATS);
+  assertEquals(Array.isArray(fileLog) && isRecord(fileLog[0]) ? fileLog[0]["metadata"] : fileLog, FILE_STATS);
   for (const request of requests) {
-    if (request.url !== AI_URL) assertEquals(request.headers.authorization, "Bearer service-role-key", request.url);
+    if (request.url !== AI_URL) assertEquals(request.headers["authorization"], "Bearer service-role-key", request.url);
   }
   assertEquals(logs, []);
 });
@@ -594,7 +594,7 @@ Deno.test("generate-campaign-asset: a full generation's image or ZIP job that al
   const one = await fn.call(jobRequest(workerBody()), routes({ assets: done(), existingJobKeys: [IMAGE_JOB_KEY] }));
   assertEquals(await one.response.json(), { success: true, assets_generated: 2 });
   const inserted = bodyOf(find(one.requests, "POST", `${R}/automation_jobs`)[0]);
-  assertEquals(Array.isArray(inserted) ? inserted.map((row: unknown) => isRecord(row) ? row.job_type : row) : inserted, [
+  assertEquals(Array.isArray(inserted) ? inserted.map((row: unknown) => isRecord(row) ? row["job_type"] : row) : inserted, [
     "campaign_build_zip",
   ]);
 
@@ -753,18 +753,18 @@ Deno.test("generate-campaign-asset: an answer that misses the schema is retried 
   ]);
   assertEquals(second?.max_tokens, first?.max_tokens);
   const [, stored] = assetUpdates(retried.requests);
-  assert(Array.isArray(stored) && isRecord(stored[1]) && isRecord(stored[1].content), JSON.stringify(stored));
-  assertEquals(stored[1].content.structured, BLOG);
-  assertEquals("validation_errors" in stored[1].content, false);
+  assert(Array.isArray(stored) && isRecord(stored[1]) && isRecord(stored[1]["content"]), JSON.stringify(stored));
+  assertEquals(stored[1]["content"]["structured"], BLOG);
+  assertEquals("validation_errors" in stored[1]["content"], false);
 
   const missed = await fn.call(jobRequest(workerBody()), routes({ ai: [completion(incomplete)] }));
   assertEquals(missed.response.status, 202);
   assertEquals(aiRequests(missed.requests).length, 2);
   const [, kept] = assetUpdates(missed.requests);
-  assert(Array.isArray(kept) && isRecord(kept[1]) && isRecord(kept[1].content), JSON.stringify(kept));
-  assertEquals(kept[1].status, "completed");
-  assertEquals(kept[1].text_content, JSON.stringify({ blog_title: "Only a title" }, null, 2));
-  assertEquals(kept[1].content.validation_errors, [
+  assert(Array.isArray(kept) && isRecord(kept[1]) && isRecord(kept[1]["content"]), JSON.stringify(kept));
+  assertEquals(kept[1]["status"], "completed");
+  assertEquals(kept[1]["text_content"], JSON.stringify({ blog_title: "Only a title" }, null, 2));
+  assertEquals(kept[1]["content"]["validation_errors"], [
     "Missing required key: meta_description",
     "Missing required key: body_markdown",
     "Missing required key: sections",
@@ -853,7 +853,7 @@ Fill in ALL fields with high-quality content reflecting the requested changes. D
   }]);
   const [, stored] = assetUpdates(requests);
   assert(Array.isArray(stored) && isRecord(stored[1]), JSON.stringify(stored));
-  assertEquals(stored[1].content, {
+  assertEquals(stored[1]["content"], {
     generated: true,
     model: "google/gemini-3-flash-preview",
     conversation_history: [...messages, { role: "assistant", content: JSON.stringify(BLOG) }],
@@ -884,7 +884,7 @@ Fill in ALL fields with high-quality content reflecting the requested changes. D
     },
   });
   const activity = bodyOf(find(requests, "POST", `${R}/activity_logs`)[0]);
-  assertEquals(Array.isArray(activity) && isRecord(activity[0]) ? activity[0].action : activity, "asset_regenerated");
+  assertEquals(Array.isArray(activity) && isRecord(activity[0]) ? activity[0]["action"] : activity, "asset_regenerated");
   assertEquals(logEvents(requests).at(-1), ["campaign_completed", "info", "Asset regeneration completed for blog_post."]);
 
   const again = await fn.call(
@@ -920,8 +920,8 @@ ${VIDEO_TEMPLATE}
 Fill in ALL fields with high-quality content. Do not add or remove any keys.`,
   });
   const [, stored] = assetUpdates(requests);
-  assert(Array.isArray(stored) && isRecord(stored[1]) && isRecord(stored[1].content), JSON.stringify(stored));
-  assertEquals(stored[1].content.validation_errors, ["Missing required key: scenes", "Missing required key: duration_seconds"]);
+  assert(Array.isArray(stored) && isRecord(stored[1]) && isRecord(stored[1]["content"]), JSON.stringify(stored));
+  assertEquals(stored[1]["content"]["validation_errors"], ["Missing required key: scenes", "Missing required key: duration_seconds"]);
   assertEquals(summary(requests).slice(-6), [ALL_ASSETS, ...RECONCILE, ACTIVITY, LOG_INSERT]);
   assertEquals(find(requests, "POST", `${R}/automation_jobs`), []);
   assertEquals(find(requests, "PATCH", `${R}/campaigns`).map(bodyOf).at(-1), { status: "completed" });

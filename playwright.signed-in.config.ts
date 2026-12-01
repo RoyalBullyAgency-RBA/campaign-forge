@@ -9,7 +9,7 @@ export default defineConfig<{ liveAccount: boolean }>({
   testDir: "./e2e",
   testMatch: "**/*signed-in.spec.ts",
   fullyParallel: true,
-  forbidOnly: !!process.env.CI,
+  forbidOnly: !!process.env["CI"],
   reporter: "list",
   use: { baseURL, liveAccount: true },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],

@@ -185,7 +185,7 @@ Deno.test("social-schedule-post: without a bearer token it answers 401; a token 
   const { response, requests } = await fn.call(scheduleRequest(payload(), "Bearer not-a-jwt"), [rejected]);
   assertEquals(response.status, 401);
   assertEquals(await response.json(), { error: "Invalid token" });
-  assertEquals(requests.map((r) => [r.headers.authorization, r.headers.apikey]), [["Bearer not-a-jwt", "anon-key"]]);
+  assertEquals(requests.map((r) => [r.headers["authorization"], r.headers["apikey"]]), [["Bearer not-a-jwt", "anon-key"]]);
 });
 
 Deno.test("social-schedule-post: a payload that isn't JSON or misses a field answers 400 before any database read", async () => {
@@ -304,7 +304,7 @@ Deno.test("social-schedule-post: in a team, the owner or an active admin the con
       `GET ${URL_BASE}/rest/v1/team_members?select=role,status&team_id=eq.${TEAM_ID}&user_id=eq.${USER_ID}`,
       `GET ${URL_BASE}/rest/v1/teams?select=owner_id&id=eq.${TEAM_ID}`,
     ]);
-    assertEquals(gate.map((r) => r.headers.authorization), ["Bearer service-role-key", "Bearer service-role-key"]);
+    assertEquals(gate.map((r) => r.headers["authorization"]), ["Bearer service-role-key", "Bearer service-role-key"]);
     if (!allowed) assertEquals(requests.length, 6);
   }
 });
@@ -342,7 +342,7 @@ Deno.test("social-schedule-post: a later post is written with one target per des
     `POST ${URL_BASE}/rest/v1/activity_logs`,
     `POST ${URL_BASE}/rest/v1/notifications`,
   ]);
-  assertEquals(requests.map((r) => r.headers.authorization), [
+  assertEquals(requests.map((r) => r.headers["authorization"]), [
     "Bearer user-jwt",
     "Bearer user-jwt",
     "Bearer user-jwt",
@@ -372,7 +372,7 @@ Deno.test("social-schedule-post: a later post is written with one target per des
   }]);
   const targets = bodyOf(requests, "POST", "/rest/v1/social_post_targets")[0];
   assert(Array.isArray(targets));
-  const keys = targets.map((t: unknown) => isRecord(t) ? t.idempotency_key : t);
+  const keys = targets.map((t: unknown) => isRecord(t) ? t["idempotency_key"] : t);
   for (const key of keys) assertMatch(String(key), /^[0-9a-f]{48}$/);
   assert(keys[0] !== keys[1]);
   assertEquals(targets.map((t: unknown) => isRecord(t) ? { ...t, idempotency_key: "<key>" } : t), [
@@ -426,7 +426,7 @@ Deno.test("social-schedule-post: the media type comes from the file's extension,
     const image = { id: IMAGE_ID, campaign_id: CAMPAIGN_ID, campaign_asset_id: ASSET_ID, file_path: path, status: "completed" };
     const { requests } = await fn.call(scheduleRequest(), routes({ image }));
     const post = bodyOf(requests, "POST", "/rest/v1/social_posts")[0];
-    assertEquals(isRecord(post) ? [post.media_path, post.media_mime_type] : post, [path, mime]);
+    assertEquals(isRecord(post) ? [post["media_path"], post["media_mime_type"]] : post, [path, mime]);
   }
 });
 
@@ -436,7 +436,7 @@ Deno.test("social-schedule-post: a post due now kicks social-publish-worker with
   assertEquals(await response.json(), { social_post_id: POST_ID, target_count: 2 });
   const kick = requests.at(-1);
   assertEquals(kick && `${kick.method} ${kick.url}`, `POST ${URL_BASE}/functions/v1/social-publish-worker`);
-  assertEquals(kick?.headers.authorization, "Bearer internal-secret");
+  assertEquals(kick?.headers["authorization"], "Bearer internal-secret");
   assertEquals(kick?.headers["content-type"], "application/json");
   assertEquals(JSON.parse(kick?.body ?? "null"), { source: "publish_now", social_post_id: POST_ID });
 });
@@ -466,7 +466,7 @@ Deno.test("social-schedule-post: targets that can't be written delete the new po
   assertEquals(response.status, 400);
   assertEquals(await response.json(), { error: "Could not create targets: duplicate key value violates unique constraint" });
   assertEquals(summary(requests).slice(-1), [`DELETE ${URL_BASE}/rest/v1/social_posts?id=eq.${POST_ID}`]);
-  assertEquals(requests.at(-1)?.headers.authorization, "Bearer service-role-key");
+  assertEquals(requests.at(-1)?.headers["authorization"], "Bearer service-role-key");
 });
 
 Deno.test("social-schedule-post: log and notification inserts that fail don't change the answer", async () => {

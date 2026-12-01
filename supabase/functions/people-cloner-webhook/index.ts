@@ -41,9 +41,9 @@ Deno.serve(async (req) => {
     return json({ error: "invalid_json" }, 400);
   }
 
-  const type = String(payload.type ?? "");
-  const personId = String(payload.external_person_id ?? "");
-  const teamToken = String(payload.token_prefix ?? "");
+  const type = String(payload["type"] ?? "");
+  const personId = String(payload["external_person_id"] ?? "");
+  const teamToken = String(payload["token_prefix"] ?? "");
 
   if (type !== "person.access_revoked" && type !== "connection.revoked") {
     // Unknown types are acknowledged so the sender does not retry forever.

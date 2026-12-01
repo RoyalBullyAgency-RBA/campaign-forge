@@ -254,14 +254,14 @@ function jobUpdates(requests: RecordedRequest[]): unknown[] {
 function logEvents(requests: RecordedRequest[]): unknown[] {
   return find(requests, "POST", `${URL_BASE}/rest/v1/generation_logs`).map((r) => {
     const body = bodyOf(r);
-    return isRecord(body) ? [body.event_type, body.level, body.message] : body;
+    return isRecord(body) ? [body["event_type"], body["level"], body["message"]] : body;
   });
 }
 
 function generationPrompts(requests: RecordedRequest[]): unknown[] {
   return find(requests, "POST", `${LEONARDO}/v2/generations`).map((r) => {
     const body = bodyOf(r);
-    return isRecord(body) && isRecord(body.parameters) ? body.parameters.prompt : body;
+    return isRecord(body) && isRecord(body["parameters"]) ? body["parameters"]["prompt"] : body;
   });
 }
 
@@ -269,7 +269,7 @@ function generationPrompts(requests: RecordedRequest[]): unknown[] {
 function savedItems(requests: RecordedRequest[]): unknown {
   const saves = assetUpdates(requests).filter((body) => isRecord(body) && "structured_content" in body);
   const last = saves[saves.length - 1];
-  return isRecord(last) && isRecord(last.structured_content) ? last.structured_content.items : last;
+  return isRecord(last) && isRecord(last["structured_content"]) ? last["structured_content"]["items"] : last;
 }
 
 const ASSET_READ = `GET ${URL_BASE}/rest/v1/custom_assets?select=id,user_id,campaign_id,structured_content&id=eq.${ASSET_ID}`;
@@ -309,7 +309,7 @@ Deno.test("generate-custom-asset-images: a body that isn't JSON is 500 and calls
   const { response, requests } = await run(imagesRequest("not json"));
   assertEquals(response.status, 500);
   const answer: unknown = await response.json();
-  assertEquals(isRecord(answer) && typeof answer.error === "string" && answer.error.length > 0, true, JSON.stringify(answer));
+  assertEquals(isRecord(answer) && typeof answer["error"] === "string" && answer["error"].length > 0, true, JSON.stringify(answer));
   assertEquals(requests, []);
 });
 
@@ -383,10 +383,10 @@ Deno.test("generate-custom-asset-images: an internal call generates the item's i
     LOG,
   ]);
   for (const request of requests.filter((r) => r.url.startsWith(URL_BASE))) {
-    assertEquals(request.headers.authorization, "Bearer service-role-key", request.url);
+    assertEquals(request.headers["authorization"], "Bearer service-role-key", request.url);
   }
   const [create] = find(requests, "POST", `${LEONARDO}/v2/generations`);
-  assertEquals(create?.headers.authorization, "Bearer leonardo-key");
+  assertEquals(create?.headers["authorization"], "Bearer leonardo-key");
   assertEquals(bodyOf(create), {
     model: "gemini-2.5-flash-image",
     parameters: { width: 1024, height: 1024, prompt: PRIMARY_1, quantity: 1, style_ids: [STYLE_ID], prompt_enhance: "OFF" },
@@ -521,7 +521,7 @@ Deno.test("generate-custom-asset-images: when both prompts fail the item is fail
   assertEquals(await response.json(), { ok: true, status: "failed", success: 0, failure: 1 });
   assertEquals(savedItems(requests), [imageItem(1, { ...PROMPT_1, status: "failed" })]);
   assertEquals(jobUpdates(requests), [{ status: "running" }, { status: "failed" }]);
-  const failed = find(requests, "POST", LOGS_URL).map(bodyOf).find((row) => isRecord(row) && row.event_type === "custom_asset_image_failed");
+  const failed = find(requests, "POST", LOGS_URL).map(bodyOf).find((row) => isRecord(row) && row["event_type"] === "custom_asset_image_failed");
   assertEquals(failed, {
     user_id: OWNER_ID,
     campaign_id: CAMPAIGN_ID,
@@ -564,8 +564,8 @@ Deno.test("generate-custom-asset-images: no generation id, a FAILED generation, 
   for (const [world, error] of cases) {
     const { response, requests } = await run(imagesRequest(BODY), [missingImage, ...routes(world)]);
     assertEquals(await response.json(), { ok: true, status: "failed", success: 0, failure: 1 }, error);
-    const failed = find(requests, "POST", LOGS_URL).map(bodyOf).find((row) => isRecord(row) && row.event_type === "custom_asset_image_failed");
-    assertEquals(isRecord(failed) && isRecord(failed.metadata) ? failed.metadata.error : failed, error);
+    const failed = find(requests, "POST", LOGS_URL).map(bodyOf).find((row) => isRecord(row) && row["event_type"] === "custom_asset_image_failed");
+    assertEquals(isRecord(failed) && isRecord(failed["metadata"]) ? failed["metadata"]["error"] : failed, error);
   }
 });
 
@@ -596,7 +596,7 @@ Deno.test("generate-custom-asset-images: the style comes from app_settings as a 
   for (const [styleSetting, styleId] of cases) {
     const { requests } = await run(imagesRequest(BODY), routes({ styleSetting }));
     const body = bodyOf(find(requests, "POST", `${LEONARDO}/v2/generations`)[0]);
-    assertEquals(isRecord(body) && isRecord(body.parameters) ? body.parameters.style_ids : body, [styleId], JSON.stringify(styleSetting));
+    assertEquals(isRecord(body) && isRecord(body["parameters"]) ? body["parameters"]["style_ids"] : body, [styleId], JSON.stringify(styleSetting));
   }
 });
 

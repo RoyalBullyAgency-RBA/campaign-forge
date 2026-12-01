@@ -202,10 +202,10 @@ function routes(world: World): Route[] {
       const params = new URL(request.url).searchParams;
       const id = params.get("id");
       if (id) {
-        const asset = assets.find((a) => `eq.${String(a.id)}` === id);
+        const asset = assets.find((a) => `eq.${String(a["id"])}` === id);
         return asset ? Response.json(asset) : noSingleRow();
       }
-      return Response.json(assets.filter((a) => a.status === "completed").map((a) => ({ id: a.id, asset_type: a.asset_type })));
+      return Response.json(assets.filter((a) => a["status"] === "completed").map((a) => ({ id: a["id"], asset_type: a["asset_type"] })));
     }),
     rest("PATCH", "campaign_assets", noContent),
     rest("GET", "campaign_asset_images", (request) => {
@@ -214,8 +214,8 @@ function routes(world: World): Route[] {
       if (!assetId) return Response.json([]);
       return Response.json(
         images.filter((image) =>
-          `eq.${String(image.campaign_asset_id)}` === assetId &&
-          `eq.${String(image.variation_index)}` === params.get("variation_index")
+          `eq.${String(image["campaign_asset_id"])}` === assetId &&
+          `eq.${String(image["variation_index"])}` === params.get("variation_index")
         ),
       );
     }),
@@ -286,14 +286,14 @@ function find(requests: RecordedRequest[], method: string, prefix: string) {
 function generationPrompts(requests: RecordedRequest[]): unknown[] {
   return find(requests, "POST", `${LEONARDO}/v2/generations`).map((r) => {
     const body = bodyOf(r);
-    return isRecord(body) && isRecord(body.parameters) ? body.parameters.prompt : body;
+    return isRecord(body) && isRecord(body["parameters"]) ? body["parameters"]["prompt"] : body;
   });
 }
 
 function logEvents(requests: RecordedRequest[]): unknown[] {
   return find(requests, "POST", `${URL_BASE}/rest/v1/generation_logs`).map((r) => {
     const body = bodyOf(r);
-    return Array.isArray(body) && isRecord(body[0]) ? [body[0].event_type, body[0].level, body[0].message] : body;
+    return Array.isArray(body) && isRecord(body[0]) ? [body[0]["event_type"], body[0]["level"], body[0]["message"]] : body;
   });
 }
 
@@ -335,7 +335,7 @@ Deno.test("generate-campaign-images: a body without a job is 400, one that isn't
   const broken = await run(jobRequest("not json"));
   assertEquals(broken.response.status, 500);
   const answer: unknown = await broken.response.json();
-  assert(isRecord(answer) && typeof answer.error === "string" && answer.error.length > 0, JSON.stringify(answer));
+  assert(isRecord(answer) && typeof answer["error"] === "string" && answer["error"].length > 0, JSON.stringify(answer));
   assertEquals([...missing.requests, ...broken.requests], []);
 });
 
@@ -394,7 +394,7 @@ Deno.test("generate-campaign-images: one asset makes one image, stored privately
   }]);
 
   const [create] = find(requests, "POST", `${LEONARDO}/v2/generations`);
-  assertEquals(create?.headers.authorization, "Bearer leonardo-key");
+  assertEquals(create?.headers["authorization"], "Bearer leonardo-key");
   assertEquals(bodyOf(create), {
     model: "gemini-2.5-flash-image",
     parameters: {
@@ -408,12 +408,12 @@ Deno.test("generate-campaign-images: one asset makes one image, stored privately
     public: false,
   });
   const [poll] = find(requests, "GET", `${LEONARDO}/v1/generations`);
-  assertEquals(poll?.headers.authorization, "Bearer leonardo-key");
-  assertEquals(find(requests, "GET", CDN)[0]?.headers.authorization, undefined);
+  assertEquals(poll?.headers["authorization"], "Bearer leonardo-key");
+  assertEquals(find(requests, "GET", CDN)[0]?.headers["authorization"], undefined);
 
   const [upload] = find(requests, "POST", `${URL_BASE}/storage/v1/object/campaign-assets`);
   assertEquals(upload?.headers["x-upsert"], "true");
-  assertEquals(upload?.headers.authorization, "Bearer service-role-key");
+  assertEquals(upload?.headers["authorization"], "Bearer service-role-key");
   assertEquals(imageUpdates(requests), [{ status: "completed", file_path: path, public_url: null, error_message: null }]);
   assertEquals(bodyOf(find(requests, "PATCH", `${URL_BASE}/rest/v1/campaign_assets`)[0]), { preview_url: null });
   assertEquals(logEvents(requests), [
@@ -445,7 +445,7 @@ Deno.test("generate-campaign-images: the style comes from a string or a {value} 
       { styleSetting, uploads: { [path]: stored(path) } },
     );
     const body = bodyOf(find(requests, "POST", `${LEONARDO}/v2/generations`)[0]);
-    assertEquals(isRecord(body) && isRecord(body.parameters) ? body.parameters.style_ids : body, [styleId]);
+    assertEquals(isRecord(body) && isRecord(body["parameters"]) ? body["parameters"]["style_ids"] : body, [styleId]);
   }
 });
 

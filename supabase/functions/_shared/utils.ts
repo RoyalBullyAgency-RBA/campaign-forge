@@ -288,48 +288,48 @@ export function buildPromptVars(
 }
 
 function buildBrandGuidelinesSection(vars: Record<string, string>): string {
-  if (!vars.brand_name && !vars.brand_tagline && !vars.brand_voice_tone && !vars.brand_colors && !vars.brand_banned_words) {
+  if (!vars["brand_name"] && !vars["brand_tagline"] && !vars["brand_voice_tone"] && !vars["brand_colors"] && !vars["brand_banned_words"]) {
     return '';
   }
   const lines: string[] = ['', 'BRAND GUIDELINES:'];
-  if (vars.brand_name) lines.push(`- Brand: ${vars.brand_name}`);
-  if (vars.brand_tagline) lines.push(`- Tagline: ${vars.brand_tagline}`);
-  if (vars.brand_voice_tone) lines.push(`- Voice & Tone: ${vars.brand_voice_tone}`);
-  if (vars.brand_colors) lines.push(`- Color palette (creative direction): ${vars.brand_colors}`);
-  if (vars.brand_fonts) lines.push(`- Typography: ${vars.brand_fonts}`);
-  if (vars.brand_banned_words) lines.push(`- Avoid these words/phrases: ${vars.brand_banned_words}`);
+  if (vars["brand_name"]) lines.push(`- Brand: ${vars["brand_name"]}`);
+  if (vars["brand_tagline"]) lines.push(`- Tagline: ${vars["brand_tagline"]}`);
+  if (vars["brand_voice_tone"]) lines.push(`- Voice & Tone: ${vars["brand_voice_tone"]}`);
+  if (vars["brand_colors"]) lines.push(`- Color palette (creative direction): ${vars["brand_colors"]}`);
+  if (vars["brand_fonts"]) lines.push(`- Typography: ${vars["brand_fonts"]}`);
+  if (vars["brand_banned_words"]) lines.push(`- Avoid these words/phrases: ${vars["brand_banned_words"]}`);
   return lines.join('\n');
 }
 
 export function buildContextFromVars(vars: Record<string, string>): string {
   const base = `
-CAMPAIGN: "${vars.campaign_name}"
-OBJECTIVE: ${vars.campaign_objective}
-CHANNELS: ${vars.campaign_channels}
+CAMPAIGN: "${vars["campaign_name"]}"
+OBJECTIVE: ${vars["campaign_objective"]}
+CHANNELS: ${vars["campaign_channels"]}
 
 TARGET AVATAR:
-- Name: ${vars.avatar_name}
-- Industry: ${vars.avatar_industry}
-- Audience Type: ${vars.avatar_audience_type}
-- Demographics: ${vars.avatar_demographics}
-- Psychographics: ${vars.avatar_psychographics}
-- Pain Points: ${vars.avatar_pain_points}
-- Desires: ${vars.avatar_desires}
-- Objections: ${vars.avatar_objections}
-- Buying Triggers: ${vars.avatar_buying_triggers}
-- Tone Preferences: ${vars.avatar_tone_preferences}
+- Name: ${vars["avatar_name"]}
+- Industry: ${vars["avatar_industry"]}
+- Audience Type: ${vars["avatar_audience_type"]}
+- Demographics: ${vars["avatar_demographics"]}
+- Psychographics: ${vars["avatar_psychographics"]}
+- Pain Points: ${vars["avatar_pain_points"]}
+- Desires: ${vars["avatar_desires"]}
+- Objections: ${vars["avatar_objections"]}
+- Buying Triggers: ${vars["avatar_buying_triggers"]}
+- Tone Preferences: ${vars["avatar_tone_preferences"]}
 
 PRODUCT:
-- Name: ${vars.product_name}
-- Category: ${vars.product_category}
-- Description: ${vars.product_description}
-- Key Features: ${vars.product_key_features}
-- Benefits: ${vars.product_benefits}
-- Pricing: ${vars.product_pricing}
-- USP: ${vars.product_usp}
-- Offer Details: ${vars.product_offer_details}
-- Brand Voice: ${vars.product_brand_voice}
-- CTA: ${vars.product_call_to_action}
+- Name: ${vars["product_name"]}
+- Category: ${vars["product_category"]}
+- Description: ${vars["product_description"]}
+- Key Features: ${vars["product_key_features"]}
+- Benefits: ${vars["product_benefits"]}
+- Pricing: ${vars["product_pricing"]}
+- USP: ${vars["product_usp"]}
+- Offer Details: ${vars["product_offer_details"]}
+- Brand Voice: ${vars["product_brand_voice"]}
+- CTA: ${vars["product_call_to_action"]}
 `.trim();
   const brand = buildBrandGuidelinesSection(vars);
   return brand ? `${base}\n${brand}` : base;

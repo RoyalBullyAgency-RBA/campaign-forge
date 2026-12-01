@@ -188,7 +188,7 @@ function routes(world: World = {}, caller = OWNER_ID): Route[] {
     rest("PATCH", "automation_jobs", noContent),
     rest("GET", "standalone_asset_images", (request) => {
       const only = new URL(request.url).searchParams.get("variation_index");
-      return Response.json(images.filter((image) => only === null || `eq.${String(image.variation_index)}` === only));
+      return Response.json(images.filter((image) => only === null || `eq.${String(image["variation_index"])}` === only));
     }),
     rest("PATCH", "standalone_asset_images", noContent),
     rest("GET", "app_settings", () => Response.json(styleSetting ? [styleSetting] : [])),
@@ -266,7 +266,7 @@ function logRows(requests: RecordedRequest[]): unknown[] {
 function generationPrompts(requests: RecordedRequest[]): unknown[] {
   return find(requests, "POST", `${LEONARDO}/v2/generations`).map((r) => {
     const body = bodyOf(r);
-    return isRecord(body) && isRecord(body.parameters) ? body.parameters.prompt : body;
+    return isRecord(body) && isRecord(body["parameters"]) ? body["parameters"]["prompt"] : body;
   });
 }
 
@@ -321,7 +321,7 @@ Deno.test("generate-standalone-asset-images: a JSON null body throws reading sta
   const { response, requests, logs } = await run(imagesRequest(null));
   assertEquals(response.status, 500);
   const answer: unknown = await response.json();
-  assertEquals(isRecord(answer) && typeof answer.error === "string" && answer.error.includes("standalone_asset_id"), true, JSON.stringify(answer));
+  assertEquals(isRecord(answer) && typeof answer["error"] === "string" && answer["error"].includes("standalone_asset_id"), true, JSON.stringify(answer));
   assertEquals(requests, []);
   assertEquals(logs.map((line) => [line.level, line.args[0]]), [["error", "generate-standalone-asset-images error:"]]);
 });
@@ -364,7 +364,7 @@ Deno.test("generate-standalone-asset-images: a signed-in user who doesn't own th
   assertEquals(owner.response.status, 200);
   assertEquals(await owner.response.json(), { ok: true, processed: 0, success: 0, failure: 0 });
   assertEquals(summary(owner.requests), [`GET ${URL_BASE}/auth/v1/user`, ASSET_READ, IMAGES_READ]);
-  assertEquals(owner.requests[1]?.headers.authorization, "Bearer service-role-key");
+  assertEquals(owner.requests[1]?.headers["authorization"], "Bearer service-role-key");
 });
 
 Deno.test("generate-standalone-asset-images: without a Leonardo key it answers 500 and records the error on the job", async () => {
@@ -404,7 +404,7 @@ Deno.test("generate-standalone-asset-images: past a synthetic create answer, it 
   ]);
 
   const [create] = find(requests, "POST", `${LEONARDO}/v2/generations`);
-  assertEquals(create?.headers.authorization, "Bearer leonardo-key");
+  assertEquals(create?.headers["authorization"], "Bearer leonardo-key");
   assertEquals(bodyOf(create), {
     model: "gemini-2.5-flash-image",
     parameters: {
@@ -418,10 +418,10 @@ Deno.test("generate-standalone-asset-images: past a synthetic create answer, it 
     public: false,
   });
   assertEquals(generationPrompts(requests), ["Generate an image: Croissant flat lay, variation 0", "Generate an image:   "]);
-  assertEquals(find(requests, "GET", `${LEONARDO}/v2/generations/`)[0]?.headers.authorization, "Bearer leonardo-key");
+  assertEquals(find(requests, "GET", `${LEONARDO}/v2/generations/`)[0]?.headers["authorization"], "Bearer leonardo-key");
 
   const [upload] = find(requests, "POST", `${URL_BASE}/storage/`);
-  assertEquals(upload?.headers.authorization, "Bearer service-role-key");
+  assertEquals(upload?.headers["authorization"], "Bearer service-role-key");
   assertEquals(upload?.headers["x-upsert"], "true");
 
   assertEquals(imageUpdates(requests), [
@@ -462,7 +462,7 @@ Deno.test("generate-standalone-asset-images: the style comes from app_settings a
   for (const [styleSetting, styleId] of cases) {
     const { requests } = await run(imagesRequest(BODY), routes({ styleSetting }));
     const body = bodyOf(find(requests, "POST", `${LEONARDO}/v2/generations`)[0]);
-    assertEquals(isRecord(body) && isRecord(body.parameters) ? body.parameters.style_ids : body, [styleId], JSON.stringify(styleSetting));
+    assertEquals(isRecord(body) && isRecord(body["parameters"]) ? body["parameters"]["style_ids"] : body, [styleId], JSON.stringify(styleSetting));
   }
 });
 
@@ -554,8 +554,8 @@ Deno.test("generate-standalone-asset-images: past a synthetic create answer, a F
     assertEquals(await response.json(), { error: "All image generations failed", success: 0, failure: 1 });
     assertEquals(imageUpdates(requests)[1], [`?id=eq.${IMAGE_0}`, { status: "failed", error_message: error }]);
     const [failed, done] = logRows(requests);
-    assertEquals(isRecord(failed) && isRecord(failed.metadata) ? failed.metadata.error : failed, error);
-    assertEquals(isRecord(done) ? [done.level, done.message] : done, ["error", "Standalone asset images finished — 0 succeeded, 1 failed"]);
+    assertEquals(isRecord(failed) && isRecord(failed["metadata"]) ? failed["metadata"]["error"] : failed, error);
+    assertEquals(isRecord(done) ? [done["level"], done["message"]] : done, ["error", "Standalone asset images finished — 0 succeeded, 1 failed"]);
   }
 });
 

@@ -148,7 +148,7 @@ export function partNames(check: Check): string[] {
  */
 export function runCheck(root: string, check: Check, options: RunOptions = {}): number {
   const { env = process.env, passes = defaultPasses(), log = console.log } = options;
-  const full = env.CHECK_FULL === "1";
+  const full = env["CHECK_FULL"] === "1";
   const { CHECK_PART: only, ...partEnv } = env;
   if (only !== undefined && !partNames(check).includes(only)) {
     log(`no part is named ${only}`);
@@ -169,7 +169,7 @@ export function runCheck(root: string, check: Check, options: RunOptions = {}): 
       log(`${part.name} failed`);
       return status;
     }
-    if (env.ORCHESTRATOR_TRUSTED === "1" && part.alwaysRuns !== true) recordPass(passes, key);
+    if (env["ORCHESTRATOR_TRUSTED"] === "1" && part.alwaysRuns !== true) recordPass(passes, key);
   }
   return 0;
 }

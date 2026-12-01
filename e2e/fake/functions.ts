@@ -104,7 +104,7 @@ const activeMembers = (db: FakeDatabase, team: Row<"teams">) =>
   db.rows("team_members", { team_id: team.id, status: "active" }).length;
 
 const inviteUrl = (request: FakeRequest, token: string) =>
-  `${request.headers.origin ?? ""}/accept-invite?token=${token}`;
+  `${request.headers["origin"] ?? ""}/accept-invite?token=${token}`;
 
 function peopleStatus(db: FakeDatabase, teamId: string, extra: Record<string, unknown> = {}): FakeResponse {
   const connection = db.find("people_profile_connections", { team_id: teamId });
@@ -167,8 +167,8 @@ function syncPeople({ db, answers }: Call, connection: Row<"people_profile_conne
 
 function peopleClonerConnection(call: Call): FakeResponse {
   const { db, body, caller, answers } = call;
-  const action = text(body.action) ?? "";
-  const team = db.find("teams", { id: text(body.team_id) ?? "" });
+  const action = text(body["action"]) ?? "";
+  const team = db.find("teams", { id: text(body["team_id"]) ?? "" });
   if (team === undefined) return error("team_id required");
   const member = db.find("team_members", { team_id: team.id, user_id: caller, status: "active" });
   if (team.owner_id !== caller && member === undefined) return error("Not authorized for this team", 403);
@@ -178,7 +178,7 @@ function peopleClonerConnection(call: Call): FakeResponse {
   }
   const existing = db.find("people_profile_connections", { team_id: team.id });
   if (action === "connect" || action === "rotate") {
-    const credential = text(body.credential)?.trim() ?? "";
+    const credential = text(body["credential"])?.trim() ?? "";
     if (!credential.startsWith("pc_live_")) return error("That does not look like a People Cloner token.");
     if (answers.people === null) return error("People Cloner rejected that token.");
     const token_prefix = credential.slice(0, 12);
@@ -218,7 +218,7 @@ function peopleClonerConnection(call: Call): FakeResponse {
 }
 
 function enqueueGeneration({ db, body, caller }: Call): FakeResponse {
-  const campaign = db.find("campaigns", { id: text(body.campaign_id) ?? "" });
+  const campaign = db.find("campaigns", { id: text(body["campaign_id"]) ?? "" });
   if (campaign === undefined) return error("Campaign not found", 404);
   if (campaign.people_profile_access_status === "revoked") return error(PIN_REVOKED, 409);
   const version_number = campaign.current_version_number;
@@ -266,8 +266,8 @@ function enqueueGeneration({ db, body, caller }: Call): FakeResponse {
 }
 
 function regenerateAsset({ db, body, caller }: Call): FakeResponse {
-  const asset_type = text(body.asset_type);
-  const campaign = db.find("campaigns", { id: text(body.campaign_id) ?? "" });
+  const asset_type = text(body["asset_type"]);
+  const campaign = db.find("campaigns", { id: text(body["campaign_id"]) ?? "" });
   if (asset_type === undefined) return error("campaign_id and asset_type required");
   if (campaign === undefined) return error("Campaign not found", 404);
   if (campaign.people_profile_access_status === "revoked") return error(PIN_REVOKED, 409);
@@ -287,8 +287,8 @@ function regenerateAsset({ db, body, caller }: Call): FakeResponse {
       asset_type,
       version_number,
       asset_types: [asset_type],
-      conversation_history: isRecord(asset?.content) ? (asset.content.conversation_history ?? null) : null,
-      user_instructions: text(body.user_instructions) ?? null,
+      conversation_history: isRecord(asset?.content) ? (asset.content["conversation_history"] ?? null) : null,
+      user_instructions: text(body["user_instructions"]) ?? null,
     },
   });
   db.update("campaign_assets", old, { status: "queued", text_content: null, content: {}, version_number });
@@ -304,8 +304,8 @@ function regenerateAsset({ db, body, caller }: Call): FakeResponse {
 }
 
 function inviteMember({ db, body, caller, request }: Call): FakeResponse {
-  const email = text(body.email)?.trim().toLowerCase();
-  const team = db.find("teams", { id: text(body.team_id) ?? "" });
+  const email = text(body["email"])?.trim().toLowerCase();
+  const team = db.find("teams", { id: text(body["team_id"]) ?? "" });
   if (email === undefined) return error("team_id and email are required");
   if (team === undefined) return error("Team not found.", 404);
   if (!managesTeam(db, team, caller)) return error("Not authorized to invite to this team.", 403);
@@ -332,7 +332,7 @@ function inviteMember({ db, body, caller, request }: Call): FakeResponse {
 }
 
 function createInviteLink({ db, body, caller, request }: Call): FakeResponse {
-  const team = db.find("teams", { id: text(body.team_id) ?? "" });
+  const team = db.find("teams", { id: text(body["team_id"]) ?? "" });
   if (team === undefined) return error("Team not found.", 404);
   if (!managesTeam(db, team, caller)) return error("Not authorized to create invite links for this team.", 403);
   const { token } =
@@ -344,7 +344,7 @@ function createInviteLink({ db, body, caller, request }: Call): FakeResponse {
 }
 
 function acceptInvitation({ db, body, caller }: Call): FakeResponse {
-  const invitation = db.find("team_invitations", { token: text(body.token) ?? "" });
+  const invitation = db.find("team_invitations", { token: text(body["token"]) ?? "" });
   if (invitation === undefined) return error("Invalid invitation link.", 404);
   if (invitation.status !== "pending") return error("Invitation already used or cancelled.");
   if (Date.parse(invitation.expires_at) < Date.now()) {
@@ -381,29 +381,29 @@ function extractText({ db, body, caller, storage }: Call): FakeResponse {
     product_files: "product-files",
     ai_chat_attachments: "ai-chat-files",
   };
-  const table = text(body.table) ?? "";
-  const bucket = text(body.bucket) ?? "";
+  const table = text(body["table"]) ?? "";
+  const bucket = text(body["bucket"]) ?? "";
   if (bucketOf[table] !== bucket || !isTable(table)) return error("Invalid parameters");
-  const row = db.values(table).find(({ id }) => id === body.file_id);
+  const row = db.values(table).find(({ id }) => id === body["file_id"]);
   if (row === undefined) return error("File not found or not authorized", 403);
-  if ((row.uploaded_by ?? row.user_id) !== caller) return error("Not authorized", 403);
-  if (row.file_path !== body.file_path) return error("Path mismatch");
-  const file = storage.get(bucket, String(row.file_path));
+  if ((row["uploaded_by"] ?? row["user_id"]) !== caller) return error("Not authorized", 403);
+  if (row["file_path"] !== body["file_path"]) return error("Path mismatch");
+  const file = storage.get(bucket, String(row["file_path"]));
   if (file === undefined) return error("Download failed", 500);
   const isText = file.contentType.startsWith("text/");
-  const extracted = isText ? file.body.toString("utf8") : String(row.file_name);
+  const extracted = isText ? file.body.toString("utf8") : String(row["file_name"]);
   const status = isText ? "complete" : "unsupported";
   const patch = { extracted_text: extracted, extraction_status: status, extraction_error: null };
-  db.updateValues(table, ({ id }) => id === row.id, patch);
+  db.updateValues(table, ({ id }) => id === row["id"], patch);
   return json({ success: true, status, length: extracted.length });
 }
 
 function schedulePost({ db, body, caller }: Call): FakeResponse {
-  const image = db.find("campaign_asset_images", { id: text(body.campaign_asset_image_id) ?? "" });
-  const caption = text(body.caption_snapshot);
-  const scheduled_at = text(body.scheduled_at);
-  const scheduled_timezone = text(body.scheduled_timezone);
-  const destinations = Array.isArray(body.destinations) ? body.destinations.filter(isRecord) : [];
+  const image = db.find("campaign_asset_images", { id: text(body["campaign_asset_image_id"]) ?? "" });
+  const caption = text(body["caption_snapshot"]);
+  const scheduled_at = text(body["scheduled_at"]);
+  const scheduled_timezone = text(body["scheduled_timezone"]);
+  const destinations = Array.isArray(body["destinations"]) ? body["destinations"].filter(isRecord) : [];
   if (caption === undefined) return error("Caption is required");
   if (scheduled_at === undefined || scheduled_timezone === undefined) {
     return error("Missing scheduled_at or scheduled_timezone");
@@ -422,21 +422,21 @@ function schedulePost({ db, body, caller }: Call): FakeResponse {
   const connection = db.find("meta_connections", { id: connectionIds[0] ?? "" });
   if (connection === undefined) return error("Meta connection is not accessible", 403);
   if (connection.status !== "active") return error("Meta connection is not active — reconnect required");
-  const team_id = text(body.team_id) ?? null;
+  const team_id = text(body["team_id"]) ?? null;
   if (connection.team_id !== team_id) return error("Team/individual context does not match the Meta connection");
   if (accountIds.length !== destinations.length) return error("Duplicate destinations are not allowed");
   const post = db.insert("social_posts", {
     user_id: caller,
     team_id,
-    campaign_id: text(body.campaign_id) ?? null,
-    campaign_asset_id: text(body.campaign_asset_id) ?? null,
+    campaign_id: text(body["campaign_id"]) ?? null,
+    campaign_asset_id: text(body["campaign_asset_id"]) ?? null,
     campaign_asset_image_id: image.id,
-    title: text(body.title) ?? null,
+    title: text(body["title"]) ?? null,
     caption_snapshot: caption,
     media_bucket: "campaign-assets",
     media_path: image.file_path,
     media_mime_type: "image/png",
-    ai_generated: body.ai_generated === true,
+    ai_generated: body["ai_generated"] === true,
     scheduled_at,
     scheduled_timezone,
     status: "scheduled",
@@ -449,7 +449,7 @@ function schedulePost({ db, body, caller }: Call): FakeResponse {
       social_post_id: post.id,
       meta_account_id: account.id,
       platform: account.platform,
-      caption_override: text(destination?.caption_override) ?? null,
+      caption_override: text(destination?.["caption_override"]) ?? null,
       idempotency_key: crypto.randomUUID(),
       next_attempt_at: scheduled_at,
     });
@@ -465,10 +465,10 @@ function schedulePost({ db, body, caller }: Call): FakeResponse {
 }
 
 function customChat({ db, body, caller, answers }: Call): FakeResponse {
-  const message = text(body.message) ?? "";
-  const campaign = db.find("campaigns", { id: text(body.campaign_id) ?? "" });
+  const message = text(body["message"]) ?? "";
+  const campaign = db.find("campaigns", { id: text(body["campaign_id"]) ?? "" });
   if (campaign === undefined) return error("Forbidden: campaign not accessible", 403);
-  const given = text(body.conversation_id);
+  const given = text(body["conversation_id"]);
   const existing = given === undefined ? undefined : db.find("chat_conversations", { id: given });
   if (given !== undefined && (existing?.user_id !== caller || existing.campaign_id !== campaign.id)) {
     return error("Forbidden: conversation not accessible", 403);
@@ -511,23 +511,23 @@ function customChat({ db, body, caller, answers }: Call): FakeResponse {
 }
 
 function aiChat({ db, body, caller, answers }: Call): FakeResponse {
-  const message = text(body.message) ?? "";
-  const given = text(body.conversation_id);
+  const message = text(body["message"]) ?? "";
+  const given = text(body["conversation_id"]);
   const conversation =
     given === undefined
-      ? db.insert("ai_chat_conversations", { user_id: caller, title: text(body.title) ?? "New chat" })
+      ? db.insert("ai_chat_conversations", { user_id: caller, title: text(body["title"]) ?? "New chat" })
       : db.find("ai_chat_conversations", { id: given, user_id: caller });
   if (conversation === undefined) return error("Conversation not found", 404);
   const conversation_id = conversation.id;
-  for (const id of strings(body.attachment_ids)) {
+  for (const id of strings(body["attachment_ids"])) {
     if (db.find("ai_chat_attachments", { id, conversation_id }) === undefined) {
       return error("One or more attachments do not belong to this conversation", 403);
     }
   }
   const picked = {
-    selected_avatar_id: text(body.avatar_id),
-    selected_product_id: text(body.product_id),
-    selected_brand_kit_id: text(body.brand_kit_id),
+    selected_avatar_id: text(body["avatar_id"]),
+    selected_product_id: text(body["product_id"]),
+    selected_brand_kit_id: text(body["brand_kit_id"]),
   };
   db.update(
     "ai_chat_conversations",
@@ -538,7 +538,7 @@ function aiChat({ db, body, caller, answers }: Call): FakeResponse {
     conversation_id,
     role: "user",
     content: message,
-    client_request_id: text(body.client_request_id) ?? null,
+    client_request_id: text(body["client_request_id"]) ?? null,
   });
   const { chat } = answers;
   const isAsset = "assetType" in chat;
@@ -585,7 +585,7 @@ const finishedImage = (storage: FakeStorage, file_path: string) => {
 };
 
 function chatImages({ db, body, caller, storage }: Call): FakeResponse {
-  const message = db.find("ai_chat_messages", { id: text(body.message_id) ?? "" });
+  const message = db.find("ai_chat_messages", { id: text(body["message_id"]) ?? "" });
   if (message === undefined) return error("Message not found", 404);
   const wanted = db.rows(
     "ai_chat_message_images",
@@ -599,9 +599,9 @@ function chatImages({ db, body, caller, storage }: Call): FakeResponse {
 }
 
 function standaloneImages({ db, body, caller, storage }: Call): FakeResponse {
-  const asset = db.find("standalone_assets", { id: text(body.standalone_asset_id) ?? "", user_id: caller });
+  const asset = db.find("standalone_assets", { id: text(body["standalone_asset_id"]) ?? "", user_id: caller });
   if (asset === undefined) return error("Asset not found", 404);
-  const only = body.only_index;
+  const only = body["only_index"];
   const wanted = db.rows(
     "standalone_asset_images",
     (image) =>
@@ -616,7 +616,7 @@ function standaloneImages({ db, body, caller, storage }: Call): FakeResponse {
 }
 
 function customAssetImages({ db, body, caller }: Call): FakeResponse {
-  const asset = db.find("custom_assets", { id: text(body.custom_asset_id) ?? "" });
+  const asset = db.find("custom_assets", { id: text(body["custom_asset_id"]) ?? "" });
   if (asset === undefined) return error("custom_asset_id required");
   if (asset.user_id !== caller) return error("Forbidden", 403);
   db.update("custom_assets", { id: asset.id }, { images_status: "ready" });
@@ -624,7 +624,7 @@ function customAssetImages({ db, body, caller }: Call): FakeResponse {
 }
 
 function regenerateStandalone({ db, body, caller, answers }: Call): FakeResponse {
-  const asset = db.find("standalone_assets", { id: text(body.asset_id) ?? "", user_id: caller });
+  const asset = db.find("standalone_assets", { id: text(body["asset_id"]) ?? "", user_id: caller });
   if (asset === undefined) return error("Asset not found", 404);
   const { content, text: textContent } = answers.regenerated;
   const { version_number } = commitVersion(db, asset.id, content, textContent, caller, "regenerated");
@@ -632,7 +632,7 @@ function regenerateStandalone({ db, body, caller, answers }: Call): FakeResponse
 }
 
 function deleteStandalone({ db, body, caller, storage }: Call): FakeResponse {
-  const asset = db.find("standalone_assets", { id: text(body.asset_id) ?? "", user_id: caller });
+  const asset = db.find("standalone_assets", { id: text(body["asset_id"]) ?? "", user_id: caller });
   if (asset === undefined) return error("Asset not found", 404);
   const images = db.rows("standalone_asset_images", { standalone_asset_id: asset.id });
   const paths = images.flatMap(({ file_path }) => (file_path?.startsWith(`${caller}/`) === true ? [file_path] : []));
@@ -642,7 +642,7 @@ function deleteStandalone({ db, body, caller, storage }: Call): FakeResponse {
 }
 
 function deleteAvatar({ db, body, caller, storage }: Call): FakeResponse {
-  const avatar = db.find("avatars", { id: text(body.avatar_id) ?? "" });
+  const avatar = db.find("avatars", { id: text(body["avatar_id"]) ?? "" });
   if (avatar === undefined) return error("Avatar not found", 404);
   if (avatar.user_id !== caller && db.one("profiles", { id: caller }).role !== "admin") return error("Forbidden", 403);
   const paths = db.rows("avatar_files", { avatar_id: avatar.id }).map(({ file_path }) => file_path);
@@ -652,7 +652,7 @@ function deleteAvatar({ db, body, caller, storage }: Call): FakeResponse {
 }
 
 function metaConnection({ db, body, caller }: Call): Row<"meta_connections"> | FakeResponse {
-  const connection = db.find("meta_connections", { id: text(body.connection_id) ?? "" });
+  const connection = db.find("meta_connections", { id: text(body["connection_id"]) ?? "" });
   if (connection === undefined) return error("Not found", 404);
   const team = connection.team_id === null ? undefined : db.find("teams", { id: connection.team_id });
   if ((team?.owner_id ?? connection.user_id) !== caller) return error("Forbidden", 403);
@@ -663,17 +663,17 @@ function selectAccounts(call: Call): FakeResponse {
   const { db, body } = call;
   const connection = metaConnection(call);
   if (!("id" in connection)) return connection;
-  if (typeof body.allow_team_admin_publishing === "boolean" && connection.team_id !== null) {
-    const patch = { allow_team_admin_publishing: body.allow_team_admin_publishing };
+  if (typeof body["allow_team_admin_publishing"] === "boolean" && connection.team_id !== null) {
+    const patch = { allow_team_admin_publishing: body["allow_team_admin_publishing"] };
     db.update("meta_connections", { id: connection.id }, patch);
   }
-  for (const selection of Array.isArray(body.selections) ? body.selections.filter(isRecord) : []) {
+  for (const selection of Array.isArray(body["selections"]) ? body["selections"].filter(isRecord) : []) {
     const account = db.find(
       "meta_accounts",
-      (row) => row.connection_id === connection.id && row.id === selection.account_id,
+      (row) => row.connection_id === connection.id && row.id === selection["account_id"],
     );
     if (account === undefined) continue;
-    const is_selected = selection.is_selected === true;
+    const is_selected = selection["is_selected"] === true;
     if (is_selected && (!account.can_publish || account.status !== "active")) {
       return error("Cannot select an account without publish capability");
     }
@@ -709,7 +709,7 @@ function disconnectMeta(call: Call): FakeResponse {
 }
 
 function startMetaOauth({ db, body, caller }: Call): FakeResponse {
-  const teamId = text(body.team_id);
+  const teamId = text(body["team_id"]);
   if (teamId !== undefined && db.find("teams", { id: teamId, owner_id: caller }) === undefined) {
     return error("Only the team owner can connect Meta for a team workspace", 403);
   }
@@ -718,7 +718,7 @@ function startMetaOauth({ db, body, caller }: Call): FakeResponse {
 
 function testPrompt({ db, body, caller, answers }: Call): FakeResponse {
   if (db.one("profiles", { id: caller }).role !== "admin") return error("Forbidden — admin only", 403);
-  if (text(body.user_prompt) === undefined) return error("user_prompt is required");
+  if (text(body["user_prompt"]) === undefined) return error("user_prompt is required");
   return json({ output: answers.testPrompt, model: "google/gemini-2.5-flash" });
 }
 

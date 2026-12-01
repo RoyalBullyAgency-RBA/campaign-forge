@@ -188,8 +188,8 @@ function bodyOf(request: RecordedRequest | undefined): Row {
 
 /** Checks the timestamp lies in [from, to] and puts NOW in its place. */
 function stamped(row: Row, from: number, to: number): Row {
-  const at = Date.parse(String(row.last_validated_at));
-  assert(at >= from && at <= to, String(row.last_validated_at));
+  const at = Date.parse(String(row["last_validated_at"]));
+  assert(at >= from && at <= to, String(row["last_validated_at"]));
   return { ...row, last_validated_at: "NOW" };
 }
 
@@ -247,7 +247,7 @@ Deno.test("meta-connection-refresh: without a Bearer token, with one that isn't 
   const refused = await fn.call(refreshRequest(), [rejected, ...routes().slice(1)]);
   assertEquals(refused.response.status, 401);
   assertEquals(summary(refused.requests), [AUTH]);
-  assertEquals([refused.requests[0]?.headers.authorization, refused.requests[0]?.headers.apikey], [`Bearer ${TOKEN}`, "anon-key"]);
+  assertEquals([refused.requests[0]?.headers["authorization"], refused.requests[0]?.headers["apikey"]], [`Bearer ${TOKEN}`, "anon-key"]);
 });
 
 Deno.test("meta-connection-refresh: an expired token is 500 'Refresh failed', logging only its message", async () => {
@@ -323,14 +323,14 @@ Deno.test("meta-connection-refresh: a refresh writes the scopes, updates each li
   assertEquals(summary(requests), [AUTH, LOAD, ...REFRESH]);
   assertEquals(logs, []);
   for (const request of requests.filter((r) => r.url.startsWith(URL_BASE)).slice(1)) {
-    assertEquals([request.headers.authorization, request.headers.apikey], ["Bearer service-role-key", "service-role-key"]);
+    assertEquals([request.headers["authorization"], request.headers["apikey"]], ["Bearer service-role-key", "service-role-key"]);
   }
   assertEquals(
-    requests.filter((r) => r.url.startsWith(GRAPH)).map((r) => r.headers.authorization),
+    requests.filter((r) => r.url.startsWith(GRAPH)).map((r) => r.headers["authorization"]),
     [`Bearer ${USER_TOKEN}`, `Bearer ${USER_TOKEN}`, `Bearer ${PAGE_TOKEN}`],
   );
   // The account updates ask for the updated row back as one object.
-  assertEquals(requests.filter((r) => r.method === "PATCH" && r.url.includes("select=id")).map((r) => r.headers.accept), [
+  assertEquals(requests.filter((r) => r.method === "PATCH" && r.url.includes("select=id")).map((r) => r.headers["accept"]), [
     "application/vnd.pgrst.object+json",
     "application/vnd.pgrst.object+json",
   ]);
@@ -367,8 +367,8 @@ Deno.test("meta-connection-refresh: a missing required scope saves reconnect_req
   assertEquals(response.status, 200);
   assertEquals(await response.json(), { ok: true, reconnect_required: true });
   const patches = requests.filter((r) => r.method === "PATCH").map((r) => bodyOf(r));
-  assertEquals([patches[0]?.granted_scopes, patches[0]?.declined_scopes, patches[0]?.status], [SCOPES.slice(1), ["pages_show_list"], "reconnect_required"]);
-  assertEquals(patches.slice(1, 3).map((p) => p.can_publish), [false, false]);
+  assertEquals([patches[0]?.["granted_scopes"], patches[0]?.["declined_scopes"], patches[0]?.["status"]], [SCOPES.slice(1), ["pages_show_list"], "reconnect_required"]);
+  assertEquals(patches.slice(1, 3).map((p) => p["can_publish"]), [false, false]);
 });
 
 Deno.test("meta-connection-refresh: the Instagram name falls back to its username, then 'Instagram', and a failed read updates it bare", async () => {
@@ -379,7 +379,7 @@ Deno.test("meta-connection-refresh: the Instagram name falls back to its usernam
   for (const [instagram, expected] of cases) {
     const { requests } = await fn.call(refreshRequest(), routes({ instagram }));
     const ig = bodyOf(requests.find((r) => r.url.includes("platform=eq.instagram")));
-    assertEquals([ig.account_name, ig.username, ig.profile_picture_url], expected);
+    assertEquals([ig["account_name"], ig["username"], ig["profile_picture_url"]], expected);
   }
 });
 
@@ -411,7 +411,7 @@ Deno.test("meta-connection-refresh: a failed revoke of the unseen accounts is no
   assertEquals(response.status, 200);
   assertEquals(await response.json(), { ok: true, reconnect_required: false });
   assertEquals(summary(requests), [AUTH, LOAD, ...REFRESH]);
-  assertEquals(bodyOf(requests.at(-1)).status, "revoked");
+  assertEquals(bodyOf(requests.at(-1))["status"], "revoked");
   assertEquals(logs, []);
 });
 

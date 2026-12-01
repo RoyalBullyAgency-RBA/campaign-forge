@@ -139,7 +139,7 @@ Deno.test("test-prompt: a token that isn't a JWT is 401 and one without a sub is
   const { response, requests } = await fn.call(promptRequest({ user_prompt: "Hi" }, `Bearer ${noSub}`), routes());
   assertEquals(response.status, 401);
   assertEquals(summary(requests), [AUTH]);
-  assertEquals(requests[0]?.headers.authorization, `Bearer ${noSub}`);
+  assertEquals(requests[0]?.headers["authorization"], `Bearer ${noSub}`);
 });
 
 Deno.test("test-prompt: an expired token is 500 with the client's thrown message, without asking the auth server", async () => {
@@ -160,7 +160,7 @@ Deno.test("test-prompt: a token the auth server rejects is 401 after the auth ch
   assertEquals(response.status, 401);
   assertEquals(await response.json(), { error: "Unauthorized" });
   assertEquals(summary(requests), [AUTH]);
-  assertEquals(requests[0]?.headers.authorization, `Bearer ${TOKEN}`);
+  assertEquals(requests[0]?.headers["authorization"], `Bearer ${TOKEN}`);
 });
 
 Deno.test("test-prompt: a caller whose profile isn't admin, or who has none, is 403 after the service-role profile read", async () => {
@@ -169,7 +169,7 @@ Deno.test("test-prompt: a caller whose profile isn't admin, or who has none, is 
     assertEquals(response.status, 403, JSON.stringify(profile));
     assertEquals(await response.json(), { error: "Forbidden — admin only" });
     assertEquals(summary(requests), [AUTH, PROFILE]);
-    assertEquals(requests[1]?.headers.authorization, "Bearer service-role-key");
+    assertEquals(requests[1]?.headers["authorization"], "Bearer service-role-key");
   }
 });
 
@@ -218,7 +218,7 @@ Deno.test("test-prompt: both prompts have their variables filled in and go to th
   assertEquals(response.headers.get("Content-Type"), "application/json");
   assertEquals(await response.json(), { output: "Here is a sharper headline.", model: "google/gemini-3-flash-preview" });
   assertEquals(summary(requests), [AUTH, PROFILE, AI]);
-  assertEquals(requests[2]?.headers.authorization, "Bearer lovable-key");
+  assertEquals(requests[2]?.headers["authorization"], "Bearer lovable-key");
   assertEquals(bodyOf(requests[2]), {
     model: "google/gemini-3-flash-preview",
     messages: [

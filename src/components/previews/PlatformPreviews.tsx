@@ -1746,8 +1746,8 @@ export function PlatformPreviewPanel({ textContent, assetType, images = [], cont
   }
 
   const getCopyText = () => {
-    if (assetType === "email_copy" && groups.email?.length) {
-      return groups.email.map(v => [v.subject && `Subject: ${v.subject}`, v.body, v.cta && `CTA: ${v.cta}`].filter(Boolean).join("\n")).join("\n\n---\n\n");
+    if (assetType === "email_copy" && groups["email"]?.length) {
+      return groups["email"].map(v => [v.subject && `Subject: ${v.subject}`, v.body, v.cta && `CTA: ${v.cta}`].filter(Boolean).join("\n")).join("\n\n---\n\n");
     }
     if (variations.length > 0 && groups[activePlatform]) {
       return groups[activePlatform].map(v => [v.headline, v.subject, v.body, v.cta].filter(Boolean).join("\n")).join("\n\n---\n\n");

@@ -10,11 +10,11 @@ async function signIn() {
   // Vite loads a native addon, which the fake run refuses, so only a live sign-in loads it.
   const { loadEnv } = await import("vite");
   const env = loadEnv("development", process.cwd(), "VITE_");
-  const url = env.VITE_SUPABASE_URL;
+  const url = env["VITE_SUPABASE_URL"];
   if (!url) throw new Error("VITE_SUPABASE_URL is not set");
   const response = await fetch(`${url}/auth/v1/token?grant_type=password`, {
     method: "POST",
-    headers: { apikey: env.VITE_SUPABASE_PUBLISHABLE_KEY, "content-type": "application/json" },
+    headers: { apikey: env["VITE_SUPABASE_PUBLISHABLE_KEY"], "content-type": "application/json" },
     body: readFileSync(ACCOUNT_FILE, "utf8"),
   });
   if (!response.ok) throw new Error(`the test account could not sign in (${String(response.status)})`);

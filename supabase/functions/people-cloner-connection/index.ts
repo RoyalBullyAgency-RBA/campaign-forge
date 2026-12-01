@@ -104,18 +104,18 @@ function statusPayload(
 ) {
   if (!conn) return { connected: false, connection: null, ...extra };
   return {
-    connected: conn.status !== "disconnected",
+    connected: conn["status"] !== "disconnected",
     connection: {
-      id: conn.id,
-      team_id: conn.team_id,
-      provider: conn.provider,
-      status: conn.status,
-      token_prefix: conn.token_prefix,
-      last_synced_at: conn.last_synced_at,
-      last_checked_at: conn.last_checked_at,
-      last_error_code: conn.last_error_code,
-      created_at: conn.created_at,
-      updated_at: conn.updated_at,
+      id: conn["id"],
+      team_id: conn["team_id"],
+      provider: conn["provider"],
+      status: conn["status"],
+      token_prefix: conn["token_prefix"],
+      last_synced_at: conn["last_synced_at"],
+      last_checked_at: conn["last_checked_at"],
+      last_error_code: conn["last_error_code"],
+      created_at: conn["created_at"],
+      updated_at: conn["updated_at"],
     },
     ...extra,
   };

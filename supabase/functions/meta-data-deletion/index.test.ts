@@ -106,7 +106,7 @@ function routes(world: World = {}): Route[] {
     rest("POST", "meta_data_deletion_requests", world.insert ?? (() => Response.json({ id: REQUEST_ID }, { status: 201 }))),
     rest("PATCH", "meta_data_deletion_requests", async (request) => {
       const body: unknown = await request.json();
-      return (world.mark ?? (() => new Response(null, { status: 204 })))(isRecord(body) ? body.status : undefined);
+      return (world.mark ?? (() => new Response(null, { status: 204 })))(isRecord(body) ? body["status"] : undefined);
     }),
     rest("GET", "meta_connections", (request) => {
       const id = new URL(request.url).searchParams.get("id");
@@ -137,11 +137,11 @@ function bodyOf(request: RecordedRequest | undefined): Row {
 /** Checks the answer is the status page URL for its own confirmation code, and returns the code. */
 async function confirmation(response: Response): Promise<string> {
   const body: unknown = await response.json();
-  if (!isRecord(body) || typeof body.confirmation_code !== "string") throw new Error(`no confirmation_code in ${JSON.stringify(body)}`);
+  if (!isRecord(body) || typeof body["confirmation_code"] !== "string") throw new Error(`no confirmation_code in ${JSON.stringify(body)}`);
   assertEquals(Object.keys(body), ["url", "confirmation_code"]);
-  assert(/^[0-9a-f]{48}$/.test(body.confirmation_code), body.confirmation_code);
-  assertEquals(body.url, `${APP_URL}/data-deletion?code=${body.confirmation_code}`);
-  return body.confirmation_code;
+  assert(/^[0-9a-f]{48}$/.test(body["confirmation_code"]), body["confirmation_code"]);
+  assertEquals(body["url"], `${APP_URL}/data-deletion?code=${body["confirmation_code"]}`);
+  return body["confirmation_code"];
 }
 
 const INSERT = `POST ${REST}/meta_data_deletion_requests?select=id`;
@@ -184,16 +184,16 @@ Deno.test("meta-data-deletion: a valid request stores the code's hash, disconnec
   const code = await confirmation(response);
   assertEquals(summary(requests), [INSERT, READ_CONNECTIONS, ...DISCONNECT, MARK]);
   for (const request of requests.filter((r) => r.url.startsWith(URL_BASE))) {
-    assertEquals([request.headers.authorization, request.headers.apikey], ["Bearer service-role-key", "service-role-key"]);
+    assertEquals([request.headers["authorization"], request.headers["apikey"]], ["Bearer service-role-key", "service-role-key"]);
   }
   assertEquals(bodyOf(requests[0]), { confirmation_code_hash: await sha256Hex(code), meta_user_id: META_USER_ID, status: "processing" });
-  assertEquals(requests[0]?.headers.accept, "application/vnd.pgrst.object+json");
+  assertEquals(requests[0]?.headers["accept"], "application/vnd.pgrst.object+json");
   assert(!requests.some((r) => r.body.includes(code)));
   const mark = bodyOf(requests.at(-1));
   assertEquals(Object.keys(mark), ["status", "completed_at"]);
-  assertEquals(mark.status, "completed");
-  const completedAt = Date.parse(String(mark.completed_at));
-  assert(completedAt >= before && completedAt <= after, String(mark.completed_at));
+  assertEquals(mark["status"], "completed");
+  const completedAt = Date.parse(String(mark["completed_at"]));
+  assert(completedAt >= before && completedAt <= after, String(mark["completed_at"]));
   assertEquals(logs, []);
 });
 

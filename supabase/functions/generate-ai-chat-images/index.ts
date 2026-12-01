@@ -150,7 +150,7 @@ serve(async (req) => {
         .select('id, user_id, job_type, payload')
         .eq('id', jobId)
         .maybeSingle();
-      const payloadMessageId = (job?.payload as Record<string, unknown> | null)?.message_id;
+      const payloadMessageId = (job?.payload as Record<string, unknown> | null)?.["message_id"];
       if (!job || job.job_type !== 'ai_chat_image' || job.user_id !== ownerId || payloadMessageId !== messageId) {
         return json({ error: 'Forbidden' }, 403);
       }

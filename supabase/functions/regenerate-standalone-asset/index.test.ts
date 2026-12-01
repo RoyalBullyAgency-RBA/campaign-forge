@@ -206,7 +206,7 @@ function logRows(requests: RecordedRequest[]): unknown[] {
 function aiMessages(requests: RecordedRequest[]): unknown[] {
   return find(requests, "POST", AI_URL).map((r) => {
     const body = bodyOf(r);
-    return isRecord(body) ? body.messages : body;
+    return isRecord(body) ? body["messages"] : body;
   });
 }
 
@@ -245,7 +245,7 @@ function userPrompt(steer: string) {
   return `Regenerate this "image_prompts" deliverable titled "Spring visuals".
 
 The current version (v3) is:
-${JSON.stringify(assetRow().content)}
+${JSON.stringify(assetRow()["content"])}
 
 ${steer}
 Return ONLY valid JSON matching this exact schema (same keys, filled in):
@@ -296,7 +296,7 @@ Deno.test("regenerate-standalone-asset: an asset the caller can't read is 404 an
   assertEquals(missing.response.status, 404);
   assertEquals(await missing.response.json(), { error: "Asset not found" });
   assertEquals(summary(missing.requests), [AUTH, ASSET_READ]);
-  assertEquals(missing.requests[1]?.headers.authorization, "Bearer user-jwt");
+  assertEquals(missing.requests[1]?.headers["authorization"], "Bearer user-jwt");
 
   const failed = await fn.call(
     regenerateRequest({ asset_id: ASSET_ID }),
@@ -316,7 +316,7 @@ Deno.test("regenerate-standalone-asset: a valid answer is committed as a new ver
   assertEquals(summary(requests).slice(9).sort(), [KICK_LOG, LOG].sort());
 
   const [ai] = find(requests, "POST", AI_URL);
-  assertEquals(ai?.headers.authorization, "Bearer lovable-key");
+  assertEquals(ai?.headers["authorization"], "Bearer lovable-key");
   assertEquals(bodyOf(ai), {
     model: "google/gemini-3-flash-preview",
     messages: [
@@ -328,9 +328,9 @@ Deno.test("regenerate-standalone-asset: a valid answer is committed as a new ver
   });
 
   const commit = find(requests, "POST", `${URL_BASE}/rest/v1/rpc/`)[0];
-  assertEquals(commit?.headers.authorization, "Bearer service-role-key");
+  assertEquals(commit?.headers["authorization"], "Bearer service-role-key");
   const committed = bodyOf(commit);
-  assertEquals(isRecord(committed) ? { ...committed, p_text_content: typeof committed.p_text_content } : committed, {
+  assertEquals(isRecord(committed) ? { ...committed, p_text_content: typeof committed["p_text_content"] } : committed, {
     p_asset_id: ASSET_ID,
     p_content: IMAGE_PROMPTS,
     p_text_content: "string",
@@ -344,9 +344,9 @@ Deno.test("regenerate-standalone-asset: a valid answer is committed as a new ver
   ]);
 
   const upsert = find(requests, "POST", `${URL_BASE}/rest/v1/automation_jobs`)[0];
-  assertEquals(upsert?.headers.prefer?.includes("resolution=ignore-duplicates"), true, upsert?.headers.prefer);
+  assertEquals(upsert?.headers["prefer"]?.includes("resolution=ignore-duplicates"), true, upsert?.headers["prefer"]);
   const job = bodyOf(upsert);
-  assertEquals(isRecord(job) ? { ...job, run_after: typeof job.run_after } : job, {
+  assertEquals(isRecord(job) ? { ...job, run_after: typeof job["run_after"] } : job, {
     user_id: USER_ID,
     campaign_id: null,
     job_type: "standalone_asset_image",
@@ -357,8 +357,8 @@ Deno.test("regenerate-standalone-asset: a valid answer is committed as a new ver
   });
 
   const kick = find(requests, "POST", `${URL_BASE}/functions/`)[0];
-  assertEquals(kick?.headers.authorization, "Bearer service-role-key");
-  const byEvent = (a: unknown, b: unknown) => String(isRecord(a) ? a.event_type : a).localeCompare(String(isRecord(b) ? b.event_type : b));
+  assertEquals(kick?.headers["authorization"], "Bearer service-role-key");
+  const byEvent = (a: unknown, b: unknown) => String(isRecord(a) ? a["event_type"] : a).localeCompare(String(isRecord(b) ? b["event_type"] : b));
   assertEquals(logRows(requests).sort(byEvent), [
     {
       user_id: USER_ID,
@@ -406,9 +406,9 @@ Deno.test("regenerate-standalone-asset: the caller's source conversation gives t
     `GET ${URL_BASE}/rest/v1/brand_kits?select=*&id=eq.${BRAND_KIT_ID}`,
     `GET ${URL_BASE}/rest/v1/products?select=*&id=eq.${PRODUCT_ID}`,
   ]);
-  for (const request of requests.slice(1, 6)) assertEquals(request.headers.authorization, "Bearer user-jwt", request.url);
+  for (const request of requests.slice(1, 6)) assertEquals(request.headers["authorization"], "Bearer user-jwt", request.url);
   const [messages] = aiMessages(requests);
-  const system = Array.isArray(messages) && isRecord(messages[0]) ? String(messages[0].content) : "";
+  const system = Array.isArray(messages) && isRecord(messages[0]) ? String(messages[0]["content"]) : "";
   assertEquals(system.includes("TARGET AUDIENCE / AVATAR:\n- Name: Busy parent\n- Industry: Food"), true, system);
   assertEquals(system.includes("PRODUCT / OFFER:\n- Name: Example Bakery\n- Category: pastries"), true, system);
   assertEquals(system.includes("- Brand: Example Brand"), true, system);
@@ -459,8 +459,8 @@ Deno.test("regenerate-standalone-asset: three answers that aren't valid leave th
   assertEquals(await response.json(), { error: "The AI could not produce a valid version. Your current version was left untouched." });
   assertEquals(summary(requests), [AUTH, ASSET_READ, PROMPTS_READ, `POST ${AI_URL}`, `POST ${AI_URL}`, `POST ${AI_URL}`, LOG]);
   const [second, third] = aiMessages(requests).slice(1);
-  assertEquals(Array.isArray(second) && isRecord(second[3]) ? second[3].content : second, "Your previous response was rejected:\nCould not extract valid JSON from response\n\nReturn ONLY a corrected JSON object matching the schema exactly. No prose, no code fences.");
-  assertEquals(Array.isArray(third) && isRecord(third[3]) ? third[3].content : third, "Your previous response was rejected:\nCould not extract JSON from the AI response\n\nReturn ONLY a corrected JSON object matching the schema exactly. No prose, no code fences.");
+  assertEquals(Array.isArray(second) && isRecord(second[3]) ? second[3]["content"] : second, "Your previous response was rejected:\nCould not extract valid JSON from response\n\nReturn ONLY a corrected JSON object matching the schema exactly. No prose, no code fences.");
+  assertEquals(Array.isArray(third) && isRecord(third[3]) ? third[3]["content"] : third, "Your previous response was rejected:\nCould not extract JSON from the AI response\n\nReturn ONLY a corrected JSON object matching the schema exactly. No prose, no code fences.");
   assertEquals(logRows(requests), [{
     user_id: USER_ID,
     campaign_id: null,
@@ -506,7 +506,7 @@ Deno.test("regenerate-standalone-asset: without a version from the commit it use
   const { response, requests } = await fn.call(regenerateRequest({ asset_id: ASSET_ID }), routes({ commit: () => Response.json(null) }));
   assertEquals(await response.json(), { ok: true, asset_id: ASSET_ID, version_number: 4, images_queued: 2 });
   const job = bodyOf(find(requests, "POST", `${URL_BASE}/rest/v1/automation_jobs`)[0]);
-  assertEquals(isRecord(job) ? job.idempotency_key : job, `standalone_asset_image:${ASSET_ID}:v4`);
+  assertEquals(isRecord(job) ? job["idempotency_key"] : job, `standalone_asset_image:${ASSET_ID}:v4`);
 });
 
 Deno.test("regenerate-standalone-asset: a failed image insert queues no job and reports 0 images", async () => {
@@ -531,11 +531,11 @@ Deno.test("regenerate-standalone-asset: a duplicate job the upsert ignores still
       message: "JSON object requested, multiple (or no) rows returned",
     }, { status: 406 });
   const { response, requests } = await fn.call(regenerateRequest({ asset_id: ASSET_ID }), routes({ jobUpsert: ignoredDuplicate }));
-  assertEquals(find(requests, "POST", `${URL_BASE}/rest/v1/automation_jobs`)[0]?.headers.accept, "application/vnd.pgrst.object+json");
+  assertEquals(find(requests, "POST", `${URL_BASE}/rest/v1/automation_jobs`)[0]?.headers["accept"], "application/vnd.pgrst.object+json");
   assertEquals(await response.json(), { ok: true, asset_id: ASSET_ID, version_number: 4, images_queued: 2 });
   assertEquals(find(requests, "POST", `${URL_BASE}/functions/`).length, 1);
-  const kickLog = logRows(requests).find((row) => isRecord(row) && row.event_type === "worker_kicked");
-  assertEquals(isRecord(kickLog) ? kickLog.automation_job_id : kickLog, null);
+  const kickLog = logRows(requests).find((row) => isRecord(row) && row["event_type"] === "worker_kicked");
+  assertEquals(isRecord(kickLog) ? kickLog["automation_job_id"] : kickLog, null);
 });
 
 Deno.test("regenerate-standalone-asset: a type with no image prompts is committed without touching images or jobs", async () => {

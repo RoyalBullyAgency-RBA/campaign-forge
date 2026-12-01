@@ -68,7 +68,7 @@ function claim(ids: string[]): Route {
     url: `${URL_BASE}/rest/v1/rpc/claim_due_social_targets`,
     respond: async (request) => {
       const args: unknown = await request.json();
-      const workerId = isRecord(args) && typeof args.worker_id === "string" ? args.worker_id : "";
+      const workerId = isRecord(args) && typeof args["worker_id"] === "string" ? args["worker_id"] : "";
       return Response.json(ids.map((id) => claimed(id, workerId)));
     },
   };
@@ -106,8 +106,8 @@ function summary(requests: RecordedRequest[]) {
 /** The worker id the call claimed with, read from its claim request. */
 function workerIdOf(requests: RecordedRequest[]): string {
   const claimBody: unknown = JSON.parse(requests[0]?.body ?? "null");
-  if (!isRecord(claimBody) || typeof claimBody.worker_id !== "string") throw new Error("no claim request");
-  return claimBody.worker_id;
+  if (!isRecord(claimBody) || typeof claimBody["worker_id"] !== "string") throw new Error("no claim request");
+  return claimBody["worker_id"];
 }
 
 interface BatchSummary {
@@ -119,8 +119,8 @@ interface BatchSummary {
 }
 
 function isBatchSummary(value: unknown): value is BatchSummary {
-  return isRecord(value) && typeof value.correlation_id === "string" && typeof value.claimed === "number" &&
-    typeof value.processed === "number" && Array.isArray(value.results) && typeof value.duration_ms === "number";
+  return isRecord(value) && typeof value["correlation_id"] === "string" && typeof value["claimed"] === "number" &&
+    typeof value["processed"] === "number" && Array.isArray(value["results"]) && typeof value["duration_ms"] === "number";
 }
 
 async function batch(response: Response): Promise<BatchSummary> {
@@ -169,7 +169,7 @@ Deno.test("social-publish-worker: with nothing due it claims a batch of 10 and a
   });
   assertEquals(summary(requests), [`POST ${URL_BASE}/rest/v1/rpc/claim_due_social_targets`]);
   assertEquals(JSON.parse(requests[0]?.body ?? "null"), { worker_id: `spw:${answer.correlation_id}`, batch_size: 10 });
-  assertEquals(requests[0]?.headers.authorization, "Bearer service-role-key");
+  assertEquals(requests[0]?.headers["authorization"], "Bearer service-role-key");
   assertEquals(logs, [{ level: "log", args: [`[social-publish-worker] ${answer.correlation_id} start batch=10`] }]);
 });
 
@@ -186,7 +186,7 @@ Deno.test("social-publish-worker: a requested batch is floored and capped at 10;
   for (const [body, size] of cases) {
     const { requests } = await fn.call(workerRequest(body), [claim([])]);
     const claimBody: unknown = JSON.parse(requests[0]?.body ?? "null");
-    assertEquals(isRecord(claimBody) ? claimBody.batch_size : claimBody, size, body);
+    assertEquals(isRecord(claimBody) ? claimBody["batch_size"] : claimBody, size, body);
   }
 });
 
@@ -202,7 +202,7 @@ Deno.test("social-publish-worker: a claim the database refuses answers 500 with 
   const { response, logs } = await fn.call(workerRequest(), [refused]);
   assertEquals(response.status, 500);
   const answer: unknown = await response.json();
-  const correlationId = isRecord(answer) && typeof answer.correlation_id === "string" ? answer.correlation_id : "";
+  const correlationId = isRecord(answer) && typeof answer["correlation_id"] === "string" ? answer["correlation_id"] : "";
   assertEquals(answer, { error: "claim_failed", correlation_id: correlationId });
   assertEquals(logs.at(-1), {
     level: "error",
@@ -228,7 +228,7 @@ Deno.test("social-publish-worker: a claimed target is published through social-p
     `POST ${URL_BASE}/functions/v1/social-publish-target`,
   ]);
   const call = requests[2];
-  assertEquals(call?.headers.authorization, "Bearer service-role-key");
+  assertEquals(call?.headers["authorization"], "Bearer service-role-key");
   assertEquals(call?.headers["x-correlation-id"], answer.correlation_id);
   assertEquals(call?.headers["content-type"], "application/json");
   assertEquals(JSON.parse(call?.body ?? "null"), { target_id: TARGET_A, worker_id: workerId });
@@ -278,7 +278,7 @@ Deno.test("social-publish-worker: a release puts the target back to retry_wait a
     `${URL_BASE}/rest/v1/social_post_targets?id=eq.${TARGET_A}&locked_by=eq.${workerId}&status=eq.publishing`,
   );
   const body: unknown = JSON.parse(release?.body ?? "null");
-  const nextAttempt = isRecord(body) && typeof body.next_attempt_at === "string" ? Date.parse(body.next_attempt_at) : NaN;
+  const nextAttempt = isRecord(body) && typeof body["next_attempt_at"] === "string" ? Date.parse(body["next_attempt_at"]) : NaN;
   assertEquals(isRecord(body) ? { ...body, next_attempt_at: "<time>" } : body, {
     status: "retry_wait",
     locked_at: null,
@@ -359,7 +359,7 @@ Deno.test("social-publish-worker: targets are published one after another, and o
     "POST /functions/v1/social-publish-target",
   ]);
   const bodies = requests.filter((r) => r.url.endsWith("/social-publish-target")).map((r): unknown => JSON.parse(r.body));
-  assertEquals(bodies.map((b) => isRecord(b) ? b.target_id : b), [TARGET_A, TARGET_B]);
+  assertEquals(bodies.map((b) => isRecord(b) ? b["target_id"] : b), [TARGET_A, TARGET_B]);
 });
 
 Deno.test("social-publish-worker: the internal secret may run it, and the publisher is still called with the service-role key", async () => {
@@ -368,7 +368,7 @@ Deno.test("social-publish-worker: the internal secret may run it, and the publis
     parentPost("scheduled"),
     publisher(published),
   ]);
-  assertEquals(requests.map((r) => r.headers.authorization), [
+  assertEquals(requests.map((r) => r.headers["authorization"]), [
     "Bearer service-role-key",
     "Bearer service-role-key",
     "Bearer service-role-key",

@@ -393,7 +393,7 @@ function isPresent(path: string): boolean {
 /** Without the GIT_ variables, which can point git at another repo. */
 async function git(args: string[], index?: string): Promise<string> {
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^git_/i.test(name)));
-  if (index !== undefined) env.GIT_INDEX_FILE = index;
+  if (index !== undefined) env["GIT_INDEX_FILE"] = index;
   const output = await run("git", args, env);
   if (output.status !== 0) throw new Error(`git ${args.join(" ")}: ${failure(output).message}`);
   return output.stdout;

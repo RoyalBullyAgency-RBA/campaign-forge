@@ -38,7 +38,7 @@ export async function metaFetch<T = unknown>(
   }
 
   const headers: Record<string, string> = { Accept: "application/json" };
-  if (opts.accessToken) headers.Authorization = `Bearer ${opts.accessToken}`;
+  if (opts.accessToken) headers["Authorization"] = `Bearer ${opts.accessToken}`;
 
   let body: BodyInit | undefined;
   if (opts.body) {
