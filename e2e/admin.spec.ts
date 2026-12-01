@@ -240,6 +240,16 @@ test.describe("settings", () => {
     expect(backend.db.one("app_settings", {})).toMatchObject({ key: "maintenance_mode", value: true });
   });
 
+  test("saving enforces the shown campaign limit when none is stored", async ({ app, backend }) => {
+    await app.goto("/admin/settings");
+    await expect(app.getByRole("spinbutton")).toHaveValue("50");
+    await app.getByRole("button", { name: "Save Changes" }).click();
+    await expect.poll(() => backend.db.find("app_settings", { key: "max_campaigns_per_user" })?.value).toBe(50);
+    await backend.settle();
+    expect(backend.db.find("app_settings", { key: "leonardo_style_id" })).toBeUndefined();
+    expect(backend.db.find("app_settings", { key: "support_email" })).toBeUndefined();
+  });
+
   test("the general settings are saved", async ({ app, backend }) => {
     backend.db.insert("app_settings", { key: "max_campaigns_per_user", value: 3 });
     await app.goto("/admin/settings");

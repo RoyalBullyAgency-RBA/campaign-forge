@@ -73,11 +73,13 @@ export default function AdminSettingsPage() {
   });
 
   // Only edited fields are saved: an untouched field shows its default, and saving that
-  // would pin today's default as an override.
+  // would pin today's default as an override. The campaign limit is the exception: with no
+  // row the backend enforces no limit, so the shown limit is saved to make it real.
   const handleSaveGeneral = () => {
     if (appName !== null) upsertMutation.mutate({ key: "app_name", value: appName });
-    if (maxCampaigns !== null) {
-      const n = Number(maxCampaigns);
+    const campaignLimitStored = settings.some((s) => s.key === "max_campaigns_per_user");
+    if (maxCampaigns !== null || !campaignLimitStored) {
+      const n = Number(displayMaxCampaigns);
       upsertMutation.mutate({ key: "max_campaigns_per_user", value: (Number.isFinite(n) && n > 0 ? n : 0) });
     }
     if (leonardoStyleId !== null) upsertMutation.mutate({ key: "leonardo_style_id", value: (leonardoStyleId.trim() || null) });
