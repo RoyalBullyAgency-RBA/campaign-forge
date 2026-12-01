@@ -79,7 +79,7 @@ export function commitVersion(
   if (asset === undefined) throw raised("Asset not found", "P0002");
   if (asset.user_id !== actor) throw raised("Not authorized to modify this asset", "42501");
   if (!isObject(content)) throw raised("Asset content must be a JSON object", "22023");
-  const keep = (version_number: number, kept: Json, text_content: string | null) => {
+  const keep = (version_number: number, kept: NonNullable<Json>, text_content: string | null) => {
     if (db.find("standalone_asset_versions", { standalone_asset_id: assetId, version_number }) !== undefined) return;
     db.insert("standalone_asset_versions", {
       standalone_asset_id: assetId,

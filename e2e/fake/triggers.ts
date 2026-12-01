@@ -54,7 +54,7 @@ function notify(db: FakeDatabase, notification: Insert<"notifications">): void {
   db.insert("notifications", notification);
 }
 
-function notifyMembers(db: FakeDatabase, ownerId: string, type: string, title: string, what: string, data: Json): void {
+function notifyMembers(db: FakeDatabase, ownerId: string, type: string, title: string, what: string, data: NonNullable<Json>): void {
   const team = db.find("teams", { owner_id: ownerId });
   if (team === undefined) return;
   const message = `${nameOf(db, ownerId) ?? "Team owner"} ${what}`;
@@ -63,7 +63,7 @@ function notifyMembers(db: FakeDatabase, ownerId: string, type: string, title: s
   }
 }
 
-function notifyOwner(db: FakeDatabase, memberId: string, type: string, title: string, what: string, data: Json): void {
+function notifyOwner(db: FakeDatabase, memberId: string, type: string, title: string, what: string, data: NonNullable<Json>): void {
   const membership = db.find("team_members", { user_id: memberId, status: "active" });
   const team = membership && db.find("teams", { id: membership.team_id });
   if (team === undefined || team.owner_id === memberId) return;

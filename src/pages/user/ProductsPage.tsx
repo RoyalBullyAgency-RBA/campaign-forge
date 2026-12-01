@@ -19,7 +19,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Plus, Search, Package, Info } from "lucide-react";
 import { toast } from "sonner";
-import type { Json } from "@/integrations/supabase/types";
 
 type SortOption = "newest" | "oldest" | "name";
 
@@ -101,8 +100,8 @@ export default function ProductsPage() {
     name: data.name,
     category: data.category || null,
     description: data.description,
-    key_features: data.key_features as unknown as Json,
-    benefits: data.benefits as unknown as Json,
+    key_features: data.key_features,
+    benefits: data.benefits,
     pricing: data.pricing || null,
     usp: data.usp || null,
     offer_details: data.offer_details || null,
