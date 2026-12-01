@@ -267,5 +267,13 @@ test.describe("settings", () => {
     expect(backend.db.one("app_settings", { key: "support_email" }).value).toBe("help@example.com");
     await app.reload();
     await expect(app.getByPlaceholder("111dc692-d470-4eec-b791-3475abac4c46")).toHaveValue("111dc692-d470-4eec-b791-3475abac4c46");
+
+    await app.getByRole("spinbutton").fill("42");
+    const save = app.getByRole("button", { name: "Save Changes" });
+    await save.click();
+    await expect.poll(() => backend.db.find("app_settings", { key: "max_campaigns_per_user" })?.value).toBe(42);
+    await expect(save).toBeEnabled();
+    await backend.settle();
+    expect(backend.db.find("app_settings", { key: "leonardo_style_id" })).toBeUndefined();
   });
 });

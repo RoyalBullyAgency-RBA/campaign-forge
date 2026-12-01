@@ -72,14 +72,16 @@ export default function AdminSettingsPage() {
     onError: (err: any) => toast.error(err.message),
   });
 
+  // Only edited fields are saved: an untouched field shows its default, and saving that
+  // would pin today's default as an override.
   const handleSaveGeneral = () => {
-    upsertMutation.mutate({ key: "app_name", value: displayAppName });
-    const n = Number(displayMaxCampaigns);
-    upsertMutation.mutate({ key: "max_campaigns_per_user", value: (Number.isFinite(n) && n > 0 ? n : 0) });
-    const styleId = displayLeonardoStyleId.trim();
-    upsertMutation.mutate({ key: "leonardo_style_id", value: (styleId || null) });
-    const email = displaySupportEmail.trim();
-    upsertMutation.mutate({ key: "support_email", value: (email || null) });
+    if (appName !== null) upsertMutation.mutate({ key: "app_name", value: appName });
+    if (maxCampaigns !== null) {
+      const n = Number(maxCampaigns);
+      upsertMutation.mutate({ key: "max_campaigns_per_user", value: (Number.isFinite(n) && n > 0 ? n : 0) });
+    }
+    if (leonardoStyleId !== null) upsertMutation.mutate({ key: "leonardo_style_id", value: (leonardoStyleId.trim() || null) });
+    if (supportEmail !== null) upsertMutation.mutate({ key: "support_email", value: (supportEmail.trim() || null) });
   };
 
   const toggleSetting = (key: string, currentValue: boolean) => {
