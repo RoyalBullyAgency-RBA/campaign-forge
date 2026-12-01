@@ -50,15 +50,18 @@ export default function AdminSettingsPage() {
   const maintenanceMode = (getSettingValue("maintenance_mode") as boolean) ?? false;
 
   const upsertMutation = useMutation({
+    // A null value clears the setting: its row goes, and every reader falls back to the default.
     mutationFn: async ({ key, value }: { key: string; value: Json }) => {
-      // Preserve JSON null values; the client excludes null from JSON write types.
-      const jsonValue = value as NonNullable<Json>;
       const existing = settings.find((s) => s.key === key);
-      if (existing) {
-        const { error } = await supabase.from("app_settings").update({ value: jsonValue }).eq("id", existing.id);
+      if (value === null) {
+        if (!existing) return;
+        const { error } = await supabase.from("app_settings").delete().eq("id", existing.id);
+        if (error) throw error;
+      } else if (existing) {
+        const { error } = await supabase.from("app_settings").update({ value }).eq("id", existing.id);
         if (error) throw error;
       } else {
-        const { error } = await supabase.from("app_settings").insert([{ key, value: jsonValue }]);
+        const { error } = await supabase.from("app_settings").insert([{ key, value }]);
         if (error) throw error;
       }
     },

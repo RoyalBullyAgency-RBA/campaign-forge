@@ -81,7 +81,7 @@ export default function StandaloneAssetDetailPage() {
 
   useEffect(() => {
     if (asset) {
-      setDraft(JSON.stringify(asset.content ?? {}, null, 2));
+      setDraft(JSON.stringify(asset.content, null, 2));
       setTitleDraft(asset.title);
     }
   }, [asset?.id, asset?.version_number]);
@@ -302,7 +302,7 @@ export default function StandaloneAssetDetailPage() {
                     variant="ghost"
                     size="sm"
                     onClick={() => {
-                      setDraft(JSON.stringify(asset.content ?? {}, null, 2));
+                      setDraft(JSON.stringify(asset.content, null, 2));
                       setEditing(false);
                     }}
                   >
@@ -333,7 +333,7 @@ export default function StandaloneAssetDetailPage() {
                 </>
               ) : (
                 <pre className="text-xs whitespace-pre-wrap break-words font-mono text-muted-foreground max-h-[520px] overflow-auto">
-                  {JSON.stringify(asset.content ?? {}, null, 2)}
+                  {JSON.stringify(asset.content, null, 2)}
                 </pre>
               )}
             </CardContent>

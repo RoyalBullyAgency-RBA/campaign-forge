@@ -256,15 +256,16 @@ test.describe("settings", () => {
     await expect.poll(() => value("max_campaigns_per_user")).toBe(5);
   });
 
-  test("a setting cannot be emptied", async ({ app, backend, consoleErrors }) => {
-    // The column does not take the null the app saves for an empty field.
-    consoleErrors.push(failedRequest(400, "Bad Request"));
+  test("an emptied setting goes back to its default", async ({ app, backend }) => {
     backend.db.insert("app_settings", { key: "leonardo_style_id", value: "style-1" });
     backend.db.insert("app_settings", { key: "support_email", value: "help@example.com" });
     await app.goto("/admin/settings");
     await app.getByPlaceholder("111dc692-d470-4eec-b791-3475abac4c46").fill("");
     await app.getByRole("button", { name: "Save Changes" }).click();
-    await done(app, 'null value in column "value" of relation "app_settings" violates not-null constraint');
-    expect(backend.db.one("app_settings", { key: "leonardo_style_id" }).value).toBe("style-1");
+    await expect(toast(app, "Setting saved").first()).toBeVisible();
+    await expect.poll(() => backend.db.find("app_settings", { key: "leonardo_style_id" })).toBeUndefined();
+    expect(backend.db.one("app_settings", { key: "support_email" }).value).toBe("help@example.com");
+    await app.reload();
+    await expect(app.getByPlaceholder("111dc692-d470-4eec-b791-3475abac4c46")).toHaveValue("111dc692-d470-4eec-b791-3475abac4c46");
   });
 });
