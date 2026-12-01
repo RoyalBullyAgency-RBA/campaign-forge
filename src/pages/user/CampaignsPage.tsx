@@ -134,7 +134,7 @@ export default function CampaignsPage() {
   };
 
   const updateMutation = useMutation({
-    mutationFn: async ({ id, data }: { id: string; data: { name: string; objective?: string; notes?: string } }) => {
+    mutationFn: async ({ id, data }: { id: string; data: { name: string; objective?: string | undefined; notes?: string | undefined } }) => {
       const { error } = await supabase.from("campaigns").update({ name: data.name, objective: data.objective || null, notes: data.notes || null }).eq("id", id);
       if (error) throw error;
     },

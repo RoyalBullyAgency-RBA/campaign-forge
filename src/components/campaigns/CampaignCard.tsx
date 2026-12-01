@@ -20,17 +20,17 @@ interface CampaignCardProps {
     hasErrors?: boolean;
     errorCount?: number;
   };
-  avatarName?: string;
-  productName?: string;
+  avatarName?: string | undefined;
+  productName?: string | undefined;
   assetCount: number;
   onClick: () => void;
-  onEdit?: () => void;
-  onDuplicate?: () => void;
-  onArchive?: () => void;
-  onDelete?: () => void;
-  onShare?: () => void;
-  readOnly?: boolean;
-  ownerInfo?: OwnerInfo | null;
+  onEdit?: (() => void) | undefined;
+  onDuplicate?: (() => void) | undefined;
+  onArchive?: (() => void) | undefined;
+  onDelete?: (() => void) | undefined;
+  onShare?: (() => void) | undefined;
+  readOnly?: boolean | undefined;
+  ownerInfo?: OwnerInfo | null | undefined;
 }
 
 export function CampaignCard({

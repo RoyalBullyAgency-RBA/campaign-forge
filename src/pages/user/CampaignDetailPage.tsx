@@ -285,7 +285,7 @@ export default function CampaignDetailPage() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: async (data: { name: string; objective?: string; notes?: string; brand_kit_id?: string | null }) => {
+    mutationFn: async (data: { name: string; objective?: string | undefined; notes?: string | undefined; brand_kit_id?: string | null | undefined }) => {
       const { error } = await supabase.from("campaigns").update({
         name: data.name,
         objective: data.objective || null,
@@ -448,6 +448,7 @@ export default function CampaignDetailPage() {
 
   const buildZipMutation = useMutation({
     mutationFn: async () => {
+      if (!id) throw new Error("No campaign is open");
       const { error } = await supabase.from("automation_jobs").insert([{
         user_id: user!.id, campaign_id: id, job_type: "campaign_build_zip",
         idempotency_key: `campaign_build_zip:${id}:manual:${String(Date.now())}`,
@@ -455,7 +456,7 @@ export default function CampaignDetailPage() {
         payload: { campaign_id: id, version_number: campaign?.current_version_number ?? 1 },
       }]);
       if (error) throw error;
-      await supabase.from("campaigns").update({ latest_zip_status: "building" }).eq("id", id!);
+      await supabase.from("campaigns").update({ latest_zip_status: "building" }).eq("id", id);
       try {
         await supabase.functions.invoke("kick-worker", { body: { campaign_id: id } });
       } catch (e) {
@@ -1115,7 +1116,7 @@ export default function CampaignDetailPage() {
   );
 }
 
-function SummaryCard({ icon, label, value, sub, onClick }: { icon: React.ReactNode; label: string; value: string; sub?: string | null; onClick?: () => void }) {
+function SummaryCard({ icon, label, value, sub, onClick }: { icon: React.ReactNode; label: string; value: string; sub?: string | null | undefined; onClick?: () => void }) {
   return (
     <div onClick={onClick} className={`glass-panel rounded-xl p-3 space-y-1 ${onClick ? "cursor-pointer hover:border-primary/30 transition-all" : ""}`}>
       <div className="flex items-center gap-1.5">
@@ -1189,7 +1190,7 @@ function AssetSections({
   activeImageRows: any[];
   activeJobs: any[];
   getAssetPackageStatus: (asset: any) => string;
-  thumbnailsByAsset?: Map<string, AssetThumbnail[]>;
+  thumbnailsByAsset?: Map<string, AssetThumbnail[]> | undefined;
 }) {
   const generalAssets = assets.filter((a: any) => GENERAL_ASSET_TYPES.includes(a.asset_type));
   const generatedAssets = assets.filter((a: any) => !GENERAL_ASSET_TYPES.includes(a.asset_type));

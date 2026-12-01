@@ -50,7 +50,7 @@ const TOKEN = accessToken(CLAIMS);
 function startRequest(body?: string, authorization: string | null = `Bearer ${TOKEN}`, method = "POST") {
   const headers = new Headers({ "Content-Type": "application/json" });
   if (authorization !== null) headers.set("Authorization", authorization);
-  return new Request(`${URL_BASE}/functions/v1/meta-oauth-start`, { method, headers, body });
+  return new Request(`${URL_BASE}/functions/v1/meta-oauth-start`, { method, headers, body: body ?? null });
 }
 
 const AUTH_USER = {

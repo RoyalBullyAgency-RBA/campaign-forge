@@ -73,7 +73,7 @@ function refreshRequest(body: unknown = { connection_id: CONNECTION_ID }, author
   const headers = new Headers({ "Content-Type": "application/json" });
   if (authorization !== null) headers.set("Authorization", authorization);
   const text = typeof body === "string" ? body : JSON.stringify(body);
-  return new Request(`${URL_BASE}/functions/v1/meta-connection-refresh`, { method, headers, body: method === "GET" ? undefined : text });
+  return new Request(`${URL_BASE}/functions/v1/meta-connection-refresh`, { method, headers, body: method === "GET" ? null : text });
 }
 
 const AUTH_USER = {

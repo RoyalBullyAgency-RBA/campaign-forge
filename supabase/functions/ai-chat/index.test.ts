@@ -53,7 +53,7 @@ function chatRequest(body: unknown, authorization: string | null = "Bearer user-
   return new Request(`${URL_BASE}/functions/v1/ai-chat`, {
     method,
     headers,
-    body: method === "GET" ? undefined : typeof body === "string" ? body : JSON.stringify(body),
+    body: method === "GET" ? null : typeof body === "string" ? body : JSON.stringify(body),
   });
 }
 

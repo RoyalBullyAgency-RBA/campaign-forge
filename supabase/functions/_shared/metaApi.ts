@@ -16,10 +16,10 @@ export interface MetaApiResult<T> {
   ok: boolean;
   status: number;
   data?: T;
-  errorCode?: string;
-  errorSubcode?: string;
+  errorCode?: string | undefined;
+  errorSubcode?: string | undefined;
   errorTypeMessage?: string;
-  rateLimitUsage?: string;
+  rateLimitUsage?: string | undefined;
 }
 
 export async function metaFetch<T = unknown>(
@@ -40,7 +40,7 @@ export async function metaFetch<T = unknown>(
   const headers: Record<string, string> = { Accept: "application/json" };
   if (opts.accessToken) headers["Authorization"] = `Bearer ${opts.accessToken}`;
 
-  let body: BodyInit | undefined;
+  let body: BodyInit | null = null;
   if (opts.body) {
     if (opts.body instanceof URLSearchParams) {
       body = opts.body;

@@ -576,7 +576,8 @@ Deno.test("generate-custom-asset-images: polling gives up after 20 tries per pro
 });
 
 Deno.test("generate-custom-asset-images: the file is named by the download's content type", async () => {
-  for (const [contentType, extension] of [["image/jpeg", "jpg"], ["image/webp", "webp"], ["application/octet-stream", "png"]]) {
+  const cases: [string, string][] = [["image/jpeg", "jpg"], ["image/webp", "webp"], ["application/octet-stream", "png"]];
+  for (const [contentType, extension] of cases) {
     const { requests } = await run(imagesRequest(BODY), routes({ contentType }));
     assertEquals(savedItems(requests), [imageItem(1, {
       ...PROMPT_1,

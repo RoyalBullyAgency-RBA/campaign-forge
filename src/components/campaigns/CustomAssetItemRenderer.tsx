@@ -63,8 +63,8 @@ function ImageBlock({
   itemIndex,
 }: {
   image: ItemImage;
-  title?: string | null;
-  customAssetId?: string;
+  title?: string | null | undefined;
+  customAssetId?: string | undefined;
   itemIndex?: number;
 }) {
   const [busy, setBusy] = useState(false);
@@ -224,7 +224,7 @@ export function CustomAssetItemRenderer({
   customAssetId,
 }: {
   item: CustomAssetItem;
-  customAssetId?: string;
+  customAssetId?: string | undefined;
 }) {
   const { kind, item_title, text_content, image, notes, index } = item;
 

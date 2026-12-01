@@ -20,7 +20,7 @@ const fn = await loadFunction("kick-worker", ENV);
 function kickRequest(init: { body?: string; authorization?: string } = {}) {
   const headers = new Headers({ "Content-Type": "application/json" });
   if (init.authorization !== undefined) headers.set("Authorization", init.authorization);
-  return new Request(`${URL_BASE}/functions/v1/kick-worker`, { method: "POST", headers, body: init.body });
+  return new Request(`${URL_BASE}/functions/v1/kick-worker`, { method: "POST", headers, body: init.body ?? null });
 }
 
 /** GoTrue's GET /auth/v1/user answer for a valid access token. */

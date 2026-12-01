@@ -293,7 +293,7 @@ test.describe("Node in the fake run", () => {
     test(`a socket to the app on localhost ignores the caller's ${name}`, async ({ baseURL }) => {
       calls.length = 0;
       const port = Number(new URL(baseURL ?? "").port);
-      const status = await new Promise<{ code?: number; from?: string }>((resolve, reject) =>
+      const status = await new Promise<{ code: number | undefined; from: string | undefined }>((resolve, reject) =>
         http
           .get({ host: "localhost", port, path: "/", ...redirect }, (response) => {
             response.resume();

@@ -60,7 +60,7 @@ function disconnectRequest(body: unknown = { connection_id: CONNECTION_ID }, aut
   const headers = new Headers({ "Content-Type": "application/json" });
   if (authorization !== null) headers.set("Authorization", authorization);
   const text = typeof body === "string" ? body : JSON.stringify(body);
-  return new Request(`${URL_BASE}/functions/v1/meta-disconnect`, { method, headers, body: method === "GET" ? undefined : text });
+  return new Request(`${URL_BASE}/functions/v1/meta-disconnect`, { method, headers, body: method === "GET" ? null : text });
 }
 
 const AUTH_USER = {

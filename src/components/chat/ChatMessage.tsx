@@ -7,10 +7,10 @@ interface ChatMessageProps {
   role: "user" | "assistant";
   content: string;
   campaignId?: string;
-  customAsset?: { id: string; label: string };
-  pending?: boolean;
-  failed?: boolean;
-  onSaveAsAsset?: () => void;
+  customAsset?: { id: string; label: string } | undefined;
+  pending?: boolean | undefined;
+  failed?: boolean | undefined;
+  onSaveAsAsset?: (() => void) | undefined;
   isStreaming?: boolean;
 }
 

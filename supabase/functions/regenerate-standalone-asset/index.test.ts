@@ -46,7 +46,7 @@ function regenerateRequest(body: unknown, authorization: string | null = "Bearer
   return new Request(`${URL_BASE}/functions/v1/regenerate-standalone-asset`, {
     method,
     headers,
-    body: method === "GET" ? undefined : typeof body === "string" ? body : JSON.stringify(body),
+    body: method === "GET" ? null : typeof body === "string" ? body : JSON.stringify(body),
   });
 }
 

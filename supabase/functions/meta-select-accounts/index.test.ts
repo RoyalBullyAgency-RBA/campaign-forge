@@ -51,7 +51,7 @@ function selectRequest(body: unknown, authorization: string | null = `Bearer ${T
   const headers = new Headers({ "Content-Type": "application/json" });
   if (authorization !== null) headers.set("Authorization", authorization);
   const text = typeof body === "string" ? body : JSON.stringify(body);
-  return new Request(`${URL_BASE}/functions/v1/meta-select-accounts`, { method, headers, body: method === "GET" ? undefined : text });
+  return new Request(`${URL_BASE}/functions/v1/meta-select-accounts`, { method, headers, body: method === "GET" ? null : text });
 }
 
 const AUTH_USER = {

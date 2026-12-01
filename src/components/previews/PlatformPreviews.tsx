@@ -20,12 +20,12 @@ export interface AssetImage {
 interface ParsedVariation {
   platform: string;
   variationLabel: string;
-  headline?: string;
-  subject?: string;
-  previewText?: string;
+  headline?: string | undefined;
+  subject?: string | undefined;
+  previewText?: string | undefined;
   body: string;
-  cta?: string;
-  image?: AssetImage;
+  cta?: string | undefined;
+  image?: AssetImage | undefined;
 }
 
 export function stripMarkdown(text: string): string {
@@ -182,8 +182,8 @@ function normalizePlatform(platform: string): string {
 function VariationCarousel({ variations, renderCard, currentIndex, onIndexChange }: {
   variations: ParsedVariation[];
   renderCard: (v: ParsedVariation, index: number) => React.ReactNode;
-  currentIndex?: number;
-  onIndexChange?: (index: number) => void;
+  currentIndex?: number | undefined;
+  onIndexChange?: ((index: number) => void) | undefined;
 }) {
   const [internalIdx, setInternalIdx] = useState(0);
   const isControlled = typeof currentIndex === "number";
@@ -239,9 +239,9 @@ function resolveSocialPostImage(
 }
 
 function AdImageArea({ image, aspectClass = "aspect-video", headline, placeholderLabel = "Ad Creative" }: {
-  image?: AssetImage;
+  image?: AssetImage | undefined;
   aspectClass?: string;
-  headline?: string;
+  headline?: string | undefined;
   placeholderLabel?: string;
 }) {
   if (image?.status === 'completed' && image.public_url) {
@@ -494,9 +494,9 @@ function SocialCaptionsPlatformPreview({ textContent, images = [], imageAssociat
   textContent: string;
   images?: AssetImage[];
   imageAssociations?: Record<string, string> | null;
-  imagePool?: AssetImage[];
-  currentPostIndex?: number;
-  onPostIndexChange?: (index: number) => void;
+  imagePool?: AssetImage[] | undefined;
+  currentPostIndex?: number | undefined;
+  onPostIndexChange?: ((index: number) => void) | undefined;
 }) {
   const [selectedPlatform, setSelectedPlatform] = useState("facebook");
 
@@ -1230,9 +1230,9 @@ function StructuredSocialCaptionsPreview({ data, images, imageAssociations, imag
   data: any;
   images: AssetImage[];
   imageAssociations?: Record<string, string> | null;
-  imagePool?: AssetImage[];
-  currentPostIndex?: number;
-  onPostIndexChange?: (index: number) => void;
+  imagePool?: AssetImage[] | undefined;
+  currentPostIndex?: number | undefined;
+  onPostIndexChange?: ((index: number) => void) | undefined;
 }) {
   const [selectedPlatform, setSelectedPlatform] = useState("facebook");
   const captions = (data.captions || []).map((c: any, i: number) => ({
@@ -1600,7 +1600,7 @@ function StructuredCtaVariationsPreview({ data }: { data: any }) {
   );
 }
 
-export function PlatformPreviewPanel({ textContent, assetType, images = [], content, socialPostIndex, onSocialPostIndexChange, imagePool }: { textContent: string | null | undefined; assetType: string; images?: AssetImage[]; content?: any; socialPostIndex?: number; onSocialPostIndexChange?: (index: number) => void; imagePool?: AssetImage[] }) {
+export function PlatformPreviewPanel({ textContent, assetType, images = [], content, socialPostIndex, onSocialPostIndexChange, imagePool }: { textContent: string | null | undefined; assetType: string; images?: AssetImage[]; content?: any; socialPostIndex?: number | undefined; onSocialPostIndexChange?: ((index: number) => void) | undefined; imagePool?: AssetImage[] | undefined }) {
   const imageAssociations = (content?.image_associations ?? null) as Record<string, string> | null;
   let structured = content?.structured;
   

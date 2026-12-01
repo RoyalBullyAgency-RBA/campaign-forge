@@ -26,7 +26,7 @@ function workerRequest(body?: string, authorization = "Bearer internal-secret") 
   return new Request(`${URL_BASE}/functions/v1/social-publish-worker`, {
     method: "POST",
     headers: { Authorization: authorization, "Content-Type": "application/json" },
-    body,
+    body: body ?? null,
   });
 }
 

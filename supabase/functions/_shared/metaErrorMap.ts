@@ -1,6 +1,8 @@
 // Normalize Meta Graph API errors into safe categories our publisher can
 // react to. Nothing here logs raw tokens, headers, or full response bodies.
 
+import type { MetaApiResult } from "./metaApi.ts";
+
 type MetaErrorCategory =
   | "reconnect_required"
   | "permission_missing"
@@ -43,13 +45,9 @@ function sanitize(msg: string | null | undefined): string {
   );
 }
 
-export function normalizeMetaError(res: {
-  ok: boolean;
-  status: number;
-  errorCode?: string;
-  errorSubcode?: string;
-  errorTypeMessage?: string;
-}): NormalizedMetaError {
+export function normalizeMetaError(
+  res: Pick<MetaApiResult<unknown>, "ok" | "status" | "errorCode" | "errorSubcode" | "errorTypeMessage">,
+): NormalizedMetaError {
   const code = res.errorCode != null && res.errorCode !== "" ? Number(res.errorCode) : null;
   const subcode = res.errorSubcode != null && res.errorSubcode !== "" ? Number(res.errorSubcode) : null;
   const msg = sanitize(res.errorTypeMessage);

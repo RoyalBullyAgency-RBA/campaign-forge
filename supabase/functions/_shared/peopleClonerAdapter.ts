@@ -35,7 +35,7 @@ export class ProviderError extends Error {
 interface ProviderPersonSummary {
   externalPersonId: string;
   displayName: string;
-  availability?: string;
+  availability?: string | undefined;
 }
 
 interface ProviderProfileFile {

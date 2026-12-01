@@ -28,7 +28,7 @@ function diagnoseRequest(body?: unknown, authorization = "Bearer admin-jwt") {
   return new Request(`${URL_BASE}/functions/v1/social-publish-diagnose`, {
     method: "POST",
     headers: { Authorization: authorization, "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? null : JSON.stringify(body),
   });
 }
 

@@ -57,8 +57,8 @@ export function AiChatMessageItem({
 }: {
   message: AiChatMessage;
   images: AiChatMessageImage[];
-  streamingText?: string;
-  savedAsset?: { id: string; title: string } | null;
+  streamingText?: string | undefined;
+  savedAsset?: { id: string; title: string } | null | undefined;
 }) {
   const isUser = message.role === "user";
   const isAsset = message.message_kind === "asset";

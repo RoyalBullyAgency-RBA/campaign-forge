@@ -23,12 +23,12 @@ interface AvatarCardProps {
   };
   campaignCount: number;
   onClick: () => void;
-  onEdit?: () => void;
-  onDuplicate?: () => void;
-  onDelete?: () => void;
-  onShare?: () => void;
-  readOnly?: boolean;
-  ownerInfo?: OwnerInfo | null;
+  onEdit?: (() => void) | undefined;
+  onDuplicate?: (() => void) | undefined;
+  onDelete?: (() => void) | undefined;
+  onShare?: (() => void) | undefined;
+  readOnly?: boolean | undefined;
+  ownerInfo?: OwnerInfo | null | undefined;
 }
 
 export function AvatarCard({

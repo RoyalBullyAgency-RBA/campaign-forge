@@ -12,9 +12,11 @@ async function signIn() {
   const env = loadEnv("development", process.cwd(), "VITE_");
   const url = env["VITE_SUPABASE_URL"];
   if (!url) throw new Error("VITE_SUPABASE_URL is not set");
+  const apikey = env["VITE_SUPABASE_PUBLISHABLE_KEY"];
+  if (!apikey) throw new Error("VITE_SUPABASE_PUBLISHABLE_KEY is not set");
   const response = await fetch(`${url}/auth/v1/token?grant_type=password`, {
     method: "POST",
-    headers: { apikey: env["VITE_SUPABASE_PUBLISHABLE_KEY"], "content-type": "application/json" },
+    headers: { apikey, "content-type": "application/json" },
     body: readFileSync(ACCOUNT_FILE, "utf8"),
   });
   if (!response.ok) throw new Error(`the test account could not sign in (${String(response.status)})`);

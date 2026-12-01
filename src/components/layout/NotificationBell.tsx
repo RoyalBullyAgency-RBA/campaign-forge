@@ -10,6 +10,7 @@ import {
   Users,
   UserPlus,
   Share2,
+  type LucideIcon,
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
@@ -26,7 +27,7 @@ interface Notification {
   created_at: string;
 }
 
-const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+const ICONS: Record<string, LucideIcon> = {
   member_joined: Users,
   team_invitation: Users,
   member_campaign_complete: CheckCircle,

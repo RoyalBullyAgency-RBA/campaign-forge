@@ -1,5 +1,5 @@
 // dependency-cruiser's recommended-strict preset, as the blocking check runs it. The options only say what to read.
-/** @type {import("dependency-cruiser").IConfiguration} */
+/** @type {import("dependency-cruiser").IConfiguration & Required<Pick<import("dependency-cruiser").IConfiguration, "options">>} */
 export default {
   extends: "dependency-cruiser/configs/recommended-strict",
   options: {

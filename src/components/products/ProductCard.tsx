@@ -16,10 +16,10 @@ interface ProductCardProps {
   };
   campaignCount: number;
   onClick: () => void;
-  onEdit?: () => void;
-  onDuplicate?: () => void;
-  onDelete?: () => void;
-  readOnly?: boolean;
+  onEdit?: (() => void) | undefined;
+  onDuplicate?: (() => void) | undefined;
+  onDelete?: (() => void) | undefined;
+  readOnly?: boolean | undefined;
 }
 
 export function ProductCard({ product, campaignCount, onClick, onEdit, onDuplicate, onDelete, readOnly = false }: ProductCardProps) {
