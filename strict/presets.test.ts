@@ -301,7 +301,14 @@ test.concurrent.each(tools)("$name: one new problem fails, in a baselined file a
   expectCounts(await repo.check(), exceeded, counts(tool, fresh, 0, 1));
 });
 
-test.concurrent.each(tools)("$name: a fix without a prune fails as stale, also committed, and passes after the prune", async (tool) => {
+/**
+ * Stale, raise and rename are strict/baseline.ts's rules, the same code for every tool (strict/prune-presets.ts prunes
+ * them all in one loop), so they run for one tool. What is each tool's own, finding its problems per file and rule, is
+ * the new-problem case above, for every tool.
+ */
+const oneTool = [named("deno lint")];
+
+test.concurrent.each(oneTool)("$name: a fix without a prune fails as stale, also committed, and passes after the prune", async (tool) => {
   const repo = makeRepo();
   repo.write(tool.file, tool.text(2));
   expectCounts(await repo.check(), stale, counts(tool, tool.file, 3, 2));
@@ -317,8 +324,6 @@ test.concurrent.each(tools)("$name: a fix without a prune fails as stale, also c
   expectCounts(await repo.check(), exceeded, counts(tool, tool.file, 2, 3));
 });
 
-const raisable = tools.filter(({ name }) => !zeroTolerance.includes(name));
-
 test.concurrent.each(tools.filter(({ name }) => zeroTolerance.includes(name)))(
   "$name: a raise listed in strict/raises.json fails, since it allows no problems",
   async (tool) => {
@@ -331,7 +336,7 @@ test.concurrent.each(tools.filter(({ name }) => zeroTolerance.includes(name)))(
   },
 );
 
-test.concurrent.each(raisable)("$name: a raise listed in strict/raises.json passes once pruned, also landed", async (tool) => {
+test.concurrent.each(oneTool)("$name: a raise listed in strict/raises.json passes once pruned, also landed", async (tool) => {
   const repo = makeRepo();
   repo.write(tool.file, tool.text(4));
   const raise = (name: string, rule: string, count: number) => ({ tool: name, file: tool.file, rule, count, reason: "an upgrade raised it" });
@@ -349,7 +354,7 @@ test.concurrent.each(raisable)("$name: a raise listed in strict/raises.json pass
   expectCounts(await repo.check(), exceeded, counts(tool, tool.file, 4, 5));
 });
 
-test.concurrent.each(tools)("$name: a rename passes without a prune, uncommitted, committed and landed", async (tool) => {
+test.concurrent.each(oneTool)("$name: a rename passes without a prune, uncommitted, committed and landed", async (tool) => {
   const repo = makeRepo();
   const path = newFile(tool);
   renameSync(join(repo.root, tool.file), join(repo.root, path));
