@@ -162,9 +162,9 @@ function makeCheckRepo() {
   };
   const lines: string[] = [];
   const run = (env: NodeJS.ProcessEnv = {}) => {
-    // The orchestrator may be running these tests trusted, full or as one part; each run here is only if it says so.
+    // The orchestrator may be running these tests full or as one part; each run here is only if it says so.
     const status = runCheck(repo.root, fake, {
-      env: { ...process.env, ORCHESTRATOR_TRUSTED: undefined, CHECK_FULL: undefined, CHECK_PART: undefined, RUNS_LOG: log, ...env },
+      env: { ...process.env, CHECK_FULL: undefined, CHECK_PART: undefined, RUNS_LOG: log, ...env },
       passes,
       log: (line) => lines.push(line),
     });
@@ -179,7 +179,7 @@ test.concurrent("a file no part claims fails the check, naming it, before any pa
   const { repo, runs, lines, passes, log, fake } = makeCheckRepo();
   repo.write("unknown.config.ts", "export {};\n");
   const status = runCheck(repo.root, fake, {
-    env: { ...process.env, ORCHESTRATOR_TRUSTED: undefined, CHECK_FULL: undefined, CHECK_PART: undefined, RUNS_LOG: log },
+    env: { ...process.env, CHECK_FULL: undefined, CHECK_PART: undefined, RUNS_LOG: log },
     passes,
     log: (line) => lines.push(line),
   });
@@ -190,37 +190,43 @@ test.concurrent("a file no part claims fails the check, naming it, before any pa
   ]);
 });
 
-test.concurrent("without ORCHESTRATOR_TRUSTED=1 a passing run records no pass, so the next run runs every part again", () => {
-  const { run, runs, recorded } = makeCheckRepo();
-  run();
-  expect(recorded()).toEqual([]);
-  run();
-  expect(runs()).toEqual(["app", "suite", "app", "suite"]);
-});
-
-test.concurrent("a trusted run records each part's pass; the next run skips each part in one line with its key", () => {
+test.concurrent("a passing run records each part's pass; the next runs skip each part in one line with its key", () => {
   const { run, runs, recorded, lines } = makeCheckRepo();
-  run({ ORCHESTRATOR_TRUSTED: "1" });
+  run();
   expect(recorded()).toHaveLength(2);
   lines.length = 0;
-  run({ ORCHESTRATOR_TRUSTED: "1" });
+  run();
   run();
   expect(runs()).toEqual(["app", "suite"]);
   expect(lines).toHaveLength(4);
   for (const line of lines) expect(line).toMatch(/^(app|suite) skipped: .* \([0-9a-f]{16}\)$/);
 });
 
+test.concurrent("a part whose files change while the check runs records no pass, and runs again next time", () => {
+  const { repo, runs, recorded, passes, log, fake } = makeCheckRepo();
+  // As an editor saving a file the app part reads, while the check runs.
+  const edit = ["node", "-e", "require('fs').writeFileSync('src/edited.ts', 'export const edited = 1;\n')"];
+  const [app, suite] = fake.parts;
+  if (app === undefined || suite === undefined) throw new Error("the fake check has two parts");
+  const check: Check = { ...fake, parts: [{ ...app, command: [...app.command, edit] }, suite] };
+  const options = { env: { ...process.env, CHECK_FULL: undefined, CHECK_PART: undefined, RUNS_LOG: log }, passes, log: () => undefined };
+  expect(runCheck(repo.root, check, options)).toBe(0);
+  expect(recorded()).toHaveLength(1);
+  expect(runCheck(repo.root, fake, options)).toBe(0);
+  expect(runs()).toEqual(["app", "suite", "app"]);
+});
+
 test.concurrent("a change runs again only the parts that read it", () => {
   const { repo, run, runs } = makeCheckRepo();
-  run({ ORCHESTRATOR_TRUSTED: "1" });
+  run();
   repo.write("src/main.tsx", "export const main = 1;\n");
-  run({ ORCHESTRATOR_TRUSTED: "1" });
+  run();
   expect(runs()).toEqual(["app", "suite", "app"]);
 });
 
 test.concurrent("with CHECK_FULL=1 every part runs except one reused when full whose key passed", () => {
   const { run, runs } = makeCheckRepo();
-  run({ ORCHESTRATOR_TRUSTED: "1" });
+  run();
   run({ CHECK_FULL: "1" });
   expect(runs()).toEqual(["app", "suite", "app"]);
 });
@@ -240,7 +246,7 @@ test.concurrent("a failing part stops the check, and the parts after it neither 
       global: () => false,
       affectsNoCheck: () => false,
     },
-    { env: { ...process.env, ORCHESTRATOR_TRUSTED: "1", CHECK_PART: undefined, RUNS_LOG: log }, passes, log: () => undefined },
+    { env: { ...process.env, CHECK_PART: undefined, RUNS_LOG: log }, passes, log: () => undefined },
   );
   expect(status).toBe(3);
   expect(readFileSync(log, "utf8")).toBe("passes ");
@@ -308,7 +314,7 @@ test.concurrent("a part that always runs is never skipped and never recorded", (
     global: () => false,
     affectsNoCheck: () => false,
   };
-  const options = { env: { ...process.env, ORCHESTRATOR_TRUSTED: "1", CHECK_FULL: undefined, CHECK_PART: undefined, RUNS_LOG: log }, passes, log: () => undefined };
+  const options = { env: { ...process.env, CHECK_FULL: undefined, CHECK_PART: undefined, RUNS_LOG: log }, passes, log: () => undefined };
   expect(runCheck(repo.root, always, options)).toBe(0);
   expect(runCheck(repo.root, always, options)).toBe(0);
   expect(readFileSync(log, "utf8")).toBe("always always ");
@@ -330,7 +336,7 @@ function makeSplitCheck() {
   };
   const run = (passes: string, part?: string) =>
     runCheck(repo.root, check, {
-      env: { ...process.env, ORCHESTRATOR_TRUSTED: "1", CHECK_FULL: "1", CHECK_PART: part, RUNS_LOG: log },
+      env: { ...process.env, CHECK_FULL: "1", CHECK_PART: part, RUNS_LOG: log },
       passes,
       log: () => undefined,
     });
@@ -386,7 +392,7 @@ test.concurrent("a part's command runs without CHECK_PART, so a check it runs in
     affectsNoCheck: () => false,
   };
   const status = runCheck(repo.root, check, {
-    env: { ...process.env, ORCHESTRATOR_TRUSTED: undefined, CHECK_FULL: "1", CHECK_PART: "suite", RUNS_LOG: log },
+    env: { ...process.env, CHECK_FULL: "1", CHECK_PART: "suite", RUNS_LOG: log },
     passes: join(makeDirectory(), "passes"),
     log: () => undefined,
   });
