@@ -205,7 +205,7 @@ test.concurrent("a passing run records each part's pass; the next runs skip each
 test.concurrent("a part whose files change while the check runs records no pass, and runs again next time", () => {
   const { repo, runs, recorded, passes, log, fake } = makeCheckRepo();
   // As an editor saving a file the app part reads, while the check runs.
-  const edit = ["node", "-e", "require('fs').writeFileSync('src/edited.ts', 'export const edited = 1;')"];
+  const edit: Step = ["node", "-e", "require('fs').writeFileSync('src/edited.ts', 'export const edited = 1;')"];
   const [app, suite] = fake.parts;
   if (app === undefined || suite === undefined) throw new Error("the fake check has two parts");
   const check: Check = { ...fake, parts: [{ ...app, command: [...app.command, edit] }, suite] };
