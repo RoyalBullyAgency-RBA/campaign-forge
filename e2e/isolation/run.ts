@@ -10,6 +10,7 @@ import { createRequire } from "node:module";
 import { connect } from "node:net";
 import { chromium } from "@playwright/test";
 import { loadEnv } from "vite";
+import { buildKey } from "../build-key.ts";
 import { appPort } from "../port.ts";
 import { ALLOWED_PORTS, BROWSER_ENDPOINT, LIVE_URL } from "./names.ts";
 
@@ -133,7 +134,7 @@ async function runTests(): Promise<number> {
   // Vite's bundler is a native addon, which the permission model refuses unless it is allowed. Vite also
   // starts a program on Windows, and goes on without it: the guard refuses it as if it were not there.
   const server = start(
-    [...permissions, "--allow-addons", "--allow-child-process", `--import=${guard}`, "e2e/serve.ts", String(port)],
+    [...permissions, "--allow-addons", "--allow-child-process", `--import=${guard}`, "e2e/serve.ts", String(port), buildKey(process.cwd())],
     {
       NODE_OPTIONS: "",
       [ALLOWED_PORTS]: "",
