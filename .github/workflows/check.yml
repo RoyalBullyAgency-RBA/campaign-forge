@@ -35,8 +35,14 @@ jobs:
   parts:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    # Reading the commits' statuses, for code that already passed.
+    permissions:
+      contents: read
+      statuses: read
     outputs:
       groups: ${{ steps.list.outputs.groups }}
+      tree: ${{ steps.tested.outputs.tree }}
+      skip: ${{ steps.tested.outputs.skip }}
     steps:
       # The e2e parts' commands depend on what the branch changed since origin/main.
       - uses: actions/checkout@v7
@@ -45,6 +51,15 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
+      # Code that already passed, by its tree, skips the parts: main fast-forwarded to a PR's head, or
+      # an up-to-date PR merged, is the code its PR run passed (strict/tested-code.ts). A rerun runs whole.
+      - id: tested
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: node strict/tested-code.ts >> "$GITHUB_OUTPUT"
       - id: list
         shell: bash
         env:
@@ -70,6 +85,7 @@ jobs:
 
   part:
     needs: parts
+    if: needs.parts.outputs.skip != 'true'
     name: ${{ matrix.group.name }}
     strategy:
       # Every job reports, as the whole check would only if each part passed.
@@ -163,17 +179,32 @@ jobs:
           for part in "${failed[@]}"; do echo "::error title=$part failed::see its group in this step's log"; done
           [ "${#failed[@]}" -eq 0 ]
 
-  # One status to require: it passes only when the list and every part's job passed.
+  # One status to require: it passes only when the list and every part's job passed, or the parts
+  # were skipped because this code already passed. A pass records the tree it tested, for that skip.
   check:
     needs: [parts, part]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      statuses: write
     steps:
       - shell: bash
         env:
           PARTS: ${{ needs.parts.result }}
           PART: ${{ needs.part.result }}
+          SKIP: ${{ needs.parts.outputs.skip }}
         run: |
-          echo "listing the parts: $PARTS; the parts' jobs: $PART"
-          [ "$PARTS" = success ] && [ "$PART" = success ]
+          echo "listing the parts: $PARTS; the parts' jobs: $PART; already passed: $SKIP"
+          [ "$PARTS" = success ] && { [ "$PART" = success ] || { [ "$SKIP" = true ] && [ "$PART" = skipped ]; }; }
+      # On a PR, the tree is of the merge with main, recorded on the PR's head. A fork's PR can't write
+      # statuses, and then nothing is recorded and the next run of this code runs whole.
+      - continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          TREE: ${{ needs.parts.outputs.tree }}
+        run: |
+          gh api -X POST "repos/$REPO/statuses/$SHA" -f state=success -f context="Check: tested code" -f description="$TREE" > /dev/null
