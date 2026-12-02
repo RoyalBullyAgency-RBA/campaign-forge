@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import ts from "typescript";
 import { expect, test } from "vitest";
-import { parseRaises, zeroTolerance } from "./baseline.ts";
+import { zeroTolerance } from "./baseline.ts";
 
 const root = dirname(import.meta.dirname);
 const json = (path: string): Record<string, unknown> => JSON.parse(readFileSync(join(root, path), "utf8")) as Record<string, unknown>;
@@ -54,16 +54,7 @@ test("deno check's preset reads the functions' imports, and neither sets compile
   expect(json("supabase/functions/deno.json")["compilerOptions"]).toBeUndefined();
 });
 
-test.each(zeroTolerance)("a raise for %s is refused", (tool) => {
-  const raises = JSON.stringify([{ tool, file: "src/main.ts", rule: "TS2322", count: 1, reason: "an upgrade raised it" }]);
-  expect(() => parseRaises(raises, "strict/raises.json", () => true)).toThrow(`${tool} allows no problems`);
-});
-
-test("a raise for ESLint is still allowed", () => {
-  const raises = JSON.stringify([{ tool: "eslint", file: "src/main.ts", rule: "no-console", count: 1, reason: "a reason" }]);
-  expect(parseRaises(raises, "strict/raises.json", () => true)).toHaveLength(1);
-});
-
+// strict/presets.test.ts shows that a raise for either fails the check.
 test.each(zeroTolerance)("%s's baseline is empty", (tool) => {
   const file = `strict/${tool.replaceAll(" ", "-")}-baseline.json`;
   expect(json(file)).toEqual({});

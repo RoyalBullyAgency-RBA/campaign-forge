@@ -134,7 +134,7 @@ const raiseFields = ["tool", "file", "rule", "count", "reason"];
 export const zeroTolerance = ["tsc", "deno check"];
 
 /** Each entry names a tool that has a baseline, a file, a rule, the count it may hold and why, and only once. */
-export function parseRaises(json: string, source: string, hasBaseline: (tool: string) => boolean): Raise[] {
+function parseRaises(json: string, source: string, hasBaseline: (tool: string) => boolean): Raise[] {
   const list: unknown = JSON.parse(json);
   if (!Array.isArray(list)) throw new Error(`${source} is not a list`);
   const seen = new Set<string>();

@@ -5,6 +5,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symli
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, expect, test } from "vitest";
+import { zeroTolerance } from "./baseline.ts";
 
 const strict = import.meta.dirname;
 /** The edge functions' import list, which the deno configs read. */
@@ -316,7 +317,21 @@ test.concurrent.each(tools)("$name: a fix without a prune fails as stale, also c
   expectCounts(await repo.check(), exceeded, counts(tool, tool.file, 2, 3));
 });
 
-test.concurrent.each(tools)("$name: a raise listed in strict/raises.json passes once pruned, also landed", async (tool) => {
+const raisable = tools.filter(({ name }) => !zeroTolerance.includes(name));
+
+test.concurrent.each(tools.filter(({ name }) => zeroTolerance.includes(name)))(
+  "$name: a raise listed in strict/raises.json fails, since it allows no problems",
+  async (tool) => {
+    const repo = makeRepo();
+    repo.write(tool.file, tool.text(4));
+    repo.write("strict/raises.json", JSON.stringify([{ tool: tool.name, file: tool.file, rule: tool.rule, count: 4, reason: "an upgrade raised it" }]));
+    const { status, output } = await repo.check();
+    expect(status).toBe(1);
+    expect(output).toContain(`${tool.name} allows no problems, so it takes no raise: fix the error instead`);
+  },
+);
+
+test.concurrent.each(raisable)("$name: a raise listed in strict/raises.json passes once pruned, also landed", async (tool) => {
   const repo = makeRepo();
   repo.write(tool.file, tool.text(4));
   const raise = (name: string, rule: string, count: number) => ({ tool: name, file: tool.file, rule, count, reason: "an upgrade raised it" });
