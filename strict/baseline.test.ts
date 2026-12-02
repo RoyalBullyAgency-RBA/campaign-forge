@@ -175,6 +175,31 @@ function makeBaselinedRepo(files: Record<string, string> = {}, entries: Record<s
   return repo;
 }
 
+const eslintConfig = "strict/eslint.config.js";
+
+/**
+ * ESLint with only the rule the counts are of, without type information, and without the scripts copied into the
+ * fixture. The cases that test only what the baseline allows, the comparison with the default branch and the prune
+ * count `any`s, which this finds as the real config does, in a fraction of the time. The real config's own rules, and
+ * the scripts run with it, are tested by every case whose repo is made without it.
+ */
+const anysOnly = `import tseslint from "typescript-eslint";
+
+export default [
+  { ignores: ["strict/**"] },
+  {
+    files: ["**/*.ts"],
+    languageOptions: { parser: tseslint.parser },
+    plugins: { "@typescript-eslint": tseslint.plugin },
+    rules: { "${anyRule}": "error" },
+  },
+];
+`;
+
+/** makeBaselinedRepo, with ESLint counting only `any`s. */
+const makeAnysRepo = (files: Record<string, string> = {}, entries: Record<string, Record<string, number>> = {}) =>
+  makeBaselinedRepo({ [eslintConfig]: anysOnly, ...files }, entries);
+
 /** Pushes a default branch where old.ts has `count` anys, and returns to the work branch. */
 function pushCount(repo: Repo, count: number): void {
   repo.git("switch", "-q", "main");
@@ -326,7 +351,7 @@ test.concurrent("fixing fails until pruned", async () => {
 });
 
 test.concurrent("a prune lowers counts only through ESLint's --prune-suppressions", async () => {
-  const repo = makeBaselinedRepo();
+  const repo = makeAnysRepo();
   const wrapper = join(repo.root, "strict/eslint.ts");
   const text = readFileSync(wrapper, "utf8");
   expect(text).toContain('"--prune-suppressions"');
@@ -387,7 +412,7 @@ test.concurrent("bun run lint and bun run strict:prune take no arguments", () =>
 });
 
 test.concurrent("bun run lint fails on a new any in a baselined file and ends with its counts", async () => {
-  const repo = makeBaselinedRepo();
+  const repo = makeAnysRepo();
   repo.write("src/lib/old.ts", header + anys(4));
   const result = await repo.lint();
   expect(result.status).toBe(1);
@@ -395,7 +420,7 @@ test.concurrent("bun run lint fails on a new any in a baselined file and ends wi
 });
 
 test.concurrent("bun run lint fails on a new any in a new file", async () => {
-  const repo = makeBaselinedRepo();
+  const repo = makeAnysRepo();
   repo.write("src/lib/math.ts", `export { value9 } from "./fresh";\n${header}`);
   repo.write("src/lib/fresh.ts", anys(1, 9));
   const result = await repo.lint();
@@ -418,7 +443,7 @@ test.concurrent("bun run lint fails on an inline suppression, a never-allowed en
 // The comparison with the default branch, which `bun run lint` runs.
 
 test.concurrent("a raised baseline on a branch fails, uncommitted and committed", async () => {
-  const repo = makeBaselinedRepo();
+  const repo = makeAnysRepo();
   repo.write("src/lib/old.ts", header + anys(4));
   repo.baseline({ "src/lib/old.ts": { [anyRule]: 4 } });
   const line = counts("src/lib/old.ts", anyRule, 3, 4);
@@ -431,7 +456,7 @@ test.concurrent("a raised baseline on a branch fails, uncommitted and committed"
 });
 
 test.concurrent("a baseline entry for a new file or a new rule fails", async () => {
-  const repo = makeBaselinedRepo();
+  const repo = makeAnysRepo();
   repo.write("src/lib/old.ts", `${header + anys(3)}export const raw = eval("1") as string;\n`);
   repo.write("src/lib/math.ts", header + anys(1, 9));
   repo.baseline({ "src/lib/old.ts": { [anyRule]: 3, "no-eval": 1 }, "src/lib/math.ts": { [anyRule]: 1 } });
@@ -441,7 +466,7 @@ test.concurrent("a baseline entry for a new file or a new rule fails", async () 
 });
 
 test.concurrent("a raise committed on the default branch fails, also once pushed", async () => {
-  const repo = makeBaselinedRepo();
+  const repo = makeAnysRepo();
   repo.git("switch", "-q", "main");
   repo.write("src/lib/old.ts", header + anys(4));
   repo.baseline({ "src/lib/old.ts": { [anyRule]: 4 } });
@@ -459,7 +484,7 @@ test.concurrent("a raise committed on the default branch fails, also once pushed
 });
 
 test.concurrent("a raise listed in strict/raises.json passes once pruned, and holds only while it is listed", async () => {
-  const repo = makeBaselinedRepo();
+  const repo = makeAnysRepo();
   repo.write("src/lib/old.ts", header + anys(4));
   const line = counts("src/lib/old.ts", anyRule, 3, 4);
   expectCounts(await repo.lint(), exceeded, line);
@@ -478,7 +503,7 @@ test.concurrent("a raise listed in strict/raises.json passes once pruned, and ho
 });
 
 test.concurrent("a listed raise above what is found, or no more than the default branch allows, fails", async () => {
-  const repo = makeBaselinedRepo();
+  const repo = makeAnysRepo();
   repo.write("src/lib/old.ts", header + anys(4));
   repo.baseline({ "src/lib/old.ts": { [anyRule]: 4 } });
   repo.raises({ file: "src/lib/old.ts", rule: anyRule, count: 5 });
@@ -501,7 +526,7 @@ test.concurrent.each([
     "entry 2 lists no-eval in a.ts for eslint again",
   ],
 ])("a malformed strict/raises.json fails: %s", async (text, message) => {
-  const repo = makeBaselinedRepo();
+  const repo = makeAnysRepo();
   repo.write(raisesFile, text);
   const { status, output } = await repo.lint();
   expect(status).toBe(1);
@@ -509,7 +534,7 @@ test.concurrent.each([
 });
 
 test.concurrent("a branch behind a prune fails and is told to merge the default branch", async () => {
-  const repo = makeBaselinedRepo();
+  const repo = makeAnysRepo();
   repo.write("e2e/one.ts", "export const one = 2;\n");
   repo.commit();
   pushCount(repo, 2);
@@ -521,7 +546,7 @@ test.concurrent("a branch behind a prune fails and is told to merge the default 
 });
 
 test.concurrent("a branch with two merge bases fails", async () => {
-  const repo = makeBaselinedRepo();
+  const repo = makeAnysRepo();
   repo.write("e2e/one.ts", "export const one = 2;\n");
   repo.commit();
   repo.git("branch", "work-tip");
@@ -600,7 +625,7 @@ const clean = (text: string) => text.replaceAll(": any)", ": unknown)");
 const newFile = "src/lib/new.ts";
 
 test.concurrent("an unpruned rename passes, uncommitted, committed and landed, and the prune records the move", async () => {
-  const repo = makeBaselinedRepo();
+  const repo = makeAnysRepo();
   renameOld(repo);
   expectLintPass(await lintKeepingBaseline(repo));
   repo.commit();
@@ -614,7 +639,7 @@ test.concurrent("an unpruned rename passes, uncommitted, committed and landed, a
 });
 
 test.concurrent("an unpruned rename pruned on its branch passes, uncommitted and committed", async () => {
-  const repo = makeBaselinedRepo();
+  const repo = makeAnysRepo();
   renameOld(repo);
   await expectPrune(repo, { [newFile]: { [anyRule]: 3 } });
   expectLintPass(await lintKeepingBaseline(repo));
@@ -623,7 +648,7 @@ test.concurrent("an unpruned rename pruned on its branch passes, uncommitted and
 });
 
 test.concurrent("a rename with one more any fails at the old count, uncommitted, committed and landed", async () => {
-  const repo = makeBaselinedRepo();
+  const repo = makeAnysRepo();
   renameOld(repo);
   repo.write(newFile, header + anys(4));
   const check = (result: Result) => {
@@ -637,7 +662,7 @@ test.concurrent("a rename with one more any fails at the old count, uncommitted,
 });
 
 test.concurrent("#58 1.1: a rename with a raise of the committed count fails as raised until pruned, and a landed raise changes nothing", async () => {
-  const repo = makeBaselinedRepo();
+  const repo = makeAnysRepo();
   renameOld(repo);
   repo.baseline({ "src/lib/old.ts": { [anyRule]: 4 } });
   const check = (result: Result) => {
@@ -663,7 +688,7 @@ test.concurrent("#58 1.1: a rename with a raise of the committed count fails as 
 });
 
 test.concurrent("a fix without a prune fails as stale, also once landed, and with a prune it passes", async () => {
-  const repo = makeBaselinedRepo();
+  const repo = makeAnysRepo();
   repo.write("src/lib/old.ts", header + anys(2));
   repo.commit();
   await everywhere(repo, (result) => {
@@ -676,7 +701,7 @@ test.concurrent("a fix without a prune fails as stale, also once landed, and wit
 });
 
 test.concurrent("a baseline below what is found fails until pruned", async () => {
-  const repo = makeBaselinedRepo();
+  const repo = makeAnysRepo();
   repo.baseline({ "src/lib/old.ts": { [anyRule]: 2 } });
   const title = "Baseline below the problems found, within what the default branch allows: run bun run strict:prune";
   expectCounts(await lintKeepingBaseline(repo), title, counts("src/lib/old.ts", anyRule, 2, 3));
@@ -690,7 +715,7 @@ test.concurrent("a baseline below what is found fails until pruned", async () =>
 
 test.concurrent("#58 1.2: a rename committed with a prune of another file passes, also once landed", async () => {
   const fixed = "src/lib/other.ts";
-  const repo = makeBaselinedRepo(
+  const repo = makeAnysRepo(
     { [fixed]: header + anys(2, 5), "src/lib/math.ts": `export { value5 } from "./other";\n${header}` },
     { [fixed]: { [anyRule]: 2 } },
   );
@@ -707,7 +732,7 @@ test.concurrent("#58 1.2: a rename committed with a prune of another file passes
 const cleanAtOld = clean(header + anys(3, 20));
 
 test.concurrent("#58 2.1: a pruned rename with a clean file at the old path passes, also when its commit is the default branch's tip", async () => {
-  const repo = makeBaselinedRepo();
+  const repo = makeAnysRepo();
   renameOld(repo);
   repo.write("src/lib/old.ts", cleanAtOld);
   await expectPrune(repo, { [newFile]: { [anyRule]: 3 } });
@@ -726,7 +751,7 @@ test.concurrent("#58 2.1: a pruned rename with a clean file at the old path pass
 
 test.concurrent("#58 2.2: a clean file renamed over a baselined file, plus three new anys, fails, also when its commit is the default branch's tip", async () => {
   const replacement = clean(header + anys(6, 10));
-  const repo = makeBaselinedRepo({ "src/lib/replacement.ts": replacement });
+  const repo = makeAnysRepo({ "src/lib/replacement.ts": replacement });
   repo.git("mv", "-f", "src/lib/replacement.ts", "src/lib/old.ts");
   repo.write("src/lib/old.ts", replacement + anys(3, 30));
   const main = readFileSync(join(repo.root, "src/main.ts"), "utf8");
@@ -748,7 +773,7 @@ test.concurrent("#58 2.2: a clean file renamed over a baselined file, plus three
 });
 
 test.concurrent("#58 known gap: an unpruned rename with a new file at the old path passes once landed, and the new file starts at zero", async () => {
-  const repo = makeBaselinedRepo();
+  const repo = makeAnysRepo();
   renameOld(repo);
   repo.write("src/lib/old.ts", cleanAtOld);
   repo.commit();
@@ -763,7 +788,7 @@ test.concurrent("#58 known gap: an unpruned rename with a new file at the old pa
 const other = "src/lib/other.ts";
 
 /** Like makeBaselinedRepo, with five `any`s allowed in other.ts, which has five. */
-const makeOtherRepo = () => makeBaselinedRepo({ [other]: header + anys(5, 40) }, { [other]: { [anyRule]: 5 } });
+const makeOtherRepo = () => makeAnysRepo({ [other]: header + anys(5, 40) }, { [other]: { [anyRule]: 5 } });
 
 /** Renames old.ts over other.ts and points main.ts at it. */
 function renameOldOverOther(repo: Repo): void {
@@ -889,7 +914,7 @@ test.concurrent("#61 3: a second unpruned rename that leaves a new clean file at
 });
 
 test.concurrent("renaming a baselined file, edited a little, passes when committed before it is pruned", async () => {
-  const repo = makeBaselinedRepo();
+  const repo = makeAnysRepo();
   renameOld(repo);
   repo.write("src/lib/new.ts", header.replaceAll("add", "sum") + anys(3));
   repo.commit();
@@ -904,7 +929,7 @@ test.concurrent("renaming a baselined file, edited a little, passes when committ
 });
 
 test.concurrent("renaming a baselined file only in case passes once pruned", async () => {
-  const repo = makeBaselinedRepo();
+  const repo = makeAnysRepo();
   repo.git("mv", "src/lib/old.ts", "src/lib/Old.ts");
   const main = readFileSync(join(repo.root, "src/main.ts"), "utf8");
   repo.write("src/main.ts", main.replace("./lib/old", "./lib/Old"));
@@ -914,7 +939,7 @@ test.concurrent("renaming a baselined file only in case passes once pruned", asy
 });
 
 test.concurrent("a renamed file with one more any fails, and pruning keeps it at the ceiling", async () => {
-  const repo = makeBaselinedRepo();
+  const repo = makeAnysRepo();
   renameOld(repo);
   repo.write("src/lib/new.ts", header + anys(4));
   repo.baseline({ "src/lib/old.ts": { [anyRule]: 4, "no-eval": 1 } });
@@ -937,7 +962,7 @@ function pushFiles(repo: Repo, files: Record<string, string>, entries: Record<st
 }
 
 test.concurrent("a file without an entry renamed over a baselined file gets no counts", async () => {
-  const repo = makeBaselinedRepo();
+  const repo = makeAnysRepo();
   const clean = (header + anys(3)).replaceAll(": any)", ": unknown)");
   pushFiles(repo, { "src/lib/old.ts": header + anys(1), "src/lib/clean.ts": clean }, { "src/lib/old.ts": { [anyRule]: 1 } });
   repo.git("mv", "-f", "src/lib/clean.ts", "src/lib/old.ts");
@@ -949,7 +974,7 @@ test.concurrent("a file without an entry renamed over a baselined file gets no c
 });
 
 test.concurrent("a baselined file renamed over another takes its own counts, before and after the prune", async () => {
-  const repo = makeBaselinedRepo({ "src/lib/target.ts": anys(1, 9) + header }, { "src/lib/target.ts": { [anyRule]: 1 } });
+  const repo = makeAnysRepo({ "src/lib/target.ts": anys(1, 9) + header }, { "src/lib/target.ts": { [anyRule]: 1 } });
   repo.git("mv", "-f", "src/lib/old.ts", "src/lib/target.ts");
   const main = readFileSync(join(repo.root, "src/main.ts"), "utf8");
   repo.write("src/main.ts", main.replace("./lib/old", "./lib/target"));
@@ -962,7 +987,7 @@ test.concurrent("a baselined file renamed over another takes its own counts, bef
 });
 
 test.concurrent("a copy gets no counts", async () => {
-  const repo = makeBaselinedRepo();
+  const repo = makeAnysRepo();
   cpSync(join(repo.root, "src/lib/old.ts"), join(repo.root, "src/lib/copy.ts"));
   expect((await repo.prune()).status).toBe(0);
   expect(repo.readBaseline()).toEqual({ "src/lib/old.ts": { [anyRule]: { count: 3 } } });
@@ -972,7 +997,7 @@ test.concurrent("a copy gets no counts", async () => {
 });
 
 test.concurrent("a tracked file that matches .gitignore is no rename source for a copy", async () => {
-  const repo = makeBaselinedRepo();
+  const repo = makeAnysRepo();
   cpSync(join(repo.root, "src/lib/old.ts"), join(repo.root, "src/lib/copy.ts"));
   repo.write("src/lib/old.ts", (header + anys(3)).replaceAll(": any)", ": unknown)"));
   repo.write(".gitignore", "node_modules\nsrc/lib/old.ts\n");
@@ -983,7 +1008,7 @@ test.concurrent("a tracked file that matches .gitignore is no rename source for 
 });
 
 test.concurrent.each(["committed", "uncommitted"])("a new file at a renamed file's old path starts at zero, %s", async (state) => {
-  const repo = makeBaselinedRepo();
+  const repo = makeAnysRepo();
   const save = () => {
     if (state === "committed") repo.commit();
   };
@@ -1002,6 +1027,7 @@ test.concurrent.each(["committed", "uncommitted"])("a new file at a renamed file
 
 test.concurrent("the first landing passes", async () => {
   const repo = makeRepo();
+  repo.write(eslintConfig, anysOnly);
   repo.write("src/main.ts", 'import { value0 } from "./lib/math";\n\ndocument.title = value0(1);\n');
   repo.write("src/lib/math.ts", header + anys(1));
   repo.commit();
@@ -1016,7 +1042,7 @@ test.concurrent("the first landing passes", async () => {
 });
 
 test.concurrent("a missing default branch fails", async () => {
-  const repo = makeBaselinedRepo();
+  const repo = makeAnysRepo();
   repo.git("update-ref", "-d", "refs/remotes/origin/main");
   expectNoComparison(await repo.lint(), "refs/remotes/origin/main is missing");
   const pruned = await repo.prune();
@@ -1025,7 +1051,7 @@ test.concurrent("a missing default branch fails", async () => {
 });
 
 test.concurrent("a shallow clone fails", async () => {
-  const origin = makeBaselinedRepo();
+  const origin = makeAnysRepo();
   origin.write("e2e/one.ts", "export const one = 2;\n");
   origin.commit();
   const directory = makeDirectory();
