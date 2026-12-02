@@ -1057,3 +1057,20 @@ test.concurrent("a shallow clone fails", async () => {
   origin.git("clone", "-q", "--depth=1", "--no-single-branch", pathToFileURL(origin.root).href, directory);
   expectNoComparison(await new Repo(directory).lint(), "this clone is shallow");
 });
+
+test.concurrent("the anys-only config counts the same anys as the real config", async () => {
+  // The cases made with makeAnysRepo trust anysOnly to find what the real config finds. This fails when the real
+  // config's no-explicit-any changes its options or files, and the shortcut would stop testing what the check does.
+  const extra = `${header}${anys(2, 10)}export const cast = (value: unknown) => value as any;\nexport const list: any[] = [];\n`;
+  const repo = makeBaselinedRepo({ "src/lib/extra.ts": extra });
+  const anyLines = ({ output }: Result) =>
+    output
+      .split("\n")
+      .filter((line) => line.includes(anyRule))
+      .sort();
+  const real = await repo.lint();
+  repo.write(eslintConfig, anysOnly);
+  const only = await repo.lint();
+  expectCounts(real, exceeded, counts("src/lib/extra.ts", anyRule, 0, 4));
+  expect(anyLines(only)).toEqual(anyLines(real));
+});
