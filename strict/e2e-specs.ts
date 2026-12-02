@@ -100,9 +100,16 @@ export interface E2eSpecs {
 /**
  * One part per spec of the fake run. A mapped spec reads its own file and imports, what the map says it covers and
  * all they import, the shared paths and what those import short of a page, and any path a spec could read that no
- * spec claims. A spec the map lacks, or whose entries name no file, runs on every check.
+ * spec claims. A spec the map lacks, or whose entries name no file, runs on every check. A mapped spec in
+ * `runElsewhere`, which another part runs whenever this one would, gets a part only while the branch adds or edits it,
+ * to run it NEW_SPEC_RUNS times.
  */
-export function e2eSpecs(root: string, map: SpecMap, couldRead: (path: string) => boolean): E2eSpecs {
+export function e2eSpecs(
+  root: string,
+  map: SpecMap,
+  couldRead: (path: string) => boolean,
+  runElsewhere: readonly string[] = [],
+): E2eSpecs {
   const files = worktreeFiles(root);
   const fileSet = new Set(files);
   const isNew = newOrEdited(root);
@@ -122,7 +129,8 @@ export function e2eSpecs(root: string, map: SpecMap, couldRead: (path: string) =
     return read === undefined ? undefined : (path: string) => read.has(path) || shared.has(path) || unclaimed.has(path);
   };
 
-  const parts = files.filter(runsInFakeRun).map((spec): Part => {
+  const ownPart = (spec: string) => !runElsewhere.includes(spec) || readsOf(spec) === undefined || isNew(spec);
+  const parts = files.filter((spec) => runsInFakeRun(spec) && ownPart(spec)).map((spec): Part => {
     const repeat = isNew(spec) ? [`--repeat-each=${String(NEW_SPEC_RUNS)}`] : [];
     const command: Part["command"] = [
       ["bun", "run", "test:e2e:browser"],

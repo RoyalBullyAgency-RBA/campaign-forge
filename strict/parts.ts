@@ -79,9 +79,12 @@ const parts: Part[] = [
 ];
 
 /**
- * The isolation tests run the runner on smoke.spec.ts and `bun run proof` on proof.spec.ts, so they read what those
- * specs' parts read, besides their own folder and the proof command.
+ * The isolation tests run the runner on smoke.spec.ts and `bun run proof` on proof.spec.ts, each whole: those specs
+ * get no part of their own unless the branch adds or edits them (strict/e2e-specs.ts).
  */
+const RUN_BY_ISOLATION_TESTS = ["e2e/smoke.spec.ts", "e2e/proof.spec.ts"];
+
+/** They read what those specs read, besides their own folder and the proof command. */
 function isolationTests(specs: E2eSpecs): Part {
   const name = "isolation tests";
   const command: Part["command"] = [
@@ -89,7 +92,7 @@ function isolationTests(specs: E2eSpecs): Part {
     ["bun", "run", "test:isolation"],
   ];
   const own = specs.closureOf(["e2e/isolation/", "strict/proof.ts"]);
-  const runs = ["e2e/smoke.spec.ts", "e2e/proof.spec.ts"].map(specs.readsOf);
+  const runs = RUN_BY_ISOLATION_TESTS.map(specs.readsOf);
   const known = runs.filter((reads) => reads !== undefined);
   if (known.length < runs.length) return { name, command, reads: browser };
   return { name, command, reads: (path) => own.has(path) || known.some((reads) => reads(path)) };
@@ -108,7 +111,7 @@ const partsWith = (specs: E2eSpecs): Part[] => [...parts, isolationTests(specs),
 
 /** The check of the worktree at `root`. */
 export const checkOf = (root: string, map: SpecMap): Check => ({
-  parts: partsWith(e2eSpecs(root, map, browser)),
+  parts: partsWith(e2eSpecs(root, map, browser, RUN_BY_ISOLATION_TESTS)),
   // The packages, the tsconfigs every tool reads, the toolchain pins (in the workflow) and the check itself.
   global: any(
     oneOf(
