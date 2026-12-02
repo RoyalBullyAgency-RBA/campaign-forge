@@ -438,7 +438,7 @@ async function paths(tree: string): Promise<Set<string>> {
 }
 
 /** Breaking finds a renamed file whose old path was taken by another, which git calls a copy. */
-const findRenames = ["--break-rewrites", "--find-renames=50%", "-l0"];
+export const findRenames = ["--break-rewrites", "--find-renames=50%", "-l0"];
 
 /** Old paths with their new path. A file that keeps its path has none, whether it was copied or rewritten. */
 async function renames(from: string, to: string): Promise<Map<string, string>> {

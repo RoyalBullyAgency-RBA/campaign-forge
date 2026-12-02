@@ -104,9 +104,13 @@ test.concurrent("lint and presets runs again when the default branch changes a b
     repo.git("switch", "--quiet", "work");
   };
   const before = lint();
-  onMain(() => repo.write("src/other.tsx", "export const other = 1;\n"));
+  onMain(() => {
+    repo.write("src/other.tsx", "export const other = 1;\n");
+  });
   expect(lint()).toBe(before);
-  onMain(() => repo.write("strict/eslint-baseline.json", '{ "src/main.tsx": {} }\n'));
+  onMain(() => {
+    repo.write("strict/eslint-baseline.json", '{ "src/main.tsx": {} }\n');
+  });
   const baselined = lint();
   expect(baselined).not.toBe(before);
   onMain(() => repo.git("mv", "src/main.tsx", "src/app.tsx"));

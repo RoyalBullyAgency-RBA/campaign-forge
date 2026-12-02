@@ -1,4 +1,5 @@
 // What `bun run check` runs, part by part, and which tracked paths each part reads.
+import { findRenames } from "./baseline.ts";
 import { e2eSpecs, worktreeFiles, type E2eSpecs, type SpecMap } from "./e2e-specs.ts";
 import { gitOutput, type Check, type Part } from "./passes.ts";
 import { strictSuite } from "./strict-suite.ts";
@@ -21,15 +22,39 @@ const any =
 const app = any(under("src", "public"), oneOf("index.html", "vite.config.ts", "tailwind.config.ts", "postcss.config.js", ".env"));
 const browser = any(app, under("e2e"), oneOf("playwright.config.ts"));
 
+const isBaseline = (path: string) => /^strict\/[^/]+-baseline\.json$/.test(path);
+
+/** One commit of `git log --raw -z`: its renames and baseline changes, with their contents, or "" for neither. */
+function stepOf(entry: string): string {
+  const fields = entry.split("\0").filter((field) => field.trim() !== "");
+  const kept: string[] = [];
+  for (let at = 0; at < fields.length; ) {
+    const meta = fields[at] ?? "";
+    const status = meta.split(" ").at(-1) ?? "";
+    const count = /^[RC]/.test(status) ? 2 : 1;
+    const paths = fields.slice(at + 1, at + 1 + count);
+    if (count === 2 || paths.some(isBaseline)) kept.push(`${meta} ${paths.join(" ")}`);
+    at += 1 + count;
+  }
+  return kept.join("\t");
+}
+
 /**
- * The baselines are compared with the default branch: its tip gives the limits, and the common base the renames
- * (strict/baseline.ts). Each is a commit, so its ID stands for everything read from it.
+ * What the baselines' comparison reads from the default branch (strict/baseline.ts): the common base, which fixes the
+ * history up to it, and each first-parent commit since that renames a file or changes a baseline, with the contents.
+ * A commit that does neither leaves the limits as they were, so it leaves the key alone.
  */
 function defaultBranch(root: string): string {
   const main = gitOutput(root, ["rev-parse", "--verify", "--quiet", "refs/remotes/origin/main"]);
   if (main === undefined) return "default branch missing";
   const bases = gitOutput(root, ["merge-base", "--all", "HEAD", main]) ?? "";
-  return `default branch ${main}\nbases ${bases.split("\n").join(" ")}`;
+  const [base = ""] = bases.split("\n");
+  if (base === "") return `default branch ${main}, no common base`;
+  const format = ["--first-parent", "--diff-merges=first-parent", "--raw", "-z", "--no-abbrev", "--format=%x01"];
+  const log = gitOutput(root, ["log", ...format, ...findRenames, `${base}..${main}`]);
+  if (log === undefined) return `default branch ${main}, unreadable`;
+  const steps = log.split("\u0001").map(stepOf).filter((step) => step !== "");
+  return `bases ${bases.split("\n").join(" ")}\n${steps.join("\n")}`;
 }
 
 /** The paths a spec could read, not their contents: the map test checks each spec is in the map and each entry names one. */
