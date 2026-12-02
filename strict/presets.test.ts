@@ -51,7 +51,7 @@ const knipOthers: Entries = {
   ...Object.fromEntries(
     [
       ...["e2e/example.ts", "e2e/old.ts", "src/main.ts", "src/lib/old.ts"],
-      ...["baseline", "check-presets", "presets", "process", "prune-presets", "tools"].map((name) => `strict/${name}.ts`),
+      ...["baseline", "check-presets", "presets", "process", "prune-presets", "tools", "trace"].map((name) => `strict/${name}.ts`),
       ...["strict/dependency-cruiser.preset.js", "strict/generated.js"],
     ].map((file) => [file, { files: 1 }]),
   ),
@@ -202,7 +202,7 @@ class Repo {
 function makeRepo(): Repo {
   const repo = new Repo();
   for (const name of [
-    ...["check-presets.ts", "prune-presets.ts", "presets.ts", "tools.ts", "baseline.ts", "process.ts", "generated.js"],
+    ...["check-presets.ts", "prune-presets.ts", "presets.ts", "tools.ts", "baseline.ts", "process.ts", "trace.ts", "generated.js"],
     ...["deno.preset.json", "dependency-cruiser.preset.js", "knip.json"],
     ...["tsconfig.app.preset.json", "tsconfig.node.preset.json", "tsconfig.functions.preset.json"],
   ]) {
@@ -416,7 +416,7 @@ test.concurrent("tsc: after a syntax error, which leaves every type unchecked, t
 
 test.concurrent("dependency-cruiser: an import missing from package.json fails, in an edge function as in the app", () => {
   const repo = new Repo();
-  for (const name of ["tools.ts", "process.ts", "generated.js", "dependency-cruiser.preset.js", "tsconfig.functions.preset.json"]) {
+  for (const name of ["tools.ts", "process.ts", "trace.ts", "generated.js", "dependency-cruiser.preset.js", "tsconfig.functions.preset.json"]) {
     cpSync(join(strict, name), join(repo.root, "strict", name));
   }
   cpSync(join(dirname(strict), "tsconfig.app.json"), join(repo.root, "tsconfig.app.json"));
