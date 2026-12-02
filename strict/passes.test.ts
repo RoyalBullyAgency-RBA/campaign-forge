@@ -90,6 +90,29 @@ test.concurrent("a file checked out with CRLF and the same file written with LF 
   expect(repo.key()).toBe(checkedOut);
 });
 
+test.concurrent("lint and presets runs again when the default branch changes a baseline or renames a file, not for its other commits", () => {
+  const repo = new Repo();
+  repo.git("update-ref", "refs/remotes/origin/main", "HEAD");
+  repo.git("switch", "--quiet", "-c", "work");
+  const lint = () => repo.keys().get("lint and presets");
+  /** A commit pushed to the default branch, which this branch hasn't merged. */
+  const onMain = (change: () => void) => {
+    repo.git("switch", "--quiet", "--detach", "refs/remotes/origin/main");
+    change();
+    repo.commit();
+    repo.git("update-ref", "refs/remotes/origin/main", "HEAD");
+    repo.git("switch", "--quiet", "work");
+  };
+  const before = lint();
+  onMain(() => repo.write("src/other.tsx", "export const other = 1;\n"));
+  expect(lint()).toBe(before);
+  onMain(() => repo.write("strict/eslint-baseline.json", '{ "src/main.tsx": {} }\n'));
+  const baselined = lint();
+  expect(baselined).not.toBe(before);
+  onMain(() => repo.git("mv", "src/main.tsx", "src/app.tsx"));
+  expect(lint()).not.toBe(baselined);
+});
+
 test.concurrent("editing raises or a baseline keeps the key, editing the scripts or the lockfile changes it", () => {
   const repo = new Repo();
   const committed = repo.key();
