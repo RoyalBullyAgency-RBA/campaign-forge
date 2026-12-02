@@ -14,12 +14,23 @@ const notBuilt = (path: string): boolean =>
   (["e2e/", "strict/", "supabase/", "docs/", ".github/"].some((folder) => path.startsWith(folder)) && !builtFrom.has(path)) ||
   /^[^/]+\.md$/.test(path);
 
-export function buildKey(root: string): string {
+/**
+ * The `VITE_` variables the build would read from `env`, which win over the .env files. e2e/serve.ts sets the three
+ * Supabase ones itself, and NODE_ENV, so those never differ.
+ */
+const viteVariables = (env: NodeJS.ProcessEnv) =>
+  Object.entries(env)
+    .filter(([name]) => name.startsWith("VITE_") && !name.startsWith("VITE_SUPABASE_"))
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([name, value]) => `${name}=${value ?? ""}`)
+    .join("\n");
+
+export function buildKey(root: string, env: NodeJS.ProcessEnv = process.env): string {
   const git = (...args: string[]) => execFileSync("git", ["ls-files", "-z", ...args], { cwd: root, encoding: "utf8" });
   // Vite reads the .env files at the root even where git ignores them, such as .env.local.
   const listed = git("--cached", "--others", "--exclude-standard") + git("--others", "--ignored", "--exclude-standard", "--", ".env*");
   const paths = [...new Set(listed.split("\0").filter((path) => path !== "" && !notBuilt(path)))].sort();
-  const hash = createHash("sha256").update(`node ${process.version}\n`);
+  const hash = createHash("sha256").update(`node ${process.version}\n${viteVariables(env)}\n`);
   for (const path of paths) {
     const file = join(root, path);
     // A tracked file deleted on disk is listed too.

@@ -41,6 +41,13 @@ test.each([
   expect(repo.key()).toBe(before);
 });
 
+test("a VITE_ variable in the environment makes a new build; the ones e2e/serve.ts sets itself, and NODE_ENV, don't", () => {
+  const repo = makeRepo();
+  const plain = buildKey(repo.root, {});
+  expect(buildKey(repo.root, { VITE_FEATURE: "on" })).not.toBe(plain);
+  expect(buildKey(repo.root, { VITE_SUPABASE_URL: "http://elsewhere", NODE_ENV: "test" })).toBe(plain);
+});
+
 test.each([
   ["an app file", "src/main.tsx"],
   ["a new app file, not yet tracked", "src/new.tsx"],

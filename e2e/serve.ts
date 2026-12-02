@@ -16,6 +16,9 @@ const live = loadEnv("production", process.cwd(), "VITE_")["VITE_SUPABASE_URL"];
 process.env["VITE_SUPABASE_URL"] = FAKE_URL;
 process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] = FAKE_PUBLISHABLE_KEY;
 process.env["VITE_SUPABASE_PROJECT_ID"] = "fake-backend";
+// Always the production build: under Vitest, which sets NODE_ENV=test, Vite would make React's development build,
+// and the specs that reuse it would see its warnings. The build key doesn't hold NODE_ENV, since it's set here.
+process.env["NODE_ENV"] = "production";
 
 if (existsSync(join(outDir, "index.html"))) {
   console.log(`e2e: the app is unchanged, so this serves its build ${outDir}`);
