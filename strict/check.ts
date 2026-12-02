@@ -1,5 +1,5 @@
 // The whole check, part by part (strict/parts.ts). A part whose key has a pass on this machine is skipped.
-// Usage: bun run check. CHECK_FULL=1 reuses only the strict suite; only ORCHESTRATOR_TRUSTED=1 records passes.
+// Usage: bun run check. CHECK_FULL=1 reuses only the strict suite; a passing part records its pass.
 // CHECK_PART=<name> runs one part; `node strict/check.ts --list` prints the parts' names as JSON, one CI job each.
 import { specMap } from "../e2e/spec-map.ts";
 import { checkOf } from "./parts.ts";

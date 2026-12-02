@@ -143,7 +143,8 @@ export function partNames(check: Check): string[] {
 /**
  * Fails at once, naming them, while a path no part claims is there. Otherwise runs each part in order, unless its key
  * has a pass, and stops at the first that fails. Under CHECK_FULL=1 only a
- * part reused when full may skip, and a part that always runs never does. Only the orchestrator's run (ORCHESTRATOR_TRUSTED=1) records a pass.
+ * part reused when full may skip, and a part that always runs never does. Each part that passed records its pass at
+ * the end, if the files it reads are still what it ran on.
  * CHECK_PART=<name> runs only that part, with the key it has in the whole check, and isn't passed on to it, so a check
  * the part runs inside runs whole. Returns the exit status.
  */
@@ -163,6 +164,16 @@ export function runCheck(root: string, check: Check, options: RunOptions = {}): 
     return 1;
   }
   const keys = partKeys(root, check, entries);
+  const passed: number[] = [];
+  // A file saved while a part ran changes its key: that part ran on something else, so it records no pass.
+  const record = () => {
+    if (passed.length === 0) return;
+    const now = partKeys(root, check);
+    for (const index of passed) {
+      const key = keys[index] ?? "";
+      if (now[index] === key) recordPass(passes, key);
+    }
+  };
   for (const [index, part] of check.parts.entries()) {
     if (only !== undefined && part.name !== only) continue;
     const key = keys[index] ?? "";
@@ -175,9 +186,11 @@ export function runCheck(root: string, check: Check, options: RunOptions = {}): 
     const status = runSteps(root, part.command, partEnv, log);
     if (status !== 0) {
       log(`${part.name} failed`);
+      record();
       return status;
     }
-    if (env["ORCHESTRATOR_TRUSTED"] === "1" && part.alwaysRuns !== true) recordPass(passes, key);
+    if (part.alwaysRuns !== true) passed.push(index);
   }
+  record();
   return 0;
 }

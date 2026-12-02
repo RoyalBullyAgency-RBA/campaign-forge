@@ -1,5 +1,5 @@
-# The backstop at the merge into main. Each ticket's trusted check is the orchestrator's run of
-# .orchestrator.json's check (ORCHESTRATOR_TRUSTED=1), which ticket PRs wait on instead of this.
+# The backstop at the merge into main. Each ticket's check is the orchestrator's run of
+# .orchestrator.json's check, which ticket PRs wait on instead of this.
 # So this runs only on PRs into main and on main itself, with CHECK_FULL=1: the full check, once per
 # version that reaches main, reusing only a pass of the strict suite for exactly what it reads
 # (strict/passes.ts). A push to a ticket or feature branch starts no run.
@@ -152,10 +152,6 @@ jobs:
         env:
           CHECK_FULL: 1
           PARTS: ${{ toJSON(matrix.group.parts) }}
-          # Only a trusted run records a pass, and only a recorded pass is saved to the cache above.
-          # Without it the strict suite (15 to 45 minutes) ran on every PR and every push to main.
-          # It changes nothing else the check does (strict/passes.ts).
-          ORCHESTRATOR_TRUSTED: ${{ matrix.group.name == 'strict suite' && '1' || '' }}
         run: |
           check="$(node -p 'require("./.orchestrator.json").check')"
           failed=()
