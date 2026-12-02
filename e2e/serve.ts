@@ -1,7 +1,7 @@
 // Builds the app with its Supabase URL pointed at the fake host, once per build key, and serves it on the port it is
 // given. Every spec of a check, and the next check while the app is unchanged, reuses that build. The key comes from
 // e2e/isolation/run.ts, which may start git (e2e/build-key.ts); this runs under the guard, which may not.
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { build, loadEnv, preview } from "vite";
 import { builds, FAKE_PUBLISHABLE_KEY, FAKE_URL, servedRecord } from "./fake/host.ts";
@@ -27,6 +27,9 @@ if (existsSync(join(outDir, "index.html"))) {
 } else {
   // Built aside and moved in whole, so another run never serves half a build.
   const aside = `${outDir}.${String(process.pid)}`;
+  // The check's guard against repeated work (strict/trace.ts): a second build of one key in a run would show there.
+  const traced = process.env["CHECK_TRACE"];
+  if (traced !== undefined && traced !== "") appendFileSync(traced, `vite build e2e ${key}\n`);
   // Not minified, so that an error names the app's own functions.
   await build({ logLevel: "error", build: { outDir: aside, emptyOutDir: true, minify: false, reportCompressedSize: false } });
   try {

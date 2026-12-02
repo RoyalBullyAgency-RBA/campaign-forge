@@ -168,6 +168,9 @@ jobs:
         env:
           CHECK_FULL: 1
           PARTS: ${{ toJSON(matrix.group.parts) }}
+          # The guard against repeated work (strict/trace.ts). The strict suite's tests run the tools on
+          # purpose, many times over, so its job isn't traced.
+          CHECK_TRACE: ${{ matrix.group.name != 'strict suite' && format('{0}/check-trace.log', runner.temp) || '' }}
         run: |
           check="$(node -p 'require("./.orchestrator.json").check')"
           failed=()
@@ -176,6 +179,9 @@ jobs:
             CHECK_PART="$part" bash -c "$check" < /dev/null || failed+=("$part")
             echo "::endgroup::"
           done < <(node -p 'JSON.parse(process.env.PARTS).join("\n")')
+          if [ -n "$CHECK_TRACE" ] && [ -f "$CHECK_TRACE" ]; then
+            node strict/trace.ts "$CHECK_TRACE" || failed+=("repeated work")
+          fi
           for part in "${failed[@]}"; do echo "::error title=$part failed::see its group in this step's log"; done
           [ "${#failed[@]}" -eq 0 ]
 

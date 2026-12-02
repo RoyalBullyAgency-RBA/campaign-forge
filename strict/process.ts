@@ -1,6 +1,8 @@
 import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { basename, dirname, join, relative, resolve } from "node:path";
+import { trace } from "./trace.ts";
 
 export interface Output {
   status: number | null;
@@ -17,6 +19,13 @@ export function repoPath(path: string): string {
 }
 
 export function run(command: string, args: string[], env: NodeJS.ProcessEnv = process.env): Promise<Output> {
+  // git reads the repo many times on purpose, each with other arguments; the tools are what may repeat work.
+  if (command !== "git") {
+    // A file in a fresh temporary folder, such as ESLint's suppressions, would make two same runs look different.
+    const shown = (part: string) =>
+      resolve(part) !== part ? part : part.startsWith(tmpdir()) ? `<temp>/${basename(part)}` : part.startsWith(root) ? repoPath(part) : part;
+    trace([command === process.execPath ? "node" : command, ...args].map(shown).join(" "));
+  }
   return new Promise((done, fail) => {
     const child = spawn(command, args, { cwd: root, env: { ...env, NO_COLOR: "1" } });
     let stdout = "";
