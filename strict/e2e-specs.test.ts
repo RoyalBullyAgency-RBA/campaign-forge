@@ -190,6 +190,29 @@ test.concurrent.each([
   expect(repo.changedBy(edit, isolation, isolated)).toEqual(changes ? ["isolation tests"] : []);
 });
 
+test.concurrent("the smoke and proof specs, which the isolation tests run, get a part of their own only while the branch adds or edits them", () => {
+  const repo = new Repo();
+  repo.write("e2e/smoke.spec.ts", 'import { test } from "./test";\n');
+  repo.write("e2e/proof.spec.ts", 'import { test } from "./test";\n');
+  repo.commit();
+  const isolated: SpecMap = {
+    ...map,
+    specs: { ...map.specs, "e2e/smoke.spec.ts": ["src/pages/A.tsx"], "e2e/proof.spec.ts": ["src/pages/A.tsx"] },
+  };
+  // Added on the branch.
+  expect([...repo.specs(isolated).keys()]).toEqual(["e2e a.spec.ts", "e2e b.spec.ts", "e2e proof.spec.ts", "e2e smoke.spec.ts"]);
+  repo.git("update-ref", "refs/remotes/origin/main", "HEAD");
+  expect([...repo.specs(isolated).keys()]).toEqual(["e2e a.spec.ts", "e2e b.spec.ts"]);
+  repo.write("e2e/proof.spec.ts", 'import { test } from "./test";\ntest;\n');
+  expect(repo.specs(isolated).get("e2e proof.spec.ts")?.command).toEqual([
+    ["bun", "run", "test:e2e:browser"],
+    ["bun", "run", "test:e2e", "--forbid-only", "e2e/proof.spec.ts", `--repeat-each=${String(NEW_SPEC_RUNS)}`],
+  ]);
+  // Missing from the map, a spec's part runs on every check, as any spec's would.
+  const unmapped: SpecMap = { ...map, specs: { ...map.specs, "e2e/proof.spec.ts": ["src/pages/A.tsx"] } };
+  expect(repo.specs(unmapped).get("e2e smoke.spec.ts")?.alwaysRuns).toBe(true);
+});
+
 test.concurrent("the map test runs after every e2e part, so a spec missing from the map runs before it fails", () => {
   const repo = new Repo();
   repo.write("e2e/c.spec.ts", "export {};\n");
