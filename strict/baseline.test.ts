@@ -273,17 +273,14 @@ test.concurrent("an argument is an error", async () => {
   expect(output).toContain("takes no arguments");
 });
 
-test.concurrent("a new any in a baselined file fails", async () => {
+test.concurrent("a new any fails, in a baselined file and in a new file", async () => {
   const repo = makeBaselinedRepo();
   repo.write("src/lib/old.ts", header + anys(4));
-  expectExcess(await repo.check(), exceeded, counts("src/lib/old.ts", anyRule, 3, 4));
-});
-
-test.concurrent("a new any in a new file fails", async () => {
-  const repo = makeBaselinedRepo();
   repo.write("src/lib/math.ts", `export { value9 } from "./fresh";\n${header}`);
   repo.write("src/lib/fresh.ts", anys(1, 9));
-  expectExcess(await repo.check(), exceeded, counts("src/lib/fresh.ts", anyRule, 0, 1));
+  const result = await repo.check();
+  expectExcess(result, exceeded, counts("src/lib/old.ts", anyRule, 3, 4));
+  expectExcess(result, exceeded, counts("src/lib/fresh.ts", anyRule, 0, 1));
 });
 
 test.concurrent("many exceeded, stale and never-allowed counts and the list of every problem leave the end readable", async () => {
@@ -318,16 +315,18 @@ test.concurrent("a malformed or missing baseline fails", async () => {
   expect(missing.output).toContain(`${baselineFile} is missing`);
 });
 
-test.concurrent.each([
-  ["// eslint-disable-next-line", "noInlineConfig"],
-  ["// @ts-expect-error old", suppressionRule],
-  ["// deno-lint-ignore no-explicit-any", "no-warning-comments"],
-])("the inline suppression %s fails", async (comment, rule) => {
+test.concurrent("each inline suppression fails: // eslint-disable-next-line, // @ts-expect-error and // deno-lint-ignore", async () => {
   const repo = makeBaselinedRepo();
-  repo.write("src/lib/old.ts", `${header}${comment}\n${anys(3)}`);
+  // Each on line 2 of its own file.
+  const suppressions = [
+    ["src/lib/old.ts", "// eslint-disable-next-line", "noInlineConfig", anys(3)],
+    ["src/lib/math.ts", "// @ts-expect-error old", suppressionRule, "export const two = 2;\n"],
+    ["src/lib/third.ts", "// deno-lint-ignore no-explicit-any", "no-warning-comments", "export const three = 3;\n"],
+  ] as const;
+  for (const [file, comment, , rest] of suppressions) repo.write(file, `${header}${comment}\n${rest}`);
   const { status, output } = await repo.check();
   expect(status).toBe(1);
-  expect(output).toContain(`src/lib/old.ts:2:1  eslint  ${rule}`);
+  for (const [file, , rule] of suppressions) expect(output).toContain(`${file}:2:1  eslint  ${rule}`);
 });
 
 test.concurrent("an inline suppression cannot be baselined", async () => {
@@ -374,15 +373,15 @@ test.concurrent("a deleted file's entry is stale until pruned", async () => {
   expectPass(await repo.check());
 });
 
-test.concurrent.each(["no-floating-promises", "no-misused-promises"])("%s in an edge function is baselined like any rule", async (name) => {
+test.concurrent("no-floating-promises and no-misused-promises in an edge function are baselined like any rule", async () => {
   const repo = makeBaselinedRepo();
-  const rule = `@typescript-eslint/${name}`;
+  const [floating, misused] = ["@typescript-eslint/no-floating-promises", "@typescript-eslint/no-misused-promises"] as const;
   const file = "supabase/functions/hello/index.ts";
   const work = 'const work = (): Promise<string> => Promise.resolve("done");\n';
-  const problem = name === "no-floating-promises" ? "work();\n" : "[1].forEach(work);\n";
-  repo.write(file, `import { text } from "../_shared/text.ts";\n\nDeno.serve(() => new Response(text));\n${work}${problem}`);
-  expectExcess(await repo.check(), exceeded, counts(file, rule, 0, 1));
-  repo.baseline({ "src/lib/old.ts": { [anyRule]: 3 }, [file]: { [rule]: 1 } });
+  repo.write(file, `import { text } from "../_shared/text.ts";\n\nDeno.serve(() => new Response(text));\n${work}work();\n[1].forEach(work);\n`);
+  const result = await repo.check();
+  for (const rule of [floating, misused]) expectExcess(result, exceeded, counts(file, rule, 0, 1));
+  repo.baseline({ "src/lib/old.ts": { [anyRule]: 3 }, [file]: { [floating]: 1, [misused]: 1 } });
   expectPass(await repo.check());
 });
 
