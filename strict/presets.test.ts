@@ -384,6 +384,16 @@ test.concurrent("a tool that cannot run fails, and the prune then writes no base
   expect(repo.read(tool.baseline)).toBe(before);
 });
 
+test.concurrent("tsc: after a syntax error, which leaves every type unchecked, tsc could not run", async () => {
+  const repo = makeRepo();
+  const tool = named("tsc");
+  repo.write(tool.file, `${tool.text(3)}export const broken = (;\n`);
+  const result = await repo.check();
+  expect(result.status).toBe(1);
+  expect(result.end).toContain("tsc could not run");
+  expect(result.end).not.toContain(stale);
+});
+
 test.concurrent("dependency-cruiser: an import missing from package.json fails, in an edge function as in the app", () => {
   const repo = new Repo();
   for (const name of ["tools.ts", "process.ts", "generated.js", "dependency-cruiser.preset.js", "tsconfig.functions.preset.json"]) {
