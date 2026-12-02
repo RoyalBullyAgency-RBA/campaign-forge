@@ -127,8 +127,14 @@ export function readBaseline(file = baselinePath): Counts {
 
 const raiseFields = ["tool", "file", "rule", "count", "reason"];
 
+/**
+ * Tools whose baseline is empty and stays empty: the check runs tsc and deno check only with the strict presets, so a
+ * raise for them would let through an error the repo's own configs report (strict/types-covered.test.ts).
+ */
+export const zeroTolerance = ["tsc", "deno check"];
+
 /** Each entry names a tool that has a baseline, a file, a rule, the count it may hold and why, and only once. */
-function parseRaises(json: string, source: string, hasBaseline: (tool: string) => boolean): Raise[] {
+export function parseRaises(json: string, source: string, hasBaseline: (tool: string) => boolean): Raise[] {
   const list: unknown = JSON.parse(json);
   if (!Array.isArray(list)) throw new Error(`${source} is not a list`);
   const seen = new Set<string>();
