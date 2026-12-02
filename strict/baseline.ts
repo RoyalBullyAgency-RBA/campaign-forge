@@ -153,6 +153,9 @@ export function parseRaises(json: string, source: string, hasBaseline: (tool: st
     if (typeof count !== "number" || !Number.isInteger(count) || count < 1) {
       throw new Error(`${at}: the count is not a whole number above 0`);
     }
+    if (zeroTolerance.includes(tool)) {
+      throw new Error(`${at}: ${tool} allows no problems, so it takes no raise: fix the error instead`);
+    }
     if (!hasBaseline(tool)) throw new Error(`${at}: ${tool} has no baseline at ${baselineOf(tool)}`);
     const key = [tool, file, rule].join("\0");
     if (seen.has(key)) throw new Error(`${at} lists ${rule} in ${file} for ${tool} again`);

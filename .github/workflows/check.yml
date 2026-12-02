@@ -119,7 +119,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/campaign-forge/passes
-          key: strict-tests-${{ runner.os }}-${{ runner.arch }}-${{ steps.git.outputs.version }}-${{ hashFiles('strict/**', '!strict/*-baseline.json', '!strict/raises.json', '!strict/proof.ts', '!strict/types/**', 'package.json', 'bun.lock', 'tsconfig*.json', '.orchestrator.json', '.github/workflows/check.yml') }}
+          key: strict-tests-${{ runner.os }}-${{ runner.arch }}-${{ steps.git.outputs.version }}-${{ hashFiles('strict/**', '!strict/*-baseline.json', '!strict/raises.json', '!strict/proof.ts', '!strict/types/**', 'package.json', 'bun.lock', 'tsconfig*.json', 'supabase/functions/deno.json', '.orchestrator.json', '.github/workflows/check.yml') }}
       - run: bun install --frozen-lockfile
       - if: github.event_name == 'push' && matrix.group.name == 'checks' && steps.bun-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6

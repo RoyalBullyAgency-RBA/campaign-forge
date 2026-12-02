@@ -2,7 +2,14 @@
 import type { Part } from "./passes.ts";
 
 /** What the tests read besides the strict folder: the scripts, the installed packages, the configs they copy. */
-const inputs = new Set(["package.json", "bun.lock", "tsconfig.json", "tsconfig.app.json", "tsconfig.node.json"]);
+const inputs = new Set([
+  "package.json",
+  "bun.lock",
+  "tsconfig.json",
+  "tsconfig.app.json",
+  "tsconfig.node.json",
+  "supabase/functions/deno.json",
+]);
 
 /**
  * In the strict folder but never read by its tests: the baselines and raises are rewritten by the prunes and the tests

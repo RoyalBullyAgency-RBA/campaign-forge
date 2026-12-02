@@ -118,7 +118,7 @@ test.concurrent("changing a file under supabase/functions changes the keys of th
   const before = repo.keys();
   repo.write("supabase/functions/hello/index.ts", "export const hello = 1;\n");
   // deno lint and the baselines read the functions too.
-  expect(changed(before, repo.keys())).toEqual(["types", "lint and presets", "functions tests"]);
+  expect(changed(before, repo.keys())).toEqual(["lint and presets", "functions tests"]);
 });
 
 test.concurrent.each(["bun.lock", "package.json", "tsconfig.app.json", "strict/check.ts"])(

@@ -37,15 +37,9 @@ const browserFileNames = (root: string) => worktreeFiles(root).filter(browser).j
 
 const MAP_TEST = "e2e/spec-map.test.ts";
 
+// No part runs `bun run typecheck`: the presets run tsc and deno check over the same files, stricter, and allow no
+// problems (strict/types-covered.test.ts).
 const parts: Part[] = [
-  {
-    name: "types",
-    command: [["bun", "run", "typecheck"]],
-    reads: any(
-      under("src", "e2e", "supabase/functions"),
-      oneOf("vite.config.ts", "vitest.config.ts", "playwright.config.ts", "playwright.signed-in.config.ts"),
-    ),
-  },
   {
     name: "lint and presets",
     command: [
