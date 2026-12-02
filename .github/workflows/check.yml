@@ -1,7 +1,8 @@
 # The backstop at the merge into main. Each ticket's trusted check is the orchestrator's run of
 # .orchestrator.json's check (ORCHESTRATOR_TRUSTED=1), which ticket PRs wait on instead of this.
-# So this runs only on PRs into main and on main itself, with CHECK_FULL=1: the full check, nothing
-# reused, once per version that reaches main. A push to a ticket or feature branch starts no run.
+# So this runs only on PRs into main and on main itself, with CHECK_FULL=1: the full check, once per
+# version that reaches main, reusing only a pass of the strict suite for exactly what it reads
+# (strict/passes.ts). A push to a ticket or feature branch starts no run.
 name: Check
 
 on:
@@ -27,12 +28,15 @@ env:
   DENO_VERSION: 2.9.7
 
 jobs:
-  # The check's parts by name (strict/parts.ts), one job each below, so they run side by side.
+  # The check's parts by name (strict/parts.ts), in a few jobs that run side by side: the strict
+  # suite alone, the parts that open Chromium (the e2e specs and the isolation tests) split over
+  # BROWSER_JOBS jobs, and every other part in one. A job per part spent most of its minutes setting
+  # up and installing Chromium, and a run's 24 jobs queued behind the plan's 20 at once.
   parts:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
-      names: ${{ steps.list.outputs.names }}
+      groups: ${{ steps.list.outputs.groups }}
     steps:
       # The e2e parts' commands depend on what the branch changed since origin/main.
       - uses: actions/checkout@v7
@@ -43,19 +47,38 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
       - id: list
         shell: bash
-        run: echo "names=$(node strict/check.ts --list)" >> "$GITHUB_OUTPUT"
+        env:
+          BROWSER_JOBS: 3
+        run: |
+          NAMES="$(node strict/check.ts --list)" node -e '
+            const names = JSON.parse(process.env.NAMES);
+            const jobs = Number(process.env.BROWSER_JOBS);
+            const browser = (name) => name.startsWith("e2e ") || name === "isolation tests";
+            const opening = names.filter(browser);
+            const groups = [
+              { name: "strict suite", browser: false, parts: names.filter((name) => name === "strict suite") },
+              { name: "checks", browser: false, parts: names.filter((name) => name !== "strict suite" && !browser(name)) },
+              ...Array.from({ length: jobs }, (_, job) => ({
+                name: `browser ${job + 1}/${jobs}`,
+                browser: true,
+                parts: opening.filter((_, index) => index % jobs === job),
+              })),
+            ].filter(({ parts }) => parts.length > 0);
+            for (const { name, parts } of groups) console.error(`${name}: ${parts.join(", ")}`);
+            console.log(`groups=${JSON.stringify(groups)}`);
+          ' >> "$GITHUB_OUTPUT"
 
   part:
     needs: parts
-    name: ${{ matrix.part }}
+    name: ${{ matrix.group.name }}
     strategy:
-      # Every part reports, as the whole check would only if each passed.
+      # Every job reports, as the whole check would only if each part passed.
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(needs.parts.outputs.names) }}
+        group: ${{ fromJSON(needs.parts.outputs.groups) }}
     runs-on: ubuntu-24.04
-    # The strict tools' own tests take about 25 minutes whenever strict/ changes
-    # (otherwise a cached pass skips them); each other part takes a few.
+    # The strict tools' own tests take 15 to 45 minutes whenever what they read changes (otherwise a
+    # cached pass skips them); each other job takes a few.
     timeout-minutes: 50
     defaults:
       run:
@@ -65,14 +88,17 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      # The pinned tools, and their stores cached.
+      # The pinned tools, and their stores cached. A PR only restores the caches main saved: each
+      # PR's own copies (370 MB a bun.lock) filled the 10 GB the repo gets, and only that PR could
+      # read them.
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: ${{ env.BUN_VERSION }}
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
-      - uses: actions/cache@v6
+      - id: bun-cache
+        uses: actions/cache/restore@v6
         with:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
@@ -81,23 +107,65 @@ jobs:
           deno-version: ${{ env.DENO_VERSION }}
           cache: true
           cache-hash: ${{ hashFiles('supabase/functions/**') }}
-      - uses: actions/cache@v6
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-      # A pass of the strict tools' own tests, kept for what they read (strict/strict-suite.ts), so the
-      # check skips them when none of it changed. Saved only when the job passes, by each part's job.
-      - uses: actions/cache@v6
+      # A pass of the strict tools' own tests, kept by strict/passes.ts under a key of exactly what
+      # they read (strict/strict-suite.ts), the global inputs (strict/parts.ts) and the tools'
+      # versions. This key covers all of those, so it never brings back a pass for other inputs
+      # (and a pass whose key doesn't match is never used). Saved only when the job passes; a PR's
+      # copy is seen only by that PR, so main runs the suite once after a change to what it reads.
+      - if: matrix.group.name == 'strict suite'
+        id: git
+        run: echo "version=$(git --version | tr ' ' '-')" >> "$GITHUB_OUTPUT"
+      - if: matrix.group.name == 'strict suite'
+        uses: actions/cache@v6
         with:
           path: ~/.cache/campaign-forge/passes
-          key: strict-tests-${{ runner.os }}-${{ matrix.part }}-${{ hashFiles('strict/**', '!strict/*-baseline.json', '!strict/raises.json', '!strict/proof.ts', '!strict/types/**', 'package.json', 'bun.lock', 'tsconfig.json', 'tsconfig.app.json', 'tsconfig.node.json') }}
+          key: strict-tests-${{ runner.os }}-${{ runner.arch }}-${{ steps.git.outputs.version }}-${{ hashFiles('strict/**', '!strict/*-baseline.json', '!strict/raises.json', '!strict/proof.ts', '!strict/types/**', 'package.json', 'bun.lock', 'tsconfig*.json', '.orchestrator.json', '.github/workflows/check.yml') }}
+      - run: bun install --frozen-lockfile
+      - if: github.event_name == 'push' && matrix.group.name == 'checks' && steps.bun-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ steps.bun-cache.outputs.cache-primary-key }}
+      # Chromium, only for the jobs that open it, cached for the Playwright version bun.lock installs.
       # On Linux, Chromium's system libraries need root, which the check does not have.
-      - run: bun install --frozen-lockfile && bunx playwright install --with-deps chromium
+      - if: matrix.group.browser
+        id: playwright
+        run: |
+          echo "version=$(node -p 'require("@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"
+          # Playwright's default is half the cores (playwright.config.ts sets no workers).
+          echo "cores: nproc $(nproc), os.cpus() $(node -p 'require("os").cpus().length')"
+      - if: matrix.group.browser
+        id: playwright-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - if: matrix.group.browser
+        run: bunx playwright install --with-deps chromium
+      - if: github.event_name == 'push' && startsWith(matrix.group.name, 'browser 1/') && steps.playwright-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.playwright-cache.outputs.cache-primary-key }}
+      # Each part of the job in turn, every one even after one fails, as its own job would.
       - name: Check
         env:
           CHECK_FULL: 1
-          CHECK_PART: ${{ matrix.part }}
-        run: bash -c "$(node -p 'require("./.orchestrator.json").check')"
+          PARTS: ${{ toJSON(matrix.group.parts) }}
+          # Only a trusted run records a pass, and only a recorded pass is saved to the cache above.
+          # Without it the strict suite (15 to 45 minutes) ran on every PR and every push to main.
+          # It changes nothing else the check does (strict/passes.ts).
+          ORCHESTRATOR_TRUSTED: ${{ matrix.group.name == 'strict suite' && '1' || '' }}
+        run: |
+          check="$(node -p 'require("./.orchestrator.json").check')"
+          failed=()
+          while IFS= read -r part; do
+            echo "::group::$part"
+            CHECK_PART="$part" bash -c "$check" < /dev/null || failed+=("$part")
+            echo "::endgroup::"
+          done < <(node -p 'JSON.parse(process.env.PARTS).join("\n")')
+          for part in "${failed[@]}"; do echo "::error title=$part failed::see its group in this step's log"; done
+          [ "${#failed[@]}" -eq 0 ]
 
   # One status to require: it passes only when the list and every part's job passed.
   check:
