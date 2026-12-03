@@ -252,7 +252,7 @@ function useStoreValue() {
     },
 
     createInvite(role: Role): Invite {
-      const invite = { id: newId("inv"), role, link: `https://campaign-forge.example/join/${newId("t").slice(-8)}`, createdAt: today() };
+      const invite = { id: newId("inv"), role, link: `https://app.campaignforgehq.com/join/${newId("t").slice(-8)}`, createdAt: today() };
       set((p) => ({ ...p, invites: [invite, ...p.invites] }));
       log(`Would create a ${role} invite link. No email is sent.`);
       return invite;

@@ -1,5 +1,7 @@
 // PROTOTYPE, throwaway. Campaign Forge v2 mock: every client, person, voice and number here is made up.
-// Nothing is saved or sent anywhere; reloading the page resets it. Phones use 555-01xx, domains use .example.
+// Nothing is saved or sent anywhere; reloading the page resets it. Phones use 555-01xx, the range kept for fiction,
+// behind a real area code. Domains look real but were checked unregistered on 4 Dec 2026 (no DNS), so no link
+// points at a real business; riversideroofing.com, for one, is a real company's.
 
 export type Unsure = { note: string; source: string };
 
@@ -80,9 +82,9 @@ export type BrandKey = "logos" | "colors";
 
 export const BUSINESS_FIELDS: FieldDef<BusinessKey>[] = [
   { key: "nameInContent", label: "Business name", description: "Spelled exactly as content should write it.", required: true, single: true, placeholder: "Riverside Roofing", addLabel: "Add name" },
-  { key: "phones", label: "Phone", description: "", required: true, single: true, placeholder: "(555) 010-0000", addLabel: "Add phone" },
-  { key: "emails", label: "Email", description: "", single: true, placeholder: "hello@business.example", addLabel: "Add email" },
-  { key: "websites", label: "Website", description: "", single: true, placeholder: "business.example", addLabel: "Add website" },
+  { key: "phones", label: "Phone", description: "", required: true, single: true, placeholder: "(217) 555-0100", addLabel: "Add phone" },
+  { key: "emails", label: "Email", description: "", single: true, placeholder: "office@yourbusiness.com", addLabel: "Add email" },
+  { key: "websites", label: "Website", description: "", single: true, placeholder: "yourbusiness.com", addLabel: "Add website" },
   { key: "address", label: "Address", description: "", single: true, placeholder: "1200 River Rd, Springfield, IL 62701", addLabel: "Add address" },
 ];
 
@@ -216,9 +218,9 @@ export function seedClients(): Client[] {
       updatedBy: "Jordan Reyes",
       business: {
         nameInContent: [e("Riverside Roofing")],
-        phones: [e("(555) 010-2231")],
-        emails: [e("hello@riverside-roofing.example")],
-        websites: [e("riverside-roofing.example")],
+        phones: [e("(217) 555-0148")],
+        emails: [e("office@riversideroofingil.com")],
+        websites: [e("riversideroofingil.com")],
         address: [e("1200 River Rd, Springfield, IL 62701")],
       },
       brand: {
@@ -243,7 +245,7 @@ export function seedClients(): Client[] {
       updatedBy: "Stefan",
       business: {
         nameInContent: [e("Summit Pest Control")],
-        websites: [e("summitpest.example")],
+        websites: [e("summitpestcontrolil.com")],
       },
       brand: { colors: [e("#14532D", { label: "Main" })] },
       people: [],
@@ -255,9 +257,9 @@ export function seedClients(): Client[] {
 
 export function seedMembers(): Member[] {
   return [
-    { id: "m-you", name: "Stefan", email: "stefan@agency.example", role: "Owner", joinedAt: "2026-11-01", you: true },
-    { id: "m-priya", name: "Priya Nair", email: "priya@agency.example", role: "Admin", joinedAt: "2026-11-12" },
-    { id: "m-jordan", name: "Jordan Reyes", email: "jordan@agency.example", role: "Member", joinedAt: "2026-11-19" },
+    { id: "m-you", name: "Stefan", email: "stefan@tallgrassmarketingco.com", role: "Owner", joinedAt: "2026-11-01", you: true },
+    { id: "m-priya", name: "Priya Nair", email: "priya@tallgrassmarketingco.com", role: "Admin", joinedAt: "2026-11-12" },
+    { id: "m-jordan", name: "Jordan Reyes", email: "jordan@tallgrassmarketingco.com", role: "Member", joinedAt: "2026-11-19" },
   ];
 }
 

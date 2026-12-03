@@ -1,7 +1,7 @@
 // PROTOTYPE, throwaway. A client's pages: the page header, Profile (Business, Brand, People, Reference objects) and Settings.
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
-import { Check, CircleAlert, FileImage, Pencil, Plus, Trash2, TriangleAlert, X } from "lucide-react";
+import { Check, CircleAlert, ExternalLink, FileImage, Pencil, Plus, Trash2, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -263,6 +263,15 @@ function FileSwatch({ entry, small }: { entry: Entry; small?: boolean }) {
   );
 }
 
+// A website opens in a new tab and an email opens a new message. A website typed without https:// gets it.
+function linkOf(key: string, value: string) {
+  const v = value.trim();
+  if (!v) return undefined;
+  if (key === "websites") return /^https?:\/\//i.test(v) ? v : `https://${v}`;
+  if (key === "emails") return v.includes("@") ? `mailto:${v}` : undefined;
+  return undefined;
+}
+
 function ValueView({ def, entries }: { def: FieldDef<string>; entries: Entry[] }) {
   if (entries.length === 0)
     return (
@@ -295,9 +304,22 @@ function ValueView({ def, entries }: { def: FieldDef<string>; entries: Entry[] }
           <ValueBox unsure={!!x.unsure}>
             {def.kind === "color" && <span className="h-5 w-5 shrink-0 rounded border" style={{ background: isHex(x.value) ? normHex(x.value) : "transparent" }} aria-hidden />}
             {def.kind === "file" && <FileSwatch entry={x} small />}
-            <span className={cn("min-w-0 truncate", def.kind === "color" && "tabular-nums", def.key === "nameInContent" && "font-medium")}>
-              {def.kind === "color" && isHex(x.value) ? normHex(x.value) : x.value}
-            </span>
+            {linkOf(def.key, x.value) ? (
+              <a
+                href={linkOf(def.key, x.value)}
+                target={def.key === "websites" ? "_blank" : undefined}
+                rel="noreferrer"
+                className="inline-flex min-w-0 items-center gap-1.5 underline-offset-4 hover:underline"
+                title={def.key === "websites" ? `Open ${x.value} in a new tab` : `Write to ${x.value}`}
+              >
+                <span className="min-w-0 truncate">{x.value}</span>
+                {def.key === "websites" && <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />}
+              </a>
+            ) : (
+              <span className={cn("min-w-0 truncate", def.kind === "color" && "tabular-nums", def.key === "nameInContent" && "font-medium")}>
+                {def.kind === "color" && isHex(x.value) ? normHex(x.value) : x.value}
+              </span>
+            )}
             <span className="ml-auto flex shrink-0 items-center gap-1.5">
               {x.label && <Badge>{x.label}</Badge>}
               {x.unsure && <UnsureMark />}
