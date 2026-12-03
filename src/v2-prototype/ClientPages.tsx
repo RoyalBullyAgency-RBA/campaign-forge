@@ -17,12 +17,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import {
   BRAND_FIELDS,
   BUSINESS_FIELDS,
   SECTIONS,
-  VOICE_MODELS,
+  IPA_MODELS,
   missingForReady,
   missingSentence,
   newId,
@@ -338,6 +339,12 @@ function EntryEditor({ def, entries, onChange }: { def: FieldDef<string>; entrie
                 className={cn("h-9 min-w-[8rem] flex-1", def.kind === "color" && "max-w-[9rem] tabular-nums uppercase", x.unsure && "border-warning/70")}
               />
             )}
+            {def.kind === "address" && (
+              <label className="flex h-9 items-center gap-2 text-sm">
+                <Switch checked={x.label === "Shown publicly"} onCheckedChange={(on) => update(x.id, { label: on ? "Shown publicly" : "Hidden" })} aria-label="Show the address publicly" />
+                Show publicly
+              </label>
+            )}
             {def.labelPlaceholder && (
               <Input
                 value={x.label ?? ""}
@@ -489,7 +496,7 @@ function BusinessCard({ c }: { c: Client }) {
     <FieldsCard
       id="business"
       title="Business"
-      description="Only the name in content and one phone are required. The rest is there when it helps."
+      description="Exact facts only, the same everywhere the business is listed. Services, offers and cities served are left to each reel's copy."
       defs={BUSINESS_FIELDS}
       values={c.business}
       onSave={(v) => saveBusiness(c.id, v)}
@@ -678,11 +685,7 @@ export function ClientSettingsPage() {
           <SettingRow
             label="Voice model"
             htmlFor="voice-model"
-            description={
-              voiceModel(c.voiceModel).appliesIpa
-                ? "This model applies a person's IPA. Without IPA, it uses their spelling."
-                : "This model ignores IPA, so it uses each person's spelling."
-            }
+            description="Only models that apply a person's IPA are offered."
             end
           >
             <Select
@@ -697,12 +700,9 @@ export function ClientSettingsPage() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {VOICE_MODELS.map((m) => (
+                {IPA_MODELS.map((m) => (
                   <SelectItem key={m.id} value={m.id}>
-                    <span className="flex w-full items-center justify-between gap-4">
-                      {m.name}
-                      <span className="text-xs text-muted-foreground">{m.appliesIpa ? "applies IPA" : "ignores IPA"}</span>
-                    </span>
+                    {m.name}
                   </SelectItem>
                 ))}
               </SelectContent>

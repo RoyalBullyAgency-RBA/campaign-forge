@@ -53,10 +53,9 @@ export type Person = {
   title: string;
   photos: Photo[];
   voiceId: string;
-  // Optional IPA, stored bare with real ˈ and ˌ. Real app: a phoneme rule in the client's "IPA" dictionary.
+  // Optional IPA, stored bare with real ˈ and ˌ, and the only way to set a pronunciation: the field takes IPA
+  // symbols only, so a plain respelling can't be saved. Real app: a phoneme rule in the client's IPA dictionary.
   ipa: string;
-  // Optional plain spelling ("Shiv-awn"). Real app: an alias rule in the client's "spelling" dictionary. Every model applies it.
-  sayAs: string;
 };
 
 export type RefObject = { id: string; name: string; photos: Photo[] };
@@ -67,15 +66,17 @@ export type FieldDef<K extends string> = {
   description: string;
   required?: boolean;
   single?: boolean;
-  kind?: "text" | "color" | "file";
+  kind?: "text" | "color" | "file" | "address";
   placeholder?: string;
   // Shown when an entry can carry a label (phones, logos, colors).
   labelPlaceholder?: string;
   addLabel: string;
 };
 
-export type BusinessKey = "nameInContent" | "phones" | "emails" | "websites" | "services" | "cities" | "offers";
-export type BrandKey = "logos" | "colors" | "tagline";
+// Only exact facts, each in a strict shape (2 Dec, research note client-profile-fields.md). Services, offers,
+// cities served, tagline, email and the like are left to each reel's copy, so nobody keeps lists that go stale.
+export type BusinessKey = "nameInContent" | "phones" | "websites" | "address";
+export type BrandKey = "logos" | "colors";
 
 export const BUSINESS_FIELDS: FieldDef<BusinessKey>[] = [
   {
@@ -96,17 +97,21 @@ export const BUSINESS_FIELDS: FieldDef<BusinessKey>[] = [
     labelPlaceholder: "Google, truck wrap…",
     addLabel: "Add phone",
   },
-  { key: "emails", label: "Email", description: "A public address for the business.", placeholder: "hello@business.example", addLabel: "Add email" },
-  { key: "websites", label: "Website", description: "The business's own site.", placeholder: "business.example", addLabel: "Add website" },
-  { key: "services", label: "Services", description: "What the business does, one per line.", placeholder: "Roof repair", addLabel: "Add service" },
-  { key: "cities", label: "Cities served", description: "Towns and areas they work in.", placeholder: "Springfield", addLabel: "Add city" },
-  { key: "offers", label: "Offers", description: "Current deals, like a free inspection.", placeholder: "Free roof inspection", addLabel: "Add offer" },
+  { key: "websites", label: "Website", description: "The business's own site.", single: true, placeholder: "business.example", addLabel: "Add website" },
+  {
+    key: "address",
+    label: "Address",
+    description: "One exact address, the same everywhere the business is listed. Roofers usually keep it hidden from customers.",
+    single: true,
+    kind: "address",
+    placeholder: "1200 River Rd, Springfield, IL 62701",
+    addLabel: "Add address",
+  },
 ];
 
 export const BRAND_FIELDS: FieldDef<BrandKey>[] = [
-  { key: "logos", label: "Logos", description: "Label each so the team can tell them apart.", kind: "file", labelPlaceholder: "Dark, light, square…", addLabel: "Add logo" },
-  { key: "colors", label: "Colors", description: "Content uses them only when you choose to.", kind: "color", placeholder: "#1E3A8A", labelPlaceholder: "Main, accent…", addLabel: "Add color" },
-  { key: "tagline", label: "Tagline", description: "The line the business uses about itself.", single: true, placeholder: "Roofs done right, the first time.", addLabel: "Add tagline" },
+  { key: "logos", label: "Logos", description: "One for light backgrounds, one for dark.", kind: "file", labelPlaceholder: "Light, dark…", addLabel: "Add logo" },
+  { key: "colors", label: "Colors", description: "Each with its role.", kind: "color", placeholder: "#1E3A8A", labelPlaceholder: "Main, accent…", addLabel: "Add color" },
 ];
 
 export type Client = {
@@ -129,6 +134,7 @@ export type Client = {
 // ---- ElevenLabs text-to-speech models ----
 // The API doesn't say which models apply phoneme rules (GET /v1/models has no such field), so the app keeps this list itself.
 // Per the two newest ElevenLabs guides: v4, v4 Turbo, v3 and Flash v2 apply them; Flash v2.5 and Multilingual v2 skip them silently.
+// Pronunciation is IPA only, so only the models that apply it are offered (IPA_MODELS).
 
 export type VoiceModelId = "eleven_v4" | "eleven_v4_turbo" | "eleven_v3" | "eleven_flash_v2" | "eleven_flash_v2_5" | "eleven_multilingual_v2";
 export type VoiceModel = { id: VoiceModelId; name: string; short: string; appliesIpa: boolean };
@@ -143,15 +149,12 @@ export const VOICE_MODELS: VoiceModel[] = [
 ];
 
 export const voiceModel = (id: VoiceModelId) => VOICE_MODELS.find((m) => m.id === id) ?? VOICE_MODELS[0];
+export const IPA_MODELS = VOICE_MODELS.filter((m) => m.appliesIpa);
 
-// Which of a person's fields a model will use for their name.
-export type NameSource = "ipa" | "spelling" | "name";
-export function nameSource(p: Pick<Person, "ipa" | "sayAs">, model: VoiceModel): NameSource {
-  if (p.ipa.trim() && model.appliesIpa) return "ipa";
-  if (p.sayAs.trim()) return "spelling";
-  return "name";
-}
-export const SOURCE_LABEL: Record<NameSource, string> = { ipa: "IPA", spelling: "spelling", name: "name as written" };
+// IPA symbols only: lowercase letters, the IPA letters, stress and length marks, syllable dots, ties and spaces.
+// No capitals, digits or hyphens, so "Dayl Whit-uh-ker" is refused and only real IPA is saved.
+const IPA_OK = /^[a-zæçðøħŋœɐɑɒɓɔɕɖɗɘəɚɛɜɝɞɟɠɡɢɣɤɥɦɧɨɩɪɫɬɭɮɯɰɱɲɳɴɵɶɸɹɺɻɼɽɾɿʀʁʂʃʄʈʉʊʋʌʍʎʏʐʑʒʔʕʘʙʛʜʝʟʡʢβθχˈˌːˑ.\u0300-\u036f\u035c\u0361‿ ]*$/;
+export const ipaProblems = (ipa: string) => [...new Set([...ipa].filter((ch) => !IPA_OK.test(ch)))];
 
 export type Role = "Owner" | "Admin" | "Member";
 export type Member = { id: string; name: string; email: string; role: Role; joinedAt: string; you?: boolean };
@@ -167,10 +170,10 @@ export const localDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() 
 const daysAgo = (days: number) => localDate(new Date(Date.now() - days * 86_400_000));
 
 export function emptyBusiness(): Client["business"] {
-  return { nameInContent: [], phones: [], emails: [], websites: [], services: [], cities: [], offers: [] };
+  return { nameInContent: [], phones: [], websites: [], address: [] };
 }
 export function emptyBrand(): Client["brand"] {
-  return { logos: [], colors: [], tagline: [] };
+  return { logos: [], colors: [] };
 }
 
 // ---- Mock ElevenLabs account ----
@@ -211,9 +214,8 @@ const dale: Person = {
   photos: [ph("dale-headshot.jpg"), ph("dale-on-roof.jpg"), ph("dale-with-truck.jpg")],
   voiceId: "r7Qd2VwLk9Tz4HcN1pXa",
   ipa: "deɪl ˈwɪtəkər",
-  sayAs: "Dayl Whit-uh-ker",
 };
-const marisol: Person = { id: "p-marisol", name: "Marisol Vega", title: "Office manager", photos: [ph("marisol-front-desk.jpg")], voiceId: "b9Ty4KmE2uQo6LcV0rFa", ipa: "", sayAs: "Mah-ree-sole Vay-gah" };
+const marisol: Person = { id: "p-marisol", name: "Marisol Vega", title: "Office manager", photos: [ph("marisol-front-desk.jpg")], voiceId: "b9Ty4KmE2uQo6LcV0rFa", ipa: "mɑːriˈsoʊl ˈveɪɡə" };
 
 function client(c: Omit<Client, "business" | "brand" | "voiceModel" | "tone"> & { voiceModel?: VoiceModelId; tone?: string; business?: Partial<Client["business"]>; brand?: Partial<Client["brand"]> }): Client {
   return { voiceModel: "eleven_v4", tone: "Calm, steady, confident", ...c, business: { ...emptyBusiness(), ...c.business }, brand: { ...emptyBrand(), ...c.brand } };
@@ -234,21 +236,17 @@ export function seedClients(): Client[] {
           e("(555) 010-7788", { label: "Tracking line (CallSling)" }),
           e("(555) 010-4410", { label: "Facebook", unsure: { note: "Only two old posts list this number. It may be retired.", source: "Facebook page, posts from 2024" } }),
         ],
-        emails: [e("hello@riverside-roofing.example")],
         websites: [e("riverside-roofing.example")],
-        services: [e("Roof repair"), e("Full replacement"), e("Gutters"), e("Storm damage inspections")],
-        cities: [e("Springfield"), e("Shelbyville", { unsure: { note: "The website lists it, the Google profile doesn't.", source: "Website footer" } }), e("Ogdenville")],
-        offers: [e("Free roof inspection")],
+        address: [e("1200 River Rd, Springfield, IL 62701", { label: "Hidden" })],
       },
       brand: {
         logos: [e("riverside-logo-dark.png", { label: "Dark" }), e("riverside-logo-light.png", { label: "Light" })],
         colors: [e("#1E3A8A", { label: "Main" }), e("#F59E0B", { label: "Accent" })],
-        tagline: [e("Roofs done right, the first time.")],
       },
       people: [
         dale,
         marisol,
-        { id: "p-rivet", name: "Rivet the beaver", title: "Mascot", photos: [ph("rivet-front.png"), ph("rivet-waving.png"), ph("rivet-on-roof.png")], voiceId: "g6Pe0XvS4kDa9NhJ2mQi", ipa: "ˈrɪvɪt", sayAs: "" },
+        { id: "p-rivet", name: "Rivet the beaver", title: "Mascot", photos: [ph("rivet-front.png"), ph("rivet-waving.png"), ph("rivet-on-roof.png")], voiceId: "g6Pe0XvS4kDa9NhJ2mQi", ipa: "ˈrɪvɪt" },
       ],
       objects: [
         { id: "o-cricket", name: "Roof cricket", photos: [ph("cricket-front.jpg"), ph("cricket-side.jpg"), ph("cricket-top.jpg")] },
@@ -261,12 +259,9 @@ export function seedClients(): Client[] {
       createdAt: daysAgo(5),
       updatedAt: ago(60 * 26),
       updatedBy: "Stefan",
-      voiceModel: "eleven_multilingual_v2",
       business: {
         nameInContent: [e("Summit Pest Control")],
         websites: [e("summitpest.example")],
-        services: [e("Termites"), e("Rodents"), e("Mosquito treatment")],
-        cities: [e("Capital City")],
       },
       brand: { colors: [e("#14532D", { label: "Main" })] },
       people: [],

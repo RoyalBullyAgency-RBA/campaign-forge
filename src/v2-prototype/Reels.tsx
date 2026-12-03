@@ -496,8 +496,8 @@ const overlayOf = (c: Client, r: Reel): Overlay => ({
   phone: c.business.phones.find((p) => p.id === r.finish.phoneId)?.value ?? null,
   main: c.brand.colors[0]?.value ?? "#1E3A8A",
   accent: c.brand.colors[1]?.value ?? "#F59E0B",
-  tagline: c.brand.tagline[0]?.value ?? "",
-  email: c.business.emails[0]?.value ?? "",
+  tagline: "",
+  email: "",
   website: c.business.websites[0]?.value ?? "",
   name: c.business.nameInContent[0]?.value ?? c.name,
 });

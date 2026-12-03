@@ -388,7 +388,8 @@ export function mockWords(c: Client, topic: string, version: number, note?: stri
   ];
   const short = note && /short|tight|cut/i.test(note);
   const body = short ? "We check it on every job, free." : "It's easy to miss, and it's why a lot of roofs leak early. We check it on every job, free.";
-  const city = c.business.cities[0]?.value ?? "local";
+  // Cities served aren't in the Profile any more: the copy names the place.
+  const city = "Springfield";
   if (kind === "mascot") {
     const mascot = mascotOf(c)?.name.split(" ")[0] ?? "Your mascot";
     return {

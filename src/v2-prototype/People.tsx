@@ -23,7 +23,7 @@ import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
-import { EL_VOICES, KIND_LABEL, LIBRARY_MATCH, SOURCE_LABEL, kindOf, nameSource, newId, voiceModel, type Client, type ElVoice, type Person, type VoiceKind } from "./data";
+import { EL_VOICES, KIND_LABEL, LIBRARY_MATCH, ipaProblems, kindOf, newId, voiceModel, type Client, type ElVoice, type Person, type VoiceKind } from "./data";
 import { EditButton, useEditLock } from "./ClientPages";
 import { useStore } from "./store";
 import { Badge, Card, Hint, PhotoEditor, PhotoTile, Section, SettingRow, ValueBox, speak } from "./ui";
@@ -46,7 +46,7 @@ export function PeopleSection({ c }: { c: Client }) {
           disabled={editing !== null}
           onClick={() => {
             // A person always has a voice: a new one starts on a stock voice until you pick or clone theirs.
-            const p: Person = { id: newId("p"), name: "", title: "", photos: [], voiceId: EL_VOICES.find((v) => v.category === "premade")!.voice_id, ipa: "", sayAs: "" };
+            const p: Person = { id: newId("p"), name: "", title: "", photos: [], voiceId: EL_VOICES.find((v) => v.category === "premade")!.voice_id, ipa: "" };
             setFresh(p);
             start(p.id);
           }}
@@ -107,7 +107,7 @@ function PersonCard({ c, p, isNew, onDone }: { c: Client; p: Person; isNew: bool
       <SettingRow label="Voice">
         <VoiceRow c={c} p={p} />
       </SettingRow>
-      <SettingRow label="Pronunciation" description="Both optional. The client's voice model decides which one is used.">
+      <SettingRow label="Pronunciation" description="IPA only.">
         <PronunciationView c={c} p={p} />
       </SettingRow>
     </Card>
@@ -137,11 +137,11 @@ function PersonEditor({ c, p, isNew, onDone }: { c: Client; p: Person; isNew: bo
             </Button>
             <Button
               size="sm"
-              disabled={!draft.name.trim()}
+              disabled={!draft.name.trim() || ipaProblems(draft.ipa).length > 0}
               onClick={() => {
-                const saved = { ...draft, name: draft.name.trim(), title: draft.title.trim(), ipa: draft.ipa.trim(), sayAs: draft.sayAs.trim() };
+                const saved = { ...draft, name: draft.name.trim(), title: draft.title.trim(), ipa: draft.ipa.trim() };
                 savePerson(c.id, saved);
-                const rules = [saved.ipa && `phoneme rule ${saved.ipa} in the client's IPA dictionary`, saved.sayAs && `alias rule "${saved.sayAs}" in the client's spelling dictionary`].filter(Boolean).join(" and ");
+                const rules = saved.ipa ? `phoneme rule ${saved.ipa} in the client's IPA dictionary` : "";
                 log(`Would save ${saved.name}: ${saved.photos.length} photo${saved.photos.length === 1 ? "" : "s"}${voiceChanged ? `, voice ${saved.voiceId ?? "none"}` : ""}${rules ? `, and set the ${rules}` : ""}.`);
                 stop();
                 onDone();
@@ -181,7 +181,7 @@ function PersonEditor({ c, p, isNew, onDone }: { c: Client; p: Person; isNew: bo
           </div>
         )}
       </SettingRow>
-      <SettingRow label="Pronunciation" description="Both optional. The client's voice model decides which one is used.">
+      <SettingRow label="Pronunciation" description="IPA only.">
         <PronunciationEditor c={c} p={draft} onChange={(patch) => setDraft({ ...draft, ...patch })} />
       </SettingRow>
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
@@ -576,84 +576,44 @@ function CloneVoice({ c, p, choose, drafting, onDone }: { c: Client; p: Person; 
 }
 
 // ---- Pronunciation ----
-// Two optional fields, always shown. The client's voice model decides which one a clip uses (see nameSource):
-// IPA on a model that applies phoneme rules, otherwise the spelling, otherwise the name as written.
+// IPA only. The field refuses anything that isn't an IPA symbol, so a respelling like "Dayl" can't be saved, and the
+// client's voice model is always one that applies IPA (Settings only offers those). Hear it plays the real voice.
+// Each Hear it is saved against its exact input (voice, model, IPA), so playing it again with nothing changed costs nothing.
 
 function HearIt({ c, p, unsaved }: { c: Client; p: Person; unsaved?: boolean }) {
   const { voices, log } = useStore();
   const v = voices.find((x) => x.voice_id === p.voiceId);
   const model = voiceModel(c.voiceModel);
-  const src = nameSource(p, model);
   const line = previewLine(p);
-  const dict =
-    src === "ipa"
-      ? `the client's IPA dictionary (phoneme rule "${p.name.trim()}" → ${p.ipa.trim()})`
-      : src === "spelling"
-        ? `the client's spelling dictionary (alias "${p.name.trim()}" → "${p.sayAs.trim()}")`
-        : "no dictionary";
+  const bad = ipaProblems(p.ipa);
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <Button
         type="button"
         variant="outline"
         size="sm"
-        disabled={!v}
+        disabled={!v || bad.length > 0}
         onClick={() => {
           if (!v) return;
-          // The browser can't read IPA. It reads the spelling when that's what the model would use.
-          speak(src === "spelling" ? `This is ${p.sayAs.trim()}.` : line, { gender: v.labels.gender });
+          speak(line, { gender: v.labels.gender });
           log(
-            `Would POST /v1/text-to-speech/${v.voice_id} with model_id ${model.id}, text "${line}" and ${dict}${unsaved && src !== "name" ? ", as a one-off dictionary since the change isn't saved yet" : ""}. Uses ElevenLabs credits for ${line.length} characters.`,
+            `Would play the saved take for (${v.voice_id}, ${model.id}, ${p.ipa.trim() ? `IPA ${p.ipa.trim()}` : "no IPA"}) if there is one; otherwise POST /v1/text-to-speech/${v.voice_id} with model_id ${model.id}, text "${line}"${p.ipa.trim() ? ` and the phoneme rule "${p.name.trim()}" → ${p.ipa.trim()}${unsaved ? " as a one-off, since the change isn't saved yet" : ""}` : ""}, then save it under that input.`,
           );
         }}
       >
-        <Play aria-hidden /> Hear it ({model.short}, {SOURCE_LABEL[src]})
+        <Play aria-hidden /> Hear it
       </Button>
-      <Hint>{v ? "Each try uses a few ElevenLabs credits." : "Choose a voice first."}</Hint>
+      <Hint>{bad.length ? "Fix the IPA first." : `${c.name} uses ${model.name}.`}</Hint>
     </div>
-  );
-}
-
-// Which field the client's model will use, shown next to the IPA field.
-function SourceNote({ c, p }: { c: Client; p: Person }) {
-  const model = voiceModel(c.voiceModel);
-  const hasIpa = !!p.ipa.trim();
-  const hasSpelling = !!p.sayAs.trim();
-  if (hasIpa && model.appliesIpa) return <Badge>Uses IPA</Badge>;
-  if (hasIpa)
-    return (
-      <span className="text-[0.8125rem] leading-5 text-warning">
-        This model ignores IPA. We'll use the spelling.{!hasSpelling && " There's none yet, so the name is read as written."}
-      </span>
-    );
-  return <Hint>{hasSpelling ? "No IPA, so we'll use the spelling." : "No IPA or spelling. The name is read as written."}</Hint>;
-}
-
-function ModelLine({ c }: { c: Client }) {
-  const model = voiceModel(c.voiceModel);
-  return (
-    <Hint>
-      {c.name} uses {model.name}, which {model.appliesIpa ? "applies IPA" : "ignores IPA"}.{" "}
-      <Link to={`/v2/clients/${c.id}/settings`} className="font-medium text-foreground underline underline-offset-2 hover:text-primary">
-        Change it in Settings
-      </Link>
-    </Hint>
   );
 }
 
 function PronunciationView({ c, p }: { c: Client; p: Person }) {
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <ValueBox empty={!p.ipa} className="w-auto min-w-[14rem] flex-1">
-          <span className="w-20 shrink-0 text-muted-foreground">IPA</span>
-          <span className={cn("min-w-0 truncate", p.ipa && "font-medium")}>{p.ipa || "Not set"}</span>
-        </ValueBox>
-        <SourceNote c={c} p={p} />
-      </div>
-      <ValueBox empty={!p.sayAs}>
-        <span className="w-20 shrink-0 text-muted-foreground">Say it like</span>
-        <span className={cn("min-w-0 truncate", p.sayAs && "font-medium")}>{p.sayAs || "Not set"}</span>
+      <ValueBox empty={!p.ipa} className="max-w-sm">
+        <span className="w-12 shrink-0 text-muted-foreground">IPA</span>
+        <span className={cn("min-w-0 truncate", p.ipa && "font-medium")}>{p.ipa || "Not set. The name is read as written."}</span>
       </ValueBox>
       <HearIt c={c} p={p} />
     </div>
@@ -661,31 +621,27 @@ function PronunciationView({ c, p }: { c: Client; p: Person }) {
 }
 
 function PronunciationEditor({ c, p, onChange }: { c: Client; p: Person; onChange: (patch: Partial<Person>) => void }) {
+  const bad = ipaProblems(p.ipa);
   return (
-    <div className="max-w-xl space-y-4">
+    <div className="max-w-xl space-y-3">
       <div className="grid gap-1.5">
         <Label htmlFor={`ipa-${p.id}`}>
           IPA <span className="font-normal text-muted-foreground">optional</span>
         </Label>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <Input id={`ipa-${p.id}`} className="h-9 max-w-xs" value={p.ipa} placeholder="deɪl ˈwɪtəkər" onChange={(e) => onChange({ ipa: e.target.value })} />
-          <SourceNote c={c} p={p} />
-        </div>
-        <Hint>
-          The sounds of the name in the phonetic alphabet; mark stress with <span className="font-semibold text-foreground">ˈ</span> and <span className="font-semibold text-foreground">ˌ</span>.{" "}
-          <a href="https://en.wikipedia.org/wiki/Help:IPA/English" target="_blank" rel="noreferrer" className="font-medium text-foreground underline underline-offset-2 hover:text-primary">
-            How to write IPA
-          </a>
-        </Hint>
+        <Input id={`ipa-${p.id}`} aria-invalid={bad.length > 0} className={cn("h-9 max-w-xs", bad.length && "border-destructive")} value={p.ipa} placeholder="deɪl ˈwɪtəkər" onChange={(e) => onChange({ ipa: e.target.value })} />
+        {bad.length > 0 ? (
+          <Hint className="text-destructive">
+            Not IPA: {bad.map((ch) => (ch === " " ? "space" : `“${ch}”`)).join(" ")}. Use IPA symbols only, no capitals, digits or hyphens.
+          </Hint>
+        ) : (
+          <Hint>
+            The sounds of the name in the phonetic alphabet; mark stress with <span className="font-semibold text-foreground">ˈ</span> and <span className="font-semibold text-foreground">ˌ</span>.{" "}
+            <a href="https://en.wikipedia.org/wiki/Help:IPA/English" target="_blank" rel="noreferrer" className="font-medium text-foreground underline underline-offset-2 hover:text-primary">
+              How to write IPA
+            </a>
+          </Hint>
+        )}
       </div>
-      <div className="grid gap-1.5">
-        <Label htmlFor={`say-${p.id}`}>
-          Say it like <span className="font-normal text-muted-foreground">optional</span>
-        </Label>
-        <Input id={`say-${p.id}`} className="h-9 max-w-xs" value={p.sayAs} placeholder="Shiv-awn" onChange={(e) => onChange({ sayAs: e.target.value })} />
-        <Hint>Plain spelling of how it sounds. Works on every voice model.</Hint>
-      </div>
-      <ModelLine c={c} />
       <HearIt c={c} p={p} unsaved />
     </div>
   );
