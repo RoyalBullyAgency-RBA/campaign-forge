@@ -101,7 +101,7 @@ function useStoreValue() {
 
     createClient(name: string): string {
       const id = slugify(name, s.clients.map((c) => c.id));
-      const c: Client = { id, name, createdAt: today(), updatedAt: now(), updatedBy: ME, business: emptyBusiness(), brand: emptyBrand(), people: [], objects: [], voiceModel: "eleven_v4", tone: "Calm, steady, confident" };
+      const c: Client = { id, name, createdAt: today(), updatedAt: now(), updatedBy: ME, business: emptyBusiness(), brand: emptyBrand(), people: [], objects: [], voiceModel: "eleven_v4" };
       set((p) => ({ ...p, clients: [...p.clients, c] }));
       log(`Would insert client "${name}" with only its internal name.`);
       return id;
@@ -143,10 +143,6 @@ function useStoreValue() {
         voices: p.voices.some((x) => x.voice_id === v.voice_id) ? p.voices : [v, ...p.voices],
         subscription: usesSlot ? { ...p.subscription, voice_slots_used: p.subscription.voice_slots_used + 1 } : p.subscription,
       }));
-    },
-    setTone(id: string, tone: string) {
-      touch(id, (c) => ({ ...c, tone }));
-      log(`Would save this client's tone: "${tone}". Every reel's voice uses it; nobody picks a tone per reel.`);
     },
     setVoiceModel(id: string, model: VoiceModelId, name: string) {
       touch(id, (c) => ({ ...c, voiceModel: model }));

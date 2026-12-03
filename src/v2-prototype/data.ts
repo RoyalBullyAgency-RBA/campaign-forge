@@ -106,8 +106,6 @@ export type Client = {
   objects: RefObject[];
   // Set once per client in its Settings; every voice-over and "Hear it" for this client uses it.
   voiceModel: VoiceModelId;
-  // Set once per client: how every reel's voice should sound. Never chosen per reel.
-  tone: string;
 };
 
 // ---- ElevenLabs text-to-speech models ----
@@ -204,8 +202,8 @@ const dale: Person = {
 };
 const marisol: Person = { id: "p-marisol", name: "Marisol Vega", title: "Office manager", photos: [seed("marisol-front"), seed("marisol-three-quarter"), seed("marisol-front-desk")], voiceId: "EXAVITQu4vr4xnSDxMaL", ipa: "mɑːriˈsoʊl ˈveɪɡə" };
 
-function client(c: Omit<Client, "business" | "brand" | "voiceModel" | "tone"> & { voiceModel?: VoiceModelId; tone?: string; business?: Partial<Client["business"]>; brand?: Partial<Client["brand"]> }): Client {
-  return { voiceModel: "eleven_v4", tone: "Calm, steady, confident", ...c, business: { ...emptyBusiness(), ...c.business }, brand: { ...emptyBrand(), ...c.brand } };
+function client(c: Omit<Client, "business" | "brand" | "voiceModel"> & { voiceModel?: VoiceModelId; business?: Partial<Client["business"]>; brand?: Partial<Client["brand"]> }): Client {
+  return { voiceModel: "eleven_v4", ...c, business: { ...emptyBusiness(), ...c.business }, brand: { ...emptyBrand(), ...c.brand } };
 }
 
 export function seedClients(): Client[] {
