@@ -61,19 +61,40 @@ export const IMAGE_MODELS: ImageModel[] = [
 export const imageModel = (id: ImageModelId) => IMAGE_MODELS.find((m) => m.id === id) ?? IMAGE_MODELS[0];
 
 // ---- Video models ----
-// For the feasibility test these come through Lovable's AI gateway (docs.lovable.dev/features/ai-video, 2 Dec).
-// Both make sound. usdPerSec is Google's / resellers' list price as a guide; Lovable doesn't publish its own.
-export type VideoModelId = "gemini-omni" | "seedance-2.5";
-export type VideoModel = { id: VideoModelId; name: string; resolutions: string[]; minSeconds: number; maxSeconds: number; promptLimit: number; usdPerSec: number; audio: boolean; note: string };
+// Every video model on Leonardo's API that makes sound, from GET /api/rest/v2/models on 3 Dec 2026 (21 of them).
+// Only models with sound are offered, so a clip can never come back silent. Lengths and 9:16 sizes are the API's own
+// limits; `sizesListed: false` means the model takes any width and height, so 720p and 1080p are offered.
+// Leonardo publishes no per-second price for most of them; the real cost comes back with each generation.
+export type VideoModelId = string;
+export type VideoModel = { id: VideoModelId; name: string; minSeconds: number; maxSeconds: number; resolutions: string[]; sizesListed: boolean; refLimit: number; endFrame: boolean };
 export const VIDEO_MODELS: VideoModel[] = [
-  { id: "gemini-omni", name: "Gemini Omni 1.1 Flash", resolutions: ["720p", "1080p"], minSeconds: 3, maxSeconds: 10, promptLimit: 5000, usdPerSec: 0.1, audio: true, note: "Always makes sound. Starts from the exact frame." },
-  { id: "seedance-2.5", name: "Seedance 2.5", resolutions: ["480p", "720p"], minSeconds: 4, maxSeconds: 30, promptLimit: 5000, usdPerSec: 0.3, audio: true, note: "Longer clips. Costs about 3× more." },
+  { id: "808b0a41", name: "Veo 3.1", minSeconds: 4, maxSeconds: 8, resolutions: ["720p", "1080p", "4K"], sizesListed: true, refLimit: 3, endFrame: true },
+  { id: "13693a6c", name: "Veo 3.1 Fast", minSeconds: 4, maxSeconds: 8, resolutions: ["720p", "1080p", "4K"], sizesListed: true, refLimit: 0, endFrame: true },
+  { id: "b95f40a4", name: "Veo 3.1 Lite", minSeconds: 4, maxSeconds: 8, resolutions: ["720p", "1080p"], sizesListed: true, refLimit: 0, endFrame: true },
+  { id: "de8e0850", name: "Kling 2.6", minSeconds: 5, maxSeconds: 10, resolutions: ["1080p"], sizesListed: true, refLimit: 0, endFrame: false },
+  { id: "6c904469", name: "Kling Video 3.0", minSeconds: 3, maxSeconds: 15, resolutions: ["720p", "1080p", "4K"], sizesListed: true, refLimit: 0, endFrame: true },
+  { id: "b49a5ad1", name: "Kling 3.0 Turbo", minSeconds: 3, maxSeconds: 15, resolutions: ["720p", "1080p"], sizesListed: true, refLimit: 0, endFrame: false },
+  { id: "0d5109cf", name: "Kling Video O3 Omni", minSeconds: 3, maxSeconds: 15, resolutions: ["720p", "1080p"], sizesListed: false, refLimit: 7, endFrame: true },
+  { id: "4ca0a8dc", name: "Kling 4.0", minSeconds: 3, maxSeconds: 30, resolutions: ["720p", "1080p"], sizesListed: true, refLimit: 10, endFrame: true },
+  { id: "d30c33b2", name: "Seedance 2.0", minSeconds: 4, maxSeconds: 15, resolutions: ["720p", "1080p"], sizesListed: false, refLimit: 4, endFrame: true },
+  { id: "696cdf87", name: "Seedance 2.0 Fast", minSeconds: 4, maxSeconds: 15, resolutions: ["720p", "1080p"], sizesListed: false, refLimit: 4, endFrame: true },
+  { id: "43dc2a43", name: "Seedance 2.0 Mini", minSeconds: 4, maxSeconds: 15, resolutions: ["720p", "1080p"], sizesListed: false, refLimit: 4, endFrame: true },
+  { id: "3d498933", name: "Seedance 2.5", minSeconds: 4, maxSeconds: 30, resolutions: ["720p", "1080p"], sizesListed: false, refLimit: 30, endFrame: true },
+  { id: "c8c345c5", name: "Seedance 2.5 Flash", minSeconds: 4, maxSeconds: 30, resolutions: ["720p", "1080p"], sizesListed: false, refLimit: 10, endFrame: true },
+  { id: "076ddec5", name: "Wan 3.0", minSeconds: 2, maxSeconds: 30, resolutions: ["480p", "720p", "1080p"], sizesListed: true, refLimit: 10, endFrame: true },
+  { id: "99a998e6", name: "Gemini Omni 1.1 Flash", minSeconds: 3, maxSeconds: 10, resolutions: ["360p", "720p", "1080p", "4K"], sizesListed: true, refLimit: 10, endFrame: true },
+  { id: "2bec8cd2", name: "MiniMax H3", minSeconds: 5, maxSeconds: 15, resolutions: ["480p", "768p", "2K", "4K"], sizesListed: true, refLimit: 9, endFrame: true },
+  { id: "27f85ac8", name: "FLUX 3 Video", minSeconds: 5, maxSeconds: 20, resolutions: ["720p", "1080p"], sizesListed: true, refLimit: 0, endFrame: true },
+  { id: "938ebb92", name: "LTX-2.3 Pro", minSeconds: 6, maxSeconds: 10, resolutions: ["720p", "1080p"], sizesListed: false, refLimit: 0, endFrame: true },
+  { id: "0eba7ca6", name: "LTX-2.3 Fast", minSeconds: 6, maxSeconds: 20, resolutions: ["720p", "1080p"], sizesListed: false, refLimit: 0, endFrame: true },
+  { id: "42b91c37", name: "Happy Horse 1.1", minSeconds: 3, maxSeconds: 15, resolutions: ["720p", "1080p"], sizesListed: false, refLimit: 9, endFrame: false },
+  { id: "f519fbe9", name: "Grok Imagine 1.5", minSeconds: 3, maxSeconds: 15, resolutions: ["544p", "720p", "1072p"], sizesListed: true, refLimit: 0, endFrame: false },
 ];
-export const DEFAULT_VIDEO_MODEL: VideoModelId = "gemini-omni";
-export const videoModel = (id: VideoModelId) => VIDEO_MODELS.find((m) => m.id === id) ?? VIDEO_MODELS[0];
+// Michael: start on the cheapest model that does the job, at the smallest size. Wan 3.0 at 480p.
+export const DEFAULT_VIDEO_MODEL: VideoModelId = "076ddec5";
+export const videoModel = (id: VideoModelId) => VIDEO_MODELS.find((m) => m.id === id) ?? VIDEO_MODELS.find((m) => m.id === DEFAULT_VIDEO_MODEL)!;
 // Flying Cow's posted reels run 12–25 s (research, 28 Nov).
 export const POSTED_RANGE = "12–25 s";
-export const audioModels = () => VIDEO_MODELS.filter((m) => m.audio);
 
 // ---- Clips ----
 // A reel is an ordered list of clips; a one-shot reel is a list of one. Each clip is what we see and what's said.
@@ -307,7 +328,7 @@ export function newReel(c: Client): Reel {
     writtenFrom: null,
     writtenKind: null,
     frame: { prompt: [], imageModel: "nano-banana-pro", checked: [], seen: [], uploads: [] },
-    video: { model: DEFAULT_VIDEO_MODEL, resolution: "720p", clips: [{ id: newId("clip"), see: [], says: "", seconds: 5, takes: 0, working: false }] },
+    video: { model: DEFAULT_VIDEO_MODEL, resolution: "480p", clips: [{ id: newId("clip"), see: [], says: "", seconds: 5, takes: 0, working: false }] },
     voice: { personId: c.people.find((p) => p.voiceId)?.id ?? null },
     finish: { phoneId: defaultPhoneId(c), startCard: false, endCard: true, music: "none" },
   };

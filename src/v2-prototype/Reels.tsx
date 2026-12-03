@@ -34,7 +34,7 @@ import {
   IMAGE_MODELS,
   POSTED_RANGE,
   REEL_KINDS,
-  audioModels,
+  DEFAULT_VIDEO_MODEL,
   clipState,
   lineSeconds,
   newClip,
@@ -695,31 +695,28 @@ function FrameStep(p: StepProps) {
           )
         }
       >
-        <div className="space-y-2">
-          <p className="text-sm font-medium">
-            Image model
-          </p>
-          <div className="grid gap-2 2xl:grid-cols-3" role="radiogroup" aria-label="Image model">
-            {IMAGE_MODELS.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                role="radio"
-                aria-checked={m.id === model.id}
-                disabled={busy}
-                onClick={() => setModel(m.id)}
-                className={cn("rounded-md border px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring", m.id === model.id ? "border-foreground/60 bg-accent" : "hover:bg-accent/50")}
-              >
-                <span className="flex items-center gap-1.5 text-sm font-medium">
-                  {m.name}
-                  {m.id === "nano-banana-pro" && <span className="text-[0.6875rem] font-normal text-muted-foreground">default</span>}
-                </span>
-                <span className="block text-xs tabular-nums text-muted-foreground">
-                  {m.refLimit} photos · {m.promptLimit ? `${m.promptLimit.toLocaleString()} characters` : "prompt limit not published"}
-                </span>
-              </button>
-            ))}
+        <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
+          <div className="grid gap-1.5">
+            <Label htmlFor="image-model">Image model</Label>
+            <Select value={model.id} onValueChange={(v) => setModel(v as typeof model.id)} disabled={busy}>
+              <SelectTrigger id="image-model" className="h-9 w-[16rem]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {IMAGE_MODELS.map((m) => (
+                  <SelectItem key={m.id} value={m.id}>
+                    <span className="flex items-baseline gap-3">
+                      <span>{m.name}</span>
+                      <span className="text-xs tabular-nums text-muted-foreground">{m.refLimit} photos</span>
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
+          <p className="pb-2 text-xs tabular-nums text-muted-foreground">
+            {model.refLimit} photos · {model.promptLimit ? `${model.promptLimit.toLocaleString()} characters` : "prompt limit not published"}
+          </p>
         </div>
 
         <div className="grid gap-1.5">
@@ -809,7 +806,6 @@ function VideoStep(p: StepProps) {
   const { c, r, epoch } = p;
   const { updateReel, runClip, log } = useStore();
   const model = videoModel(r.video.model);
-  const models = audioModels();
   const total = reelSeconds(r);
   const anyWorking = r.video.clips.some((k) => k.working);
   const frameV = r.steps.frame.accepted?.made ?? 0;
@@ -819,7 +815,7 @@ function VideoStep(p: StepProps) {
   const setModel = (id: VideoModelId) =>
     setVideo((v) => {
       const m = videoModel(id);
-      return { ...v, model: id, resolution: m.resolutions.includes(v.resolution) ? v.resolution : m.resolutions.includes("720p") ? "720p" : m.resolutions[0], clips: v.clips.map((k) => ({ ...k, seconds: clampSeconds(k.seconds, m.minSeconds, m.maxSeconds) })) };
+      return { ...v, model: id, resolution: m.resolutions.includes(v.resolution) ? v.resolution : m.resolutions[0], clips: v.clips.map((k) => ({ ...k, seconds: clampSeconds(k.seconds, m.minSeconds, m.maxSeconds) })) };
     });
   const move = (from: number, to: number) =>
     setVideo((v) => {
@@ -831,55 +827,51 @@ function VideoStep(p: StepProps) {
     });
   const todo = r.video.clips.filter((k) => clipState(r, k) !== "made" && clipState(r, k) !== "working" && proseOf(k.see, c));
   const makeAll = () => {
-    log(`Mock: would make ${todo.length} clip${todo.length === 1 ? "" : "s"} at once through Lovable's AI gateway. No credits used.`);
+    log(`Mock: would make ${todo.length} clip${todo.length === 1 ? "" : "s"} at once on Leonardo. No credits used.`);
     todo.forEach((k) => runClip(r.id, k.id));
   };
 
   return (
     <StepBody {...p} step="video">
-      <div className="mb-6 grid gap-x-8 gap-y-4 lg:grid-cols-[minmax(0,1fr)_auto]">
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="text-sm font-medium">Video model</p>
-            <span className="text-xs text-muted-foreground">Models that make sound.</span>
-          </div>
-          <div className="overflow-x-auto rounded-md border">
-            <table className="w-full text-sm" role="radiogroup" aria-label="Video model">
-              <tbody>
-                {models.map((m) => {
-                  const on = m.id === model.id;
-                  return (
-                    <tr key={m.id} role="radio" aria-checked={on} tabIndex={0} onClick={() => !anyWorking && setModel(m.id)} onKeyDown={(e) => (e.key === " " || e.key === "Enter") && !anyWorking && (e.preventDefault(), setModel(m.id))} className={cn("cursor-pointer border-t outline-none first:border-t-0 focus-visible:bg-accent/60", on ? "bg-accent" : "hover:bg-accent/40")}>
-                      <td className="whitespace-nowrap px-3 py-2">
-                        <span className="flex items-center gap-2">
-                          <span className={cn("flex h-4 w-4 items-center justify-center rounded-full border", on ? "border-foreground" : "border-muted-foreground/50")} aria-hidden>
-                            {on && <span className="h-2 w-2 rounded-full bg-foreground" />}
-                          </span>
-                          <span className="font-medium">{m.name}</span>
-                        </span>
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-2 tabular-nums">
-                        {m.minSeconds}–{m.maxSeconds} s a clip
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-2 tabular-nums">~${m.usdPerSec.toFixed(2)} / s</td>
-                      <td className="px-3 py-2 text-[0.8125rem] text-muted-foreground">{m.note}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+      <div className="mb-6 flex flex-wrap items-end gap-x-6 gap-y-3">
+        <div className="grid gap-1.5">
+          <Label htmlFor="video-model">Video model</Label>
+          <Select value={model.id} onValueChange={(v) => setModel(v)} disabled={anyWorking}>
+            <SelectTrigger id="video-model" className="h-9 w-[16rem]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="max-h-[22rem]">
+              {VIDEO_MODELS.map((m) => (
+                <SelectItem key={m.id} value={m.id}>
+                  <span className="flex w-full items-baseline gap-3">
+                    <span>{m.name}</span>
+                    <span className="text-xs tabular-nums text-muted-foreground">
+                      {m.minSeconds}–{m.maxSeconds} s
+                    </span>
+                  </span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
-        <div className="grid content-start gap-1.5">
-          <p className="text-sm font-medium">Size</p>
-          <div className="flex gap-1.5" role="radiogroup" aria-label="Size">
-            {model.resolutions.map((res) => (
-              <button key={res} type="button" role="radio" aria-checked={r.video.resolution === res} disabled={anyWorking} onClick={() => setVideo((v) => ({ ...v, resolution: res }))} className={cn("h-8 rounded-md border px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring", r.video.resolution === res ? "border-foreground/60 bg-accent font-medium" : "text-muted-foreground hover:bg-accent/50")}>
-                {res}
-              </button>
-            ))}
-          </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="video-size">Size</Label>
+          <Select value={r.video.resolution} onValueChange={(v) => setVideo((x) => ({ ...x, resolution: v }))} disabled={anyWorking}>
+            <SelectTrigger id="video-size" className="h-9 w-[8rem]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {model.resolutions.map((res) => (
+                <SelectItem key={res} value={res}>
+                  {res}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
+        <p className="pb-2 text-xs tabular-nums text-muted-foreground">
+          {model.minSeconds}–{model.maxSeconds} s a clip · always with sound{model.id === DEFAULT_VIDEO_MODEL && " · cheapest to start on"}
+        </p>
       </div>
 
       <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -961,7 +953,7 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, onGrab, onMove, onRemove }: { 
   const prose = proseOf(k.see, c);
   const blocked = !prose || missingIn(k.see, c).length > 0 || k.working || !frameV || tooLong;
   const make = () => {
-    log(`Mock: would call ${model.name} through Lovable's AI gateway: starting frame v${frameV}, prompt "${prose}${line ? ` "${line}"` : ""}", ${k.seconds} s, ${r.video.resolution}, 9:16, with sound. Then speech-to-text on the take: if the words aren't the line, it makes the clip again on its own. No credits used.`);
+    log(`Mock: would call ${model.name} on Leonardo: starting frame v${frameV}, prompt "${prose}${line ? ` "${line}"` : ""}", ${k.seconds} s, ${r.video.resolution}, 9:16, with sound. Then speech-to-text on the take: if the words aren't the line, it makes the clip again on its own. No credits used.`);
     setShown(null);
     runClip(r.id, k.id);
   };
