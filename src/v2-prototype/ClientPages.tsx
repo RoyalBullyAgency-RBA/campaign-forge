@@ -512,7 +512,7 @@ function ObjectsSection({ c }: { c: Client }) {
     <div>
       <Panel
         title="Reference objects"
-        description="Things AI gets wrong without a photo, like a roof cricket. Add a few photos of the same thing from different angles."
+        description="Anything that appears but never speaks: a roof cricket, the truck, a crew member in the background. Objects have no voice. Add a few photos from different angles."
         actions={
           <Button
             variant="outline"
@@ -551,7 +551,6 @@ function ObjectRow({ c, o, isNew, onDone }: { c: Client; o: RefObject; isNew: bo
         <p className="text-sm font-medium leading-6">{o.name}</p>
         <Hint>
           {o.photos.length} photo{o.photos.length === 1 ? "" : "s"}
-          {o.mascot && " · Mascot, has its own voice (used by Mascot reels)"}
         </Hint>
       </div>
       <div className="flex min-w-0 flex-1 flex-wrap gap-2">

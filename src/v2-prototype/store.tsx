@@ -50,7 +50,7 @@ const initial = (): State => {
 };
 
 // How long each mock model "takes".
-const WORK_MS: Record<StepKey, number> = { words: 1100, frame: 1600, video: 2200, voice: 1200, finish: 0 };
+const WORK_MS: Record<StepKey, number> = { words: 1100, frame: 1600, video: 2600, finish: 0 };
 
 function slugify(name: string, taken: string[]) {
   const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "client";

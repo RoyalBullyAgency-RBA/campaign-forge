@@ -23,7 +23,7 @@ import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
-import { KIND_LABEL, LIBRARY_MATCH, SOURCE_LABEL, kindOf, nameSource, newId, voiceModel, type Client, type ElVoice, type Person, type VoiceKind } from "./data";
+import { EL_VOICES, KIND_LABEL, LIBRARY_MATCH, SOURCE_LABEL, kindOf, nameSource, newId, voiceModel, type Client, type ElVoice, type Person, type VoiceKind } from "./data";
 import { EditButton, useEditLock } from "./ClientPages";
 import { useStore } from "./store";
 import { Badge, Card, Hint, PhotoEditor, PhotoTile, Section, SettingRow, ValueBox, speak } from "./ui";
@@ -38,14 +38,15 @@ export function PeopleSection({ c }: { c: Client }) {
   return (
     <Section
       title="People"
-      description="Optional. Someone appears in a piece of content only when you attach them to it and mention them."
+      description="Anyone who speaks in a reel, mascots included. Everyone here has a voice. Someone who only appears and never talks goes in Reference objects."
       actions={
         <Button
           variant="outline"
           size="sm"
           disabled={editing !== null}
           onClick={() => {
-            const p: Person = { id: newId("p"), name: "", title: "", photos: [], voiceId: null, ipa: "", sayAs: "" };
+            // A person always has a voice: a new one starts on a stock voice until you pick or clone theirs.
+            const p: Person = { id: newId("p"), name: "", title: "", photos: [], voiceId: EL_VOICES.find((v) => v.category === "premade")!.voice_id, ipa: "", sayAs: "" };
             setFresh(p);
             start(p.id);
           }}

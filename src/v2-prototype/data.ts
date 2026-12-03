@@ -42,21 +42,24 @@ export type ElVoice = {
   needs_verification?: boolean;
 };
 
+// People and objects split on one rule: a person speaks, an object never does.
+// So a person always has a voice (a stock one until a clone exists) and an object has no voice field at all.
+// Someone who appears but never talks, like a crew member in the background, can be added as an object.
+// A mascot that talks is a person.
 export type Person = {
   id: string;
   name: string;
   // Only for how to introduce them: "Dale, owner of Riverside Roofing".
   title: string;
   photos: Photo[];
-  voiceId: string | null;
+  voiceId: string;
   // Optional IPA, stored bare with real ˈ and ˌ. Real app: a phoneme rule in the client's "IPA" dictionary.
   ipa: string;
   // Optional plain spelling ("Shiv-awn"). Real app: an alias rule in the client's "spelling" dictionary. Every model applies it.
   sayAs: string;
 };
 
-// mascot: the brand's cartoon character. It can star in "Mascot" reels and speaks with its own ElevenLabs voice.
-export type RefObject = { id: string; name: string; photos: Photo[]; mascot?: boolean; voiceId?: string | null };
+export type RefObject = { id: string; name: string; photos: Photo[] };
 
 export type FieldDef<K extends string> = {
   key: K;
@@ -242,11 +245,14 @@ export function seedClients(): Client[] {
         colors: [e("#1E3A8A", { label: "Main" }), e("#F59E0B", { label: "Accent" })],
         tagline: [e("Roofs done right, the first time.")],
       },
-      people: [dale, marisol],
+      people: [
+        dale,
+        marisol,
+        { id: "p-rivet", name: "Rivet the beaver", title: "Mascot", photos: [ph("rivet-front.png"), ph("rivet-waving.png"), ph("rivet-on-roof.png")], voiceId: "g6Pe0XvS4kDa9NhJ2mQi", ipa: "ˈrɪvɪt", sayAs: "" },
+      ],
       objects: [
         { id: "o-cricket", name: "Roof cricket", photos: [ph("cricket-front.jpg"), ph("cricket-side.jpg"), ph("cricket-top.jpg")] },
         { id: "o-truck", name: "Company truck", photos: [ph("truck-side.jpg"), ph("truck-rear.jpg")] },
-        { id: "o-rivet", name: "Rivet the beaver", photos: [ph("rivet-front.png"), ph("rivet-waving.png"), ph("rivet-on-roof.png")], mascot: true, voiceId: "b9Ty4KmE2uQo6LcV0rFa" },
       ],
     }),
     client({

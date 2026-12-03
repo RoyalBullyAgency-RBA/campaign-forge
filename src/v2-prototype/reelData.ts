@@ -98,12 +98,18 @@ export const POSTED_RANGE = "12–25 s";
 
 // ---- Clips ----
 // A reel is an ordered list of clips; a one-shot reel is a list of one. Each clip is what we see and what's said.
-// Every clip starts from the reel's starting frame. The line goes into the prompt in quotes, the way the model docs show;
-// an empty line means nobody speaks. Each clip keeps its takes.
+// Every clip starts from the reel's starting frame. What's said is a list of lines, each one *who says it* plus
+// *the words*. A speaker can only be a person from the Profile, and every person has a voice, so a line can't be
+// left without one and nothing ever guesses whose voice it is. Objects have no voice, so they can't be picked.
+// No lines means nobody speaks: the clip keeps the model's own sound. Lines take turns, never overlap.
+// Each take is the model's clip with each line's speech converted into its speaker's voice.
+export type Line = { id: string; speakerId: string; words: string };
 export type Clip = {
   id: string;
+  // A short name made from what we see, by a small cheap model, so a clip keeps its name when it moves.
+  name: string;
   see: Prompt;
-  says: string;
+  lines: Line[];
   seconds: number;
   takes: number;
   working: boolean;
@@ -111,7 +117,10 @@ export type Clip = {
   madeWith?: string;
   madeFrame?: string;
 };
-export const clipValues = (r: Reel, k: Clip) => JSON.stringify([k.see, k.says.trim(), k.seconds, r.video.model, r.video.resolution]);
+const linesValue = (k: Clip) => k.lines.map((l) => [l.speakerId, l.words.trim()]);
+export const clipValues = (r: Reel, k: Clip) => JSON.stringify([k.see, linesValue(k), k.seconds, r.video.model, r.video.resolution]);
+export const spoken = (k: Clip) => k.lines.filter((l) => l.words.trim());
+export const speakersOf = (c: Client, k: Clip) => [...new Set(spoken(k).map((l) => l.speakerId))].map((id) => c.people.find((p) => p.id === id)).filter((p): p is Client["people"][number] => !!p);
 export type ClipState = "empty" | "working" | "made" | "changed" | "stale";
 export function clipState(r: Reel, k: Clip): ClipState {
   if (k.working) return "working";
@@ -121,10 +130,15 @@ export function clipState(r: Reel, k: Clip): ClipState {
   return "made";
 }
 export const reelSeconds = (r: Reel) => r.video.clips.reduce((a, k) => a + k.seconds, 0);
-export const lineSeconds = (says: string) => (says.trim() ? readSeconds(says) + 1 : 0);
-export function newClip(r: Reel, says = "", see: Prompt = []): Clip {
+// Each line at about 2.6 words a second, plus a short pause around each turn.
+export const linesSeconds = (lines: Line[]) => {
+  const said = lines.filter((l) => l.words.trim());
+  return said.length ? said.reduce((a, l) => a + readSeconds(l.words), 0) + said.length : 0;
+};
+export const newLine = (speakerId: string, words = ""): Line => ({ id: newId("line"), speakerId, words });
+export function newClip(r: Reel, lines: Line[] = [], see: Prompt = [], name = ""): Clip {
   const m = videoModel(r.video.model);
-  return { id: newId("clip"), see, says, seconds: Math.max(m.minSeconds, Math.min(m.maxSeconds, lineSeconds(says) || 5)), takes: 0, working: false };
+  return { id: newId("clip"), name, see, lines, seconds: Math.max(m.minSeconds, Math.min(m.maxSeconds, linesSeconds(lines) || 5)), takes: 0, working: false };
 }
 
 // ---- Reel kind ----
@@ -154,25 +168,26 @@ export const REEL_KINDS: Record<ReelKind, KindSpec> = {
     evidence: "Flying Cow's recent mascot reels: no logo or badge during the reel 3 of 3, animated mascot end card 3 of 3.",
   },
 };
-export const mascotOf = (c: Client) => c.objects.find((o) => o.mascot) ?? null;
+// A mascot that talks is a person in the Profile (it has a voice), with "Mascot" as its role.
+export const mascotOf = (c: Client) => c.people.find((p) => /mascot/i.test(p.title)) ?? null;
 
 // ---- Steps ----
 
-export type StepKey = "words" | "frame" | "video" | "voice" | "finish";
+// There is no Voice step: each clip's take already comes back in its speakers' voices.
+export type StepKey = "words" | "frame" | "video" | "finish";
 export const STEPS: { key: StepKey; title: string; short: string }[] = [
   { key: "words", title: "Words", short: "Words" },
   { key: "frame", title: "Starting frame", short: "Frame" },
   { key: "video", title: "Video", short: "Video" },
-  { key: "voice", title: "Voice", short: "Voice" },
   { key: "finish", title: "Finish", short: "Finish" },
 ];
 export const STEP_KEYS = STEPS.map((s) => s.key);
 export const stepIndex = (k: StepKey) => STEP_KEYS.indexOf(k);
 
 // Things a later step is made from. Each has a fingerprint taken from what was last *accepted* upstream.
-export type Dep = "kind" | "topic" | "hook" | "frame" | "video" | "voice";
-export const DEP_LABEL: Record<Dep, string> = { kind: "Reel kind", topic: "Topic", hook: "Hook text", frame: "Starting frame", video: "Video", voice: "Voice" };
-export const DEP_FROM: Record<Dep, StepKey> = { kind: "words", topic: "words", hook: "words", frame: "frame", video: "video", voice: "voice" };
+export type Dep = "kind" | "topic" | "hook" | "frame" | "video";
+export const DEP_LABEL: Record<Dep, string> = { kind: "Reel kind", topic: "Topic", hook: "Hook text", frame: "Starting frame", video: "Video" };
+export const DEP_FROM: Record<Dep, StepKey> = { kind: "words", topic: "words", hook: "words", frame: "frame", video: "video" };
 // What each step is made from. topic → hook, script, caption is inside step 1 (see `wordsStale`).
 // Each clip speaks its own line, and the voice is converted from the clips' speech.
 export function depsOf(_r: Reel, k: StepKey): Dep[] {
@@ -182,10 +197,8 @@ export function depsOf(_r: Reel, k: StepKey): Dep[] {
       return [];
     case "video":
       return ["frame"];
-    case "voice":
-      return ["video"];
     case "finish":
-      return ["hook", "video", "voice"];
+      return ["hook", "video"];
   }
 }
 
@@ -211,7 +224,6 @@ export type Reel = {
   // checked: photo ids that will be sent. seen: photo ids already offered once, so new mentions get added and old ones aren't re-added.
   frame: { prompt: Prompt; imageModel: ImageModelId; checked: string[]; seen: string[]; uploads: Photo[] };
   video: { model: VideoModelId; resolution: string; clips: Clip[] };
-  voice: { personId: string | null };
   // Optional parts of the finished reel. Captions, logo and loudness are always on.
   finish: { phoneId: string | null; startCard: boolean; endCard: boolean; music: string };
 };
@@ -225,9 +237,7 @@ export function valuesOf(r: Reel, k: StepKey): string {
     case "frame":
       return JSON.stringify([r.frame.prompt, r.frame.imageModel, [...r.frame.checked].sort()]);
     case "video":
-      return JSON.stringify([r.video.model, r.video.resolution, r.video.clips.map((k) => [k.id, k.see, k.says.trim(), k.seconds])]);
-    case "voice":
-      return JSON.stringify(r.voice);
+      return JSON.stringify([r.video.model, r.video.resolution, r.video.clips.map((k) => [k.id, k.see, linesValue(k), k.seconds])]);
     case "finish":
       return JSON.stringify(r.finish);
   }
@@ -247,11 +257,12 @@ export function restoreValues(r: Reel, k: StepKey, snapshot: string): Reel {
         video: {
           model: v[0],
           resolution: v[1],
-          clips: (v[2] as [string, Prompt, string, number][]).map(([id, see, says, seconds]) => ({ ...(r.video.clips.find((k) => k.id === id) ?? { id, takes: 0, working: false }), see, says, seconds })),
+          clips: (v[2] as [string, Prompt, [string, string][], number][]).map(([id, see, lines, seconds]) => {
+            const was = r.video.clips.find((k) => k.id === id);
+            return { ...(was ?? { id, name: "", takes: 0, working: false }), see, lines: lines.map(([speakerId, words], i) => ({ id: was?.lines[i]?.id ?? newId("line"), speakerId, words })), seconds };
+          }),
         },
       };
-    case "voice":
-      return { ...r, voice: v };
     case "finish":
       return { ...r, finish: v };
   }
@@ -323,13 +334,12 @@ export function newReel(c: Client): Reel {
     clientId: c.id,
     createdAt: now,
     updatedAt: now,
-    steps: { words: run(), frame: run(), video: run(), voice: run(), finish: run() },
+    steps: { words: run(), frame: run(), video: run(), finish: run() },
     words: { kind: "presenter", topic: "", hook: "", caption: "" },
     writtenFrom: null,
     writtenKind: null,
     frame: { prompt: [], imageModel: "nano-banana-pro", checked: [], seen: [], uploads: [] },
-    video: { model: DEFAULT_VIDEO_MODEL, resolution: "480p", clips: [{ id: newId("clip"), see: [], says: "", seconds: 5, takes: 0, working: false }] },
-    voice: { personId: c.people.find((p) => p.voiceId)?.id ?? null },
+    video: { model: DEFAULT_VIDEO_MODEL, resolution: "480p", clips: [{ id: newId("clip"), name: "", see: [], lines: [], seconds: 5, takes: 0, working: false }] },
     finish: { phoneId: defaultPhoneId(c), startCard: false, endCard: true, music: "none" },
   };
 }
@@ -414,8 +424,8 @@ export function seedReels(clients: Client[]): Reel[] {
     const w = mockWords(c, topic, v);
     return { kind: "presenter", topic, hook: w.hook, caption: w.caption };
   };
-  const clip = (r: Reel, see: Prompt, says: string, seconds?: number): Clip => {
-    const k = newClip(r, says, see);
+  const clip = (r: Reel, name: string, see: Prompt, lines: [string, string][], seconds?: number): Clip => {
+    const k = newClip(r, lines.map(([who, words]) => newLine(who, words)), see, name);
     return seconds ? { ...k, seconds } : k;
   };
   // Give every clip `takes` takes, made from the clip as it stands and the accepted frame.
@@ -446,9 +456,12 @@ export function seedReels(clients: Client[]): Reel[] {
     video: {
       ...partWay.video,
       clips: [
-        clip(partWay, [m("person", "p-dale", "Dale Whitaker"), t(" taps the "), m("object", "o-cricket", "Roof cricket"), t(" twice and looks up at the camera.")], "See this little peak behind the chimney? It's called a cricket."),
-        clip(partWay, [t("Slow push in on the "), m("object", "o-cricket", "Roof cricket"), t(" as rain runs off both sides of it.")], ""),
-        clip(partWay, [m("person", "p-dale", "Dale Whitaker"), t(" stands up and smiles at the camera.")], "No cricket, and water sits there and rots the roof. Call Riverside Roofing."),
+        clip(partWay, "Dale taps the cricket", [m("person", "p-dale", "Dale Whitaker"), t(" taps the "), m("object", "o-cricket", "Roof cricket"), t(" twice and looks up at the camera.")], [["p-dale", "See this little peak behind the chimney? It's called a cricket."]]),
+        clip(partWay, "Rain runs off the cricket", [t("Slow push in on the "), m("object", "o-cricket", "Roof cricket"), t(" as rain runs off both sides of it.")], []),
+        clip(partWay, "Marisol asks Dale on the porch", [m("person", "p-marisol", "Marisol Vega"), t(" and "), m("person", "p-dale", "Dale Whitaker"), t(" talk on the porch, facing each other, then turn to the camera.")], [
+          ["p-marisol", "So what happens if a roof doesn't have one?"],
+          ["p-dale", "Water sits there and rots the roof. Call Riverside Roofing."],
+        ]),
       ],
     },
   };
@@ -466,7 +479,6 @@ export function seedReels(clients: Client[]): Reel[] {
     writtenFrom: topic2,
     writtenKind: "presenter",
     frame: { prompt: [m("person", "p-dale", "Dale Whitaker"), t(" on a ladder holding a dented shingle up to the camera, the "), m("object", "o-truck", "Company truck"), t(" parked below.")], imageModel: "nano-banana-pro", checked: [], seen: [], uploads: [] },
-    voice: { personId: "p-dale" },
   };
   done = acceptAll(syncChecked(done, c), ["words", "frame"], { words: 1, frame: 1 });
   done = {
@@ -475,13 +487,13 @@ export function seedReels(clients: Client[]): Reel[] {
       ...done.video,
       resolution: "1080p",
       clips: [
-        clip(done, [m("person", "p-dale", "Dale Whitaker"), t(" holds the dented shingle up to the camera, handheld.")], "See these little dents? That's hail, and most people never spot it."),
-        clip(done, [t("Close-up of a thumb running over the dents in the shingle.")], "Each one cracks the granules. Water gets in from there."),
-        clip(done, [m("person", "p-dale", "Dale Whitaker"), t(" climbs down and smiles, the "), m("object", "o-truck", "Company truck"), t(" behind him.")], "Call Riverside Roofing. We'll check yours for free."),
+        clip(done, "Dale holds up a dented shingle", [m("person", "p-dale", "Dale Whitaker"), t(" holds the dented shingle up to the camera, handheld.")], [["p-dale", "See these little dents? That's hail, and most people never spot it."]]),
+        clip(done, "Thumb over the hail dents", [t("Close-up of a thumb running over the dents in the shingle.")], [["p-dale", "Each one cracks the granules. Water gets in from there."]]),
+        clip(done, "Dale climbs down by the truck", [m("person", "p-dale", "Dale Whitaker"), t(" climbs down and smiles, the "), m("object", "o-truck", "Company truck"), t(" behind him.")], [["p-dale", "Call Riverside Roofing. We'll check yours for free."]]),
       ],
     },
   };
   done = made(done, [2, 1, 3]);
-  done = acceptAll(done, ["video", "voice", "finish"], { video: 6, voice: 1, finish: 1 });
+  done = acceptAll(done, ["video", "finish"], { video: 6, finish: 1 });
   return [partWay, done];
 }

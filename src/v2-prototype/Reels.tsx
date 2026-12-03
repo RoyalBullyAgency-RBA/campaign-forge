@@ -3,7 +3,7 @@
 // the steps made from it out of date. Every model here is a timer and a placeholder: no API, no credits.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
-import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Copy, Download, GripVertical, Image as ImageIcon, Loader2, Pause, Play, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Copy, Download, GripVertical, Image as ImageIcon, Loader2, Play, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -36,7 +36,10 @@ import {
   REEL_KINDS,
   DEFAULT_VIDEO_MODEL,
   clipState,
-  lineSeconds,
+  linesSeconds,
+  newLine,
+  speakersOf,
+  spoken,
   newClip,
   reelSeconds,
   STEPS,
@@ -66,7 +69,7 @@ import {
   type View,
 } from "./reelData";
 import { useStore } from "./store";
-import { Badge, Card, Hint, PageHeader, Section, Tag, speak, timeAgo } from "./ui";
+import { Badge, Card, Hint, PageHeader, Section, Tag, timeAgo } from "./ui";
 
 const reelsPath = (c: Client) => `/v2/clients/${c.id}/reels`;
 const profilePath = (c: Client, hash: string, edit = false) => `/v2/clients/${c.id}/profile${edit ? "?edit=1" : ""}#${hash}`;
@@ -225,7 +228,6 @@ function ReelEditor({ c, r }: { c: Client; r: Reel }) {
           {at === "words" && <WordsStep {...props} />}
           {at === "frame" && <FrameStep {...props} />}
           {at === "video" && <VideoStep {...props} />}
-          {at === "voice" && <VoiceStep {...props} />}
           {at === "finish" && <FinishStep {...props} />}
         </section>
       </div>
@@ -372,7 +374,7 @@ function acceptCheck(c: Client, r: Reel, k: StepKey): { ok: boolean; why?: strin
 
 // ---- The step body: title, out-of-date notice, content, then the bar of actions ----
 
-const MADE_NOUN: Record<StepKey, string> = { words: "", frame: "frame", video: "video", voice: "voice-over", finish: "layout was checked" };
+const MADE_NOUN: Record<StepKey, string> = { words: "", frame: "frame", video: "video", finish: "layout was checked" };
 
 function StepBody({ c, r, step, go, goNow, bump, children }: StepProps & { step: StepKey; children: ReactNode }) {
   const { acceptStep, discardStep, log } = useStore();
@@ -947,15 +949,40 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, onGrab, onMove, onRemove }: { 
   const state = clipState(r, k);
   const [shown, setShown] = useState<number | null>(null);
   const set = (patch: Partial<Clip>) => updateReel(r.id, (x) => ({ ...x, video: { ...x.video, clips: x.video.clips.map((y) => (y.id === k.id ? { ...y, ...patch } : y)) } }));
-  const line = k.says.trim();
-  const need = lineSeconds(k.says);
+  const { voices } = useStore();
+  const said = spoken(k);
+  const speakers = speakersOf(c, k);
+  const need = linesSeconds(k.lines);
   const tooLong = need > model.maxSeconds;
   const prose = proseOf(k.see, c);
   const blocked = !prose || missingIn(k.see, c).length > 0 || k.working || !frameV || tooLong;
+  const nameOf = (id: string) => c.people.find((p) => p.id === id)?.name ?? "Someone";
+  const setLines = (fn: (lines: Clip["lines"]) => Clip["lines"]) => set({ lines: fn(k.lines) });
+  // A new line goes to someone in the shot who didn't say the last line, so a back-and-forth fills itself in.
+  const addLine = () => {
+    const inShot = k.see.flatMap((x) => (x.t === "mention" && x.kind === "person" && c.people.some((p) => p.id === x.id) ? [x.id] : []));
+    const last = k.lines[k.lines.length - 1]?.speakerId;
+    const pick = inShot.find((id) => id !== last) ?? inShot[0] ?? c.people.find((p) => p.id !== last)?.id ?? c.people[0]?.id;
+    if (pick) setLines((ls) => [...ls, newLine(pick)]);
+  };
   const make = () => {
-    log(`Mock: would call ${model.name} on Leonardo: starting frame v${frameV}, prompt "${prose}${line ? ` "${line}"` : ""}", ${k.seconds} s, ${r.video.resolution}, 9:16, with sound. Then speech-to-text on the take: if the words aren't the line, it makes the clip again on its own. No credits used.`);
+    const quoted = said.map((l) => `${nameOf(l.speakerId)} says: "${l.words.trim()}"`).join(" ");
+    const convert = speakers.length === 0 ? "No lines, so the clip keeps its own sound." : speakers.length === 1 ? `Then ElevenLabs Voice Changer turns the speech into ${speakers[0].name}'s voice (${speakers[0].voiceId}), keeping its timing.` : `Then speech-to-text times each line against the script, Voice Changer runs once per speaker (${speakers.map((p) => p.name).join(", ")}), and each line's stretch is taken from its speaker's run.`;
+    log(`Mock: would call ${model.name} on Leonardo: starting frame v${frameV}, prompt "${prose}${quoted ? ` ${quoted}` : ""}", ${k.seconds} s, ${r.video.resolution}, 9:16, with sound. ${convert} If the words don't match the lines, or two lines overlap, the clip is made again on its own. No credits used.`);
     setShown(null);
     runClip(r.id, k.id);
+  };
+  const hear = () => {
+    const synth = window.speechSynthesis;
+    if (!synth) return;
+    synth.cancel();
+    for (const l of said) {
+      const v = voices.find((x) => x.voice_id === c.people.find((p) => p.id === l.speakerId)?.voiceId);
+      const u = new SpeechSynthesisUtterance(l.words);
+      u.rate = 0.98;
+      u.pitch = v?.labels.gender === "female" ? 1.2 : 0.85;
+      synth.speak(u);
+    }
   };
   return (
     <div className="grid gap-4 rounded-lg border bg-background/40 p-3 sm:grid-cols-[7.5rem_minmax(0,1fr)] sm:p-4">
@@ -990,9 +1017,9 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, onGrab, onMove, onRemove }: { 
               {CLIP_LABEL[state]}
             </Tag>
           )}
-          {state === "made" && line && (
+          {state === "made" && speakers.length > 0 && (
             <span className="flex items-center gap-1 text-xs text-muted-foreground">
-              <Check className="h-3.5 w-3.5 text-primary" aria-hidden /> Says the line
+              <Check className="h-3.5 w-3.5 text-primary" aria-hidden /> {speakers.length === 1 ? `In ${speakers[0].name.split(" ")[0]}'s voice` : `${speakers.map((p) => p.name.split(" ")[0]).join(" and ")}, each in their own voice`}
             </span>
           )}
           <span className="ml-auto flex items-center gap-0.5">
@@ -1008,7 +1035,7 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, onGrab, onMove, onRemove }: { 
           </span>
         </div>
 
-        <div className="grid gap-3 xl:grid-cols-2">
+        <div className="grid gap-4">
         <div className="grid content-start gap-1.5">
           <Label>What we see</Label>
           <MentionInput key={`${r.id}-${k.id}-${epoch}`} c={c} label={`What we see in clip ${i + 1}`} value={k.see} onChange={(see) => set({ see })} placeholder="Dale taps the roof cricket and looks up at the camera…" disabled={k.working} />
@@ -1016,11 +1043,47 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, onGrab, onMove, onRemove }: { 
 
         <div className="grid content-start gap-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <Label htmlFor={`says-${k.id}`}>What's said</Label>
-            <span className={cn("ml-auto text-xs tabular-nums", tooLong ? "font-medium text-destructive" : "text-muted-foreground")}>{line ? `About ${need} s` : "Nobody speaks"}</span>
+            <Label>What's said</Label>
+            <span className={cn("ml-auto text-xs tabular-nums", tooLong ? "font-medium text-destructive" : "text-muted-foreground")}>{said.length ? `About ${need} s` : "Nobody speaks"}</span>
           </div>
-          <Textarea id={`says-${k.id}`} rows={2} value={k.says} disabled={k.working} placeholder="The exact words. Leave empty if nobody speaks." onChange={(e) => set({ says: e.target.value })} />
-          {tooLong && <Hint className="text-destructive">Too long for one clip ({model.name} makes up to {model.maxSeconds} s). Split it into two clips.</Hint>}
+          {k.lines.length === 0 ? (
+            <p className="rounded-md border border-dashed px-3 py-2 text-[0.8125rem] text-muted-foreground">Nobody speaks. The clip keeps the model's own sound.</p>
+          ) : (
+            <ul className="space-y-2" aria-label={`Lines in clip ${i + 1}`}>
+              {k.lines.map((l, j) => (
+                <li key={l.id} className="flex items-start gap-2">
+                  <Select value={l.speakerId} onValueChange={(v) => setLines((ls) => ls.map((x) => (x.id === l.id ? { ...x, speakerId: v } : x)))} disabled={k.working}>
+                    <SelectTrigger aria-label={`Who says line ${j + 1}`} className="h-9 w-[9.5rem] shrink-0">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {c.people.map((p) => (
+                        <SelectItem key={p.id} value={p.id}>
+                          {p.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Textarea aria-label={`Line ${j + 1}`} rows={1} className="min-h-9 min-w-0 flex-1 resize-none py-1.5 [field-sizing:content]" value={l.words} disabled={k.working} placeholder="The exact words" onChange={(e) => setLines((ls) => ls.map((x) => (x.id === l.id ? { ...x, words: e.target.value } : x)))} />
+                  <Button size="icon" variant="ghost" className="h-9 w-9 shrink-0 text-muted-foreground hover:text-destructive" aria-label={`Remove line ${j + 1}`} disabled={k.working} onClick={() => setLines((ls) => ls.filter((x) => x.id !== l.id))}>
+                    <Trash2 aria-hidden />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="ghost" className="h-8 px-2" disabled={k.working || c.people.length === 0} onClick={addLine}>
+              <Plus aria-hidden /> Add a line
+            </Button>
+            {said.length > 0 && (
+              <Button size="sm" variant="ghost" className="h-8 px-2 text-muted-foreground" onClick={hear}>
+                <Play aria-hidden /> Hear the lines
+              </Button>
+            )}
+            {c.people.length === 0 && <Hint>Only people speak. Add one in the Profile.</Hint>}
+          </div>
+          {tooLong && <Hint className="text-destructive">Too long for one clip ({model.name} makes up to {model.maxSeconds} s). Move a line to a new clip.</Hint>}
         </div>
         </div>
 
@@ -1029,7 +1092,7 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, onGrab, onMove, onRemove }: { 
             Length <span className="font-normal tabular-nums text-muted-foreground">{k.seconds} s</span>
           </Label>
           <input id={`len-${k.id}`} type="range" min={model.minSeconds} max={model.maxSeconds} step={1} disabled={k.working} value={k.seconds} onChange={(e) => set({ seconds: Number(e.target.value) })} className="h-8 w-40 accent-[hsl(var(--foreground))]" />
-          {!tooLong && need > k.seconds && <Hint className="text-warning">The line needs about {need} s.</Hint>}
+          {!tooLong && need > k.seconds && <Hint className="text-warning">The lines need about {need} s.</Hint>}
           <span className="ml-auto">
             {!k.working && (
               <Button size="sm" variant={k.takes ? "outline" : "default"} disabled={blocked} onClick={make}>
@@ -1039,147 +1102,6 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, onGrab, onMove, onRemove }: { 
           </span>
         </div>
       </div>
-    </div>
-  );
-}
-
-// ---- 4. Voice: nothing to choose ----
-// Each clip's own speech goes through ElevenLabs Voice Changer into the client's voice, keeping its timing, so the lips
-// still match. Loudness is evened out and the tone is checked against the client's tone. It starts on its own.
-
-// Whose voice: the first person in the starting frame who has one, else the first person in the Profile who does.
-function speakerOf(c: Client, r: Reel) {
-  const inFrame = r.frame.prompt.flatMap((x) => (x.t === "mention" && x.kind === "person" ? [x.id] : []));
-  return c.people.find((x) => inFrame.includes(x.id) && x.voiceId) ?? c.people.find((x) => x.voiceId) ?? null;
-}
-
-function VoiceStep(p: StepProps) {
-  const { c, r } = p;
-  const { voices, runStep, log } = useStore();
-  const st = r.steps.voice;
-  const busy = st.working;
-  const person = speakerOf(c, r);
-  const voice = voices.find((v) => v.voice_id === person?.voiceId);
-  const videoV = r.steps.video.accepted?.made ?? 0;
-  const [shown, setShown] = useState<number | null>(null);
-  const first = person?.name.split(" ")[0];
-  const speaking = r.video.clips.filter((k) => k.says.trim()).length;
-  const make = () => {
-    if (!voice) return;
-    log(`Mock: would send the sound of the ${speaking} clips with a line to ElevenLabs Voice Changer (/v1/speech-to-speech/${voice.voice_id}), same settings every time, then even out the loudness and compare pitch and pace with "${c.tone}". A clip outside the range is converted again. No credits used.`);
-    runStep(r.id, "voice", undefined, (x) => x);
-    setShown(null);
-  };
-  // Nobody presses anything to get a voice: it starts when the step opens.
-  const started = useRef(false);
-  useEffect(() => {
-    if (started.current || st.made > 0 || busy || !voice || !videoV) return;
-    started.current = true;
-    make();
-  });
-  const take = shown ?? st.made;
-  return (
-    <StepBody {...p} step="voice">
-      <div className="grid max-w-[52rem] gap-5">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-          {person && voice ? (
-            <>
-              <span>
-                In <span className="font-medium">{person.name}</span>'s voice, <span className="text-muted-foreground">{c.tone.toLowerCase()}</span>
-              </span>
-              <Link to={`/v2/clients/${c.id}/settings`} className="text-[0.8125rem] text-muted-foreground underline underline-offset-2 hover:text-foreground">
-                Tone is set in Settings
-              </Link>
-            </>
-          ) : (
-            <Hint>
-              No one in the starting frame has a voice.{" "}
-              <Link to={profilePath(c, "people")} className="font-medium text-foreground underline underline-offset-2">
-                Add one in the Profile
-              </Link>
-            </Hint>
-          )}
-        </div>
-
-        {busy ? (
-          <span className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Putting each clip into {first ? `${first}'s` : "their"} voice…
-          </span>
-        ) : st.made > 0 ? (
-          <>
-            <ul className="divide-y rounded-md border">
-              {r.video.clips.map((k, i) => (
-                <li key={k.id} className="grid gap-2 px-3 py-2.5 sm:grid-cols-[4rem_minmax(0,1fr)_minmax(12rem,16rem)] sm:items-center">
-                  <span className="text-sm font-medium">Clip {i + 1}</span>
-                  <span className="min-w-0 text-sm text-muted-foreground">{k.says.trim() ? `“${k.says.trim()}”` : "Nobody speaks: the clip's own sound."}</span>
-                  {k.says.trim() ? <AudioPlayer key={`${take}-${k.id}`} seconds={k.seconds} onPlay={() => speak(k.says, { gender: voice?.labels.gender })} /> : <span />}
-                </li>
-              ))}
-            </ul>
-            <ul className="flex flex-wrap gap-x-5 gap-y-1 text-[0.8125rem] text-muted-foreground" aria-label="Checks">
-              {["Timing kept, so the lips match", "Loudness even across clips", `Tone within ${first ?? "the client"}'s range`].map((x) => (
-                <li key={x} className="flex items-center gap-1.5">
-                  <Check className="h-3.5 w-3.5 text-primary" aria-hidden /> {x}
-                </li>
-              ))}
-            </ul>
-            <div className="flex flex-wrap items-center gap-3 border-t pt-4">
-              <Button size="sm" variant="outline" disabled={!voice || !videoV} onClick={make}>
-                Convert again
-              </Button>
-              <MockTag />
-              <EarlierTakes made={st.made} shown={shown} noun="Take " onShow={setShown} onUse={(n) => log(`Would make voice take ${n} the current one.`)} />
-            </div>
-          </>
-        ) : null}
-      </div>
-    </StepBody>
-  );
-}
-
-// A player for a voice take: play or pause, and a bar to seek. In the prototype the sound is the browser's own voice,
-// which can't seek, so the bar moves but the sound always starts from the beginning.
-function AudioPlayer({ seconds, onPlay }: { seconds: number; onPlay: () => void }) {
-  const [playing, setPlaying] = useState(false);
-  const [pos, setPos] = useState(0);
-  useEffect(() => {
-    if (!playing) return;
-    const t = window.setInterval(() => {
-      setPos((x) => {
-        if (x + 0.1 >= seconds) {
-          setPlaying(false);
-          return seconds;
-        }
-        return x + 0.1;
-      });
-    }, 100);
-    return () => window.clearInterval(t);
-  }, [playing, seconds]);
-  const clock = (x: number) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, "0")}`;
-  return (
-    <div className="flex items-center gap-3 rounded-md border bg-muted/40 px-3 py-2">
-      <Button
-        size="icon"
-        variant="outline"
-        className="h-8 w-8 shrink-0"
-        aria-label={playing ? "Pause" : "Play"}
-        onClick={() => {
-          if (playing) {
-            window.speechSynthesis?.cancel();
-            setPlaying(false);
-          } else {
-            if (pos >= seconds) setPos(0);
-            onPlay();
-            setPlaying(true);
-          }
-        }}
-      >
-        {playing ? <Pause aria-hidden /> : <Play aria-hidden />}
-      </Button>
-      <input type="range" aria-label="Seek" min={0} max={seconds} step={0.1} value={pos} onChange={(e) => setPos(Number(e.target.value))} className="h-8 min-w-0 flex-1 accent-[hsl(var(--foreground))]" />
-      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-        {clock(pos)} / {clock(seconds)}
-      </span>
     </div>
   );
 }
@@ -1219,7 +1141,7 @@ function EarlierTakes({ made, shown, noun, onShow, onUse }: { made: number; show
   );
 }
 
-// ---- 5. Finish: what goes where, by when it shows ----
+// ---- 4. Finish: what goes where, by when it shows ----
 
 const PIXELS: Record<string, string> = { "480p": "480×854", "720p": "720×1280", "1080p": "1080×1920" };
 
@@ -1246,7 +1168,6 @@ function FinishStep(p: StepProps) {
   const [moment, setMoment] = useState<Moment>("main");
   const [exporting, setExporting] = useState<number | null>(null);
   const ov = overlayOf(c, r);
-  const voiceV = r.steps.voice.accepted?.made ?? 0;
   const done = viewOf(r, "finish") === "done";
   const spec = REEL_KINDS.presenter;
   const clipsSec = reelSeconds(r);
@@ -1255,7 +1176,7 @@ function FinishStep(p: StepProps) {
   const total = startSec + clipsSec + endSec;
   const file = `${c.id}-${reelTitle(r).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}.mp4`;
   const logo = c.brand.logos[0];
-  const speaker = speakerOf(c, r);
+  const voiced = [...new Set(r.video.clips.flatMap((k) => speakersOf(c, k)))];
   const setFinish = (patch: Partial<Reel["finish"]>) => updateReel(r.id, (x) => ({ ...x, finish: { ...x.finish, ...patch } }));
   const firstClipV = r.video.clips[0]?.takes ?? 0;
 
@@ -1306,7 +1227,7 @@ function FinishStep(p: StepProps) {
       when: `${startSec}–${startSec + clipsSec} s`,
       rows: [
         { part: "Clips", value: `${r.video.clips.length} clips · ${clipsSec} s · hard cuts, in order`, edit: <Source onClick={() => go("video")}>Video</Source> },
-        { part: "Voice", value: `${speaker?.name ?? "No one"}, take ${voiceV} · loudness evened`, edit: <Source onClick={() => go("voice")}>Voice</Source> },
+        { part: "Voices", value: `${voiced.length ? voiced.map((p) => p.name).join(", ") : "Nobody speaks"} · loudness evened`, edit: <Source onClick={() => go("video")}>Video</Source> },
         { part: "Captions", value: "Each clip's line, timed to the words", edit: <Source onClick={() => go("video")}>Video</Source> },
         { part: "Logo", value: logo ? `Top right · ${logo.value}` : <span className="text-warning">No logo in the Profile</span>, edit: <Source to={profilePath(c, "brand")}>Profile</Source> },
         { part: "Call badge", value: phonePicker, edit: <Source to={profilePath(c, "business", true)}>Profile</Source> },
