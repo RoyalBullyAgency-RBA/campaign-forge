@@ -62,48 +62,72 @@ export const imageModel = (id: ImageModelId) => IMAGE_MODELS.find((m) => m.id ==
 
 // ---- Video models ----
 // Every video model on Leonardo's API that makes sound, from GET /api/rest/v2/models on 3 Dec 2026 (21 of them).
-// Only models with sound are offered, so a clip can never come back silent. Lengths and 9:16 sizes are the API's own
-// limits; `sizesListed: false` means the model takes any width and height, so 720p and 1080p are offered.
+// Every reel is 720p (Stefan, 4 Dec). A model is offered only if it makes sound, takes a starting frame, has 720p, and
+// takes reference photos together with the starting frame, so a clip can @mention someone who isn't in its starting
+// picture. Sound and the starting frame hold for every row here. `framesExcludeRefs`: Leonardo's page says reference
+// images are "Only available when NO start_frame or end_frame is provided" (Kling O3 Omni, and the Kling 3.0 page).
+// Lengths and 9:16 sizes are the API's own limits; `sizesListed: false` means the model takes any width and height.
+export const REEL_SIZE = "720p";
+export const REEL_PIXELS = "720×1280";
 // Leonardo publishes no per-second price for most of them; the real cost comes back with each generation.
 export type VideoModelId = string;
-export type VideoModel = { id: VideoModelId; name: string; minSeconds: number; maxSeconds: number; resolutions: string[]; sizesListed: boolean; refLimit: number; endFrame: boolean };
+export type VideoModel = { id: VideoModelId; name: string; minSeconds: number; maxSeconds: number; resolutions: string[]; sizesListed: boolean; refLimit: number; framesExcludeRefs: boolean; endFrame: boolean };
 export const VIDEO_MODELS: VideoModel[] = [
-  { id: "808b0a41", name: "Veo 3.1", minSeconds: 4, maxSeconds: 8, resolutions: ["720p", "1080p", "4K"], sizesListed: true, refLimit: 3, endFrame: true },
-  { id: "13693a6c", name: "Veo 3.1 Fast", minSeconds: 4, maxSeconds: 8, resolutions: ["720p", "1080p", "4K"], sizesListed: true, refLimit: 0, endFrame: true },
-  { id: "b95f40a4", name: "Veo 3.1 Lite", minSeconds: 4, maxSeconds: 8, resolutions: ["720p", "1080p"], sizesListed: true, refLimit: 0, endFrame: true },
-  { id: "de8e0850", name: "Kling 2.6", minSeconds: 5, maxSeconds: 10, resolutions: ["1080p"], sizesListed: true, refLimit: 0, endFrame: false },
-  { id: "6c904469", name: "Kling Video 3.0", minSeconds: 3, maxSeconds: 15, resolutions: ["720p", "1080p", "4K"], sizesListed: true, refLimit: 0, endFrame: true },
-  { id: "b49a5ad1", name: "Kling 3.0 Turbo", minSeconds: 3, maxSeconds: 15, resolutions: ["720p", "1080p"], sizesListed: true, refLimit: 0, endFrame: false },
-  { id: "0d5109cf", name: "Kling Video O3 Omni", minSeconds: 3, maxSeconds: 15, resolutions: ["720p", "1080p"], sizesListed: false, refLimit: 7, endFrame: true },
-  { id: "4ca0a8dc", name: "Kling 4.0", minSeconds: 3, maxSeconds: 30, resolutions: ["720p", "1080p"], sizesListed: true, refLimit: 10, endFrame: true },
-  { id: "d30c33b2", name: "Seedance 2.0", minSeconds: 4, maxSeconds: 15, resolutions: ["720p", "1080p"], sizesListed: false, refLimit: 4, endFrame: true },
-  { id: "696cdf87", name: "Seedance 2.0 Fast", minSeconds: 4, maxSeconds: 15, resolutions: ["720p", "1080p"], sizesListed: false, refLimit: 4, endFrame: true },
-  { id: "43dc2a43", name: "Seedance 2.0 Mini", minSeconds: 4, maxSeconds: 15, resolutions: ["720p", "1080p"], sizesListed: false, refLimit: 4, endFrame: true },
-  { id: "3d498933", name: "Seedance 2.5", minSeconds: 4, maxSeconds: 30, resolutions: ["720p", "1080p"], sizesListed: false, refLimit: 30, endFrame: true },
-  { id: "c8c345c5", name: "Seedance 2.5 Flash", minSeconds: 4, maxSeconds: 30, resolutions: ["720p", "1080p"], sizesListed: false, refLimit: 10, endFrame: true },
-  { id: "076ddec5", name: "Wan 3.0", minSeconds: 2, maxSeconds: 30, resolutions: ["480p", "720p", "1080p"], sizesListed: true, refLimit: 10, endFrame: true },
-  { id: "99a998e6", name: "Gemini Omni 1.1 Flash", minSeconds: 3, maxSeconds: 10, resolutions: ["360p", "720p", "1080p", "4K"], sizesListed: true, refLimit: 10, endFrame: true },
-  { id: "2bec8cd2", name: "MiniMax H3", minSeconds: 5, maxSeconds: 15, resolutions: ["480p", "768p", "2K", "4K"], sizesListed: true, refLimit: 9, endFrame: true },
-  { id: "27f85ac8", name: "FLUX 3 Video", minSeconds: 5, maxSeconds: 20, resolutions: ["720p", "1080p"], sizesListed: true, refLimit: 0, endFrame: true },
-  { id: "938ebb92", name: "LTX-2.3 Pro", minSeconds: 6, maxSeconds: 10, resolutions: ["720p", "1080p"], sizesListed: false, refLimit: 0, endFrame: true },
-  { id: "0eba7ca6", name: "LTX-2.3 Fast", minSeconds: 6, maxSeconds: 20, resolutions: ["720p", "1080p"], sizesListed: false, refLimit: 0, endFrame: true },
-  { id: "42b91c37", name: "Happy Horse 1.1", minSeconds: 3, maxSeconds: 15, resolutions: ["720p", "1080p"], sizesListed: false, refLimit: 9, endFrame: false },
-  { id: "f519fbe9", name: "Grok Imagine 1.5", minSeconds: 3, maxSeconds: 15, resolutions: ["544p", "720p", "1072p"], sizesListed: true, refLimit: 0, endFrame: false },
+  { id: "808b0a41", name: "Veo 3.1", minSeconds: 4, maxSeconds: 8, resolutions: ["720p", "1080p", "4K"], sizesListed: true, refLimit: 3, framesExcludeRefs: false, endFrame: true },
+  { id: "13693a6c", name: "Veo 3.1 Fast", minSeconds: 4, maxSeconds: 8, resolutions: ["720p", "1080p", "4K"], sizesListed: true, refLimit: 0, framesExcludeRefs: false, endFrame: true },
+  { id: "b95f40a4", name: "Veo 3.1 Lite", minSeconds: 4, maxSeconds: 8, resolutions: ["720p", "1080p"], sizesListed: true, refLimit: 0, framesExcludeRefs: false, endFrame: true },
+  { id: "de8e0850", name: "Kling 2.6", minSeconds: 5, maxSeconds: 10, resolutions: ["1080p"], sizesListed: true, refLimit: 0, framesExcludeRefs: false, endFrame: false },
+  { id: "6c904469", name: "Kling Video 3.0", minSeconds: 3, maxSeconds: 15, resolutions: ["720p", "1080p", "4K"], sizesListed: true, refLimit: 0, framesExcludeRefs: true, endFrame: true },
+  { id: "b49a5ad1", name: "Kling 3.0 Turbo", minSeconds: 3, maxSeconds: 15, resolutions: ["720p", "1080p"], sizesListed: true, refLimit: 0, framesExcludeRefs: false, endFrame: false },
+  { id: "0d5109cf", name: "Kling Video O3 Omni", minSeconds: 3, maxSeconds: 15, resolutions: ["720p", "1080p"], sizesListed: false, refLimit: 7, framesExcludeRefs: true, endFrame: true },
+  { id: "4ca0a8dc", name: "Kling 4.0", minSeconds: 3, maxSeconds: 30, resolutions: ["720p", "1080p"], sizesListed: true, refLimit: 10, framesExcludeRefs: false, endFrame: true },
+  { id: "d30c33b2", name: "Seedance 2.0", minSeconds: 4, maxSeconds: 15, resolutions: ["720p", "1080p"], sizesListed: false, refLimit: 4, framesExcludeRefs: false, endFrame: true },
+  { id: "696cdf87", name: "Seedance 2.0 Fast", minSeconds: 4, maxSeconds: 15, resolutions: ["720p", "1080p"], sizesListed: false, refLimit: 4, framesExcludeRefs: false, endFrame: true },
+  { id: "43dc2a43", name: "Seedance 2.0 Mini", minSeconds: 4, maxSeconds: 15, resolutions: ["720p", "1080p"], sizesListed: false, refLimit: 4, framesExcludeRefs: false, endFrame: true },
+  { id: "3d498933", name: "Seedance 2.5", minSeconds: 4, maxSeconds: 30, resolutions: ["720p", "1080p"], sizesListed: false, refLimit: 30, framesExcludeRefs: false, endFrame: true },
+  { id: "c8c345c5", name: "Seedance 2.5 Flash", minSeconds: 4, maxSeconds: 30, resolutions: ["720p", "1080p"], sizesListed: false, refLimit: 10, framesExcludeRefs: false, endFrame: true },
+  { id: "076ddec5", name: "Wan 3.0", minSeconds: 2, maxSeconds: 30, resolutions: ["480p", "720p", "1080p"], sizesListed: true, refLimit: 10, framesExcludeRefs: false, endFrame: true },
+  { id: "99a998e6", name: "Gemini Omni 1.1 Flash", minSeconds: 3, maxSeconds: 10, resolutions: ["360p", "720p", "1080p", "4K"], sizesListed: true, refLimit: 10, framesExcludeRefs: false, endFrame: true },
+  { id: "2bec8cd2", name: "MiniMax H3", minSeconds: 5, maxSeconds: 15, resolutions: ["480p", "768p", "2K", "4K"], sizesListed: true, refLimit: 9, framesExcludeRefs: false, endFrame: true },
+  { id: "27f85ac8", name: "FLUX 3 Video", minSeconds: 5, maxSeconds: 20, resolutions: ["720p", "1080p"], sizesListed: true, refLimit: 0, framesExcludeRefs: false, endFrame: true },
+  { id: "938ebb92", name: "LTX-2.3 Pro", minSeconds: 6, maxSeconds: 10, resolutions: ["720p", "1080p"], sizesListed: false, refLimit: 0, framesExcludeRefs: false, endFrame: true },
+  { id: "0eba7ca6", name: "LTX-2.3 Fast", minSeconds: 6, maxSeconds: 20, resolutions: ["720p", "1080p"], sizesListed: false, refLimit: 0, framesExcludeRefs: false, endFrame: true },
+  { id: "42b91c37", name: "Happy Horse 1.1", minSeconds: 3, maxSeconds: 15, resolutions: ["720p", "1080p"], sizesListed: false, refLimit: 9, framesExcludeRefs: false, endFrame: false },
+  { id: "f519fbe9", name: "Grok Imagine 1.5", minSeconds: 3, maxSeconds: 15, resolutions: ["544p", "720p", "1072p"], sizesListed: true, refLimit: 0, framesExcludeRefs: false, endFrame: false },
 ];
-// Michael: start on the cheapest model that does the job, at the smallest size. Wan 3.0 at 480p.
-export const DEFAULT_VIDEO_MODEL: VideoModelId = "076ddec5";
-export const videoModel = (id: VideoModelId) => VIDEO_MODELS.find((m) => m.id === id) ?? VIDEO_MODELS.find((m) => m.id === DEFAULT_VIDEO_MODEL)!;
+export const OFFERED_VIDEO_MODELS = VIDEO_MODELS.filter((m) => m.resolutions.includes(REEL_SIZE) && m.refLimit > 0 && !m.framesExcludeRefs);
+// Stefan, 4 Dec: Kling 4.0 is the default; the team made 134 of its 193 Leonardo videos (6 Nov to 3 Dec) with it.
+export const DEFAULT_VIDEO_MODEL: VideoModelId = "4ca0a8dc";
+export const videoModel = (id: VideoModelId) => OFFERED_VIDEO_MODELS.find((m) => m.id === id) ?? OFFERED_VIDEO_MODELS.find((m) => m.id === DEFAULT_VIDEO_MODEL)!;
 // Flying Cow's posted reels run 12–25 s (research, 28 Nov).
 export const POSTED_RANGE = "12–25 s";
 
+// Every video prompt ends with this. Overlays (hook, logo, badge, captions, label) are laid on by code in Finish, so the
+// model must draw no text; Kling 4.0's storyboard cuts on its own unless told not to (research, reel-scenes-and-assembly).
+export const PROMPT_RULES = "One continuous shot, no cuts. No text, captions or logos on screen.";
+
+// ---- Cover ----
+// The reel's one cover image: what people see on the profile grid and tap. An image used as it is (a Profile photo or
+// an upload, cropped to 9:16, free) or generated (prompt, image model, reference photos). The hook goes on it by code.
+// Clip 1 starts from it by default, so the grid and the feed open on the same picture.
+export type FrameSource = "image" | "generate";
+// checked: reference photo ids that will be sent. seen: ids already offered once, so new mentions get added and old ones aren't re-added.
+export type Cover = { source: FrameSource; prompt: Prompt; imageModel: ImageModelId; checked: string[]; seen: string[]; imageId: string | null };
+
 // ---- Clips ----
 // A reel is an ordered list of clips; a one-shot reel is a list of one. Each clip is what we see and what's said.
-// Every clip starts from the reel's starting frame. What's said is a list of lines, each one *who says it* plus
+// A clip starts from the cover, from where the clip before it ends (its last frame, taken for free), or from an image
+// (a Profile photo or an upload). It ends wherever the model ends it, or on an image, when the model takes an end
+// frame (Kling 4.0 has `end_frame` on Leonardo; the team used one in 25 of 189 videos). The images a clip uses live on
+// the clip, so nothing can point at a picture in another step. Its @mentions send their Profile photos as reference
+// photos (`checked`), so someone looks right even if they're not in the starting picture.
+// What's said is a list of lines, each one *who says it* plus
 // *the words*. A speaker can only be a person from the Profile, and every person has a voice, so a line can't be
 // left without one and nothing ever guesses whose voice it is. Objects have no voice, so they can't be picked.
 // No lines means nobody speaks: the clip keeps the model's own sound. Lines take turns, never overlap.
 // Each take is the model's clip with each line's speech converted into its speaker's voice.
 export type Line = { id: string; speakerId: string; words: string };
+export type StartPick = { kind: "cover" } | { kind: "previous" } | { kind: "image"; id: string };
 export type Clip = {
   id: string;
   // A short name made from what we see by a small, cheap model (like a chat app titling a thread), so a clip
@@ -114,23 +138,61 @@ export type Clip = {
   see: Prompt;
   lines: Line[];
   seconds: number;
+  start: StartPick;
+  // null: wherever the clip ends. "": an image, not picked yet.
+  end: string | null;
+  checked: string[];
+  seen: string[];
   takes: number;
   working: boolean;
-  // What the latest take was made from: the clip's values, and the starting frame version.
+  // What the latest take was made from: the clip's values, and the pictures it started and ended on (`picksKey`).
   madeWith?: string;
   madeFrame?: string;
 };
 const linesValue = (k: Clip) => k.lines.map((l) => [l.speakerId, l.words.trim()]);
-export const clipValues = (r: Reel, k: Clip) => JSON.stringify([k.see, linesValue(k), k.seconds, r.video.model, r.video.resolution]);
+export const clipValues = (r: Reel, k: Clip) => JSON.stringify([k.see, linesValue(k), k.seconds, r.video.model]);
 export const spoken = (k: Clip) => k.lines.filter((l) => l.words.trim());
 export const speakersOf = (c: Client, k: Clip) => [...new Set(spoken(k).map((l) => l.speakerId))].map((id) => c.people.find((p) => p.id === id)).filter((p): p is Client["people"][number] => !!p);
+
+// The exact pictures a take starts and ends on: the cover at its version, the clip before at its current take, or an
+// image. Remaking or moving the clip before, or remaking the cover, changes this, so the take shows as out of date.
+export function picksKey(r: Reel, k: Clip): string {
+  const i = r.video.clips.findIndex((x) => x.id === k.id);
+  const prev = i > 0 ? r.video.clips[i - 1] : null;
+  const start = k.start.kind === "cover" ? `cover@${fingerprint(r, "frame")}` : k.start.kind === "previous" ? (prev ? `after:${prev.id}@${prev.takes}` : "after:none") : `image:${k.start.id}`;
+  return JSON.stringify([start, k.end]);
+}
+
+// Why a clip can't be made yet because of where it starts or ends, if it can't.
+export function picksProblem(r: Reel, c: Client, k: Clip): string | null {
+  const i = r.video.clips.findIndex((x) => x.id === k.id);
+  const ids = new Set(framePhotos(r, c).map((x) => x.photo.id));
+  if (k.start.kind === "previous") {
+    if (i === 0) return "Clip 1 has no clip before it. Start it from the cover or an image.";
+    if (!r.video.clips[i - 1].takes) return `Make clip ${i} first: this one starts where it ends.`;
+  }
+  if (k.start.kind === "image" && !ids.has(k.start.id)) return k.start.id ? "Its starting image is gone. Pick another." : "Pick the image it starts from.";
+  if (k.end !== null && !ids.has(k.end)) return k.end ? "Its ending image is gone. Pick another." : "Pick the image it ends on.";
+  return null;
+}
+
 export type ClipState = "empty" | "working" | "made" | "changed" | "stale";
 export function clipState(r: Reel, k: Clip): ClipState {
   if (k.working) return "working";
   if (!k.takes) return "empty";
-  if (k.madeFrame !== fingerprint(r, "frame")) return "stale";
+  if (k.madeFrame !== picksKey(r, k)) return "stale";
   if (k.madeWith !== clipValues(r, k)) return "changed";
   return "made";
+}
+
+// Moving a clip changes what comes before it. Takes that start where the clip before ends then need making again.
+export function chainedAfterMove(r: Reel, from: number, to: number): number {
+  const before = r.video.clips;
+  const after = [...before];
+  const [k] = after.splice(from, 1);
+  after.splice(to, 0, k);
+  const prevOf = (list: Clip[], id: string) => list[list.findIndex((x) => x.id === id) - 1]?.id ?? null;
+  return after.filter((x) => x.start.kind === "previous" && x.takes > 0 && prevOf(after, x.id) !== prevOf(before, x.id)).length;
 }
 export const reelSeconds = (r: Reel) => r.video.clips.reduce((a, k) => a + k.seconds, 0);
 // Each line at about 2.6 words a second, plus a short pause around each turn.
@@ -139,9 +201,11 @@ export const linesSeconds = (lines: Line[]) => {
   return said.length ? said.reduce((a, l) => a + readSeconds(l.words), 0) + said.length : 0;
 };
 export const newLine = (speakerId: string, words = ""): Line => ({ id: newId("line"), speakerId, words });
-export function newClip(r: Reel, lines: Line[] = [], see: Prompt = [], name = ""): Clip {
+// A new clip carries on from the clip before it; the first one starts from the cover.
+export function newClip(r: Reel, lines: Line[] = [], see: Prompt = [], name = "", start?: StartPick): Clip {
   const m = videoModel(r.video.model);
-  return { id: newId("clip"), name, see, lines, seconds: Math.max(m.minSeconds, Math.min(m.maxSeconds, linesSeconds(lines) || 5)), takes: 0, working: false };
+  const pick: StartPick = start ?? (r.video.clips.length ? { kind: "previous" } : { kind: "cover" });
+  return { id: newId("clip"), name, see, lines, seconds: Math.max(m.minSeconds, Math.min(m.maxSeconds, linesSeconds(lines) || 5)), start: pick, end: null, checked: [], seen: [], takes: 0, working: false };
 }
 
 // ---- Reel kind ----
@@ -180,7 +244,7 @@ export const mascotOf = (c: Client) => c.people.find((p) => /mascot/i.test(p.tit
 export type StepKey = "words" | "frame" | "video" | "finish";
 export const STEPS: { key: StepKey; title: string; short: string }[] = [
   { key: "words", title: "Words", short: "Words" },
-  { key: "frame", title: "Starting frame", short: "Frame" },
+  { key: "frame", title: "Cover", short: "Cover" },
   { key: "video", title: "Video", short: "Video" },
   { key: "finish", title: "Finish", short: "Finish" },
 ];
@@ -189,7 +253,7 @@ export const stepIndex = (k: StepKey) => STEP_KEYS.indexOf(k);
 
 // Things a later step is made from. Each has a fingerprint taken from what was last *accepted* upstream.
 export type Dep = "kind" | "topic" | "hook" | "frame" | "video";
-export const DEP_LABEL: Record<Dep, string> = { kind: "Reel kind", topic: "Topic", hook: "Hook text", frame: "Starting frame", video: "Video" };
+export const DEP_LABEL: Record<Dep, string> = { kind: "Reel kind", topic: "Topic", hook: "Hook text", frame: "Cover", video: "Video" };
 export const DEP_FROM: Record<Dep, StepKey> = { kind: "words", topic: "words", hook: "words", frame: "frame", video: "video" };
 // What each step is made from. topic → hook, script, caption is inside step 1 (see `wordsStale`).
 // Each clip speaks its own line, and the voice is converted from the clips' speech.
@@ -211,8 +275,6 @@ export function depsOf(_r: Reel, k: StepKey): Dep[] {
 export type Accepted = { values: string; made: number; basis: Partial<Record<Dep, string>> };
 export type StepRun = { working: boolean; made: number; notes: string[]; madeWith?: string; madeBasis?: Partial<Record<Dep, string>>; accepted: Accepted | null };
 
-export type FrameSource = "generate" | "image";
-
 export type Words = { kind: ReelKind; topic: string; hook: string; caption: string };
 
 export type Reel = {
@@ -226,13 +288,13 @@ export type Reel = {
   writtenFrom: string | null;
   // The kind of reel they were last written for.
   writtenKind: ReelKind | null;
-  // checked: photo ids that will be sent. seen: photo ids already offered once, so new mentions get added and old ones aren't re-added.
-  // The starting frame is either generated (prompt, image model, reference photos) or an image used as it is:
-  // any photo from the Profile, or one uploaded for this reel, cropped to 9:16. Using an image costs nothing.
-  frame: { source: FrameSource; prompt: Prompt; imageModel: ImageModelId; checked: string[]; seen: string[]; uploads: Photo[]; imageId: string | null };
-  video: { model: VideoModelId; resolution: string; clips: Clip[] };
-  // Optional parts of the finished reel. Captions, logo and loudness are always on.
-  finish: { phoneId: string | null; startCard: boolean; endCard: boolean; music: string };
+  cover: Cover;
+  // Images uploaded for this reel only: used as the cover, a clip's start or end, or sent as reference photos.
+  uploads: Photo[];
+  video: { model: VideoModelId; clips: Clip[] };
+  // Optional parts of the finished reel. Captions, logo, loudness and the safe zone are always on.
+  // coverFirst: also show the cover for 1 s before clip 1. aiLabel: "AI illustration" on screen throughout.
+  finish: { phoneId: string | null; coverFirst: boolean; aiLabel: boolean; endCard: boolean; music: string };
 };
 
 // ---- Each step's own values, as compared by value ----
@@ -242,9 +304,9 @@ export function valuesOf(r: Reel, k: StepKey): string {
     case "words":
       return JSON.stringify(r.words);
     case "frame":
-      return r.frame.source === "image" ? JSON.stringify(["image", r.frame.imageId]) : JSON.stringify(["generate", r.frame.prompt, r.frame.imageModel, [...r.frame.checked].sort()]);
+      return r.cover.source === "image" ? JSON.stringify(["image", r.cover.imageId]) : JSON.stringify(["generate", r.cover.prompt, r.cover.imageModel, [...r.cover.checked].sort()]);
     case "video":
-      return JSON.stringify([r.video.model, r.video.resolution, r.video.clips.map((k) => [k.id, k.see, linesValue(k), k.seconds])]);
+      return JSON.stringify([r.video.model, r.video.clips.map((k) => [k.id, k.see, linesValue(k), k.seconds, k.start, k.end, [...k.checked].sort()])]);
     case "finish":
       return JSON.stringify(r.finish);
   }
@@ -257,16 +319,15 @@ export function restoreValues(r: Reel, k: StepKey, snapshot: string): Reel {
     case "words":
       return { ...r, words: v };
     case "frame":
-      return v[0] === "image" ? { ...r, frame: { ...r.frame, source: "image", imageId: v[1] } } : { ...r, frame: { ...r.frame, source: "generate", prompt: v[1], imageModel: v[2], checked: v[3] } };
+      return v[0] === "image" ? { ...r, cover: { ...r.cover, source: "image", imageId: v[1] } } : { ...r, cover: { ...r.cover, source: "generate", prompt: v[1], imageModel: v[2], checked: v[3] } };
     case "video":
       return {
         ...r,
         video: {
           model: v[0],
-          resolution: v[1],
-          clips: (v[2] as [string, Prompt, [string, string][], number][]).map(([id, see, lines, seconds]) => {
+          clips: (v[1] as [string, Prompt, [string, string][], number, StartPick, string | null, string[]][]).map(([id, see, lines, seconds, start, end, checked]) => {
             const was = r.video.clips.find((k) => k.id === id);
-            return { ...(was ?? { id, name: "", takes: 0, working: false }), see, lines: lines.map(([speakerId, words], i) => ({ id: was?.lines[i]?.id ?? newId("line"), speakerId, words })), seconds };
+            return { ...(was ?? { id, name: "", takes: 0, working: false, seen: checked }), see, lines: lines.map(([speakerId, words], i) => ({ id: was?.lines[i]?.id ?? newId("line"), speakerId, words })), seconds, start, end, checked };
           }),
         },
       };
@@ -345,35 +406,43 @@ export function newReel(c: Client): Reel {
     words: { kind: "presenter", topic: "", hook: "", caption: "" },
     writtenFrom: null,
     writtenKind: null,
-    frame: { source: "generate", prompt: [], imageModel: "nano-banana-pro", checked: [], seen: [], uploads: [], imageId: null },
-    video: { model: DEFAULT_VIDEO_MODEL, resolution: "480p", clips: [{ id: newId("clip"), name: "", see: [], lines: [], seconds: 5, takes: 0, working: false }] },
-    finish: { phoneId: defaultPhoneId(c), startCard: false, endCard: true, music: "none" },
+    cover: { source: "image", prompt: [], imageModel: "nano-banana-pro", checked: [], seen: [], imageId: null },
+    uploads: [],
+    video: { model: DEFAULT_VIDEO_MODEL, clips: [{ id: newId("clip"), name: "", see: [], lines: [], seconds: 5, start: { kind: "cover" }, end: null, checked: [], seen: [], takes: 0, working: false }] },
+    finish: { phoneId: defaultPhoneId(c), coverFirst: false, aiLabel: true, endCard: true, music: "none" },
   };
 }
 
-// ---- Reference photos for the starting frame ----
+// ---- Reference photos ----
+// Photos that tell a model what someone or something looks like. They aren't frames of the video.
 
 export type RefPhoto = { photo: Photo; owner: string };
 
-// Every photo the prompt can send, grouped by who it belongs to, then any uploaded for this reel only.
-export function availablePhotos(r: Reel, c: Client): RefPhoto[] {
-  return [...mentionedIn(r.frame.prompt, c).flatMap((m) => m.photos.map((photo) => ({ photo, owner: m.name }))), ...r.frame.uploads.map((photo) => ({ photo, owner: "Uploaded for this reel" }))];
+// Every photo a prompt can send: the photos of everyone and everything it @mentions, then any photo added by hand to
+// this set (an upload is offered only where it was added, not in every box).
+export function refChoices(x: { prompt: Prompt; seen: string[] }, c: Client, uploads: Photo[]): RefPhoto[] {
+  return [...mentionedIn(x.prompt, c).flatMap((m) => m.photos.map((photo) => ({ photo, owner: m.name }))), ...uploads.filter((u) => x.seen.includes(u.id)).map((photo) => ({ photo, owner: "Added for this reel" }))];
 }
 
-// After the prompt changes: photos of newly mentioned people and objects are ticked while there's room,
-// taken in turns so everyone new gets one before anyone gets a second. Photos no longer mentioned drop out.
-export function syncChecked(r: Reel, c: Client): Reel {
-  const limit = imageModel(r.frame.imageModel).refLimit;
-  const owners = mentionedIn(r.frame.prompt, c);
-  const availIds = new Set(availablePhotos(r, c).map((p) => p.photo.id));
-  const checked = r.frame.checked.filter((id) => availIds.has(id));
-  const seen = new Set(r.frame.seen);
+// After a prompt changes: photos of newly mentioned people and objects are ticked while there's room, taken in turns
+// so everyone new gets one before anyone gets a second. Photos no longer offered drop out.
+export function syncRefs<T extends { checked: string[]; seen: string[] }>(x: T, prompt: Prompt, c: Client, uploads: Photo[], limit: number): T {
+  const owners = mentionedIn(prompt, c);
+  const availIds = new Set(refChoices({ prompt, seen: x.seen }, c, uploads).map((p) => p.photo.id));
+  const checked = x.checked.filter((id) => availIds.has(id));
+  const seen = new Set(x.seen);
   const fresh: string[] = [];
   const most = Math.max(0, ...owners.map((o) => o.photos.length));
   for (let i = 0; i < most; i++) for (const o of owners) if (o.photos[i] && !seen.has(o.photos[i].id)) fresh.push(o.photos[i].id);
   for (const id of fresh) if (checked.length < limit) checked.push(id);
-  return { ...r, frame: { ...r.frame, checked, seen: [...new Set([...r.frame.seen, ...fresh])] } };
+  return { ...x, checked, seen: [...new Set([...x.seen, ...fresh])] };
 }
+
+export const syncChecked = (r: Reel, c: Client): Reel => ({ ...r, cover: syncRefs(r.cover, r.cover.prompt, c, r.uploads, imageModel(r.cover.imageModel).refLimit) });
+export const syncClipRefs = (r: Reel, c: Client, clipId: string): Reel => ({
+  ...r,
+  video: { ...r.video, clips: r.video.clips.map((k) => (k.id === clipId ? syncRefs(k, k.see, c, r.uploads, videoModel(r.video.model).refLimit) : k)) },
+});
 
 // ---- Mock writer ----
 
@@ -451,15 +520,16 @@ export function seedReels(clients: Client[]): Reel[] {
     const w = mockWords(c, topic, v);
     return { kind: "presenter", topic, hook: w.hook, caption: w.caption };
   };
-  const clip = (r: Reel, name: string, see: Prompt, lines: [string, string][], seconds?: number): Clip => {
-    const k = newClip(r, lines.map(([who, words]) => newLine(who, words)), see, name);
-    return seconds ? { ...k, seconds } : k;
+  const clip = (r: Reel, name: string, see: Prompt, lines: [string, string][], start: StartPick, end: string | null = null): Clip => ({ ...newClip(r, lines.map(([who, words]) => newLine(who, words)), see, name, start), end });
+  // Tick each clip's reference photos from its @mentions.
+  const refsIn = (r: Reel): Reel => r.video.clips.reduce((x, k) => syncClipRefs(x, c, k.id), r);
+  // Give every clip `takes` takes, then record the pictures each take started and ended on.
+  const made = (r: Reel, takes: number[]): Reel => {
+    const withTakes = { ...r, video: { ...r.video, clips: r.video.clips.map((k, i) => (takes[i] ? { ...k, takes: takes[i], madeWith: clipValues(r, k) } : k)) } };
+    return { ...withTakes, video: { ...withTakes.video, clips: withTakes.video.clips.map((k) => (k.takes ? { ...k, madeFrame: picksKey(withTakes, k) } : k)) } };
   };
-  // Give every clip `takes` takes, made from the clip as it stands and the accepted frame.
-  const made = (r: Reel, takes: number[]): Reel => ({
-    ...r,
-    video: { ...r.video, clips: r.video.clips.map((k, i) => (takes[i] ? { ...k, takes: takes[i], madeWith: clipValues(r, k), madeFrame: fingerprint(r, "frame") } : k)) },
-  });
+  const cover: StartPick = { kind: "cover" };
+  const previous: StartPick = { kind: "previous" };
 
   const topic = "What a roof cricket does";
   let partWay: Reel = {
@@ -470,32 +540,26 @@ export function seedReels(clients: Client[]): Reel[] {
     words: words(topic, 1),
     writtenFrom: topic,
     writtenKind: "presenter",
-    frame: {
-      prompt: [t("Close-up on a sunny roof: "), m("person", "p-dale", "Dale Whitaker"), t(" kneels next to the "), m("object", "o-cricket", "Roof cricket"), t(" behind the chimney and points at it, smiling at the camera. Vertical, natural light.")],
-      imageModel: "nano-banana-pro",
-      checked: [],
-      seen: [],
-      uploads: [],
-      source: "generate",
-      imageId: null,
-    },
+    cover: { source: "generate", prompt: [t("Close-up on a sunny roof: "), m("person", "p-dale", "Dale Whitaker"), t(" kneels next to the "), m("object", "o-cricket", "Roof cricket"), t(" behind the chimney and points at it, smiling at the camera. Vertical, natural light.")], imageModel: "nano-banana-pro", checked: [], seen: [], imageId: null },
+    uploads: [{ id: "ph-porch", name: "porch-wide.jpg" }],
   };
   partWay = {
     ...partWay,
     video: {
       ...partWay.video,
       clips: [
-        clip(partWay, "Dale taps the cricket", [m("person", "p-dale", "Dale Whitaker"), t(" taps the "), m("object", "o-cricket", "Roof cricket"), t(" twice and looks up at the camera.")], [["p-dale", "See this little peak behind the chimney? It's called a cricket."]]),
-        clip(partWay, "Rain runs off the cricket", [t("Slow push in on the "), m("object", "o-cricket", "Roof cricket"), t(" as rain runs off both sides of it.")], []),
-        clip(partWay, "Marisol asks Dale on the porch", [m("person", "p-marisol", "Marisol Vega"), t(" and "), m("person", "p-dale", "Dale Whitaker"), t(" talk on the porch, facing each other, then turn to the camera.")], [
+        clip(partWay, "Dale taps the cricket", [m("person", "p-dale", "Dale Whitaker"), t(" taps the "), m("object", "o-cricket", "Roof cricket"), t(" twice and looks up at the camera.")], [["p-dale", "See this little peak behind the chimney? It's called a cricket."]], cover),
+        clip(partWay, "Rain runs off the cricket", [t("Slow push in on the "), m("object", "o-cricket", "Roof cricket"), t(" as rain runs off both sides of it.")], [], previous),
+        // A new place, so it starts from an uploaded image; Marisol walks in, so her photos go along as references.
+        clip(partWay, "Marisol asks Dale on the porch", [m("person", "p-marisol", "Marisol Vega"), t(" walks up the steps to "), m("person", "p-dale", "Dale Whitaker"), t(" on the porch; they talk facing each other, then turn to the camera.")], [
           ["p-marisol", "So what happens if a roof doesn't have one?"],
           ["p-dale", "Water sits there and rots the roof. Call Riverside Roofing."],
-        ]),
+        ], { kind: "image", id: "ph-porch" }),
       ],
     },
   };
-  partWay = acceptAll(syncChecked(partWay, c), ["words"], { words: 2 });
-  // The frame is made (v2) and waiting for a look.
+  partWay = acceptAll(refsIn(syncChecked(partWay, c)), ["words"], { words: 2 });
+  // The cover is made (v2) and waiting for a look.
   partWay = { ...partWay, steps: { ...partWay.steps, frame: { working: false, made: 2, notes: [], madeWith: valuesOf(partWay, "frame"), madeBasis: {}, accepted: null } } };
 
   const topic2 = "Three signs of hail damage";
@@ -507,22 +571,21 @@ export function seedReels(clients: Client[]): Reel[] {
     words: words(topic2, 0),
     writtenFrom: topic2,
     writtenKind: "presenter",
-    frame: { prompt: [m("person", "p-dale", "Dale Whitaker"), t(" on a ladder holding a dented shingle up to the camera, the "), m("object", "o-truck", "Company truck"), t(" parked below.")], imageModel: "nano-banana-pro", checked: [], seen: [], uploads: [], source: "generate", imageId: null },
+    cover: { source: "generate", prompt: [m("person", "p-dale", "Dale Whitaker"), t(" on a ladder holding a dented shingle up to the camera, the "), m("object", "o-truck", "Company truck"), t(" parked below.")], imageModel: "nano-banana-pro", checked: [], seen: [], imageId: null },
   };
   done = acceptAll(syncChecked(done, c), ["words", "frame"], { words: 1, frame: 1 });
   done = {
     ...done,
     video: {
       ...done.video,
-      resolution: "1080p",
       clips: [
-        clip(done, "Dale holds up a dented shingle", [m("person", "p-dale", "Dale Whitaker"), t(" holds the dented shingle up to the camera, handheld.")], [["p-dale", "See these little dents? That's hail, and most people never spot it."]]),
-        clip(done, "Thumb over the hail dents", [t("Close-up of a thumb running over the dents in the shingle.")], [["p-dale", "Each one cracks the granules. Water gets in from there."]]),
-        clip(done, "Dale climbs down by the truck", [m("person", "p-dale", "Dale Whitaker"), t(" climbs down and smiles, the "), m("object", "o-truck", "Company truck"), t(" behind him.")], [["p-dale", "Call Riverside Roofing. We'll check yours for free."]]),
+        clip(done, "Dale holds up a dented shingle", [m("person", "p-dale", "Dale Whitaker"), t(" holds the dented shingle up to the camera, handheld.")], [["p-dale", "See these little dents? That's hail, and most people never spot it."]], cover),
+        clip(done, "Thumb over the hail dents", [t("Close-up of a thumb running over the dents in the shingle.")], [["p-dale", "Each one cracks the granules. Water gets in from there."]], previous),
+        clip(done, "Dale climbs down by the truck", [m("person", "p-dale", "Dale Whitaker"), t(" climbs down and smiles, the "), m("object", "o-truck", "Company truck"), t(" behind him.")], [["p-dale", "Call Riverside Roofing. We'll check yours for free."]], previous),
       ],
     },
   };
-  done = made(done, [2, 1, 3]);
+  done = made(refsIn(done), [2, 1, 3]);
   // The seeds were named from what they show, so nothing renames them on first look.
   const named = (r: Reel): Reel => ({ ...r, video: { ...r.video, clips: r.video.clips.map((k) => ({ ...k, namedFrom: proseOf(k.see, c) })) } });
   partWay = named(partWay);
@@ -531,12 +594,13 @@ export function seedReels(clients: Client[]): Reel[] {
   return [partWay, done];
 }
 
-// ---- An image used as the starting frame ----
+// ---- Images used as they are ----
 
-// Every photo that can be the starting frame as it is: the Profile's people and objects, then this reel's uploads.
+// Every photo that can be the cover, or a clip's start or end, as it is: the Profile's people and objects, then this
+// reel's uploads.
 export function framePhotos(r: Reel, c: Client): RefPhoto[] {
   return [
     ...mentionables(c).flatMap((m) => m.photos.map((photo) => ({ photo, owner: m.name }))),
-    ...r.frame.uploads.map((photo) => ({ photo, owner: "Uploaded for this reel" })),
+    ...r.uploads.map((photo) => ({ photo, owner: "Uploaded for this reel" })),
   ];
 }

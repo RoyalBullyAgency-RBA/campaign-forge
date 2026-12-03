@@ -19,7 +19,7 @@ import {
   type Role,
   type VoiceModelId,
 } from "./data";
-import { basisNow, clipValues, fingerprint, newReel, restoreValues, seedReels, valuesOf, type Reel, type StepKey } from "./reelData";
+import { basisNow, clipValues, newReel, picksKey, restoreValues, seedReels, valuesOf, type Reel, type StepKey } from "./reelData";
 
 export type ViewAs = Role | "Not staff";
 export type LogLine = { id: string; at: string; text: string };
@@ -205,7 +205,7 @@ function useStoreValue() {
           ...p,
           reels: p.reels.map((r) => {
             if (r.id !== id) return r;
-            const next = setClip(r, (k) => (k.working ? { ...k, working: false, takes: k.takes + 1, madeWith: clipValues(r, k), madeFrame: fingerprint(r, "frame") } : k));
+            const next = setClip(r, (k) => (k.working ? { ...k, working: false, takes: k.takes + 1, madeWith: clipValues(r, k), madeFrame: picksKey(r, k) } : k));
             const st = next.steps.video;
             return { ...next, updatedAt: now(), steps: { ...next.steps, video: { ...st, made: st.made + 1, madeWith: valuesOf(next, "video"), madeBasis: basisNow(next, "video") } } };
           }),
