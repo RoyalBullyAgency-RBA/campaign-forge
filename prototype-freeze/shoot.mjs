@@ -19,7 +19,7 @@ await shot("00-reels-list");
 
 // The finished reel: every step is reachable.
 await page.goto(`${base}/reels/reel-hail`);
-const steps = ["Words", "Starting frame", "Video", "Voice", "Finish"];
+const steps = ["Words", "Starting frame", "Video", "Finish"];
 for (const [i, title] of steps.entries()) {
   await page.getByRole("navigation", { name: "Steps" }).getByRole("button", { name: title }).click();
   await shot(`0${i + 1}-${title.toLowerCase().replace(/ /g, "-")}`);
