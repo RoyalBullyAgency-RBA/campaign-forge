@@ -1,0 +1,83 @@
+{
+  "name": "leonardo-generate-video-b",
+  "at": "2026-12-03T17:35:29.764Z",
+  "ms": 370,
+  "request": {
+    "method": "POST",
+    "url": "https://cloud.leonardo.ai/api/rest/v2/generations",
+    "headers": {
+      "accept": "application/json",
+      "content-type": "application/json",
+      "authorization": "<redacted>"
+    },
+    "body": {
+      "model": "alibaba/wan-3.0",
+      "public": false,
+      "parameters": {
+        "prompt": "Dale, a roofer in his fifties, stands in front of a suburban house and speaks warmly straight to the camera. Locked-off camera, natural daylight, one continuous vertical shot. He says the words in Audio 1, lip-synced precisely to Audio 1.",
+        "guidances": {
+          "image_reference": [
+            {
+              "image": {
+                "id": "e6af4452-4ff7-4cd7-8076-9d537d1d2d7e",
+                "type": "GENERATED"
+              }
+            }
+          ],
+          "audio_reference": [
+            {
+              "audio": {
+                "type": "UPLOADED"
+              }
+            }
+          ]
+        },
+        "duration": 8,
+        "resolution": "480p",
+        "width": 480,
+        "height": 854,
+        "motion_has_audio": true,
+        "seed": 4242
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "cf-cache-status": "DYNAMIC",
+      "cf-ray": "a64454162e61dd9a-HKG",
+      "content-encoding": "gzip",
+      "content-security-policy": "upgrade-insecure-requests",
+      "content-type": "application/json; charset=utf-8",
+      "date": "Thu, 03 Dec 2026 17:35:33 GMT",
+      "referrer-policy": "strict-origin-when-cross-origin",
+      "server": "cloudflare",
+      "strict-transport-security": "max-age=31536000; includeSubDomains",
+      "x-content-type-options": "nosniff",
+      "x-frame-options": "SAMEORIGIN",
+      "x-request-id": "d973c32f-267b-4bd2-9942-5df38ca5588c",
+      "x-xss-protection": "0"
+    },
+    "body": [
+      {
+        "extensions": {
+          "code": "BadRequestException",
+          "details": {
+            "code": "VALIDATION_ERROR",
+            "errors": [
+              {
+                "code": "VALIDATION_ERROR",
+                "message": "parameters.guidances.audio_reference[0].audio.id is required"
+              }
+            ],
+            "message": "parameters.guidances.audio_reference[0].audio.id is required"
+          },
+          "statusCode": 400
+        },
+        "locations": [],
+        "message": "An error occurred.",
+        "path": []
+      }
+    ]
+  }
+}

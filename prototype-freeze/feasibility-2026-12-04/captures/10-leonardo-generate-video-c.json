@@ -1,0 +1,65 @@
+{
+  "name": "leonardo-generate-video-c",
+  "at": "2026-12-03T17:32:48.292Z",
+  "ms": 1780,
+  "request": {
+    "method": "POST",
+    "url": "https://cloud.leonardo.ai/api/rest/v2/generations",
+    "headers": {
+      "accept": "application/json",
+      "content-type": "application/json",
+      "authorization": "<redacted>"
+    },
+    "body": {
+      "model": "alibaba/wan-3.0",
+      "public": false,
+      "parameters": {
+        "prompt": "Dale, a roofer in his fifties, stands in front of a suburban house and speaks warmly straight to the camera. Locked-off camera, natural daylight, one continuous vertical shot. He says: \"Hi, I'm Dale Whitaker, owner of Riverside Roofing. Hail hit your roof? Call us today for a free inspection.\"",
+        "guidances": {
+          "start_frame": [
+            {
+              "image": {
+                "id": "e6af4452-4ff7-4cd7-8076-9d537d1d2d7e",
+                "type": "GENERATED"
+              }
+            }
+          ]
+        },
+        "duration": 8,
+        "resolution": "480p",
+        "width": 480,
+        "height": 854,
+        "motion_has_audio": true,
+        "seed": 4242
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "cf-cache-status": "DYNAMIC",
+      "cf-ray": "a6445024faf6851e-HKG",
+      "content-encoding": "gzip",
+      "content-security-policy": "upgrade-insecure-requests",
+      "content-type": "application/json; charset=utf-8",
+      "date": "Thu, 03 Dec 2026 17:32:53 GMT",
+      "referrer-policy": "strict-origin-when-cross-origin",
+      "server": "cloudflare",
+      "strict-transport-security": "max-age=31536000; includeSubDomains",
+      "x-content-type-options": "nosniff",
+      "x-frame-options": "SAMEORIGIN",
+      "x-request-id": "569831ae-8521-4ebf-8783-8ddd30ddb93e",
+      "x-xss-protection": "0"
+    },
+    "body": {
+      "generate": {
+        "apiCreditCost": null,
+        "generationId": "1f1ef3f9-0bfe-67f0-8f95-cf5f57ff376b",
+        "cost": {
+          "amount": "0.5621",
+          "unit": "DOLLARS"
+        }
+      }
+    }
+  }
+}

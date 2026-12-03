@@ -1,0 +1,38 @@
+{
+  "name": "download-frame",
+  "at": "2026-12-03T17:35:46.307Z",
+  "ms": 271,
+  "request": {
+    "method": "GET",
+    "url": "https://cdn.leonardo.ai/users/9541f5d6-bac2-498a-8f53-392b85a4b2db/generations/1f1ef3f8-407a-6e30-8acb-5a948176c38a/gemini-image-2_Photo_of_the_man_in_these_photos_standing_in_front_of_a_suburban_house_with_a_fr-0.jpg",
+    "headers": {}
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "accept-ranges": "bytes",
+      "access-control-allow-methods": "GET,HEAD",
+      "access-control-allow-origin": "*",
+      "age": "178",
+      "cache-control": "public, max-age=14400",
+      "cf-cache-status": "HIT",
+      "cf-ray": "a644547e6a5308d1-HKG",
+      "content-length": "300971",
+      "content-type": "image/jpeg",
+      "date": "Thu, 03 Dec 2026 17:35:49 GMT",
+      "etag": "\"8efa863258e5ea40a8670c68c18d510d\"",
+      "expires": "Thu, 03 Dec 2026 21:35:49 GMT",
+      "last-modified": "Thu, 03 Dec 2026 17:32:49 GMT",
+      "server": "cloudflare",
+      "vary": "Origin",
+      "x-amz-id-2": "xoilpgZRwXum0TfdtsbaFNKAtEJGRubftVTwxh2BBGPCU3aEc/PE9i7iNRU7OpqiwhSDL46A5XQ=",
+      "x-amz-request-id": "5Q2P9JK5PN95B5MY",
+      "x-amz-server-side-encryption": "AES256",
+      "x-amz-version-id": "oZudlMs0cqz7qJ8462xSkwiWMY.r_Dfv"
+    },
+    "body": {
+      "savedAs": "media/frame.jpg",
+      "bytes": 300971
+    }
+  }
+}

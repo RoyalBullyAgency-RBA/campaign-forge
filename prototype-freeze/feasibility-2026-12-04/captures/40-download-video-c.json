@@ -1,0 +1,38 @@
+{
+  "name": "download-video-c",
+  "at": "2026-12-03T17:35:46.579Z",
+  "ms": 873,
+  "request": {
+    "method": "GET",
+    "url": "https://cdn.leonardo.ai/users/9541f5d6-bac2-498a-8f53-392b85a4b2db/generations/1f1ef3f9-0bfe-67f0-8f95-cf5f57ff376b/alibaba/wan-3.0_Dale_a_roofer_in_his_fifties_stands_in_front_of_a_suburban_house_and_speaks_warm-0.mp4",
+    "headers": {}
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "accept-ranges": "bytes",
+      "access-control-allow-methods": "GET,HEAD",
+      "access-control-allow-origin": "*",
+      "age": "94",
+      "cache-control": "public, max-age=14400",
+      "cf-cache-status": "HIT",
+      "cf-ray": "a644547f4cc708d1-HKG",
+      "content-length": "3771404",
+      "content-type": "video/mp4",
+      "date": "Thu, 03 Dec 2026 17:35:49 GMT",
+      "etag": "\"ce2d70fa40a332bfb0542a409d4d859a\"",
+      "expires": "Thu, 03 Dec 2026 21:35:49 GMT",
+      "last-modified": "Thu, 03 Dec 2026 17:34:13 GMT",
+      "server": "cloudflare",
+      "vary": "Origin",
+      "x-amz-id-2": "f9GHvZxigusdrzr5plsaqJlsZs/cHNRpqBSEFm7oik9r9/buOVovT6WANVNTRqKWFJ9q9W0DJgo5l2uVALCbb/io2BAAKgBA",
+      "x-amz-request-id": "8SZRXDM0TY26PPE9",
+      "x-amz-server-side-encryption": "AES256",
+      "x-amz-version-id": "E4yUdB04IHmiWxd3GjIks9t3VEWpxL08"
+    },
+    "body": {
+      "savedAs": "media/c-wan.mp4",
+      "bytes": 3771404
+    }
+  }
+}

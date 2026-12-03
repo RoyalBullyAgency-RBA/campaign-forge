@@ -1,0 +1,45 @@
+{
+  "name": "leonardo-media-upload-audio-b",
+  "at": "2026-12-03T17:35:12.080Z",
+  "ms": 446,
+  "request": {
+    "method": "POST",
+    "url": "https://cloud.leonardo.ai/api/rest/v1/media",
+    "headers": {
+      "accept": "application/json",
+      "content-type": "application/json",
+      "authorization": "<redacted>"
+    },
+    "body": {
+      "extension": "mp3",
+      "originalFilename": "b-dale.mp3"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "cf-cache-status": "DYNAMIC",
+      "cf-ray": "a64453a7b964704b-HKG",
+      "content-encoding": "gzip",
+      "content-length": "2731",
+      "content-security-policy": "upgrade-insecure-requests",
+      "content-type": "application/json; charset=utf-8",
+      "date": "Thu, 03 Dec 2026 17:35:15 GMT",
+      "referrer-policy": "strict-origin-when-cross-origin",
+      "server": "cloudflare",
+      "strict-transport-security": "max-age=31536000; includeSubDomains",
+      "vary": "accept-encoding",
+      "x-content-type-options": "nosniff",
+      "x-frame-options": "SAMEORIGIN",
+      "x-request-id": "af9b34df-4813-4794-9aef-2d4d3c617a43",
+      "x-xss-protection": "0"
+    },
+    "body": {
+      "uploadMedia": {
+        "uploadId": "642b31b6-4655-45d1-98a2-6a8b991c278b",
+        "fields": "{\"Content-Type\":\"audio/mpeg\",\"bucket\":\"leonardoai-temporary-uploads-prod\",\"X-Amz-Algorithm\":\"AWS4-HMAC-SHA256\",\"X-Amz-Credential\":\"<redacted>\",\"X-Amz-Date\":\"20261203T173515Z\",\"X-Amz-Security-Token\":\"<redacted>\",\"key\":\"audio/642b31b6-4655-45d1-98a2-6a8b991c278b.mp3\",\"Policy\":\"<redacted>\",\"X-Amz-Signature\":\"<redacted>\"}",
+        "url": "https://leonardoai-temporary-uploads-prod.s3-accelerate.amazonaws.com/"
+      }
+    }
+  }
+}

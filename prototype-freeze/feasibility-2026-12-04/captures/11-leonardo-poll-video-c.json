@@ -1,0 +1,74 @@
+{
+  "name": "leonardo-poll-video-c",
+  "at": "2026-12-03T17:32:58.085Z",
+  "ms": 509,
+  "request": {
+    "method": "GET",
+    "url": "https://cloud.leonardo.ai/api/rest/v1/generations/1f1ef3f9-0bfe-67f0-8f95-cf5f57ff376b",
+    "headers": {
+      "accept": "application/json",
+      "content-type": "application/json",
+      "authorization": "<redacted>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "cf-cache-status": "DYNAMIC",
+      "cf-ray": "a6445062ab1fd50d-HKG",
+      "content-encoding": "gzip",
+      "content-length": "624",
+      "content-security-policy": "upgrade-insecure-requests",
+      "content-type": "application/json; charset=utf-8",
+      "date": "Thu, 03 Dec 2026 17:33:01 GMT",
+      "referrer-policy": "strict-origin-when-cross-origin",
+      "server": "cloudflare",
+      "strict-transport-security": "max-age=31536000; includeSubDomains",
+      "vary": "accept-encoding",
+      "x-content-type-options": "nosniff",
+      "x-frame-options": "SAMEORIGIN",
+      "x-request-id": "17b8adfc-ed61-40a7-85a0-85d8815c17cc",
+      "x-xss-protection": "0"
+    },
+    "body": {
+      "generations_by_pk": {
+        "generated_images": [],
+        "modelId": "076ddec5-d153-421d-b17f-d0035117ce30",
+        "motion": true,
+        "motionModel": "WAN30",
+        "motionStrength": null,
+        "prompt": "Dale, a roofer in his fifties, stands in front of a suburban house and speaks warmly straight to the camera. Locked-off camera, natural daylight, one continuous vertical shot. He says: \"Hi, I'm Dale Whitaker, owner of Riverside Roofing. Hail hit your roof? Call us today for a free inspection.\"",
+        "negativePrompt": null,
+        "imageHeight": 854,
+        "imageToVideo": true,
+        "imageWidth": 480,
+        "inferenceSteps": null,
+        "seed": 4242,
+        "ultra": false,
+        "public": false,
+        "scheduler": null,
+        "sdVersion": null,
+        "status": "PENDING",
+        "presetStyle": null,
+        "initStrength": null,
+        "guidanceScale": null,
+        "id": "1f1ef3f9-0bfe-67f0-8f95-cf5f57ff376b",
+        "createdAt": "2026-12-03T17:32:52.304",
+        "promptMagic": false,
+        "promptMagicVersion": null,
+        "promptMagicStrength": null,
+        "photoReal": null,
+        "photoRealStrength": null,
+        "fantasyAvatar": null,
+        "is3d": false,
+        "outputType": "VIDEO",
+        "prompt_moderations": [
+          {
+            "moderationClassification": []
+          }
+        ],
+        "generation_elements": []
+      }
+    }
+  }
+}

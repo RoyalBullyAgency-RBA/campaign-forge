@@ -1,0 +1,32 @@
+{
+  "name": "s3-upload-upload-audio-b",
+  "at": "2026-12-03T17:35:28.500Z",
+  "ms": 1263,
+  "request": {
+    "method": "POST",
+    "url": "https://leonardoai-temporary-uploads-prod.s3-accelerate.amazonaws.com/",
+    "headers": {},
+    "body": "<FormData>"
+  },
+  "response": {
+    "status": 204,
+    "headers": {
+      "connection": "keep-alive",
+      "date": "Thu, 03 Dec 2026 17:35:33 GMT",
+      "etag": "\"7669635bb720b19ca1e8d3421fbe7312\"",
+      "location": "https://leonardoai-temporary-uploads-prod.s3-accelerate.amazonaws.com/audio%2F745150bb-1c85-484c-a8b6-fc8a17807c31.mp3",
+      "server": "AmazonS3",
+      "via": "1.1 21d1c2dc181605b39c5f320d9f0ea4ea.cloudfront.net (CloudFront)",
+      "x-amz-cf-id": "IzAAjcDqLZkRI3sfRi4Q8nKiO7pQcHknOcNvHo73BEIsf5t1RBoOGQ==",
+      "x-amz-cf-pop": "MNL52-P1",
+      "x-amz-checksum-crc64nvme": "zvew2DTSD3s=",
+      "x-amz-checksum-type": "FULL_OBJECT",
+      "x-amz-expiration": "expiry-date=\"Sat, 05 Dec 2026 00:00:00 GMT\", rule-id=\"temporary_uploads_expiry\"",
+      "x-amz-id-2": "yhyQ1NOEFF2VD96mDMGY0OW5nYNA++CI+Fbw+Jrnt5bY9S9y0iFMyxgMgZSeeHIlMElU/Dpv3ZhP/z0+oIIu5NkFnA/rqRS3",
+      "x-amz-request-id": "5V5BJG9R5F5AFTAY",
+      "x-amz-server-side-encryption": "AES256",
+      "x-cache": "Miss from cloudfront"
+    },
+    "body": ""
+  }
+}

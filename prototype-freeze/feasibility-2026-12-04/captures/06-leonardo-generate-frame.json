@@ -1,0 +1,71 @@
+{
+  "name": "leonardo-generate-frame",
+  "at": "2026-12-03T17:32:26.081Z",
+  "ms": 2907,
+  "request": {
+    "method": "POST",
+    "url": "https://cloud.leonardo.ai/api/rest/v2/generations",
+    "headers": {
+      "accept": "application/json",
+      "content-type": "application/json",
+      "authorization": "<redacted>"
+    },
+    "body": {
+      "model": "gemini-image-2",
+      "public": false,
+      "parameters": {
+        "width": 768,
+        "height": 1376,
+        "quantity": 1,
+        "prompt": "Photo of the man in these photos standing in front of a suburban house with a freshly repaired roof, looking straight at the camera, mid-shot, natural daylight, vertical framing.",
+        "prompt_enhance": "OFF",
+        "guidances": {
+          "image_reference": [
+            {
+              "image": {
+                "id": "009c7af3-d703-43af-b344-67897d873033",
+                "type": "UPLOADED"
+              },
+              "strength": "HIGH"
+            },
+            {
+              "image": {
+                "id": "e221248a-dc5d-45f5-b019-fbd9f5342481",
+                "type": "UPLOADED"
+              },
+              "strength": "HIGH"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "cf-cache-status": "DYNAMIC",
+      "cf-ray": "a6444f9a2eca17b1-HKG",
+      "content-encoding": "gzip",
+      "content-security-policy": "upgrade-insecure-requests",
+      "content-type": "application/json; charset=utf-8",
+      "date": "Thu, 03 Dec 2026 17:32:32 GMT",
+      "referrer-policy": "strict-origin-when-cross-origin",
+      "server": "cloudflare",
+      "strict-transport-security": "max-age=31536000; includeSubDomains",
+      "x-content-type-options": "nosniff",
+      "x-frame-options": "SAMEORIGIN",
+      "x-request-id": "5430ecb0-4964-4323-8bee-27f8af63d0b0",
+      "x-xss-protection": "0"
+    },
+    "body": {
+      "generate": {
+        "apiCreditCost": null,
+        "generationId": "1f1ef3f8-407a-6e30-8acb-5a948176c38a",
+        "cost": {
+          "amount": "0.2093",
+          "unit": "DOLLARS"
+        }
+      }
+    }
+  }
+}

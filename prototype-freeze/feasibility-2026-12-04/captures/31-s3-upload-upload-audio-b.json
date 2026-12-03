@@ -1,0 +1,28 @@
+{
+  "name": "s3-upload-upload-audio-b",
+  "at": "2026-12-03T17:35:12.530Z",
+  "ms": 1255,
+  "request": {
+    "method": "POST",
+    "url": "https://leonardoai-temporary-uploads-prod.s3-accelerate.amazonaws.com/",
+    "headers": {},
+    "body": "<FormData>"
+  },
+  "response": {
+    "status": 400,
+    "headers": {
+      "connection": "keep-alive",
+      "content-type": "application/xml",
+      "date": "Thu, 03 Dec 2026 17:35:15 GMT",
+      "server": "AmazonS3",
+      "transfer-encoding": "chunked",
+      "via": "1.1 f006e428529e146c1049408832f5cf2a.cloudfront.net (CloudFront)",
+      "x-amz-cf-id": "Nm5e26G5zFKc5f6ZXUjNMJFHvV12H1qyXEA8Oez-EWZl6EynMSwdZw==",
+      "x-amz-cf-pop": "MNL52-P1",
+      "x-amz-id-2": "RvEzpFcgR+slL3BN/DsLo+mjaed2LXvh2nx7BogKDyQaVyGsKggCMgRMiX8mCngfwvRcrhsE69g=",
+      "x-amz-request-id": "DQ5TBWESD3BGV2ES",
+      "x-cache": "Error from cloudfront"
+    },
+    "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Error><Code>InvalidArgument</Code><Message>the Credential is mal-formed; expecting \"&lt;YOUR-AKID&gt;/YYYYMMDD/REGION/SERVICE/aws4_request\".</Message><ArgumentName>X-Amz-Credential</ArgumentName><ArgumentValue>&lt;redacted&gt;</ArgumentValue><RequestId>DQ5TBWESD3BGV2ES</RequestId><HostId>RvEzpFcgR+slL3BN/DsLo+mjaed2LXvh2nx7BogKDyQaVyGsKggCMgRMiX8mCngfwvRcrhsE69g=</HostId></Error>"
+  }
+}

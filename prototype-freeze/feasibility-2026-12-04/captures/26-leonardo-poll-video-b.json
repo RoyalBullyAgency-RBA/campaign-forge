@@ -1,0 +1,37 @@
+{
+  "name": "leonardo-poll-video-b",
+  "at": "2026-12-03T17:34:32.242Z",
+  "ms": 383,
+  "request": {
+    "method": "GET",
+    "url": "https://cloud.leonardo.ai/api/rest/v1/generations/undefined",
+    "headers": {
+      "accept": "application/json",
+      "content-type": "application/json",
+      "authorization": "<redacted>"
+    }
+  },
+  "response": {
+    "status": 400,
+    "headers": {
+      "cf-cache-status": "DYNAMIC",
+      "cf-ray": "a64452af3df906b9-HKG",
+      "content-length": "96",
+      "content-security-policy": "upgrade-insecure-requests",
+      "content-type": "application/json; charset=utf-8",
+      "date": "Thu, 03 Dec 2026 17:34:35 GMT",
+      "referrer-policy": "strict-origin-when-cross-origin",
+      "server": "cloudflare",
+      "strict-transport-security": "max-age=31536000; includeSubDomains",
+      "x-content-type-options": "nosniff",
+      "x-frame-options": "SAMEORIGIN",
+      "x-request-id": "cacce1b1-530d-4921-88bc-09abb0a1f4b0",
+      "x-xss-protection": "0"
+    },
+    "body": {
+      "error": "invalid input syntax for type uuid: \"undefined\"",
+      "path": "$",
+      "code": "data-exception"
+    }
+  }
+}

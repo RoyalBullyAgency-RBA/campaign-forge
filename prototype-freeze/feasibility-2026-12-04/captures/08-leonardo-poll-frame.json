@@ -1,0 +1,88 @@
+{
+  "name": "leonardo-poll-frame",
+  "at": "2026-12-03T17:32:47.384Z",
+  "ms": 408,
+  "request": {
+    "method": "GET",
+    "url": "https://cloud.leonardo.ai/api/rest/v1/generations/1f1ef3f8-407a-6e30-8acb-5a948176c38a",
+    "headers": {
+      "accept": "application/json",
+      "content-type": "application/json",
+      "authorization": "<redacted>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "cf-cache-status": "DYNAMIC",
+      "cf-ray": "a644501fbe76851e-HKG",
+      "content-encoding": "gzip",
+      "content-length": "774",
+      "content-security-policy": "upgrade-insecure-requests",
+      "content-type": "application/json; charset=utf-8",
+      "date": "Thu, 03 Dec 2026 17:32:50 GMT",
+      "referrer-policy": "strict-origin-when-cross-origin",
+      "server": "cloudflare",
+      "strict-transport-security": "max-age=31536000; includeSubDomains",
+      "vary": "accept-encoding",
+      "x-content-type-options": "nosniff",
+      "x-frame-options": "SAMEORIGIN",
+      "x-request-id": "1e577d82-5b0c-408e-8f38-44827752664c",
+      "x-xss-protection": "0"
+    },
+    "body": {
+      "generations_by_pk": {
+        "generated_images": [
+          {
+            "url": "https://cdn.leonardo.ai/users/9541f5d6-bac2-498a-8f53-392b85a4b2db/generations/1f1ef3f8-407a-6e30-8acb-5a948176c38a/gemini-image-2_Photo_of_the_man_in_these_photos_standing_in_front_of_a_suburban_house_with_a_fr-0.jpg",
+            "nsfw": false,
+            "id": "e6af4452-4ff7-4cd7-8076-9d537d1d2d7e",
+            "likeCount": 0,
+            "motionMP4URL": null,
+            "threeDUrl": null,
+            "urls": {
+              "asset": "https://cdn.leonardo.ai/users/9541f5d6-bac2-498a-8f53-392b85a4b2db/generations/1f1ef3f8-407a-6e30-8acb-5a948176c38a/gemini-image-2_Photo_of_the_man_in_these_photos_standing_in_front_of_a_suburban_house_with_a_fr-0.jpg",
+              "thumbnail": null
+            },
+            "generated_image_variation_generics": []
+          }
+        ],
+        "modelId": "7c02ef35-3a6b-4df6-b78d-873e5032c3b4",
+        "motion": false,
+        "motionModel": null,
+        "motionStrength": null,
+        "prompt": "Photo of the man in these photos standing in front of a suburban house with a freshly repaired roof, looking straight at the camera, mid-shot, natural daylight, vertical framing.",
+        "negativePrompt": null,
+        "imageHeight": 1376,
+        "imageToVideo": false,
+        "imageWidth": 768,
+        "inferenceSteps": null,
+        "seed": 1111391432,
+        "ultra": false,
+        "public": false,
+        "scheduler": null,
+        "sdVersion": "GEMINI_IMAGE_2",
+        "status": "COMPLETE",
+        "presetStyle": null,
+        "initStrength": null,
+        "guidanceScale": null,
+        "id": "1f1ef3f8-407a-6e30-8acb-5a948176c38a",
+        "createdAt": "2026-12-03T17:32:31.604",
+        "promptMagic": false,
+        "promptMagicVersion": null,
+        "promptMagicStrength": null,
+        "photoReal": null,
+        "photoRealStrength": null,
+        "fantasyAvatar": null,
+        "is3d": false,
+        "outputType": "IMAGE",
+        "prompt_moderations": [
+          {
+            "moderationClassification": []
+          }
+        ],
+        "generation_elements": []
+      }
+    }
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "name": "leonardo-poll-frame",
+  "at": "2026-12-03T17:32:36.997Z",
+  "ms": 376,
+  "request": {
+    "method": "GET",
+    "url": "https://cloud.leonardo.ai/api/rest/v1/generations/1f1ef3f8-407a-6e30-8acb-5a948176c38a",
+    "headers": {
+      "accept": "application/json",
+      "content-type": "application/json",
+      "authorization": "<redacted>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "cf-cache-status": "DYNAMIC",
+      "cf-ray": "a6444fdedca0dd59-HKG",
+      "content-encoding": "gzip",
+      "content-length": "545",
+      "content-security-policy": "upgrade-insecure-requests",
+      "content-type": "application/json; charset=utf-8",
+      "date": "Thu, 03 Dec 2026 17:32:40 GMT",
+      "referrer-policy": "strict-origin-when-cross-origin",
+      "server": "cloudflare",
+      "strict-transport-security": "max-age=31536000; includeSubDomains",
+      "vary": "accept-encoding",
+      "x-content-type-options": "nosniff",
+      "x-frame-options": "SAMEORIGIN",
+      "x-request-id": "919dae27-8643-4e2a-97a7-ae8301fe98b8",
+      "x-xss-protection": "0"
+    },
+    "body": {
+      "generations_by_pk": {
+        "generated_images": [],
+        "modelId": "7c02ef35-3a6b-4df6-b78d-873e5032c3b4",
+        "motion": false,
+        "motionModel": null,
+        "motionStrength": null,
+        "prompt": "Photo of the man in these photos standing in front of a suburban house with a freshly repaired roof, looking straight at the camera, mid-shot, natural daylight, vertical framing.",
+        "negativePrompt": null,
+        "imageHeight": 1376,
+        "imageToVideo": false,
+        "imageWidth": 768,
+        "inferenceSteps": null,
+        "seed": null,
+        "ultra": false,
+        "public": false,
+        "scheduler": null,
+        "sdVersion": "GEMINI_IMAGE_2",
+        "status": "PENDING",
+        "presetStyle": null,
+        "initStrength": null,
+        "guidanceScale": null,
+        "id": "1f1ef3f8-407a-6e30-8acb-5a948176c38a",
+        "createdAt": "2026-12-03T17:32:31.604",
+        "promptMagic": false,
+        "promptMagicVersion": null,
+        "promptMagicStrength": null,
+        "photoReal": null,
+        "photoRealStrength": null,
+        "fantasyAvatar": null,
+        "is3d": false,
+        "outputType": "IMAGE",
+        "prompt_moderations": [
+          {
+            "moderationClassification": []
+          }
+        ],
+        "generation_elements": []
+      }
+    }
+  }
+}

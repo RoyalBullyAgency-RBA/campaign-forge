@@ -1,0 +1,308 @@
+{
+  "name": "el-stt-stt-b-wan",
+  "at": "2026-12-03T17:37:22.730Z",
+  "ms": 1550,
+  "request": {
+    "method": "POST",
+    "url": "https://api.elevenlabs.io/v1/speech-to-text",
+    "headers": {
+      "xi-api-key": "<redacted>"
+    },
+    "body": "<FormData>"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "access-control-allow-headers": "*",
+      "access-control-allow-methods": "POST, PATCH, OPTIONS, DELETE, GET, PUT",
+      "access-control-allow-origin": "*",
+      "access-control-expose-headers": "current-concurrent-requests, maximum-concurrent-requests, workspace-concurrent-requests, character-cost, fiat-cost-before-overages, fiat-currency, transcription-id",
+      "access-control-max-age": "600",
+      "alt-svc": "h3=\":443\"; ma=2592000",
+      "character-cost": "2",
+      "content-length": "3470",
+      "content-type": "application/json",
+      "current-concurrent-requests": "1",
+      "date": "Thu, 03 Dec 2026 17:37:25 GMT",
+      "fiat-cost-before-overages": "0.00036364",
+      "fiat-currency": "usd",
+      "maximum-concurrent-requests": "20",
+      "server": "uvicorn",
+      "strict-transport-security": "max-age=1800;",
+      "transcription-id": "j6zKpKXODiRcT97ld11B",
+      "vary": "Accept-Language",
+      "via": "1.1 google",
+      "workspace-concurrent-requests": "1",
+      "x-region": "us-central1",
+      "x-trace-id": "e2567891efe98aae7c46b392aedea1f0"
+    },
+    "body": {
+      "language_code": "eng",
+      "language_probability": 0.9485024213790894,
+      "text": "Hi, I'm Dale Whitaker, owner of Riverside Roofing. Hail hit your roof? Call us today for a free inspection.",
+      "words": [
+        {
+          "text": "Hi,",
+          "start": 0.9,
+          "end": 1.12,
+          "type": "word",
+          "logprob": -0.00030862936546327546
+        },
+        {
+          "text": " ",
+          "start": 1.12,
+          "end": 1.48,
+          "type": "spacing",
+          "logprob": -0.000010371154530730564
+        },
+        {
+          "text": "I'm",
+          "start": 1.48,
+          "end": 1.62,
+          "type": "word",
+          "logprob": -0.000024397544999980408
+        },
+        {
+          "text": " ",
+          "start": 1.62,
+          "end": 1.66,
+          "type": "spacing",
+          "logprob": -0.00008082063141046092
+        },
+        {
+          "text": "Dale",
+          "start": 1.66,
+          "end": 1.84,
+          "type": "word",
+          "logprob": -0.00008082063141046092
+        },
+        {
+          "text": " ",
+          "start": 1.84,
+          "end": 1.92,
+          "type": "spacing",
+          "logprob": -0.09273000061511993
+        },
+        {
+          "text": "Whitaker,",
+          "start": 1.92,
+          "end": 2.26,
+          "type": "word",
+          "logprob": -0.08242718378581533
+        },
+        {
+          "text": " ",
+          "start": 2.26,
+          "end": 2.68,
+          "type": "spacing",
+          "logprob": -0.00016842853801790625
+        },
+        {
+          "text": "owner",
+          "start": 2.68,
+          "end": 2.96,
+          "type": "word",
+          "logprob": -0.00016842853801790625
+        },
+        {
+          "text": " ",
+          "start": 2.96,
+          "end": 3.02,
+          "type": "spacing",
+          "logprob": -2.3841855067985307e-7
+        },
+        {
+          "text": "of",
+          "start": 3.02,
+          "end": 3.14,
+          "type": "word",
+          "logprob": -2.3841855067985307e-7
+        },
+        {
+          "text": " ",
+          "start": 3.14,
+          "end": 3.18,
+          "type": "spacing",
+          "logprob": -0.00017009719158522785
+        },
+        {
+          "text": "Riverside",
+          "start": 3.18,
+          "end": 3.68,
+          "type": "word",
+          "logprob": -0.00017009719158522785
+        },
+        {
+          "text": " ",
+          "start": 3.68,
+          "end": 3.74,
+          "type": "spacing",
+          "logprob": -0.0003234816831536591
+        },
+        {
+          "text": "Roofing.",
+          "start": 3.74,
+          "end": 4.1,
+          "type": "word",
+          "logprob": -0.00028324018769865233
+        },
+        {
+          "text": " ",
+          "start": 4.1,
+          "end": 4.64,
+          "type": "spacing",
+          "logprob": -0.00030727434204891324
+        },
+        {
+          "text": "Hail",
+          "start": 4.64,
+          "end": 4.8,
+          "type": "word",
+          "logprob": -0.00030727434204891324
+        },
+        {
+          "text": " ",
+          "start": 4.8,
+          "end": 4.86,
+          "type": "spacing",
+          "logprob": -0.00013636612857226282
+        },
+        {
+          "text": "hit",
+          "start": 4.86,
+          "end": 5,
+          "type": "word",
+          "logprob": -0.00013636612857226282
+        },
+        {
+          "text": " ",
+          "start": 5,
+          "end": 5.04,
+          "type": "spacing",
+          "logprob": -0.0000029802276912960224
+        },
+        {
+          "text": "your",
+          "start": 5.04,
+          "end": 5.16,
+          "type": "word",
+          "logprob": -0.0000029802276912960224
+        },
+        {
+          "text": " ",
+          "start": 5.16,
+          "end": 5.22,
+          "type": "spacing",
+          "logprob": -0.00003158996332786046
+        },
+        {
+          "text": "roof?",
+          "start": 5.22,
+          "end": 5.48,
+          "type": "word",
+          "logprob": -0.000035952837788499894
+        },
+        {
+          "text": " ",
+          "start": 5.48,
+          "end": 5.94,
+          "type": "spacing",
+          "logprob": -0.00007009260298218578
+        },
+        {
+          "text": "Call",
+          "start": 5.94,
+          "end": 6.1,
+          "type": "word",
+          "logprob": -0.00007009260298218578
+        },
+        {
+          "text": " ",
+          "start": 6.1,
+          "end": 6.16,
+          "type": "spacing",
+          "logprob": -0.000002861018856492592
+        },
+        {
+          "text": "us",
+          "start": 6.16,
+          "end": 6.28,
+          "type": "word",
+          "logprob": -0.000002861018856492592
+        },
+        {
+          "text": " ",
+          "start": 6.28,
+          "end": 6.32,
+          "type": "spacing",
+          "logprob": -0.00001490105023549404
+        },
+        {
+          "text": "today",
+          "start": 6.32,
+          "end": 6.7,
+          "type": "word",
+          "logprob": -0.00001490105023549404
+        },
+        {
+          "text": " ",
+          "start": 6.7,
+          "end": 6.78,
+          "type": "spacing",
+          "logprob": -0.0000017881377516459906
+        },
+        {
+          "text": "for",
+          "start": 6.78,
+          "end": 6.86,
+          "type": "word",
+          "logprob": -0.0000017881377516459906
+        },
+        {
+          "text": " ",
+          "start": 6.86,
+          "end": 6.92,
+          "type": "spacing",
+          "logprob": 0
+        },
+        {
+          "text": "a",
+          "start": 6.92,
+          "end": 7,
+          "type": "word",
+          "logprob": 0
+        },
+        {
+          "text": " ",
+          "start": 7,
+          "end": 7.08,
+          "type": "spacing",
+          "logprob": -0.000024437606043647975
+        },
+        {
+          "text": "free",
+          "start": 7.08,
+          "end": 7.22,
+          "type": "word",
+          "logprob": -0.000024437606043647975
+        },
+        {
+          "text": " ",
+          "start": 7.22,
+          "end": 7.26,
+          "type": "spacing",
+          "logprob": -0.000046132929128361866
+        },
+        {
+          "text": "inspection.",
+          "start": 7.26,
+          "end": 7.86,
+          "type": "word",
+          "logprob": -0.00007574482945280828
+        }
+      ],
+      "transcription_id": "j6zKpKXODiRcT97ld11B",
+      "audio_duration_secs": 8.034125
+    }
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "name": "leonardo-me-before",
+  "at": "2026-12-03T17:35:09.334Z",
+  "ms": 986,
+  "request": {
+    "method": "GET",
+    "url": "https://cloud.leonardo.ai/api/rest/v1/me",
+    "headers": {
+      "accept": "application/json",
+      "content-type": "application/json",
+      "authorization": "<redacted>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "cf-cache-status": "DYNAMIC",
+      "cf-ray": "a64453977b0e704b-HKG",
+      "content-encoding": "gzip",
+      "content-security-policy": "upgrade-insecure-requests",
+      "content-type": "application/json; charset=utf-8",
+      "date": "Thu, 03 Dec 2026 17:35:13 GMT",
+      "referrer-policy": "strict-origin-when-cross-origin",
+      "server": "cloudflare",
+      "strict-transport-security": "max-age=31536000; includeSubDomains",
+      "x-content-type-options": "nosniff",
+      "x-frame-options": "SAMEORIGIN",
+      "x-request-id": "8880cde4-5034-47d6-abd4-4727174c8714",
+      "x-xss-protection": "0"
+    },
+    "body": {
+      "user_details": [
+        {
+          "user": {
+            "id": "9541f5d6-bac2-498a-8f53-392b85a4b2db",
+            "username": "bullymaster"
+          },
+          "tokenRenewalDate": "2026-12-08T20:22:16",
+          "paidTokens": 70095,
+          "subscriptionTokens": 1306,
+          "subscriptionGptTokens": 1000,
+          "subscriptionModelTokens": 26,
+          "apiConcurrencySlots": 10,
+          "apiPaidTokens": 33119,
+          "apiSubscriptionTokens": null,
+          "apiPlanTokenRenewalDate": null
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "line": "Hi, I'm Dale Whitaker, owner of Riverside Roofing. Hail hit your roof? Call us today for a free inspection.",
+  "sentToV4": "Hi, I'm /deɪl/ /ˈwɪtəkər/, owner of Riverside Roofing. Hail hit your roof? Call us today for a free inspection.",
+  "armC_wanSaid": "Hi, I'm Dale Whitaker, owner of Riverside Roofing. Hail hit your roof? Call us today for a free inspection.",
+  "armB_wanSaid": "Hi, I'm Dale Whitaker, owner of Riverside Roofing. Hail hit your roof? Call us today for a free inspection.",
+  "leonardoCredits": {
+    "before": 33119,
+    "after": 32743,
+    "spent": 376,
+    "frame": {
+      "amount": "0.2093",
+      "unit": "DOLLARS"
+    },
+    "videoC": {
+      "amount": "0.5621",
+      "unit": "DOLLARS"
+    },
+    "videoB": {
+      "amount": "0.5621",
+      "unit": "DOLLARS"
+    }
+  }
+}

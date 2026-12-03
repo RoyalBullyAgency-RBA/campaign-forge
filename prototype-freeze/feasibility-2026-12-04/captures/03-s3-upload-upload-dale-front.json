@@ -1,0 +1,32 @@
+{
+  "name": "s3-upload-upload-dale-front",
+  "at": "2026-12-03T17:32:22.793Z",
+  "ms": 1340,
+  "request": {
+    "method": "POST",
+    "url": "https://image-flex-213441772509-prod-images.s3-accelerate.amazonaws.com/",
+    "headers": {},
+    "body": "<FormData>"
+  },
+  "response": {
+    "status": 204,
+    "headers": {
+      "connection": "keep-alive",
+      "date": "Thu, 03 Dec 2026 17:32:27 GMT",
+      "etag": "\"99051d7a0c081f2329cde555b7054026\"",
+      "location": "https://image-flex-213441772509-prod-images.s3-accelerate.amazonaws.com/users%2F9541f5d6-bac2-498a-8f53-392b85a4b2db%2FinitImages%2F009c7af3-d703-43af-b344-67897d873033.jpg",
+      "server": "AmazonS3",
+      "via": "1.1 79ef0e8cbcca28d3bb6c06ca2d5c6b30.cloudfront.net (CloudFront)",
+      "x-amz-cf-id": "L9vltsa6ecTdOPCsc889EKvCXMTG8Mqr_387Q7_HFr0EtpET0QZsqQ==",
+      "x-amz-cf-pop": "MNL52-P4",
+      "x-amz-checksum-crc64nvme": "8AJmqZFVbAM=",
+      "x-amz-checksum-type": "FULL_OBJECT",
+      "x-amz-id-2": "dtV1eC2r0uYFdSISFEuCGTvBLN5ynfedJWaduJrW+qEhHHbCxrNk7X8KpcikWDYlvIi12Cib6zc=",
+      "x-amz-request-id": "8P0WBXF3HJK9SBVK",
+      "x-amz-server-side-encryption": "AES256",
+      "x-amz-version-id": "qftp.JWMmuVLHjB7HFJZDdTWrHqT5Hd6",
+      "x-cache": "Miss from cloudfront"
+    },
+    "body": ""
+  }
+}

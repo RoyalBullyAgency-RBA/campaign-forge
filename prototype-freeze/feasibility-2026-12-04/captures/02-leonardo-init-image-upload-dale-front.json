@@ -1,0 +1,46 @@
+{
+  "name": "leonardo-init-image-upload-dale-front",
+  "at": "2026-12-03T17:32:22.410Z",
+  "ms": 380,
+  "request": {
+    "method": "POST",
+    "url": "https://cloud.leonardo.ai/api/rest/v1/init-image",
+    "headers": {
+      "accept": "application/json",
+      "content-type": "application/json",
+      "authorization": "<redacted>"
+    },
+    "body": {
+      "extension": "jpg"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "cf-cache-status": "DYNAMIC",
+      "cf-ray": "a6444f833dff17b1-HKG",
+      "content-encoding": "gzip",
+      "content-length": "2756",
+      "content-security-policy": "upgrade-insecure-requests",
+      "content-type": "application/json; charset=utf-8",
+      "date": "Thu, 03 Dec 2026 17:32:25 GMT",
+      "referrer-policy": "strict-origin-when-cross-origin",
+      "server": "cloudflare",
+      "strict-transport-security": "max-age=31536000; includeSubDomains",
+      "vary": "accept-encoding",
+      "x-content-type-options": "nosniff",
+      "x-frame-options": "SAMEORIGIN",
+      "x-request-id": "f73a1672-38d3-4ac6-8fd7-d8f7c79092dc",
+      "x-xss-protection": "0"
+    },
+    "body": {
+      "uploadInitImage": {
+        "id": "009c7af3-d703-43af-b344-67897d873033",
+        "fields": "{\"Content-Type\":\"image/jpeg\",\"bucket\":\"image-flex-213441772509-prod-images\",\"X-Amz-Algorithm\":\"AWS4-HMAC-SHA256\",\"X-Amz-Credential\":\"<redacted>\",\"X-Amz-Date\":\"20261203T173225Z\",\"X-Amz-Security-Token\":\"<redacted>\",\"key\":\"users/9541f5d6-bac2-498a-8f53-392b85a4b2db/initImages/009c7af3-d703-43af-b344-67897d873033.jpg\",\"Policy\":\"<redacted>\",\"X-Amz-Signature\":\"<redacted>\"}",
+        "key": "users/9541f5d6-bac2-498a-8f53-392b85a4b2db/initImages/009c7af3-d703-43af-b344-67897d873033.jpg",
+        "url": "https://image-flex-213441772509-prod-images.s3-accelerate.amazonaws.com/",
+        "__typename": "InitImageUploadOutput"
+      }
+    }
+  }
+}
