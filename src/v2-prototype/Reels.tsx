@@ -486,7 +486,7 @@ function Field({ id, label, where, extra, stale, children }: { id: string; label
 
 // ---- Mock media: a 9:16 frame standing in for an image or a video, with the fixed overlay template ----
 
-type Overlay = { kind: ReelKind; mascot: string | null; hook: string; logo: string | null; phone: string | null; main: string; accent: string; tagline: string; email: string; website: string; name: string };
+type Overlay = { kind: ReelKind; mascot: string | null; hook: string; logo: string | null; logoLight: string | null; logoDark: string | null; phone: string | null; main: string; accent: string; tagline: string; email: string; website: string; name: string };
 type Moment = "hook" | "main" | "end";
 
 const overlayOf = (c: Client, r: Reel): Overlay => ({
@@ -494,6 +494,9 @@ const overlayOf = (c: Client, r: Reel): Overlay => ({
   mascot: mascotOf(c)?.name ?? null,
   hook: r.words.hook.trim() || r.words.topic.trim(),
   logo: c.brand.logos[0] ? c.brand.logos[0].label ?? c.brand.logos[0].value : null,
+  // Which file goes where: the light-background logo on the white chip, the dark one on the end card.
+  logoLight: (c.brand.logos.find((l) => /light/i.test(l.label ?? "")) ?? c.brand.logos[0])?.previewUrl ?? null,
+  logoDark: (c.brand.logos.find((l) => /dark/i.test(l.label ?? "")) ?? c.brand.logos[0])?.previewUrl ?? null,
   phone: c.business.phones[0]?.value ?? null,
   main: c.brand.colors[0]?.value ?? "#1E3A8A",
   accent: c.brand.colors[1]?.value ?? "#F59E0B",
@@ -535,9 +538,13 @@ function MockMedia({ kind, version, label, seconds, overlay, moment = "main", cl
     return (
       <Frame916 label={`${label}, end card`} className={className}>
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-5 text-center" style={{ background: overlay.main, color: "white" }}>
-          <span className="rounded-md bg-white/95 px-3 py-2 text-sm font-bold" style={{ color: overlay.main }}>
-            {overlay.logo ? `${overlay.name} logo` : overlay.name}
-          </span>
+          {overlay.logoDark ? (
+            <img src={overlay.logoDark} alt={`${overlay.name} logo`} className="h-28 w-28 rounded-md object-contain" />
+          ) : (
+            <span className="rounded-md bg-white/95 px-3 py-2 text-sm font-bold" style={{ color: overlay.main }}>
+              {overlay.logo ? `${overlay.name} logo` : overlay.name}
+            </span>
+          )}
           {overlay.tagline && <span className="text-[0.8125rem] font-medium italic leading-snug">{overlay.tagline}</span>}
           {overlay.phone && <span className="text-lg font-bold tabular-nums" style={{ color: overlay.accent }}>{overlay.phone}</span>}
           <span className="text-[0.6875rem] leading-snug opacity-90">
@@ -569,7 +576,7 @@ function MockMedia({ kind, version, label, seconds, overlay, moment = "main", cl
           {overlay.hook}
         </span>
       )}
-      {overlay && moment === "main" && overlay.kind === "presenter" && overlay.logo && <span className="absolute right-2 top-2 rounded bg-white/90 px-1.5 py-0.5 text-[0.625rem] font-bold" style={{ color: overlay.main }}>LOGO</span>}
+      {overlay && moment === "main" && overlay.kind === "presenter" && overlay.logo && <span className="absolute right-2 top-2 overflow-hidden rounded bg-white/90 px-1.5 py-0.5 text-[0.625rem] font-bold" style={{ color: overlay.main }}>{overlay.logoLight ? <img src={overlay.logoLight} alt="Logo" className="h-7 w-7 object-contain" /> : "LOGO"}</span>}
       {overlay && moment === "main" && overlay.kind === "presenter" && overlay.phone && (
         <span className="absolute bottom-10 right-2 rounded-md px-2 py-1 text-right text-[0.625rem] font-bold leading-tight tabular-nums text-white" style={{ background: overlay.accent }}>
           Give Us a Call
@@ -848,8 +855,8 @@ function FrameStep(p: StepProps) {
                   <li key={x.photo.id}>
                     <label className={cn("flex items-center gap-3 px-3 py-1.5 text-sm", disabled ? "cursor-not-allowed text-muted-foreground" : "cursor-pointer hover:bg-accent/40")}>
                       <input type="checkbox" checked={on} disabled={disabled} onChange={() => toggle(x.photo.id)} className="h-4 w-4 accent-[hsl(var(--foreground))]" />
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded border bg-muted">
-                        <ImageIcon className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded border bg-muted">
+                        {x.photo.previewUrl ? <img src={x.photo.previewUrl} alt="" className="h-full w-full object-cover" /> : <ImageIcon className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />}
                       </span>
                       <span className="min-w-0 flex-1 truncate">{x.photo.name}</span>
                       <span className="shrink-0 text-xs text-muted-foreground">{x.owner}</span>

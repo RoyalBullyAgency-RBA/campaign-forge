@@ -143,7 +143,9 @@ let counter = 0;
 export const newId = (prefix = "id") => `${prefix}-${Date.now().toString(36)}-${(counter++).toString(36)}`;
 
 const e = (value: string, extra: Partial<Entry> = {}): Entry => ({ id: newId("e"), value, ...extra });
-const ph = (name: string): Photo => ({ id: newId("ph"), name });
+// Riverside Roofing's photos and logos are real images, made up in ChatGPT on 3 Dec 2026 (public/v2-seed/riverside).
+// Nobody in them is a real person.
+const seed = (file: string): Photo => ({ id: newId("ph"), name: `${file}.jpg`, previewUrl: `/v2-seed/riverside/${file}.jpg` });
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 export const localDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const daysAgo = (days: number) => localDate(new Date(Date.now() - days * 86_400_000));
@@ -194,11 +196,11 @@ const dale: Person = {
   id: "p-dale",
   name: "Dale Whitaker",
   title: "Owner",
-  photos: [ph("dale-headshot.jpg"), ph("dale-on-roof.jpg"), ph("dale-with-truck.jpg")],
+  photos: [seed("dale-front"), seed("dale-three-quarter"), seed("dale-profile"), seed("dale-on-roof")],
   voiceId: "cjVigY5qzO86Huf0OWal",
   ipa: "deɪl ˈwɪtəkər",
 };
-const marisol: Person = { id: "p-marisol", name: "Marisol Vega", title: "Office manager", photos: [ph("marisol-front-desk.jpg")], voiceId: "EXAVITQu4vr4xnSDxMaL", ipa: "mɑːriˈsoʊl ˈveɪɡə" };
+const marisol: Person = { id: "p-marisol", name: "Marisol Vega", title: "Office manager", photos: [seed("marisol-front"), seed("marisol-three-quarter"), seed("marisol-front-desk")], voiceId: "EXAVITQu4vr4xnSDxMaL", ipa: "mɑːriˈsoʊl ˈveɪɡə" };
 
 function client(c: Omit<Client, "business" | "brand" | "voiceModel" | "tone"> & { voiceModel?: VoiceModelId; tone?: string; business?: Partial<Client["business"]>; brand?: Partial<Client["brand"]> }): Client {
   return { voiceModel: "eleven_v4", tone: "Calm, steady, confident", ...c, business: { ...emptyBusiness(), ...c.business }, brand: { ...emptyBrand(), ...c.brand } };
@@ -220,17 +222,17 @@ export function seedClients(): Client[] {
         address: [e("1200 River Rd, Springfield, IL 62701")],
       },
       brand: {
-        logos: [e("riverside-logo-dark.png", { label: "Dark" }), e("riverside-logo-light.png", { label: "Light" })],
+        logos: [e("riverside-logo-light.jpg", { label: "Light", previewUrl: "/v2-seed/riverside/riverside-logo-light.jpg" }), e("riverside-logo-dark.jpg", { label: "Dark", previewUrl: "/v2-seed/riverside/riverside-logo-dark.jpg" })],
         colors: [e("#1E3A8A", { label: "Main" }), e("#F59E0B", { label: "Accent" })],
       },
       people: [
         dale,
         marisol,
-        { id: "p-rivet", name: "Rivet the beaver", title: "Mascot", photos: [ph("rivet-front.png"), ph("rivet-waving.png"), ph("rivet-on-roof.png")], voiceId: "N2lVS1w4EtoT3dr4eOWO", ipa: "ˈrɪvɪt" },
+        { id: "p-rivet", name: "Rivet the beaver", title: "Mascot", photos: [seed("rivet-front"), seed("rivet-waving"), seed("rivet-on-roof")], voiceId: "N2lVS1w4EtoT3dr4eOWO", ipa: "ˈrɪvɪt" },
       ],
       objects: [
-        { id: "o-cricket", name: "Roof cricket", photos: [ph("cricket-front.jpg"), ph("cricket-side.jpg"), ph("cricket-top.jpg")] },
-        { id: "o-truck", name: "Company truck", photos: [ph("truck-side.jpg"), ph("truck-rear.jpg")] },
+        { id: "o-cricket", name: "Roof cricket", photos: [seed("cricket-front"), seed("cricket-side")] },
+        { id: "o-truck", name: "Company truck", photos: [seed("truck-side"), seed("truck-rear")] },
       ],
     }),
     client({
