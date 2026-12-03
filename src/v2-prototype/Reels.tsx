@@ -3,7 +3,7 @@
 // the steps made from it out of date. Every model here is a timer and a placeholder: no API, no credits.
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
-import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Copy, Download, GripVertical, Image as ImageIcon, Loader2, Play, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Copy, Download, GripVertical, Image as ImageIcon, Loader2, Play, Plus, Search, Trash2, Upload, Users, ZoomIn, ZoomOut } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -70,7 +70,9 @@ import {
   syncChecked,
   videoModel,
   viewOf,
+  NO_CROP,
   type Clip,
+  type Crop,
   type Prompt,
   type ClipState,
   type Reel,
@@ -125,7 +127,7 @@ export function ReelsPage() {
             <Card padded className="text-center">
               <div className="py-4">
                 <p className="text-sm font-medium">No reels for {c.name} yet.</p>
-                <Hint className="mt-1">A reel starts from its words. The stills and the video follow, each one checked before the next.</Hint>
+                <Hint className="mt-1">A reel starts from its words. The cover, the clips and the overlay follow, each one checked before the next.</Hint>
               </div>
             </Card>
           ) : (
@@ -231,7 +233,7 @@ function ReelEditor({ c, r }: { c: Client; r: Reel }) {
           </Button>
         }
       />
-      <div className="grid items-start gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] xl:gap-8 2xl:grid-cols-[14rem_minmax(0,76rem)]">
+      <div className="grid items-start gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] xl:gap-8">
         <aside className="min-w-0 space-y-6 lg:sticky lg:top-6">
           <StepNav r={r} at={at} go={go} />
           <ReelSoFar c={c} r={r} at={at} />
@@ -240,6 +242,7 @@ function ReelEditor({ c, r }: { c: Client; r: Reel }) {
           {at === "words" && <WordsStep {...props} />}
           {at === "frame" && <CoverStep {...props} />}
           {at === "video" && <VideoStep {...props} />}
+          {at === "overlay" && <OverlayStep {...props} />}
           {at === "finish" && <FinishStep {...props} />}
         </section>
       </div>
@@ -365,8 +368,9 @@ function acceptCheck(c: Client, r: Reel, k: StepKey): { ok: boolean; why?: strin
     if (missing.length) return { ok: false, why: `Needs the ${missing.join(", ").replace(/, ([^,]*)$/, " and $1")}.` };
     return { ok: true };
   }
-  if (k === "finish") {
-    const notDone = STEPS.slice(0, 4).filter((x) => viewOf(r, x.key) !== "done");
+  if (k === "finish") return { ok: true };
+  if (k === "overlay") {
+    const notDone = STEPS.slice(0, 3).filter((x) => viewOf(r, x.key) !== "done");
     if (notDone.length) return { ok: false, why: `${notDone.map((x) => x.title).join(", ")} ${notDone.length === 1 ? "isn't" : "aren't"} done yet.` };
     return { ok: true };
   }
@@ -387,7 +391,7 @@ function acceptCheck(c: Client, r: Reel, k: StepKey): { ok: boolean; why?: strin
 
 // ---- The step body: title, out-of-date notice, content, then the bar of actions ----
 
-const MADE_NOUN: Record<StepKey, string> = { words: "", frame: "cover", video: "video", finish: "layout was checked" };
+const MADE_NOUN: Record<StepKey, string> = { words: "", frame: "cover", video: "video", overlay: "overlay was checked", finish: "" };
 
 function StepBody({ c, r, step, go, goNow, bump, children }: StepProps & { step: StepKey; children: ReactNode }) {
   const { acceptStep, discardStep, updateReel, log } = useStore();
@@ -425,9 +429,11 @@ function StepBody({ c, r, step, go, goNow, bump, children }: StepProps & { step:
           <h2 className="text-lg font-semibold leading-7">
             {i + 1}. {STEPS[i].title}
           </h2>
-          <Tag tone={v === "stale" ? "warning" : "neutral"} className={cn(v === "done" && "border-primary/40 text-foreground")}>
-            {VIEW_LABEL[v]}
-          </Tag>
+          {step !== "finish" && (
+            <Tag tone={v === "stale" ? "warning" : "neutral"} className={cn(v === "done" && "border-primary/40 text-foreground")}>
+              {VIEW_LABEL[v]}
+            </Tag>
+          )}
         </div>
       </div>
       {causes.length > 0 && (
@@ -437,13 +443,13 @@ function StepBody({ c, r, step, go, goNow, bump, children }: StepProps & { step:
             {causes.map((d) => (
               <p key={d}>
                 {DEP_LABEL[d]} changed after this {MADE_NOUN[step]}
-                {step === "finish" ? "" : " was made"}.{" "}
+                {step === "overlay" ? "" : " was made"}.{" "}
                 <button type="button" onClick={() => go(DEP_FROM[d])} className="font-medium underline underline-offset-2">
                   See step {stepIndex(DEP_FROM[d]) + 1}
                 </button>
               </p>
             ))}
-            <p className="text-[0.8125rem] text-warning/90">{step === "finish" ? "Check the preview again, then accept it." : "Regenerate it to use the change."}</p>
+            <p className="text-[0.8125rem] text-warning/90">{step === "overlay" ? "Check the preview again, then accept it." : "Regenerate it to use the change."}</p>
           </div>
         </div>
       )}
@@ -473,7 +479,7 @@ function StepBody({ c, r, step, go, goNow, bump, children }: StepProps & { step:
             </Button>
           ) : last && v === "done" ? null : (
             <Button size="sm" disabled={!check.ok} onClick={() => accept(true)}>
-              <Check aria-hidden /> {last ? "Looks good, finish the reel" : <>Looks good <ArrowRight aria-hidden /> Next</>}
+              <Check aria-hidden /> <>Looks good <ArrowRight aria-hidden /> Next</>
             </Button>
           )}
         </div>
@@ -507,7 +513,7 @@ type Overlay = { aiLabel: boolean; kind: ReelKind; mascot: string | null; hook: 
 type Moment = "hook" | "main" | "end";
 
 const overlayOf = (c: Client, r: Reel): Overlay => ({
-  aiLabel: r.finish.aiLabel,
+  aiLabel: r.overlay.aiLabel,
   kind: r.words.kind,
   mascot: mascotOf(c)?.name ?? null,
   hook: r.words.hook.trim() || r.words.topic.trim(),
@@ -622,8 +628,8 @@ function Placeholder({ children, className, working }: { children: ReactNode; cl
 // The preview column of a step: tall 9:16 on the left, controls beside it (under it on narrow screens).
 function PreviewLayout({ preview, children }: { preview: ReactNode; children: ReactNode }) {
   return (
-    <div className="grid gap-6 md:grid-cols-[minmax(12rem,16rem)_minmax(0,1fr)] 2xl:grid-cols-[22rem_minmax(0,1fr)]">
-      <div className="mx-auto w-full max-w-[16rem] md:sticky md:top-6 md:self-start 2xl:max-w-[22rem]">{preview}</div>
+    <div className="grid max-w-[80rem] gap-6 md:grid-cols-[minmax(12rem,16rem)_minmax(0,1fr)] 2xl:grid-cols-[22rem_minmax(0,1fr)]">
+      <div className="mx-auto w-full max-w-[16rem] md:sticky md:top-6 md:self-start 2xl:max-w-[22rem] [@media(max-height:860px)]:max-w-[13.5rem]">{preview}</div>
       <div className="min-w-0 space-y-5">{children}</div>
     </div>
   );
@@ -635,14 +641,19 @@ function ReelSoFar({ c, r, at }: { c: Client; r: Reel; at: StepKey }) {
   const s = r.steps;
   const frameV = s.frame.accepted?.made ?? 0;
   const videoV = s.video.accepted?.made ?? 0;
-  const withOverlay = videoV > 0 && (at === "finish" || !!s.finish.accepted);
-  const status = withOverlay ? "Clips with the layout on top" : videoV ? `${r.video.clips.length} clips, no layout yet` : frameV ? `Cover v${frameV}, no video yet` : "Nothing to see yet";
+  const withOverlay = videoV > 0 && (at === "overlay" || at === "finish" || !!s.overlay.accepted);
+  const status = withOverlay ? "Clips with the overlay on top" : videoV ? `${r.video.clips.length} clips, no overlay yet` : frameV ? "The cover, no video yet" : "Nothing to see yet";
   return (
     <div className="hidden lg:block" aria-label="The reel so far">
       <p className="mb-2 px-2.5 text-xs font-medium text-muted-foreground">The reel so far</p>
       <div className="max-w-[11rem] px-2.5">
         {videoV ? (
           <MockMedia kind="video" version={videoV} label={status} seconds={reelSeconds(r)} overlay={withOverlay ? overlayOf(c, r) : undefined} />
+        ) : frameV && coverStill(c, r).src ? (
+          <Frame916 label={status}>
+            <CroppedImg src={coverStill(c, r).src!} crop={r.cover.crop} />
+            <figcaption className="absolute inset-x-0 bottom-0 truncate bg-black/55 px-2 py-1 text-[0.6875rem] text-white/90">{status}</figcaption>
+          </Frame916>
         ) : frameV ? (
           <MockMedia kind="frame" version={frameV} label={status} />
         ) : (
@@ -663,13 +674,13 @@ function WordsStep(p: StepProps) {
   return (
     <StepBody {...p} step="words">
       <div className="grid max-w-[52rem] gap-5">
-        <Field id="w-topic" label="Title">
+        <Field id="w-topic" label="Title" where="Only names the reel in this app. Not in the video.">
           <Input id="w-topic" className="h-9" value={w.topic} placeholder="What a roof cricket does" onChange={(e) => set({ topic: e.target.value })} />
         </Field>
-        <Field id="w-hook" label="Hook" where="On screen at the start." extra={`${w.hook.length} characters`}>
+        <Field id="w-hook" label="Hook" where="Written on the cover, and on screen for the first 4 s." extra={`${w.hook.length} characters`}>
           <Input id="w-hook" className="h-9" value={w.hook} placeholder="Does this roof look brand new to you?" onChange={(e) => set({ hook: e.target.value })} />
         </Field>
-        <Field id="w-caption" label="Caption" where="Posted under the video." extra={`${w.caption.length} characters`}>
+        <Field id="w-caption" label="Post caption" where="Not in the video. You paste it under the reel when you post it; Finish has a Copy button." extra={`${w.caption.length} characters`}>
           <Textarea id="w-caption" rows={3} value={w.caption} placeholder="Free inspection in Springfield. Comment ROOF and we'll DM you. #RoofRepair" onChange={(e) => set({ caption: e.target.value })} />
         </Field>
       </div>
@@ -677,107 +688,191 @@ function WordsStep(p: StepProps) {
   );
 }
 
-// ---- Shared: pick an image as it is, and the reference photos a prompt sends ----
+// ---- Shared: images used as they are, small stills, and reference photos ----
 
-// A Profile photo or one uploaded for this reel, used as it is (cropped to 9:16). Uploading picks it.
-function ImageGrid({ c, r, value, onPick, label, compact }: { c: Client; r: Reel; value: string | null; onPick: (id: string, upload?: Photo) => void; label: string; compact?: boolean }) {
+const clampTo = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
+
+// An image placed in a 9:16 frame the way its crop says.
+function CroppedImg({ src, crop }: { src: string; crop: Crop }) {
+  return (
+    <img
+      src={src}
+      alt=""
+      draggable={false}
+      className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover"
+      style={{ objectPosition: `${crop.x}% ${crop.y}%`, transform: `scale(${crop.zoom})`, transformOrigin: `${crop.x}% ${crop.y}%` }}
+    />
+  );
+}
+
+// A small 9:16 still: an image, a stand-in for a frame of a video, or an empty dashed slot.
+type StillProps = { src?: string; crop?: Crop; mock?: number; empty?: ReactNode };
+function Still({ src, crop = NO_CROP, mock, empty, className }: StillProps & { className?: string }) {
+  if (src)
+    return (
+      <span className={cn("relative block aspect-[9/16] w-full overflow-hidden rounded-md border bg-muted", className)}>
+        <CroppedImg src={src} crop={crop} />
+      </span>
+    );
+  if (mock !== undefined) {
+    const h = (mock * 47 + 200) % 360;
+    return <span className={cn("relative block aspect-[9/16] w-full overflow-hidden rounded-md border", className)} style={{ background: `linear-gradient(165deg, hsl(${h} 22% 34%), hsl(${(h + 50) % 360} 18% 14%) 72%)` }} />;
+  }
+  return <span className={cn("flex aspect-[9/16] w-full items-center justify-center rounded-md border border-dashed px-1.5 text-center text-[0.6875rem] leading-tight text-muted-foreground", className)}>{empty}</span>;
+}
+
+// The cover as a still, wherever it's shown.
+function coverStill(c: Client, r: Reel): StillProps & { name: string } {
+  const cv = r.cover;
+  if (cv.source === "image") {
+    const x = framePhotos(r, c).find((p) => p.photo.id === cv.imageId);
+    if (!x) return { name: "No cover yet", empty: "No cover yet" };
+    return x.photo.previewUrl ? { src: x.photo.previewUrl, crop: cv.crop, name: x.photo.name } : { mock: 7, name: x.photo.name };
+  }
+  const v = r.steps.frame.made;
+  return v ? { mock: v, name: `Generated, v${v}` } : { name: "No cover yet", empty: "No cover yet" };
+}
+
+// Every photo that can be used as it is: the Profile's people and objects, then this reel's uploads. A search, a
+// "whose" filter and a grid that scrolls inside a fixed height, so a Profile with a thousand photos stays usable.
+function PhotoPicker({ c, r, value, onPick, label, height = "h-[18rem]", exclude = [] }: { c: Client; r: Reel; value: string | null; onPick: (id: string, upload?: Photo) => void; label: string; height?: string; exclude?: string[] }) {
   const { log } = useStore();
-  const all = framePhotos(r, c);
+  const [q, setQ] = useState("");
+  const [who, setWho] = useState("all");
+  const all = framePhotos(r, c).filter((x) => !exclude.includes(x.photo.id));
+  const owners = [...new Set(all.map((x) => x.owner))];
+  const words = q.trim().toLowerCase();
+  const shown = all.filter((x) => (who === "all" || x.owner === who) && (!words || `${x.photo.name} ${x.owner}`.toLowerCase().includes(words)));
   const upload = (file: File) => {
     const ph = { id: newId("ph"), name: file.name, previewUrl: URL.createObjectURL(file) };
-    log(`Would upload ${file.name} to this reel's storage and crop it to 9:16. No image model, no credits.`);
+    log(`Would upload ${file.name} to this reel's storage. No image model, no credits.`);
     onPick(ph.id, ph);
   };
   return (
     <div className="space-y-2">
-      <label className={cn("inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 text-sm font-medium hover:bg-accent/60 focus-within:ring-2 focus-within:ring-ring", compact ? "h-8" : "h-9")}>
-        <Plus className="h-4 w-4" aria-hidden /> Upload an image
-        <input type="file" accept="image/*" className="sr-only" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
-      </label>
-      <div className={cn("grid gap-2", compact ? "grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))]")} role="radiogroup" aria-label={label}>
-        {all.map((x) => {
-          const on = x.photo.id === value;
-          return (
-            <button
-              key={x.photo.id}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              title={`${x.photo.name} (${x.owner})`}
-              onClick={() => onPick(x.photo.id)}
-              className={cn("overflow-hidden rounded-md border text-left outline-none focus-visible:ring-2 focus-visible:ring-ring", on ? "border-foreground ring-1 ring-foreground" : "hover:border-foreground/40")}
-            >
-              <span className="relative flex aspect-square items-center justify-center bg-muted">
-                {x.photo.previewUrl ? <img src={x.photo.previewUrl} alt="" className="absolute inset-0 h-full w-full object-cover" /> : <ImageIcon className="h-5 w-5 text-muted-foreground" aria-hidden />}
-                {on && (
-                  <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-foreground text-background">
-                    <Check className="h-3 w-3" strokeWidth={3} aria-hidden />
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <Input type="search" aria-label={`Search: ${label}`} placeholder="Search photos" className="h-8 w-44 pl-8" value={q} onChange={(e) => setQ(e.target.value)} />
+        </div>
+        <Select value={who} onValueChange={setWho}>
+          <SelectTrigger aria-label="Whose photos" className="h-8 w-[12.5rem]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Everyone ({all.length})</SelectItem>
+            {owners.map((o) => (
+              <SelectItem key={o} value={o}>
+                {o} ({all.filter((x) => x.owner === o).length})
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-sm font-medium hover:bg-accent/60 focus-within:ring-2 focus-within:ring-ring">
+          <Upload className="h-3.5 w-3.5" aria-hidden /> Upload
+          <input type="file" accept="image/*" className="sr-only" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+        </label>
+        <span className="ml-auto text-xs tabular-nums text-muted-foreground">
+          {shown.length} of {all.length}
+        </span>
+      </div>
+      <div className={cn("overflow-y-auto rounded-md border bg-background/40 p-2", height)}>
+        {shown.length === 0 ? (
+          <p className="px-2 py-6 text-center text-sm text-muted-foreground">No photos match.</p>
+        ) : (
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(5.25rem,1fr))] gap-2" role="radiogroup" aria-label={label}>
+            {shown.map((x) => {
+              const on = x.photo.id === value;
+              return (
+                <button
+                  key={x.photo.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  title={`${x.photo.name} (${x.owner})`}
+                  onClick={() => onPick(x.photo.id)}
+                  className={cn("min-w-0 overflow-hidden rounded-md border text-left outline-none focus-visible:ring-2 focus-visible:ring-ring", on ? "border-foreground ring-1 ring-foreground" : "hover:border-foreground/40")}
+                >
+                  <span className="relative flex aspect-square items-center justify-center bg-muted">
+                    {x.photo.previewUrl ? <img src={x.photo.previewUrl} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" /> : <ImageIcon className="h-5 w-5 text-muted-foreground" aria-hidden />}
+                    {on && (
+                      <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-foreground text-background">
+                        <Check className="h-3 w-3" strokeWidth={3} aria-hidden />
+                      </span>
+                    )}
                   </span>
-                )}
-              </span>
-              {!compact && (
-                <>
-                  <span className="block truncate px-2 pt-1 text-xs font-medium">{x.photo.name}</span>
-                  <span className="block truncate px-2 pb-1.5 text-[0.6875rem] text-muted-foreground">{x.owner}</span>
-                </>
-              )}
-            </button>
-          );
-        })}
+                  <span className="block truncate px-1.5 py-1 text-[0.6875rem] text-muted-foreground">{x.owner}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-// The photos a prompt sends so the model knows what someone or something looks like. Ticked from the @mentions;
-// untick, tick or add one by hand, up to the model's limit.
-function RefBox({ photos, checked, limit, busy, onToggle, onAdd, what }: { photos: RefPhoto[]; checked: string[]; limit: number; busy: boolean; onToggle: (id: string) => void; onAdd: () => void; what: string }) {
-  const on = photos.filter((x) => checked.includes(x.photo.id));
-  const left = photos.filter((x) => !checked.includes(x.photo.id));
-  const full = on.length >= limit;
+// The photos a prompt sends so the model knows what someone or something looks like. Ticked from the @mentions,
+// grouped by whose they are; click one to send it or leave it out, up to the model's limit.
+function RefStrip({ photos, checked, limit, busy, onToggle, onAdd }: { photos: RefPhoto[]; checked: string[]; limit: number; busy: boolean; onToggle: (id: string) => void; onAdd: () => void }) {
+  const sent = photos.filter((x) => checked.includes(x.photo.id)).length;
+  const unsent = photos.length - sent;
+  const full = sent >= limit;
+  const owners = [...new Set(photos.map((x) => x.owner))];
   return (
-    <div className="space-y-2 rounded-md border p-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="text-sm font-medium">Reference photos</p>
-        <span className={cn("rounded px-1.5 text-xs font-semibold tabular-nums", full ? "bg-foreground text-background" : "bg-muted text-muted-foreground")}>
-          {on.length} of {limit}
+    <div className="space-y-2.5 rounded-md border border-dashed p-3">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="inline-flex items-center gap-1.5 rounded bg-muted px-1.5 py-0.5 text-[0.6875rem] font-semibold uppercase tracking-wide text-muted-foreground">
+          <Users className="h-3 w-3" aria-hidden /> Reference photos
         </span>
-        <span className="text-xs text-muted-foreground">What {what} looks like, not a frame of the video.</span>
-        <Button size="sm" variant="outline" className="ml-auto h-8" disabled={busy || full} onClick={onAdd} title={full ? `${on.length} of ${limit} used` : "Add a photo just for this reel"}>
-          <Plus aria-hidden /> Add photo
-        </Button>
+        <span className={cn("text-xs font-medium tabular-nums", full ? "text-foreground" : "text-muted-foreground")}>
+          {sent} of {limit} sent
+        </span>
+        <span className="text-xs text-muted-foreground">What someone or something looks like. Not a frame of the video.</span>
       </div>
-      {photos.length === 0 ? (
-        <Hint>Type @ to add someone's photos.</Hint>
-      ) : (
-        <ul className="divide-y rounded-md border">
-          {photos.map((x) => {
-            const ticked = checked.includes(x.photo.id);
-            const disabled = busy || (!ticked && full);
-            return (
-              <li key={x.photo.id}>
-                <label className={cn("flex items-center gap-3 px-3 py-1.5 text-sm", disabled ? "cursor-not-allowed text-muted-foreground" : "cursor-pointer hover:bg-accent/40")}>
-                  <input type="checkbox" checked={ticked} disabled={disabled} onChange={() => onToggle(x.photo.id)} className="h-4 w-4 accent-[hsl(var(--foreground))]" />
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded border bg-muted">
-                    {x.photo.previewUrl ? <img src={x.photo.previewUrl} alt="" className="h-full w-full object-cover" /> : <ImageIcon className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate">{x.photo.name}</span>
-                  <span className="shrink-0 text-xs text-muted-foreground">{x.owner}</span>
-                  {!ticked && full && <span className="shrink-0 text-xs text-muted-foreground">No slot free</span>}
-                </label>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {left.length > 0 && (
-        <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-[0.8125rem] text-warning">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-          <span>
-            {left.length} photo{left.length === 1 ? " won't" : "s won't"} be sent: {left.map((x) => `${x.photo.name} (${x.owner})`).join(", ")}. {full ? "Untick another photo to free a slot for one." : "Tick it to send it."}
-          </span>
+      {photos.length > 0 && (
+        <div className="flex flex-wrap gap-x-4 gap-y-2">
+          {owners.map((o) => (
+            <div key={o} className="min-w-0 space-y-1">
+              <p className="truncate text-[0.6875rem] text-muted-foreground">{o}</p>
+              <div className="flex flex-wrap gap-1.5">
+                {photos
+                  .filter((x) => x.owner === o)
+                  .map((x) => {
+                    const on = checked.includes(x.photo.id);
+                    const disabled = busy || (!on && full);
+                    return (
+                      <button
+                        key={x.photo.id}
+                        type="button"
+                        role="checkbox"
+                        aria-checked={on}
+                        aria-label={`${x.photo.name}, ${o}`}
+                        disabled={disabled}
+                        onClick={() => onToggle(x.photo.id)}
+                        title={`${x.photo.name}: ${on ? "sent. Click to leave it out." : full ? "not sent. No slot free." : "not sent. Click to send it."}`}
+                        className={cn("relative h-12 w-12 overflow-hidden rounded-md border bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed", on ? "border-foreground/60" : "border-dashed opacity-40 grayscale hover:opacity-75")}
+                      >
+                        {x.photo.previewUrl ? <img src={x.photo.previewUrl} alt="" className="absolute inset-0 h-full w-full object-cover" /> : <ImageIcon className="m-auto h-4 w-4 text-muted-foreground" aria-hidden />}
+                        {on && (
+                          <span className="absolute bottom-0.5 right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-foreground text-background">
+                            <Check className="h-2.5 w-2.5" strokeWidth={3.5} aria-hidden />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+              </div>
+            </div>
+          ))}
         </div>
       )}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" variant="ghost" className="h-7 px-2" disabled={busy || full} onClick={onAdd} title={full ? `${sent} of ${limit} used` : undefined}>
+          <Plus aria-hidden /> Add a photo
+        </Button>
+        <Hint>{photos.length === 0 ? "Or type @ above to send someone's photos." : unsent > 0 ? `${unsent} not sent. Click a photo to send it or leave it out.` : "Click a photo to leave it out."}</Hint>
+      </div>
     </div>
   );
 }
@@ -804,8 +899,89 @@ function Choice<T extends string>({ label, value, options, onChange, disabled }:
 }
 
 // ---- 2. Cover ----
-// The one image people see on the profile grid and tap. The hook goes on it by code in Finish. Clip 1 starts from it
-// by default.
+// The one image people see on the profile grid and tap. The hook goes on it by code. Clip 1 starts from it by default.
+
+// The hook as code lays it on the cover and the first seconds.
+function HookOnTop({ ov }: { ov: Overlay }) {
+  if (!ov.hook) return null;
+  if (ov.kind === "mascot") return <span className="pointer-events-none absolute right-3 top-[18%] max-w-[70%] rounded-2xl rounded-br-sm bg-white px-2.5 py-1.5 text-xs font-bold leading-tight text-neutral-900 shadow">{ov.hook}</span>;
+  return (
+    <span className="pointer-events-none absolute inset-x-3 top-[18%] rounded-md px-2 py-1.5 text-center text-sm font-extrabold uppercase leading-tight" style={{ background: ov.main, color: ov.accent }}>
+      {ov.hook}
+    </span>
+  );
+}
+
+// Move and zoom an image inside the 9:16 cover. Drag to move, scroll or the slider to zoom; arrows and + / - too.
+function CropEditor({ src, name, crop, onChange, ov }: { src: string; name: string; crop: Crop; onChange: (c: Crop) => void; ov: Overlay }) {
+  const box = useRef<HTMLDivElement>(null);
+  const latest = useRef({ crop, onChange });
+  latest.current = { crop, onChange };
+  const drag = useRef<{ x: number; y: number; from: Crop } | null>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const { crop: cr, onChange: set } = latest.current;
+      set({ ...cr, zoom: Math.round(clampTo(cr.zoom - e.deltaY * 0.0015, 1, 3) * 100) / 100 });
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
+  const pan = (from: Crop, dxPx: number, dyPx: number) => {
+    const w = box.current?.clientWidth || 1;
+    const k = (100 / w) * 1.4;
+    return { ...from, x: Math.round(clampTo(from.x - (dxPx * k) / from.zoom, 0, 100)), y: Math.round(clampTo(from.y - (dyPx * k) / from.zoom, 0, 100)) };
+  };
+  const keys = (e: ReactKeyboardEvent) => {
+    const step = 12;
+    const moves: Record<string, [number, number]> = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
+    if (moves[e.key]) {
+      e.preventDefault();
+      onChange(pan(crop, ...moves[e.key]));
+    } else if (e.key === "+" || e.key === "=") onChange({ ...crop, zoom: clampTo(crop.zoom + 0.1, 1, 3) });
+    else if (e.key === "-") onChange({ ...crop, zoom: clampTo(crop.zoom - 0.1, 1, 3) });
+  };
+  const moved = crop.x !== NO_CROP.x || crop.y !== NO_CROP.y || crop.zoom !== NO_CROP.zoom;
+  return (
+    <div className="space-y-2">
+      <div
+        ref={box}
+        tabIndex={0}
+        role="img"
+        aria-label={`${name} in the cover. Drag to move it, scroll to zoom. Arrow keys and + or - work too.`}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          drag.current = { x: e.clientX, y: e.clientY, from: crop };
+        }}
+        onPointerMove={(e) => drag.current && onChange(pan(drag.current.from, e.clientX - drag.current.x, e.clientY - drag.current.y))}
+        onPointerUp={() => (drag.current = null)}
+        onKeyDown={keys}
+        className="relative mx-auto aspect-[9/16] w-full cursor-grab touch-none overflow-hidden rounded-xl border bg-muted shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
+      >
+        <CroppedImg src={src} crop={crop} />
+        <HookOnTop ov={ov} />
+        {/* Instagram's profile grid shows the middle 3:4 of a reel's cover. */}
+        <span className="pointer-events-none absolute inset-x-0 top-[12.5%] h-[75%] border-y-2 border-dashed border-white/80" aria-hidden />
+        <span className="pointer-events-none absolute left-1.5 top-[12.5%] mt-1 rounded bg-black/60 px-1.5 py-0.5 text-[0.625rem] text-white">Profile grid shows this part</span>
+      </div>
+      <div className="flex items-center gap-2">
+        <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0" aria-label="Zoom out" disabled={crop.zoom <= 1} onClick={() => onChange({ ...crop, zoom: clampTo(Math.round((crop.zoom - 0.1) * 100) / 100, 1, 3) })}>
+          <ZoomOut aria-hidden />
+        </Button>
+        <input type="range" aria-label="Zoom" min={1} max={3} step={0.05} value={crop.zoom} onChange={(e) => onChange({ ...crop, zoom: Number(e.target.value) })} className="h-7 min-w-0 flex-1 accent-[hsl(var(--foreground))]" />
+        <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0" aria-label="Zoom in" disabled={crop.zoom >= 3} onClick={() => onChange({ ...crop, zoom: clampTo(Math.round((crop.zoom + 0.1) * 100) / 100, 1, 3) })}>
+          <ZoomIn aria-hidden />
+        </Button>
+        <Button size="sm" variant="ghost" className="h-7 shrink-0 px-2" disabled={!moved} onClick={() => onChange(NO_CROP)}>
+          Reset
+        </Button>
+      </div>
+      <Hint className="text-center">Drag to move it, scroll to zoom.</Hint>
+    </div>
+  );
+}
 
 function CoverStep(p: StepProps) {
   const { c, r, epoch } = p;
@@ -822,6 +998,7 @@ function CoverStep(p: StepProps) {
   const checked = photos.filter((x) => cv.checked.includes(x.photo.id));
   const changed = st.made > 0 && !madeFromCurrent(r, "frame");
   const startsHere = r.video.clips.flatMap((k, i) => (k.start.kind === "cover" ? [i + 1] : []));
+  const [adding, setAdding] = useState(false);
 
   const setCover = (fn: (x: Reel["cover"]) => Reel["cover"]) => updateReel(r.id, (x) => ({ ...x, cover: fn(x.cover) }));
   const setPrompt = (prompt: Prompt) => updateReel(r.id, (x) => syncChecked({ ...x, cover: { ...x.cover, prompt } }, c));
@@ -835,21 +1012,27 @@ function CoverStep(p: StepProps) {
     log(`Mock: would call ${model.name} on ${model.host} at 9:16 for the cover with "${prose}" and ${names.length} reference photo${names.length === 1 ? "" : "s"}${names.length ? `: ${names.join(", ")}` : ""}. No credits used.`);
     runStep(r.id, "frame", undefined, (x) => x);
   };
-  const addPhoto = () => {
-    const ph = { id: newId("ph"), name: `upload-${r.uploads.length + 1}.jpg` };
-    updateReel(r.id, (x) => ({ ...x, uploads: [...x.uploads, ph], cover: { ...x.cover, checked: [...x.cover.checked, ph.id], seen: [...x.cover.seen, ph.id] } }));
+  const addPhoto = (id: string, upload?: Photo) => {
+    updateReel(r.id, (x) => ({ ...x, uploads: upload ? [...x.uploads, upload] : x.uploads, cover: { ...x.cover, added: [...(x.cover.added ?? []), id], checked: x.cover.checked.length < model.refLimit ? [...x.cover.checked, id] : x.cover.checked } }));
+    setAdding(false);
   };
   const usingImage = cv.source === "image";
   const all = framePhotos(r, c);
   const picked = all.find((x) => x.photo.id === cv.imageId) ?? null;
-  // Using an image is instant and free: picking one is the cover being "made".
+  // Using an image is instant and free: picking or moving it is the cover being "made", one version past the saved one.
+  const asMade = (x: Reel): Reel => {
+    const s0 = x.steps.frame;
+    const made = Math.max(s0.made, (s0.accepted?.made ?? 0) + 1);
+    return { ...x, steps: { ...x.steps, frame: { ...s0, made, madeWith: valuesOf(x, "frame"), madeBasis: {} } } };
+  };
   const useImage = (imageId: string | null, upload?: Photo) =>
     updateReel(r.id, (x) => {
-      const next = { ...x, uploads: upload ? [...x.uploads, upload] : x.uploads, cover: { ...x.cover, source: "image" as const, imageId: imageId ?? x.cover.imageId } };
-      if (!next.cover.imageId) return next;
-      const s0 = next.steps.frame;
-      return { ...next, steps: { ...next.steps, frame: { ...s0, made: s0.made + 1, madeWith: valuesOf(next, "frame"), madeBasis: {} } } };
+      const fresh = imageId !== null && imageId !== x.cover.imageId;
+      const next = { ...x, uploads: upload ? [...x.uploads, upload] : x.uploads, cover: { ...x.cover, source: "image" as const, imageId: imageId ?? x.cover.imageId, crop: fresh ? NO_CROP : x.cover.crop } };
+      return next.cover.imageId ? asMade(next) : next;
     });
+  const setCrop = (crop: Crop) => updateReel(r.id, (x) => asMade({ ...x, cover: { ...x.cover, crop } }));
+  const ov = overlayOf(c, r);
 
   return (
     <StepBody {...p} step="frame">
@@ -858,14 +1041,11 @@ function CoverStep(p: StepProps) {
           <div className="space-y-2">
             {usingImage ? (
               picked?.photo.previewUrl ? (
-                <Frame916 label={picked.photo.name}>
-                  <img src={picked.photo.previewUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
-                  <figcaption className="absolute inset-x-0 bottom-0 truncate bg-black/55 px-2 py-1 text-[0.6875rem] text-white/90">{picked.photo.name}, cropped to 9:16</figcaption>
-                </Frame916>
+                <CropEditor key={picked.photo.id} src={picked.photo.previewUrl} name={picked.photo.name} crop={cv.crop} onChange={setCrop} ov={ov} />
               ) : picked ? (
                 <MockMedia kind="frame" version={all.indexOf(picked) + 7} label={`${picked.photo.name} (${picked.owner})`} />
               ) : (
-                <Placeholder>Pick an image. It's used as it is, cropped to 9:16.</Placeholder>
+                <Placeholder>Pick an image. Then drag and zoom it to fit.</Placeholder>
               )
             ) : busy ? (
               <Placeholder working>Making the cover…</Placeholder>
@@ -874,13 +1054,11 @@ function CoverStep(p: StepProps) {
             ) : (
               <Placeholder>No cover yet. It shows here, 9:16, once it's made.</Placeholder>
             )}
-            <p className="text-center text-xs text-muted-foreground">
-              The hook goes on it in Finish.{startsHere.length ? ` Clip ${startsHere.join(", ")} start${startsHere.length === 1 ? "s" : ""} from it.` : ""}
-            </p>
+            {startsHere.length > 0 && <p className="text-center text-xs text-muted-foreground">Clip {startsHere.join(", ")} start{startsHere.length === 1 ? "s" : ""} from it.</p>}
           </div>
         }
       >
-        <Hint>What people see on the profile grid and tap. In the feed the reel plays from clip 1, so clip 1 starts from the cover unless you pick something else.</Hint>
+        <Hint>What people see on the profile grid and tap. The hook is written on it by code. Clip 1 starts from it unless you pick something else.</Hint>
         <Choice
           label="Where the cover comes from"
           value={cv.source}
@@ -893,10 +1071,7 @@ function CoverStep(p: StepProps) {
         />
 
         {usingImage ? (
-          <div className="space-y-3">
-            <Hint>Used as it is, cropped to 9:16. No image model and no credits.</Hint>
-            <ImageGrid c={c} r={r} value={cv.imageId} label="Image to use as the cover" onPick={(id, upload) => useImage(id, upload)} />
-          </div>
+          <PhotoPicker c={c} r={r} value={cv.imageId} label="Image to use as the cover" height="h-[min(26rem,55vh)]" onPick={(id, upload) => useImage(id, upload)} />
         ) : (
           <>
             <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
@@ -940,15 +1115,7 @@ function CoverStep(p: StepProps) {
               )}
             </div>
 
-            <RefBox
-              photos={photos}
-              checked={cv.checked}
-              limit={model.refLimit}
-              busy={busy}
-              what="each person or object"
-              onToggle={(id) => setCover((x) => ({ ...x, checked: x.checked.includes(id) ? x.checked.filter((y) => y !== id) : [...x.checked, id] }))}
-              onAdd={addPhoto}
-            />
+            <RefStrip photos={photos} checked={cv.checked} limit={model.refLimit} busy={busy} onToggle={(id) => setCover((x) => ({ ...x, checked: x.checked.includes(id) ? x.checked.filter((y) => y !== id) : [...x.checked, id] }))} onAdd={() => setAdding(true)} />
 
             <div className="flex flex-wrap items-center gap-3 border-t pt-4">
               {!busy && (
@@ -959,10 +1126,28 @@ function CoverStep(p: StepProps) {
               <MockTag />
               {changed && !busy && <Hint>Changed since v{st.made}.</Hint>}
             </div>
+            <PickDialog open={adding} onOpenChange={setAdding} title="Add a reference photo to the cover" note="Sent so the model knows what someone or something looks like. It isn't the cover itself.">
+              <PhotoPicker c={c} r={r} value={null} label="Reference photo to add" exclude={photos.map((x) => x.photo.id)} onPick={addPhoto} />
+            </PickDialog>
           </>
         )}
       </PreviewLayout>
     </StepBody>
+  );
+}
+
+// A dialog for picking a picture. Big enough for the photo grid, which scrolls inside it.
+function PickDialog({ open, onOpenChange, title, note, children }: { open: boolean; onOpenChange: (o: boolean) => void; title: string; note?: string; children: ReactNode }) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[calc(100vh-2rem)] max-w-[min(44rem,calc(100vw-2rem))] gap-4 overflow-y-auto">
+        <div className="space-y-1 pr-8">
+          <DialogTitle className="text-base">{title}</DialogTitle>
+          {note && <p className="text-sm text-muted-foreground">{note}</p>}
+        </div>
+        {children}
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -1041,7 +1226,7 @@ function VideoStep(p: StepProps) {
   const setModel = (id: VideoModelId) =>
     setVideo((v) => {
       const m = videoModel(id);
-      return { ...v, model: id, clips: v.clips.map((k) => ({ ...k, seconds: clampSeconds(k.seconds, m.minSeconds, m.maxSeconds), checked: refChoices({ prompt: k.see, seen: k.seen }, c, r.uploads).map((x) => x.photo.id).filter((x) => k.checked.includes(x)).slice(0, m.refLimit) })) };
+      return { ...v, model: id, clips: v.clips.map((k) => ({ ...k, seconds: clampSeconds(k.seconds, m.minSeconds, m.maxSeconds), checked: refChoices({ prompt: k.see, seen: k.seen, added: k.added }, c, r.uploads).map((x) => x.photo.id).filter((x) => k.checked.includes(x)).slice(0, m.refLimit) })) };
     });
   const move = (from: number, to: number) =>
     setVideo((v) => {
@@ -1281,13 +1466,49 @@ function ClipName({ c, r, k }: { c: Client; r: Reel; k: Clip }) {
   );
 }
 
+// One clip's pictures in a row, in the order they play: the start frame, the take, the end frame. Each is a picture
+// of a fixed size, so picking one never moves the page. Clicking a frame opens a picker.
+function FrameSlot({ title, tag, still, onClick, disabled }: { title: string; tag: string; still: StillProps; onClick: () => void; disabled?: boolean }) {
+  return (
+    <button type="button" onClick={onClick} disabled={disabled} aria-label={`${title}: ${tag}. Change it.`} className="group min-w-0 space-y-1 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed">
+      <span className="block whitespace-nowrap text-[0.6875rem] font-medium text-muted-foreground">{title}</span>
+      <span className="relative block">
+        <Still {...still} className="transition-colors group-hover:border-foreground/50" />
+        {!disabled && <span className="absolute inset-x-1 bottom-1 rounded bg-black/65 py-0.5 text-center text-[0.625rem] font-medium text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Change</span>}
+      </span>
+      <span className="block truncate text-xs font-medium" title={tag}>
+        {tag}
+      </span>
+    </button>
+  );
+}
+
+// A choice in the frame picker that isn't a photo: the cover, the end of the clip before, or "wherever it ends".
+function PickTile({ on, still, label, sub, onClick, disabled }: { on: boolean; still: StillProps; label: string; sub?: string; onClick: () => void; disabled?: boolean }) {
+  return (
+    <button type="button" role="radio" aria-checked={on} onClick={onClick} disabled={disabled} className={cn("w-28 space-y-1 rounded-lg border p-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50", on ? "border-foreground ring-1 ring-foreground" : "hover:border-foreground/40")}>
+      <span className="relative block">
+        <Still {...still} />
+        {on && (
+          <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-foreground text-background">
+            <Check className="h-3 w-3" strokeWidth={3} aria-hidden />
+          </span>
+        )}
+      </span>
+      <span className="block text-xs font-medium leading-tight">{label}</span>
+      {sub && <span className="block text-[0.6875rem] leading-tight text-muted-foreground">{sub}</span>}
+    </button>
+  );
+}
+
 function ClipCard({ c, r, k, i, n, epoch, frameV, lifted, onGrab, onHandleKey, onMove, onRemove }: { c: Client; r: Reel; k: Clip; i: number; n: number; epoch: number; frameV: number; lifted: boolean; onGrab: (e: ReactPointerEvent) => void; onHandleKey: (e: ReactKeyboardEvent) => void; onMove: (to: number) => void; onRemove: () => void }) {
   const { updateReel, runClip, log } = useStore();
   const model = videoModel(r.video.model);
   const state = clipState(r, k);
   const [shown, setShown] = useState<number | null>(null);
-  // Watching a take: the one modal here, just a player. Editing stays on the page.
+  // Watching a take: just a player. Editing stays on the page.
   const [big, setBig] = useState(false);
+  const [picking, setPicking] = useState<"start" | "end" | "ref" | null>(null);
   const set = (patch: Partial<Clip>) => updateReel(r.id, (x) => ({ ...x, video: { ...x.video, clips: x.video.clips.map((y) => (y.id === k.id ? { ...y, ...patch } : y)) } }));
   const { voices } = useStore();
   const said = spoken(k);
@@ -1296,23 +1517,40 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, lifted, onGrab, onHandleKey, o
   const tooLong = need > model.maxSeconds;
   const prose = proseOf(k.see, c);
   const problem = picksProblem(r, c, k);
-  const refPhotos = refChoices({ prompt: k.see, seen: k.seen }, c, r.uploads);
+  const refPhotos = refChoices({ prompt: k.see, seen: k.seen, added: k.added }, c, r.uploads);
   const sent = refPhotos.filter((x) => k.checked.includes(x.photo.id));
   const blocked = !prose || missingIn(k.see, c).length > 0 || k.working || !frameV || tooLong || !!problem;
-  const imageName = (id: string | null) => framePhotos(r, c).find((x) => x.photo.id === id)?.photo.name ?? "an image";
+  const photoById = (id: string | null) => (id ? framePhotos(r, c).find((x) => x.photo.id === id) ?? null : null);
+  const imageName = (id: string | null) => photoById(id)?.photo.name ?? "an image";
   const startText = k.start.kind === "cover" ? `the cover (v${r.steps.frame.accepted?.made ?? 0})` : k.start.kind === "previous" ? `the last frame of clip ${i}, take ${r.video.clips[i - 1]?.takes ?? 0}, taken from its video for free` : imageName(k.start.id);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  // Picking an image (or uploading one) for where the clip starts or ends.
-  const pickImage = (to: "start" | "end") => (id: string, upload?: Photo) =>
+
+  // What each frame slot shows.
+  const prev = i > 0 ? r.video.clips[i - 1] : null;
+  const cov = coverStill(c, r);
+  const stillOf = (id: string | null): StillProps => {
+    const x = photoById(id);
+    return x ? (x.photo.previewUrl ? { src: x.photo.previewUrl } : { mock: 7 }) : { empty: "Pick an image" };
+  };
+  const prevEnd: StillProps = !prev ? { empty: "No clip before" } : prev.end && photoById(prev.end) ? stillOf(prev.end) : prev.takes ? { mock: prev.takes * 3 + i - 1 } : { empty: `Clip ${i} isn't made yet` };
+  const startImage = k.start.kind === "image" ? k.start.id : null;
+  const startStill: StillProps = k.start.kind === "cover" ? cov : k.start.kind === "previous" ? prevEnd : stillOf(startImage);
+  const startTag = k.start.kind === "cover" ? "The cover" : k.start.kind === "previous" ? `End of clip ${i}` : photoById(startImage)?.photo.name ?? "Pick an image";
+  const endStill: StillProps = k.end === null ? { empty: "Wherever it ends" } : stillOf(k.end);
+  const endTag = k.end === null ? "Free" : photoById(k.end)?.photo.name ?? "Pick an image";
+
+  const pickImage = (to: "start" | "end") => (id: string, upload?: Photo) => {
     updateReel(r.id, (x) => ({
       ...x,
       uploads: upload ? [...x.uploads, upload] : x.uploads,
       video: { ...x.video, clips: x.video.clips.map((y) => (y.id === k.id ? (to === "start" ? { ...y, start: { kind: "image", id } } : { ...y, end: id }) : y)) },
     }));
+    setPicking(null);
+  };
   const setSee = (see: Prompt) => updateReel(r.id, (x) => syncClipRefs({ ...x, video: { ...x.video, clips: x.video.clips.map((y) => (y.id === k.id ? { ...y, see } : y)) } }, c, k.id));
-  const addRef = () => {
-    const ph = { id: newId("ph"), name: `upload-${r.uploads.length + 1}.jpg` };
-    updateReel(r.id, (x) => ({ ...x, uploads: [...x.uploads, ph], video: { ...x.video, clips: x.video.clips.map((y) => (y.id === k.id ? { ...y, checked: [...y.checked, ph.id], seen: [...y.seen, ph.id] } : y)) } }));
+  const addRef = (id: string, upload?: Photo) => {
+    updateReel(r.id, (x) => ({ ...x, uploads: upload ? [...x.uploads, upload] : x.uploads, video: { ...x.video, clips: x.video.clips.map((y) => (y.id === k.id ? { ...y, added: [...(y.added ?? []), id], checked: y.checked.length < model.refLimit ? [...y.checked, id] : y.checked } : y)) } }));
+    setPicking(null);
   };
   const nameOf = (id: string) => c.people.find((p) => p.id === id)?.name ?? "Someone";
   const setLines = (fn: (lines: Clip["lines"]) => Clip["lines"]) => set({ lines: fn(k.lines) });
@@ -1344,112 +1582,96 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, lifted, onGrab, onHandleKey, o
       synth.speak(u);
     }
   };
+  const arrow = <ArrowRight className="h-3.5 w-3.5 self-center justify-self-center text-muted-foreground/70" aria-hidden />;
   return (
-    <div className={cn("grid gap-4 rounded-lg border p-3 sm:grid-cols-[7.5rem_minmax(0,1fr)] sm:p-4", lifted ? "bg-card" : "bg-background/40")}>
-      <div className="space-y-1.5">
-        {k.working ? (
-          <Placeholder working className="w-full">
-            Making…
-          </Placeholder>
-        ) : k.takes ? (
-          <button type="button" onClick={() => setBig(true)} aria-label={`Watch take ${shown ?? k.takes} of ${k.name || `clip ${i + 1}`}`} className="block w-full rounded-xl outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring">
-            <MockMedia kind="video" version={(shown ?? k.takes) * 3 + i} label={`Take ${shown ?? k.takes}`} seconds={k.seconds} />
-          </button>
-        ) : (
-          <Placeholder className="w-full">No take</Placeholder>
+    <div className={cn("space-y-3 rounded-lg border p-3 sm:p-4", lifted ? "bg-card" : "bg-background/40")}>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          data-handle
+          aria-label={`Move ${k.name || `clip ${i + 1}`}. Space to pick up.`}
+          title="Drag to reorder"
+          onPointerDown={onGrab}
+          onKeyDown={onHandleKey}
+          className="-ml-1 cursor-grab touch-none rounded p-0.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
+        >
+          <GripVertical className="h-4 w-4" aria-hidden />
+        </button>
+        <span className="text-xs tabular-nums text-muted-foreground">{i + 1}</span>
+        <ClipName c={c} r={r} k={k} />
+        {state !== "made" && state !== "working" && (
+          <Tag tone={state === "empty" ? "neutral" : "warning"} icon={state === "empty" ? undefined : AlertTriangle}>
+            {CLIP_LABEL[state]}
+          </Tag>
         )}
-        <EarlierTakes made={k.takes} shown={shown} noun="Take " onShow={setShown} onUse={(t) => log(`Would make take ${t} of clip ${i + 1} the current one.`)} />
+        {state === "made" && speakers.length > 0 && (
+          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+            <Check className="h-3.5 w-3.5 text-primary" aria-hidden /> {speakers.length === 1 ? `In ${speakers[0].name.split(" ")[0]}'s voice` : `${speakers.map((p) => p.name.split(" ")[0]).join(" and ")}, each in their own voice`}
+          </span>
+        )}
+        <span className="ml-auto flex items-center gap-0.5">
+          <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Move up" disabled={i === 0} onClick={() => onMove(i - 1)}>
+            <ArrowUp aria-hidden />
+          </Button>
+          <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Move down" disabled={i === n - 1} onClick={() => onMove(i + 1)}>
+            <ArrowDown aria-hidden />
+          </Button>
+          <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground hover:text-destructive" aria-label={`Delete clip ${i + 1}`} disabled={n === 1 || k.working} onClick={() => setConfirmDelete(true)}>
+            <Trash2 aria-hidden />
+          </Button>
+        </span>
       </div>
 
-      <div className="min-w-0 space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            data-handle
-            aria-label={`Move ${k.name || `clip ${i + 1}`}. Space to pick up.`}
-            title="Drag to reorder"
-            onPointerDown={onGrab}
-            onKeyDown={onHandleKey}
-            className="-ml-1 cursor-grab touch-none rounded p-0.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
-          >
-            <GripVertical className="h-4 w-4" aria-hidden />
-          </button>
-          <span className="text-xs tabular-nums text-muted-foreground">{i + 1}</span>
-          <ClipName c={c} r={r} k={k} />
-          {state !== "made" && state !== "working" && (
-            <Tag tone={state === "empty" ? "neutral" : "warning"} icon={state === "empty" ? undefined : AlertTriangle}>
-              {CLIP_LABEL[state]}
-            </Tag>
-          )}
-          {state === "made" && speakers.length > 0 && (
-            <span className="flex items-center gap-1 text-xs text-muted-foreground">
-              <Check className="h-3.5 w-3.5 text-primary" aria-hidden /> {speakers.length === 1 ? `In ${speakers[0].name.split(" ")[0]}'s voice` : `${speakers.map((p) => p.name.split(" ")[0]).join(" and ")}, each in their own voice`}
-            </span>
-          )}
-          <span className="ml-auto flex items-center gap-0.5">
-            <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Move up" disabled={i === 0} onClick={() => onMove(i - 1)}>
-              <ArrowUp aria-hidden />
-            </Button>
-            <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Move down" disabled={i === n - 1} onClick={() => onMove(i + 1)}>
-              <ArrowDown aria-hidden />
-            </Button>
-            <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground hover:text-destructive" aria-label={`Delete clip ${i + 1}`} disabled={n === 1 || k.working} onClick={() => setConfirmDelete(true)}>
-              <Trash2 aria-hidden />
-            </Button>
-          </span>
-        </div>
-
-        <div className="grid gap-3 rounded-md border p-3">
-          <div className="grid gap-1.5">
-            <Label>Starts from</Label>
-            <Choice
-              label={`Where clip ${i + 1} starts`}
-              value={k.start.kind}
-              disabled={k.working}
-              options={[{ key: "cover" as const, text: "The cover" }, ...(i > 0 ? [{ key: "previous" as const, text: `Where clip ${i} ends` }] : []), { key: "image" as const, text: "An image" }]}
-              onChange={(v) => set({ start: v === "image" ? { kind: "image", id: k.start.kind === "image" ? k.start.id : "" } : { kind: v } })}
-            />
-            {k.start.kind === "image" && <ImageGrid compact c={c} r={r} value={k.start.id || null} label={`Image clip ${i + 1} starts from`} onPick={pickImage("start")} />}
-          </div>
-          {model.endFrame && (
-            <div className="grid gap-1.5">
-              <Label>Ends on</Label>
-              <Choice
-                label={`Where clip ${i + 1} ends`}
-                value={k.end === null ? "free" : "image"}
-                disabled={k.working}
-                options={[
-                  { key: "free", text: "Wherever the clip ends" },
-                  { key: "image", text: "An image" },
-                ]}
-                onChange={(v) => set({ end: v === "free" ? null : (k.end ?? "") })}
-              />
-              {k.end !== null && <ImageGrid compact c={c} r={r} value={k.end || null} label={`Image clip ${i + 1} ends on`} onPick={pickImage("end")} />}
-              {k.end !== null && <Hint>For a transition or a planned pose: the clip moves to this image.</Hint>}
+      {/* Narrow: the frames, then the fields. Wide: frames beside the fields. Very wide: frames, what we see, what's said. */}
+      <div className="grid gap-4 xl:grid-cols-[17.5rem_minmax(0,1fr)] min-[1700px]:grid-cols-[18rem_minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="w-full max-w-[20rem] space-y-2 xl:max-w-none">
+          <div className={cn("grid items-start gap-1", model.endFrame ? "grid-cols-[minmax(0,1fr)_0.875rem_minmax(0,1fr)_0.875rem_minmax(0,1fr)]" : "grid-cols-[minmax(0,1fr)_0.875rem_minmax(0,1fr)] pr-[33%]")}>
+            <FrameSlot title="Start frame" tag={startTag} still={startStill} disabled={k.working} onClick={() => setPicking("start")} />
+            {arrow}
+            <div className="min-w-0 space-y-1">
+              <span className="block text-[0.6875rem] font-medium text-muted-foreground">Clip</span>
+              {k.working ? (
+                <Still empty={<Loader2 className="h-5 w-5 animate-spin" aria-label="Making" />} />
+              ) : k.takes ? (
+                <button type="button" onClick={() => setBig(true)} aria-label={`Watch take ${shown ?? k.takes} of ${k.name || `clip ${i + 1}`}`} className="relative block w-full rounded-md outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring">
+                  <Still mock={(shown ?? k.takes) * 3 + i} />
+                  <span className="absolute inset-0 flex items-center justify-center" aria-hidden>
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-black/45 text-white">
+                      <Play className="h-4 w-4" />
+                    </span>
+                  </span>
+                </button>
+              ) : (
+                <Still empty="No take yet" />
+              )}
+              <span className="block truncate text-xs font-medium tabular-nums">{k.working ? "Making…" : k.takes ? `Take ${shown ?? k.takes} · ${k.seconds} s` : `${k.seconds} s`}</span>
             </div>
-          )}
+            {model.endFrame && (
+              <>
+                {arrow}
+                <FrameSlot title="End frame" tag={endTag} still={endStill} disabled={k.working} onClick={() => setPicking("end")} />
+              </>
+            )}
+          </div>
           {problem && <Hint className="text-warning">{problem}</Hint>}
+          <EarlierTakes made={k.takes} shown={shown} noun="Take " onShow={setShown} onUse={(t) => log(`Would make take ${t} of clip ${i + 1} the current one.`)} />
         </div>
 
-        <div className="grid gap-4">
-        <div className="grid content-start gap-1.5">
+        <div className="grid min-w-0 content-start gap-1.5">
           <Label>What we see</Label>
           <MentionInput key={`${r.id}-${k.id}-${epoch}`} c={c} label={`What we see in clip ${i + 1}`} value={k.see} onChange={setSee} placeholder="Dale taps the roof cricket and looks up at the camera…" disabled={k.working} />
           <Hint>Added to every prompt: “{PROMPT_RULES}”</Hint>
-          {refPhotos.length > 0 && (
-            <RefBox
-              photos={refPhotos}
-              checked={k.checked}
-              limit={model.refLimit}
-              busy={k.working}
-              what="each person or object"
-              onToggle={(id) => set({ checked: k.checked.includes(id) ? k.checked.filter((y) => y !== id) : [...k.checked, id] })}
-              onAdd={addRef}
-            />
-          )}
+          <RefStrip
+            photos={refPhotos}
+            checked={k.checked}
+            limit={model.refLimit}
+            busy={k.working}
+            onToggle={(id) => set({ checked: k.checked.includes(id) ? k.checked.filter((y) => y !== id) : [...k.checked, id] })}
+            onAdd={() => setPicking("ref")}
+          />
         </div>
 
-        <div className="grid content-start gap-1.5">
+        <div className="grid min-w-0 content-start gap-1.5 xl:col-start-2 min-[1700px]:col-start-auto">
           <div className="flex flex-wrap items-center gap-2">
             <Label>What's said</Label>
             <span className={cn("ml-auto text-xs tabular-nums", tooLong ? "font-medium text-destructive" : "text-muted-foreground")}>{said.length ? `About ${need} s` : "Nobody speaks"}</span>
@@ -1492,24 +1714,54 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, lifted, onGrab, onHandleKey, o
             {c.people.length === 0 && <Hint>Only people speak. Add one in the Profile.</Hint>}
           </div>
           {tooLong && <Hint className="text-destructive">Too long for one clip ({model.name} makes up to {model.maxSeconds} s). Move a line to a new clip.</Hint>}
-        </div>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Label htmlFor={`len-${k.id}`} className="shrink-0">
-            Length <span className="font-normal tabular-nums text-muted-foreground">{k.seconds} s</span>
-          </Label>
-          <input id={`len-${k.id}`} type="range" min={model.minSeconds} max={model.maxSeconds} step={1} disabled={k.working} value={k.seconds} onChange={(e) => set({ seconds: Number(e.target.value) })} className="h-8 w-40 accent-[hsl(var(--foreground))]" />
-          {!tooLong && need > k.seconds && <Hint className="text-warning">The lines need about {need} s.</Hint>}
-          <span className="ml-auto">
-            {!k.working && (
-              <Button size="sm" variant={k.takes ? "outline" : "default"} disabled={blocked} onClick={make}>
-                {k.takes ? "Generate again" : "Generate"}
-              </Button>
-            )}
-          </span>
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-3">
+            <Label htmlFor={`len-${k.id}`} className="shrink-0">
+              Length <span className="font-normal tabular-nums text-muted-foreground">{k.seconds} s</span>
+            </Label>
+            <input id={`len-${k.id}`} type="range" min={model.minSeconds} max={model.maxSeconds} step={1} disabled={k.working} value={k.seconds} onChange={(e) => set({ seconds: Number(e.target.value) })} className="h-8 w-36 accent-[hsl(var(--foreground))]" />
+            {!tooLong && need > k.seconds && <Hint className="text-warning">The lines need about {need} s.</Hint>}
+            <span className="ml-auto">
+              {!k.working && (
+                <Button size="sm" variant={k.takes ? "outline" : "default"} disabled={blocked} onClick={make}>
+                  {k.takes ? "Generate again" : "Generate"}
+                </Button>
+              )}
+            </span>
+          </div>
         </div>
       </div>
+
+      <PickDialog
+        open={picking === "start"}
+        onOpenChange={(o) => !o && setPicking(null)}
+        title={`Start frame of clip ${i + 1}`}
+        note="The exact first frame. The clip carries on from it."
+      >
+        <div className="flex flex-wrap gap-3" role="radiogroup" aria-label="Start from">
+          <PickTile on={k.start.kind === "cover"} still={cov} label="The cover" sub={cov.name} onClick={() => (set({ start: { kind: "cover" } }), setPicking(null))} />
+          {i > 0 && <PickTile on={k.start.kind === "previous"} still={prevEnd} label={`End of clip ${i}`} sub="Its last frame, so the two join up" onClick={() => (set({ start: { kind: "previous" } }), setPicking(null))} />}
+        </div>
+        <div className="space-y-2">
+          <p className="text-sm font-medium">Or an image</p>
+          <PhotoPicker c={c} r={r} value={startImage} label={`Image clip ${i + 1} starts from`} height="h-[min(20rem,40vh)]" onPick={pickImage("start")} />
+        </div>
+      </PickDialog>
+
+      <PickDialog open={picking === "end"} onOpenChange={(o) => !o && setPicking(null)} title={`End frame of clip ${i + 1}`} note="Most clips leave this free. Pick an image for a planned pose or a transition: the clip moves to it by its last frame.">
+        <div className="flex flex-wrap gap-3" role="radiogroup" aria-label="End on">
+          <PickTile on={k.end === null} still={{ empty: "Wherever it ends" }} label="Wherever it ends" sub="The default" onClick={() => (set({ end: null }), setPicking(null))} />
+        </div>
+        <div className="space-y-2">
+          <p className="text-sm font-medium">Or an image</p>
+          <PhotoPicker c={c} r={r} value={k.end || null} label={`Image clip ${i + 1} ends on`} height="h-[min(20rem,40vh)]" onPick={pickImage("end")} />
+        </div>
+      </PickDialog>
+
+      <PickDialog open={picking === "ref"} onOpenChange={(o) => !o && setPicking(null)} title={`Add a reference photo to clip ${i + 1}`} note="Sent so the model knows what someone or something looks like. It isn't a frame of the video.">
+        <PhotoPicker c={c} r={r} value={null} label="Reference photo to add" exclude={refPhotos.map((x) => x.photo.id)} onPick={addRef} />
+      </PickDialog>
+
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -1584,68 +1836,243 @@ function EarlierTakes({ made, shown, noun, onShow, onUse }: { made: number; show
   );
 }
 
-// ---- 4. Finish: what goes where, by when it shows ----
+// ---- 4. Overlay: what code lays on top of the clips, and the music under them ----
 
-function Source({ to, children, onClick }: { to?: string; children: ReactNode; onClick?: () => void }) {
-  const cls = "text-[0.8125rem] text-muted-foreground underline underline-offset-2 hover:text-foreground";
-  if (onClick)
+// Where Instagram's own buttons and text sit over a reel. Nothing is placed there.
+function AppChrome() {
+  const stripes = { backgroundImage: "repeating-linear-gradient(135deg, rgba(255,255,255,0.22) 0 6px, transparent 6px 12px)" };
+  return (
+    <span className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl" aria-hidden>
+      <span className="absolute inset-x-0 top-0 h-[14%] border-b border-dashed border-white/70 bg-black/25" style={stripes} />
+      <span className="absolute inset-x-0 bottom-0 h-[20%] border-t border-dashed border-white/70 bg-black/25" style={stripes} />
+      <span className="absolute left-1.5 top-1.5 rounded bg-black/70 px-1 text-[0.5625rem] text-white">App's buttons</span>
+      <span className="absolute bottom-1.5 left-1.5 rounded bg-black/70 px-1 text-[0.5625rem] text-white">App's buttons and caption</span>
+    </span>
+  );
+}
+
+// The moment buttons under a reel preview.
+const MOMENTS: { key: Moment; text: string }[] = [
+  { key: "hook", text: "Start" },
+  { key: "main", text: "Throughout" },
+  { key: "end", text: "End card" },
+];
+
+function ReelPreview({ c, r, moment, setMoment, chrome }: { c: Client; r: Reel; moment: Moment; setMoment: (m: Moment) => void; chrome?: boolean }) {
+  const ov = overlayOf(c, r);
+  const firstClipV = r.video.clips[0]?.takes ?? 0;
+  const cov = coverStill(c, r);
+  const showCover = moment === "hook" && r.overlay.coverFirst;
+  const m = moment === "end" && !r.overlay.endCard ? "main" : moment;
+  return (
+    <div className="space-y-2">
+      <div className="relative">
+        {showCover ? (
+          <Frame916 label="Start: the cover for 1 s">
+            {cov.src ? <CroppedImg src={cov.src} crop={cov.crop ?? NO_CROP} /> : <Still {...cov} className="absolute inset-0 h-full rounded-none border-0" />}
+            <HookOnTop ov={ov} />
+            <figcaption className="absolute inset-x-0 bottom-0 truncate bg-black/55 px-2 py-1 text-[0.6875rem] text-white/90">0:00 · the cover, 1 s</figcaption>
+          </Frame916>
+        ) : firstClipV ? (
+          <MockMedia kind="video" version={firstClipV * 3} label={moment === "hook" ? "Start" : moment === "main" ? "Throughout" : "End card"} seconds={moment === "end" ? undefined : reelSeconds(r)} overlay={ov} moment={m} />
+        ) : (
+          <Placeholder>No clips yet.</Placeholder>
+        )}
+        {chrome && <AppChrome />}
+      </div>
+      <div className="flex justify-center">
+        <Choice label="Moment shown in the preview" value={moment} options={MOMENTS} onChange={setMoment} />
+      </div>
+    </div>
+  );
+}
+
+function OverlayStep(p: StepProps) {
+  const { c, r, go } = p;
+  const { updateReel } = useStore();
+  const [moment, setMoment] = useState<Moment>("hook");
+  const [chrome, setChrome] = useState(true);
+  const ov = overlayOf(c, r);
+  const spec = REEL_KINDS.presenter;
+  const saidAt = numberSaidIn(c, r);
+  const set = (patch: Partial<Reel["overlay"]>) => updateReel(r.id, (x) => ({ ...x, overlay: { ...x.overlay, ...patch } }));
+  const logo = c.brand.logos.find((l) => /light/i.test(l.label ?? "")) ?? c.brand.logos[0];
+  const onOff = (id: string, on: boolean, setOn: (v: boolean) => void, label: string) => <Switch id={id} checked={on} onCheckedChange={setOn} aria-label={label} />;
+  const always = <span className="text-xs text-muted-foreground">Always</span>;
+
+  // Each row: what it is, what it does, and its control (a switch, or "Always" for parts that are always on).
+  type Row = { part: string; what: ReactNode; control: ReactNode };
+  const groups: { moment: Moment; title: string; rows: Row[] }[] = [
+    {
+      moment: "hook",
+      title: "Start",
+      rows: [
+        { part: "Open on the cover", what: <>Show the cover for 1 s before clip 1, so the feed opens on the same picture as the profile grid.</>, control: onOff("cover-first", r.overlay.coverFirst, (v) => set({ coverFirst: v }), "Open on the cover") },
+        {
+          part: "Hook",
+          what: (
+            <>
+              {ov.hook ? `“${ov.hook}”` : <span className="text-warning">No hook</span>}, on screen for the first 4 s.{" "}
+              <button type="button" onClick={() => go("words")} className="underline underline-offset-2 hover:text-foreground">
+                Edit it in Words
+              </button>
+            </>
+          ),
+          control: always,
+        },
+      ],
+    },
+    {
+      moment: "main",
+      title: "Throughout",
+      rows: [
+        { part: "Subtitles", what: "Each clip's lines, on screen as they're said.", control: always },
+        { part: "Logo", what: logo ? "Top right, the whole time." : <span className="text-warning">No logo in the Profile.</span>, control: always },
+        { part: "Call badge", what: c.business.phones[0] ? `${c.business.phones[0].value}, ${saidAt >= 0 ? `from when it's said in clip ${saidAt + 1}` : "from 5 s (no line says the number)"}.` : <span className="text-warning">No phone in the Profile.</span>, control: always },
+        { part: "AI label", what: "“AI illustration”, top left, the whole time.", control: onOff("ai-label", r.overlay.aiLabel, (v) => set({ aiLabel: v }), "AI illustration label") },
+        {
+          part: "Music",
+          what: r.overlay.music === "none" ? "Just the voices and the clips' own sound." : "Under the voices, quieter.",
+          control: (
+            <Select value={r.overlay.music} onValueChange={(v) => set({ music: v })}>
+              <SelectTrigger aria-label="Music" className="h-8 w-[10.5rem]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {MUSIC.map((m) => (
+                  <SelectItem key={m.id} value={m.id}>
+                    {m.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ),
+        },
+      ],
+    },
+    {
+      moment: "end",
+      title: "End card",
+      rows: [{ part: "End card", what: `The last ${spec.endSeconds} s: logo, phone, email and website on the brand colour.`, control: onOff("end-card", r.overlay.endCard, (v) => set({ endCard: v }), "End card") }],
+    },
+  ];
+
+  return (
+    <StepBody {...p} step="overlay">
+      <PreviewLayout
+        preview={
+          <div className="space-y-2">
+            <ReelPreview c={c} r={r} moment={moment} setMoment={setMoment} chrome={chrome} />
+            <label className="flex cursor-pointer items-center justify-center gap-2 text-xs text-muted-foreground">
+              <input type="checkbox" checked={chrome} onChange={(e) => setChrome(e.target.checked)} className="h-3.5 w-3.5 accent-[hsl(var(--foreground))]" />
+              Show where the app's buttons go
+            </label>
+          </div>
+        }
+      >
+        <Hint>Laid on top of the clips by code, the same way every time. Nothing goes in the striped areas, where Instagram's buttons and caption sit.</Hint>
+        <div className="divide-y rounded-md border">
+          {groups.map((g) => (
+            <section key={g.moment} aria-label={g.title}>
+              <button
+                type="button"
+                onClick={() => setMoment(g.moment)}
+                aria-pressed={moment === g.moment}
+                className={cn("flex w-full items-baseline gap-2 px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", moment === g.moment ? "bg-accent" : "bg-muted/40 hover:bg-accent/60")}
+              >
+                <span className="text-sm font-semibold">{g.title}</span>
+                {moment === g.moment && <span className="ml-auto text-xs text-muted-foreground">In the preview</span>}
+              </button>
+              {g.rows.map((x) => (
+                <div key={x.part} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-t px-3 py-2.5 text-sm">
+                  <div className="min-w-0">
+                    <p className="font-medium">{x.part}</p>
+                    <p className="text-[0.8125rem] text-muted-foreground">{x.what}</p>
+                  </div>
+                  <div className="justify-self-end">{x.control}</div>
+                </div>
+              ))}
+            </section>
+          ))}
+        </div>
+      </PreviewLayout>
+    </StepBody>
+  );
+}
+
+// ---- 5. Finish: the result, where each part came from, and the download. No settings. ----
+
+// Where a part came from: a step of this reel, or a section of the client's Profile.
+function From({ step, hash, c, go, children }: { step?: StepKey; hash?: string; c: Client; go: (k: StepKey) => void; children: ReactNode }) {
+  const cls = "inline-flex max-w-full items-center gap-1 rounded border bg-muted/40 px-1.5 py-0.5 text-xs font-medium text-muted-foreground hover:border-foreground/40 hover:text-foreground";
+  if (step)
     return (
-      <button type="button" onClick={onClick} className={cls}>
-        {children}
+      <button type="button" onClick={() => go(step)} className={cls}>
+        <span className="truncate">
+          Step {stepIndex(step) + 1} · {STEPS[stepIndex(step)].title}
+          {children ? <> · {children}</> : null}
+        </span>
       </button>
     );
-  if (to)
-    return (
-      <Link to={to} className={cls}>
-        {children}
-      </Link>
-    );
-  return <span className="text-[0.8125rem] text-muted-foreground">{children}</span>;
+  return (
+    <Link to={profilePath(c, hash ?? "")} className={cls}>
+      <span className="truncate">Profile · {children}</span>
+    </Link>
+  );
+}
+
+function Thumb({ src, wide }: { src?: string; wide?: boolean }) {
+  if (!src) return null;
+  return <img src={src} alt="" className={cn("shrink-0 rounded border bg-muted object-cover", wide ? "h-8 w-8 object-contain" : "h-10 w-[1.375rem]")} />;
 }
 
 function FinishStep(p: StepProps) {
   const { c, r, go } = p;
-  const { updateReel, log } = useStore();
-  const [moment, setMoment] = useState<Moment>("main");
+  const { log } = useStore();
+  const [moment, setMoment] = useState<Moment>("hook");
   const [exporting, setExporting] = useState<number | null>(null);
   const ov = overlayOf(c, r);
-  const done = viewOf(r, "finish") === "done";
   const spec = REEL_KINDS.presenter;
   const clipsSec = reelSeconds(r);
-  const startSec = r.finish.coverFirst ? 1 : 0;
+  const startSec = r.overlay.coverFirst ? 1 : 0;
   const saidAt = numberSaidIn(c, r);
-  const endSec = r.finish.endCard ? spec.endSeconds : 0;
+  const endSec = r.overlay.endCard ? spec.endSeconds : 0;
   const total = startSec + clipsSec + endSec;
+  const ready = STEPS.slice(0, -1).every((x) => viewOf(r, x.key) === "done");
   const file = `${c.id}-${reelTitle(r).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}.mp4`;
-  const logo = c.brand.logos[0];
   const voiced = [...new Set(r.video.clips.flatMap((k) => speakersOf(c, k)))];
-  const setFinish = (patch: Partial<Reel["finish"]>) => updateReel(r.id, (x) => ({ ...x, finish: { ...x.finish, ...patch } }));
-  const firstClipV = r.video.clips[0]?.takes ?? 0;
+  const cov = coverStill(c, r);
+  const coverFrom = r.cover.source === "image" ? framePhotos(r, c).find((x) => x.photo.id === r.cover.imageId) : null;
+  const logoLight = c.brand.logos.find((l) => /light/i.test(l.label ?? "")) ?? c.brand.logos[0];
+  const logoDark = c.brand.logos.find((l) => /dark/i.test(l.label ?? "")) ?? c.brand.logos[0];
+  const music = MUSIC.find((m) => m.id === r.overlay.music)?.name ?? "No music";
+  const off = <span className="text-muted-foreground">Off</span>;
 
-  // The Profile has one phone, so the badge shows it. Nothing to pick.
-  const phonePicker = c.business.phones[0] ? <span className="tabular-nums">{c.business.phones[0].value}</span> : <span className="text-warning">No phone in the Profile</span>;
-  const swatch = (hex: string) => (
-    <span className="inline-flex items-center gap-1.5 tabular-nums">
-      <span className="h-3.5 w-3.5 rounded-sm border" style={{ background: hex }} aria-hidden /> {hex}
-    </span>
-  );
-  const onOff = (id: string, on: boolean, set: (v: boolean) => void, label: string) => (
-    <span className="flex items-center gap-2">
-      <Switch id={id} checked={on} onCheckedChange={set} aria-label={label} />
-      <span className={on ? "" : "text-muted-foreground"}>{on ? "On" : "Off"}</span>
-    </span>
-  );
-
-  type Row = { part: string; value: ReactNode; edit: ReactNode };
-  const groups: { moment: Moment; title: string; when: string; rows: Row[] }[] = [
+  type Row = { part: string; what: ReactNode; from: ReactNode };
+  const groups: { moment: Moment | null; title: string; when: string; rows: Row[] }[] = [
     {
       moment: "hook",
       title: "Start",
-      when: "0–4 s",
+      when: r.overlay.coverFirst ? "0–5 s" : "0–4 s",
       rows: [
-        { part: "Hook", value: ov.hook ? `“${ov.hook}”` : <span className="text-warning">None</span>, edit: <Source onClick={() => go("words")}>Words</Source> },
-        { part: "Cover", value: <span className="text-muted-foreground">Step 2's image, with the hook on it. Set as the cover on Instagram and Facebook.</span>, edit: <Source onClick={() => go("frame")}>Cover</Source> },
-        { part: "Cover first", value: <span className="flex flex-wrap items-center gap-3">{onOff("cover-first", r.finish.coverFirst, (v) => setFinish({ coverFirst: v }), "Show the cover first")}{r.finish.coverFirst && <span className="text-muted-foreground">1 s before clip 1, so it stops the scroll in the feed too</span>}</span>, edit: null },
+        {
+          part: "Cover",
+          what: (
+            <span className="flex items-center gap-2">
+              <Thumb src={cov.src} />
+              <span className="min-w-0">
+                {coverFrom ? `${coverFrom.photo.name}, ${coverFrom.owner}'s photo${r.cover.crop.zoom > 1 ? ", zoomed" : ""}` : cov.name}
+                <span className="block text-xs text-muted-foreground">On the profile grid{r.overlay.coverFirst ? ", and the first second of the reel" : ""}</span>
+              </span>
+            </span>
+          ),
+          from: (
+            <From c={c} go={go} step="frame">
+              {null}
+            </From>
+          ),
+        },
+        { part: "Hook", what: ov.hook ? `“${ov.hook}”` : <span className="text-warning">None</span>, from: <From c={c} go={go} step="words">Hook</From> },
       ],
     },
     {
@@ -1653,55 +2080,62 @@ function FinishStep(p: StepProps) {
       title: "Throughout",
       when: `${startSec}–${startSec + clipsSec} s`,
       rows: [
-        { part: "Clips", value: `${r.video.clips.length} clips · ${clipsSec} s · hard cuts, in order`, edit: <Source onClick={() => go("video")}>Video</Source> },
-        { part: "Voices", value: `${voiced.length ? voiced.map((p) => p.name).join(", ") : "Nobody speaks"} · loudness evened`, edit: <Source onClick={() => go("video")}>Video</Source> },
-        { part: "Captions", value: "Each clip's line, timed to the words", edit: <Source onClick={() => go("video")}>Video</Source> },
-        { part: "Logo", value: logo ? `Top right · ${logo.value}` : <span className="text-warning">No logo in the Profile</span>, edit: <Source to={profilePath(c, "brand")}>Profile</Source> },
-        { part: "Call badge", value: <span className="flex flex-wrap items-center gap-x-2">{phonePicker}<span className="text-muted-foreground">{saidAt >= 0 ? `· appears when the number is said, in clip ${saidAt + 1}` : "· from 5 s; no line says the number"}</span></span>, edit: <Source to={profilePath(c, "business", true)}>Profile</Source> },
-        { part: "AI label", value: <span className="flex flex-wrap items-center gap-3">{onOff("ai-label", r.finish.aiLabel, (v) => setFinish({ aiLabel: v }), "AI illustration label")}{r.finish.aiLabel && <span className="text-muted-foreground">“AI illustration”, top left</span>}</span>, edit: null },
-        { part: "Safe zone", value: <span className="text-muted-foreground">Every overlay keeps clear of the top 14% and the bottom 20%, where the app's buttons sit.</span>, edit: null },
+        { part: "Clips", what: `${r.video.clips.length} clips, ${clipsSec} s, in order: ${r.video.clips.map((k, i) => k.name || `Clip ${i + 1}`).join(" · ")}`, from: <From c={c} go={go} step="video">{null}</From> },
+        { part: "Voices", what: voiced.length ? voiced.map((x) => x.name).join(", ") : "Nobody speaks", from: <From c={c} go={go} hash="people">People</From> },
+        { part: "Subtitles", what: "Each clip's lines, as they're said", from: <From c={c} go={go} step="video">Lines</From> },
         {
-          part: "Music",
-          value: (
-            <span className="flex flex-wrap items-center gap-3">
-              <Select value={r.finish.music} onValueChange={(v) => setFinish({ music: v })}>
-                <SelectTrigger aria-label="Music" className="h-8 w-full max-w-[16rem]">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {MUSIC.map((m) => (
-                    <SelectItem key={m.id} value={m.id}>
-                      {m.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {r.finish.music !== "none" && <span className="text-muted-foreground">Under the voice, quieter</span>}
+          part: "Logo",
+          what: (
+            <span className="flex items-center gap-2">
+              <Thumb src={logoLight?.previewUrl} wide />
+              {logoLight ? logoLight.value : <span className="text-warning">None</span>}
             </span>
           ),
-          edit: null,
+          from: <From c={c} go={go} hash="brand">Brand</From>,
         },
+        { part: "Call badge", what: c.business.phones[0] ? `${c.business.phones[0].value}${saidAt >= 0 ? `, from clip ${saidAt + 1}` : ""}` : <span className="text-warning">No phone</span>, from: <From c={c} go={go} hash="business">Business</From> },
+        { part: "AI label", what: r.overlay.aiLabel ? "“AI illustration”" : off, from: <From c={c} go={go} step="overlay">{null}</From> },
+        { part: "Music", what: music, from: <From c={c} go={go} step="overlay">{null}</From> },
       ],
     },
     {
       moment: "end",
       title: "End card",
-      when: r.finish.endCard ? `last ${spec.endSeconds} s` : "off",
-      rows: [
-        { part: "End card", value: onOff("end-card", r.finish.endCard, (v) => setFinish({ endCard: v }), "End card"), edit: null },
-        ...(r.finish.endCard
-          ? [
-              { part: "Contact", value: [ov.tagline && `“${ov.tagline}”`, ov.phone, ov.email, ov.website].filter(Boolean).join(" · "), edit: <Source to={profilePath(c, "business")}>Profile</Source> },
-              { part: "Colours", value: <span className="inline-flex flex-wrap gap-3">{swatch(ov.main)}{swatch(ov.accent)}</span>, edit: <Source to={profilePath(c, "brand")}>Profile</Source> },
-            ]
-          : []),
-      ],
+      when: r.overlay.endCard ? `last ${spec.endSeconds} s` : "off",
+      rows: r.overlay.endCard
+        ? [
+            {
+              part: "Logo",
+              what: (
+                <span className="flex items-center gap-2">
+                  <Thumb src={logoDark?.previewUrl} wide />
+                  {logoDark?.value ?? "None"}
+                </span>
+              ),
+              from: <From c={c} go={go} hash="brand">Brand</From>,
+            },
+            { part: "Contact", what: [ov.phone, ov.email, ov.website].filter(Boolean).join(" · "), from: <From c={c} go={go} hash="business">Business</From> },
+            {
+              part: "Colours",
+              what: (
+                <span className="inline-flex flex-wrap gap-3 tabular-nums">
+                  {[ov.main, ov.accent].map((hex) => (
+                    <span key={hex} className="inline-flex items-center gap-1.5">
+                      <span className="h-3.5 w-3.5 rounded-sm border" style={{ background: hex }} aria-hidden /> {hex}
+                    </span>
+                  ))}
+                </span>
+              ),
+              from: <From c={c} go={go} hash="brand">Brand</From>,
+            },
+          ]
+        : [{ part: "End card", what: off, from: <From c={c} go={go} step="overlay">{null}</From> }],
     },
   ];
 
-  // The export runs in this browser: join the clips, lay the parts on top, encode the MP4. No render service.
+  // The export runs in this browser: join the clips, lay the overlay on top, encode the MP4. No render service.
   const exportMp4 = () => {
-    log(`Would export ${file} in this browser (WebCodecs): ${r.video.clips.length} clips joined with hard cuts${r.finish.coverFirst ? ", the cover for 1 s first" : ""}, voice at even loudness${r.finish.music !== "none" ? ", music under it" : ""}, captions, logo, call badge${saidAt >= 0 ? ` from when the number is said in clip ${saidAt + 1}` : ""}${r.finish.aiLabel ? ", AI illustration label" : ""}${r.finish.endCard ? ", end card" : ""}, all inside the safe zone. ${REEL_PIXELS}, ${total} s. Cover: step 2's image with the hook. Nothing is uploaded.`);
+    log(`Would export ${file} in this browser (WebCodecs): ${r.video.clips.length} clips joined with hard cuts${r.overlay.coverFirst ? ", the cover for 1 s first" : ""}, voice at even loudness${r.overlay.music !== "none" ? ", music under it" : ""}, subtitles, logo, call badge${saidAt >= 0 ? ` from when the number is said in clip ${saidAt + 1}` : ""}${r.overlay.aiLabel ? ", AI illustration label" : ""}${r.overlay.endCard ? ", end card" : ""}, all clear of the app's buttons. ${REEL_PIXELS}, ${total} s. Nothing is uploaded.`);
     setExporting(0);
     const t = window.setInterval(() => {
       setExporting((x) => {
@@ -1721,68 +2155,77 @@ function FinishStep(p: StepProps) {
       <PreviewLayout
         preview={
           <div className="space-y-2">
-            {firstClipV ? (
-              <MockMedia kind="video" version={firstClipV * 3} label={moment === "hook" ? "Start" : moment === "main" ? "Throughout" : "End card"} seconds={moment === "end" ? undefined : clipsSec} overlay={ov} moment={moment === "end" && !r.finish.endCard ? "main" : moment} />
-            ) : (
-              <Placeholder>No clips yet.</Placeholder>
-            )}
+            <ReelPreview c={c} r={r} moment={moment} setMoment={setMoment} />
             <p className="text-center text-xs tabular-nums text-muted-foreground">
               {total} s · {REEL_PIXELS}
             </p>
           </div>
         }
       >
-        <div className="divide-y rounded-md border">
-          {groups.map((g) => (
-            <section key={g.moment} aria-label={g.title}>
-              <button
-                type="button"
-                onClick={() => setMoment(g.moment)}
-                aria-pressed={moment === g.moment}
-                className={cn("flex w-full items-baseline gap-2 px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", moment === g.moment ? "bg-accent" : "bg-muted/40 hover:bg-accent/60")}
-              >
-                <span className="text-sm font-semibold">{g.title}</span>
-                <span className="text-xs tabular-nums text-muted-foreground">{g.when}</span>
-                {moment === g.moment && <span className="ml-auto text-xs text-muted-foreground">In the preview</span>}
-              </button>
-              <dl>
-                {g.rows.map((x) => (
-                  <div key={x.part} className="grid grid-cols-[7rem_minmax(0,1fr)_auto] items-center gap-3 border-t px-3 py-2 text-sm">
-                    <dt className="text-muted-foreground">{x.part}</dt>
-                    <dd className="min-w-0">{x.value}</dd>
-                    <dd className="text-right">{x.edit}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button disabled={!ready || exporting !== null} onClick={exportMp4}>
+            {exporting !== null ? <Loader2 className="animate-spin" aria-hidden /> : <Download aria-hidden />} {exporting !== null ? "Exporting…" : "Download MP4"}
+          </Button>
+          <span className="text-xs tabular-nums text-muted-foreground">{file}</span>
+          {!ready && <Hint>A step before this one is out of date.</Hint>}
+        </div>
+        {exporting !== null && (
+          <div className="grid max-w-sm gap-1.5">
+            <Progress value={exporting} aria-label="Export progress" className="h-1.5" />
+            <Hint>Exporting in this browser. Keep this tab open.</Hint>
+          </div>
+        )}
+
+        <div className="space-y-2">
+          <h3 className="text-sm font-semibold">Where each part comes from</h3>
+          <div className="divide-y overflow-hidden rounded-md border">
+            {groups.map((g) => (
+              <section key={g.title} aria-label={g.title}>
+                <button
+                  type="button"
+                  onClick={() => g.moment && setMoment(g.moment)}
+                  aria-pressed={moment === g.moment}
+                  className={cn("flex w-full items-baseline gap-2 px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", moment === g.moment ? "bg-accent" : "bg-muted/40 hover:bg-accent/60")}
+                >
+                  <span className="text-sm font-semibold">{g.title}</span>
+                  <span className="text-xs tabular-nums text-muted-foreground">{g.when}</span>
+                  {moment === g.moment && <span className="ml-auto text-xs text-muted-foreground">In the preview</span>}
+                </button>
+                <dl>
+                  {g.rows.map((x) => (
+                    <div key={x.part} className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 border-t px-3 py-2 text-sm sm:grid-cols-[6.5rem_minmax(0,1fr)_minmax(0,12rem)]">
+                      <dt className="text-muted-foreground">{x.part}</dt>
+                      <dd className="min-w-0">{x.what}</dd>
+                      <dd className="col-start-2 min-w-0 sm:col-start-auto sm:justify-self-end">{x.from}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            ))}
+          </div>
         </div>
 
-        <div className="space-y-3 border-t pt-4">
-          <p className="text-sm font-medium">Caption</p>
-          <p className="rounded-md bg-muted/40 px-3 py-2 text-sm">{r.words.caption}</p>
+        <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" disabled={!done || exporting !== null} onClick={exportMp4}>
-              {exporting !== null ? <Loader2 className="animate-spin" aria-hidden /> : <Download aria-hidden />} {exporting !== null ? "Exporting…" : "Download MP4"}
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                void navigator.clipboard?.writeText(r.words.caption).catch(() => undefined);
-                toast.success("Caption copied");
-              }}
-            >
-              <Copy aria-hidden /> Copy caption
-            </Button>
-            {!done && <Hint>Accept the reel to download it.</Hint>}
+            <h3 className="text-sm font-semibold">Post caption</h3>
+            <span className="text-xs text-muted-foreground">Not in the video. Paste it under the reel when you post it.</span>
+            <span className="ml-auto">
+              <From c={c} go={go} step="words">
+                Post caption
+              </From>
+            </span>
           </div>
-          {exporting !== null && (
-            <div className="grid max-w-sm gap-1.5">
-              <Progress value={exporting} aria-label="Export progress" className="h-1.5" />
-              <Hint>Exporting in this browser. Keep this tab open.</Hint>
-            </div>
-          )}
+          <p className="whitespace-pre-wrap rounded-md bg-muted/40 px-3 py-2 text-sm">{r.words.caption}</p>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              void navigator.clipboard?.writeText(r.words.caption).catch(() => undefined);
+              toast.success("Caption copied");
+            }}
+          >
+            <Copy aria-hidden /> Copy caption
+          </Button>
         </div>
       </PreviewLayout>
     </StepBody>

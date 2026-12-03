@@ -53,7 +53,7 @@ const initial = (): State => {
 };
 
 // How long each mock model "takes".
-const WORK_MS: Record<StepKey, number> = { words: 1100, frame: 1600, video: 2600, finish: 0 };
+const WORK_MS: Record<StepKey, number> = { words: 1100, frame: 1600, video: 2600, overlay: 0, finish: 0 };
 
 function slugify(name: string, taken: string[]) {
   const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "client";
@@ -220,7 +220,7 @@ function useStoreValue() {
           if (r.id !== id) return r;
           const st = r.steps[key];
           // Steps nothing generates (Words, Finish) count as made from what's upstream when accepted.
-          const fresh = key === "words" || key === "finish";
+          const fresh = key === "words" || key === "overlay" || key === "finish";
           const made = fresh ? Math.max(1, st.made) : st.made;
           const madeBasis = fresh ? basisNow(r, key) : st.madeBasis ?? {};
           return {

@@ -112,7 +112,10 @@ export const PROMPT_RULES = "One continuous shot, no cuts. No text, captions or 
 // Clip 1 starts from it by default, so the grid and the feed open on the same picture.
 export type FrameSource = "image" | "generate";
 // checked: reference photo ids that will be sent. seen: ids already offered once, so new mentions get added and old ones aren't re-added.
-export type Cover = { source: FrameSource; prompt: Prompt; imageModel: ImageModelId; checked: string[]; seen: string[]; imageId: string | null };
+// crop: how an image used as it is sits in the 9:16 frame. x, y: the point it's centred on (0–100). zoom: 1 fills the frame.
+export type Crop = { x: number; y: number; zoom: number };
+export const NO_CROP: Crop = { x: 50, y: 50, zoom: 1 };
+export type Cover = { source: FrameSource; prompt: Prompt; imageModel: ImageModelId; checked: string[]; seen: string[]; added?: string[]; imageId: string | null; crop: Crop };
 
 // ---- Clips ----
 // A reel is an ordered list of clips; a one-shot reel is a list of one. Each clip is what we see and what's said.
@@ -143,6 +146,8 @@ export type Clip = {
   end: string | null;
   checked: string[];
   seen: string[];
+  // Reference photos picked by hand, not from an @mention.
+  added?: string[];
   takes: number;
   working: boolean;
   // What the latest take was made from: the clip's values, and the pictures it started and ended on (`picksKey`).
@@ -241,11 +246,13 @@ export const mascotOf = (c: Client) => c.people.find((p) => /mascot/i.test(p.tit
 // ---- Steps ----
 
 // There is no Voice step: each clip's take already comes back in its speakers' voices.
-export type StepKey = "words" | "frame" | "video" | "finish";
+// Overlay holds every setting laid on top by code; Finish has none: the result, where each part came from, the download.
+export type StepKey = "words" | "frame" | "video" | "overlay" | "finish";
 export const STEPS: { key: StepKey; title: string; short: string }[] = [
   { key: "words", title: "Words", short: "Words" },
   { key: "frame", title: "Cover", short: "Cover" },
   { key: "video", title: "Video", short: "Video" },
+  { key: "overlay", title: "Overlay", short: "Overlay" },
   { key: "finish", title: "Finish", short: "Finish" },
 ];
 export const STEP_KEYS = STEPS.map((s) => s.key);
@@ -264,8 +271,10 @@ export function depsOf(_r: Reel, k: StepKey): Dep[] {
       return [];
     case "video":
       return ["frame"];
-    case "finish":
+    case "overlay":
       return ["hook", "video"];
+    case "finish":
+      return [];
   }
 }
 
@@ -292,9 +301,9 @@ export type Reel = {
   // Images uploaded for this reel only: used as the cover, a clip's start or end, or sent as reference photos.
   uploads: Photo[];
   video: { model: VideoModelId; clips: Clip[] };
-  // Optional parts of the finished reel. Captions, logo, loudness and the safe zone are always on.
+  // What's laid on top by code (step 4). Subtitles, logo, loudness and the safe zone are always on.
   // coverFirst: also show the cover for 1 s before clip 1. aiLabel: "AI illustration" on screen throughout.
-  finish: { phoneId: string | null; coverFirst: boolean; aiLabel: boolean; endCard: boolean; music: string };
+  overlay: { phoneId: string | null; coverFirst: boolean; aiLabel: boolean; endCard: boolean; music: string };
 };
 
 // ---- Each step's own values, as compared by value ----
@@ -304,11 +313,13 @@ export function valuesOf(r: Reel, k: StepKey): string {
     case "words":
       return JSON.stringify(r.words);
     case "frame":
-      return r.cover.source === "image" ? JSON.stringify(["image", r.cover.imageId]) : JSON.stringify(["generate", r.cover.prompt, r.cover.imageModel, [...r.cover.checked].sort()]);
+      return r.cover.source === "image" ? JSON.stringify(["image", r.cover.imageId, r.cover.crop]) : JSON.stringify(["generate", r.cover.prompt, r.cover.imageModel, [...r.cover.checked].sort()]);
     case "video":
       return JSON.stringify([r.video.model, r.video.clips.map((k) => [k.id, k.see, linesValue(k), k.seconds, k.start, k.end, [...k.checked].sort()])]);
+    case "overlay":
+      return JSON.stringify(r.overlay);
     case "finish":
-      return JSON.stringify(r.finish);
+      return "";
   }
 }
 
@@ -319,7 +330,7 @@ export function restoreValues(r: Reel, k: StepKey, snapshot: string): Reel {
     case "words":
       return { ...r, words: v };
     case "frame":
-      return v[0] === "image" ? { ...r, cover: { ...r.cover, source: "image", imageId: v[1] } } : { ...r, cover: { ...r.cover, source: "generate", prompt: v[1], imageModel: v[2], checked: v[3] } };
+      return v[0] === "image" ? { ...r, cover: { ...r.cover, source: "image", imageId: v[1], crop: v[2] } } : { ...r, cover: { ...r.cover, source: "generate", prompt: v[1], imageModel: v[2], checked: v[3] } };
     case "video":
       return {
         ...r,
@@ -331,8 +342,10 @@ export function restoreValues(r: Reel, k: StepKey, snapshot: string): Reel {
           }),
         },
       };
+    case "overlay":
+      return { ...r, overlay: v };
     case "finish":
-      return { ...r, finish: v };
+      return r;
   }
 }
 
@@ -374,6 +387,8 @@ export const reached = (r: Reel, k: StepKey) => STEP_KEYS.slice(0, stepIndex(k))
 export function viewOf(r: Reel, k: StepKey): View {
   const s = r.steps[k];
   if (!reached(r, k)) return "locked";
+  // Finish has nothing to make or accept: it's ready once everything before it is.
+  if (k === "finish") return "done";
   if (s.working) return "working";
   if (staleCauses(r, k).length > 0 || (k === "words" && wordsStale(r))) return "stale";
   if (s.accepted && !isDirty(r, k)) return "done";
@@ -402,14 +417,14 @@ export function newReel(c: Client): Reel {
     clientId: c.id,
     createdAt: now,
     updatedAt: now,
-    steps: { words: run(), frame: run(), video: run(), finish: run() },
+    steps: { words: run(), frame: run(), video: run(), overlay: run(), finish: run() },
     words: { kind: "presenter", topic: "", hook: "", caption: "" },
     writtenFrom: null,
     writtenKind: null,
-    cover: { source: "image", prompt: [], imageModel: "nano-banana-pro", checked: [], seen: [], imageId: null },
+    cover: { source: "image", prompt: [], imageModel: "nano-banana-pro", checked: [], seen: [], imageId: null, crop: NO_CROP },
     uploads: [],
     video: { model: DEFAULT_VIDEO_MODEL, clips: [{ id: newId("clip"), name: "", see: [], lines: [], seconds: 5, start: { kind: "cover" }, end: null, checked: [], seen: [], takes: 0, working: false }] },
-    finish: { phoneId: defaultPhoneId(c), coverFirst: false, aiLabel: true, endCard: true, music: "none" },
+    overlay: { phoneId: defaultPhoneId(c), coverFirst: false, aiLabel: true, endCard: true, music: "none" },
   };
 }
 
@@ -420,15 +435,21 @@ export type RefPhoto = { photo: Photo; owner: string };
 
 // Every photo a prompt can send: the photos of everyone and everything it @mentions, then any photo added by hand to
 // this set (an upload is offered only where it was added, not in every box).
-export function refChoices(x: { prompt: Prompt; seen: string[] }, c: Client, uploads: Photo[]): RefPhoto[] {
-  return [...mentionedIn(x.prompt, c).flatMap((m) => m.photos.map((photo) => ({ photo, owner: m.name }))), ...uploads.filter((u) => x.seen.includes(u.id)).map((photo) => ({ photo, owner: "Added for this reel" }))];
+// `added`: photos picked by hand (any Profile photo or upload), kept even when nobody in the prompt owns them.
+export function refChoices(x: { prompt: Prompt; seen: string[]; added?: string[] }, c: Client, uploads: Photo[]): RefPhoto[] {
+  const mentioned = mentionedIn(x.prompt, c).flatMap((m) => m.photos.map((photo) => ({ photo, owner: m.name })));
+  const have = new Set(mentioned.map((p) => p.photo.id));
+  const added = new Set(x.added ?? []);
+  const profile = mentionables(c).flatMap((m) => m.photos.map((photo) => ({ photo, owner: m.name }))).filter((p) => added.has(p.photo.id) && !have.has(p.photo.id));
+  const ups = uploads.filter((u) => (x.seen.includes(u.id) || added.has(u.id)) && !have.has(u.id)).map((photo) => ({ photo, owner: "Uploaded for this reel" }));
+  return [...mentioned, ...profile, ...ups];
 }
 
 // After a prompt changes: photos of newly mentioned people and objects are ticked while there's room, taken in turns
 // so everyone new gets one before anyone gets a second. Photos no longer offered drop out.
-export function syncRefs<T extends { checked: string[]; seen: string[] }>(x: T, prompt: Prompt, c: Client, uploads: Photo[], limit: number): T {
+export function syncRefs<T extends { checked: string[]; seen: string[]; added?: string[] }>(x: T, prompt: Prompt, c: Client, uploads: Photo[], limit: number): T {
   const owners = mentionedIn(prompt, c);
-  const availIds = new Set(refChoices({ prompt, seen: x.seen }, c, uploads).map((p) => p.photo.id));
+  const availIds = new Set(refChoices({ prompt, seen: x.seen, added: x.added }, c, uploads).map((p) => p.photo.id));
   const checked = x.checked.filter((id) => availIds.has(id));
   const seen = new Set(x.seen);
   const fresh: string[] = [];
@@ -513,6 +534,8 @@ function acceptAll(r: Reel, keys: StepKey[], versions: Partial<Record<StepKey, n
   return x;
 }
 
+const photoId = (c: Client, name: string) => mentionables(c).flatMap((x) => x.photos).find((p) => p.name === name)?.id ?? null;
+
 export function seedReels(clients: Client[]): Reel[] {
   const c = clients.find((x) => x.id === "riverside-roofing");
   if (!c) return [];
@@ -540,7 +563,7 @@ export function seedReels(clients: Client[]): Reel[] {
     words: words(topic, 1),
     writtenFrom: topic,
     writtenKind: "presenter",
-    cover: { source: "generate", prompt: [t("Close-up on a sunny roof: "), m("person", "p-dale", "Dale Whitaker"), t(" kneels next to the "), m("object", "o-cricket", "Roof cricket"), t(" behind the chimney and points at it, smiling at the camera. Vertical, natural light.")], imageModel: "nano-banana-pro", checked: [], seen: [], imageId: null },
+    cover: { source: "image", prompt: [], imageModel: "nano-banana-pro", checked: [], seen: [], imageId: photoId(c, "cricket-front.jpg"), crop: { x: 50, y: 40, zoom: 1.2 } },
     uploads: [{ id: "ph-porch", name: "porch-wide.jpg" }],
   };
   partWay = {
@@ -559,8 +582,8 @@ export function seedReels(clients: Client[]): Reel[] {
     },
   };
   partWay = acceptAll(refsIn(syncChecked(partWay, c)), ["words"], { words: 2 });
-  // The cover is made (v2) and waiting for a look.
-  partWay = { ...partWay, steps: { ...partWay.steps, frame: { working: false, made: 2, notes: [], madeWith: valuesOf(partWay, "frame"), madeBasis: {}, accepted: null } } };
+  // The cover is picked and waiting for a look.
+  partWay = { ...partWay, steps: { ...partWay.steps, frame: { working: false, made: 1, notes: [], madeWith: valuesOf(partWay, "frame"), madeBasis: {}, accepted: null } } };
 
   const topic2 = "Three signs of hail damage";
   let done: Reel = {
@@ -571,7 +594,7 @@ export function seedReels(clients: Client[]): Reel[] {
     words: words(topic2, 0),
     writtenFrom: topic2,
     writtenKind: "presenter",
-    cover: { source: "generate", prompt: [m("person", "p-dale", "Dale Whitaker"), t(" on a ladder holding a dented shingle up to the camera, the "), m("object", "o-truck", "Company truck"), t(" parked below.")], imageModel: "nano-banana-pro", checked: [], seen: [], imageId: null },
+    cover: { source: "image", prompt: [], imageModel: "nano-banana-pro", checked: [], seen: [], imageId: photoId(c, "dale-on-roof.jpg"), crop: NO_CROP },
   };
   done = acceptAll(syncChecked(done, c), ["words", "frame"], { words: 1, frame: 1 });
   done = {
@@ -590,7 +613,7 @@ export function seedReels(clients: Client[]): Reel[] {
   const named = (r: Reel): Reel => ({ ...r, video: { ...r.video, clips: r.video.clips.map((k) => ({ ...k, namedFrom: proseOf(k.see, c) })) } });
   partWay = named(partWay);
   done = named(done);
-  done = acceptAll(done, ["video", "finish"], { video: 6, finish: 1 });
+  done = acceptAll(done, ["video", "overlay"], { video: 6, overlay: 1 });
   return [partWay, done];
 }
 

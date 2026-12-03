@@ -189,7 +189,10 @@ export function Shell({ children }: { children: ReactNode }) {
   const current = clients.find((c) => c.id === clientId);
   const me = members.find((m) => m.you);
   // A client's Profile holds the frame still and scrolls only its sections, in their own area (see ProfilePage).
-  const still = /^\/v2\/clients\/[^/]+\/profile\/?$/.test(useLocation().pathname);
+  const path = useLocation().pathname;
+  const still = /^\/v2\/clients\/[^/]+\/profile\/?$/.test(path);
+  // A reel being edited uses the whole width on a big screen: its clips spread into columns.
+  const wide = /^\/v2\/clients\/[^/]+\/reels\/[^/]+\/?$/.test(path);
 
   return (
     <div className={cn("flex", still ? "h-[calc(100vh-3rem)] overflow-hidden" : "min-h-screen")}>
@@ -243,7 +246,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <header className="flex h-[4.5rem] w-full shrink-0 items-center gap-3 border-b px-4 md:px-8">
           <Switcher />
         </header>
-        <main className={cn("w-full flex-1 px-4 pt-6 md:px-8", still ? "flex min-h-0 flex-col" : "max-w-[90rem] pb-24")}>{children}</main>
+        <main className={cn("w-full flex-1 px-4 pt-6 md:px-8", still ? "flex min-h-0 flex-col" : wide ? "pb-24" : "max-w-[90rem] pb-24")}>{children}</main>
       </div>
       <PrototypeBar />
     </div>
