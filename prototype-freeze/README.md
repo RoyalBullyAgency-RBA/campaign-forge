@@ -3,6 +3,8 @@
 > **Unfrozen 2026-12-02** for the clip revision: the script moved into an ordered list of clips (what we see, what's said), Voice runs on its own, tone is a client setting, Finish exports in the browser with optional start card, end card and music. The spec below is the 1 Dec freeze and is out of date until this is frozen again. The screenshots show the revision.
 >
 > **3 Dec:** the video model is a dropdown of every Leonardo model with sound (Wan 3.0 at 480p by default). People speak and objects don't: every person has a voice, objects have none, and the mascot is a person. Each clip line is a speaker plus the words, so a clip can hold two people taking turns. There is no Voice step: a take comes back already in its speakers' voices. The starting frame is generated or an image used as it is (a Profile photo or an upload). Clips name themselves and drag as folded rows. The Profile keeps exact facts only, and pronunciation is IPA only.
+>
+> **4 Dec:** the client's Tone setting is gone: no video model on Leonardo (Wan 3.0, Kling 4.0, Seedance 2.5) takes a tone, emotion or pace parameter, Eleven v4 has no style or speed setting (live `GET /v1/models`), and Voice Changer keeps the delivery it's given. Contact details look real (unregistered domains, 555-01xx behind a real area code), and the website and email are links. Voice Changer runs only on `eleven_english_sts_v2` and `eleven_multilingual_sts_v2`, so the client's voice model (v4, v4 Turbo, v3) and the IPA reach a reel only if its speech starts as text to speech, not on the Voice Changer path.
 
 Frozen at `e209462` on `prototype/v2-mock`, 2026-12-01. This folder only adds the notes and screenshots. Nothing in this branch merges: the real build reconstructs it.
 
