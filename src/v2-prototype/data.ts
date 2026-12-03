@@ -111,7 +111,9 @@ export type Client = {
 // ---- ElevenLabs text-to-speech models ----
 // The API doesn't say which models apply phoneme rules (GET /v1/models has no such field), so the app keeps this list itself.
 // Per the two newest ElevenLabs guides: v4, v4 Turbo, v3 and Flash v2 apply them; Flash v2.5 and Multilingual v2 skip them silently.
-// Pronunciation is IPA only, so only the models that apply it are offered (IPA_MODELS).
+// Pronunciation is IPA only, so only the models that apply it are offered (IPA_MODELS). Tested 3 Dec with the IPA for
+// "banana" inline on a made-up word, checked by speech-to-text: v4, v4 Turbo and v3 said "banana"; Flash v2 said
+// "Benin" and Multilingual v2 "Bay Nana". So Flash v2 is out too.
 
 export type VoiceModelId = "eleven_v4" | "eleven_v4_turbo" | "eleven_v3" | "eleven_flash_v2" | "eleven_flash_v2_5" | "eleven_multilingual_v2";
 export type VoiceModel = { id: VoiceModelId; name: string; short: string; appliesIpa: boolean };
@@ -120,7 +122,7 @@ export const VOICE_MODELS: VoiceModel[] = [
   { id: "eleven_v4", name: "Eleven v4", short: "v4", appliesIpa: true },
   { id: "eleven_v4_turbo", name: "Eleven v4 Turbo", short: "v4 Turbo", appliesIpa: true },
   { id: "eleven_v3", name: "Eleven v3", short: "v3", appliesIpa: true },
-  { id: "eleven_flash_v2", name: "Flash v2", short: "Flash v2", appliesIpa: true },
+  { id: "eleven_flash_v2", name: "Flash v2", short: "Flash v2", appliesIpa: false },
   { id: "eleven_flash_v2_5", name: "Flash v2.5", short: "Flash v2.5", appliesIpa: false },
   { id: "eleven_multilingual_v2", name: "Multilingual v2", short: "Multilingual v2", appliesIpa: false },
 ];
@@ -157,7 +159,11 @@ export function emptyBrand(): Client["brand"] {
 
 const preview = (id: string) => `https://storage.example/voices/${id}/preview.mp3`;
 
+// The made-up people use three of ElevenLabs' own stock voices, so they work against the real account too.
 export const EL_VOICES: ElVoice[] = [
+  { voice_id: "cjVigY5qzO86Huf0OWal", name: "Eric - Smooth, Trustworthy", category: "premade", labels: { accent: "american", gender: "male", age: "middle_aged" }, description: null, preview_url: null },
+  { voice_id: "EXAVITQu4vr4xnSDxMaL", name: "Sarah - Mature, Reassuring, Confident", category: "premade", labels: { accent: "american", gender: "female", age: "young" }, description: null, preview_url: null },
+  { voice_id: "N2lVS1w4EtoT3dr4eOWO", name: "Callum - Husky Trickster", category: "premade", labels: { accent: "american", gender: "male", age: "middle_aged" }, description: null, preview_url: null },
   { voice_id: "r7Qd2VwLk9Tz4HcN1pXa", name: "Dale Whitaker (Riverside Roofing)", category: "cloned", labels: { accent: "American", gender: "male", age: "middle aged" }, description: "Cloned from a phone recording", preview_url: preview("r7Qd2VwLk9Tz4HcN1pXa") },
   { voice_id: "m2Vb8YcQ0sLe5JtR7wKu", name: "Marco Ruiz (Ruiz HVAC)", category: "cloned", labels: { accent: "American", gender: "male", age: "young" }, description: null, preview_url: preview("m2Vb8YcQ0sLe5JtR7wKu") },
   { voice_id: "h5Nn1PzA7gXr3DkW9qEs", name: "Harlan", category: "premade", labels: { accent: "American", gender: "male", age: "middle aged" }, description: "Warm and steady", preview_url: preview("h5Nn1PzA7gXr3DkW9qEs") },
@@ -178,7 +184,7 @@ export const LIBRARY_MATCH: ElVoice = {
 };
 
 // Shaped like the fields of GET /v1/user/subscription the app reads.
-export type ElSubscription = { tier: string; voice_slots_used: number; voice_limit: number; can_use_instant_voice_cloning: boolean };
+export type ElSubscription = { tier: string; voice_slots_used: number; voice_limit: number; can_use_instant_voice_cloning: boolean; character_count?: number; character_limit?: number };
 
 export const EL_SUBSCRIPTION: ElSubscription = { tier: "Creator", voice_slots_used: 12, voice_limit: 30, can_use_instant_voice_cloning: true };
 
@@ -189,10 +195,10 @@ const dale: Person = {
   name: "Dale Whitaker",
   title: "Owner",
   photos: [ph("dale-headshot.jpg"), ph("dale-on-roof.jpg"), ph("dale-with-truck.jpg")],
-  voiceId: "r7Qd2VwLk9Tz4HcN1pXa",
+  voiceId: "cjVigY5qzO86Huf0OWal",
   ipa: "deɪl ˈwɪtəkər",
 };
-const marisol: Person = { id: "p-marisol", name: "Marisol Vega", title: "Office manager", photos: [ph("marisol-front-desk.jpg")], voiceId: "b9Ty4KmE2uQo6LcV0rFa", ipa: "mɑːriˈsoʊl ˈveɪɡə" };
+const marisol: Person = { id: "p-marisol", name: "Marisol Vega", title: "Office manager", photos: [ph("marisol-front-desk.jpg")], voiceId: "EXAVITQu4vr4xnSDxMaL", ipa: "mɑːriˈsoʊl ˈveɪɡə" };
 
 function client(c: Omit<Client, "business" | "brand" | "voiceModel" | "tone"> & { voiceModel?: VoiceModelId; tone?: string; business?: Partial<Client["business"]>; brand?: Partial<Client["brand"]> }): Client {
   return { voiceModel: "eleven_v4", tone: "Calm, steady, confident", ...c, business: { ...emptyBusiness(), ...c.business }, brand: { ...emptyBrand(), ...c.brand } };
@@ -220,7 +226,7 @@ export function seedClients(): Client[] {
       people: [
         dale,
         marisol,
-        { id: "p-rivet", name: "Rivet the beaver", title: "Mascot", photos: [ph("rivet-front.png"), ph("rivet-waving.png"), ph("rivet-on-roof.png")], voiceId: "g6Pe0XvS4kDa9NhJ2mQi", ipa: "ˈrɪvɪt" },
+        { id: "p-rivet", name: "Rivet the beaver", title: "Mascot", photos: [ph("rivet-front.png"), ph("rivet-waving.png"), ph("rivet-on-roof.png")], voiceId: "N2lVS1w4EtoT3dr4eOWO", ipa: "ˈrɪvɪt" },
       ],
       objects: [
         { id: "o-cricket", name: "Roof cricket", photos: [ph("cricket-front.jpg"), ph("cricket-side.jpg"), ph("cricket-top.jpg")] },

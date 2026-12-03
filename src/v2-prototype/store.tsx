@@ -1,5 +1,5 @@
 // PROTOTYPE, throwaway. In-memory state for the v2 mock, plus a log of what the real app would have done.
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import {
   EL_SUBSCRIPTION,
   EL_VOICES,
@@ -31,6 +31,8 @@ type State = {
   invites: Invite[];
   voices: ElVoice[];
   subscription: ElSubscription;
+  // True once the voices and usage came from the real ElevenLabs account, through the dev server's proxy.
+  live: boolean;
   viewAs: ViewAs;
   logLines: LogLine[];
 };
@@ -44,6 +46,7 @@ const initial = (): State => {
   invites: [],
   voices: structuredClone(EL_VOICES),
   subscription: structuredClone(EL_SUBSCRIPTION),
+  live: false,
   viewAs: "Owner",
   logLines: [],
   };
@@ -69,13 +72,31 @@ function useStoreValue() {
   const log = (text: string) =>
     set((p) => ({ ...p, logLines: [{ id: newId("log"), at: new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" }), text }, ...p.logLines].slice(0, 80) }));
 
+  // The voice list and usage come from the real ElevenLabs account when the dev server's proxy has a key.
+  // Without it, the mock account below stays. Reset reloads them.
+  const loadAccount = () =>
+    Promise.all([fetch("/api/el/voices"), fetch("/api/el/subscription")])
+      .then(async ([v, u]) => {
+        if (!v.ok || !u.ok) return;
+        const voices = (await v.json()) as ElVoice[];
+        const subscription = (await u.json()) as ElSubscription;
+        set((p) => ({ ...p, voices, subscription, live: true }));
+      })
+      .catch(() => undefined);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => void loadAccount(), []);
+
   const touch = (id: string, fn: (c: Client) => Client) =>
     set((p) => ({ ...p, clients: p.clients.map((c) => (c.id === id ? { ...fn(c), updatedAt: now(), updatedBy: ME } : c)) }));
 
   return {
     ...s,
     log,
-    reset: () => set(initial()),
+    reset: () => {
+      set(initial());
+      void loadAccount();
+    },
+    loadAccount,
     setViewAs: (viewAs: ViewAs) => set((p) => ({ ...p, viewAs })),
 
     createClient(name: string): string {

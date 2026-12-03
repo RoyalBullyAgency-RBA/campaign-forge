@@ -221,9 +221,9 @@ function PlayPreview({ v, compact }: { v: ElVoice; compact?: boolean }) {
       variant="outline"
       className="shrink-0"
       size="sm"
-      onClick={() => speak(`Hi, this is ${v.name.replace(/\s*\(.*\)$/, "")}. Here's how I sound.`, { gender: v.labels.gender })}
+      onClick={() => (v.preview_url ? playOnce(v.preview_url) : speak(`Hi, this is ${v.name.replace(/\s*\(.*\)$/, "")}. Here's how I sound.`, { gender: v.labels.gender }))}
       aria-label={`Play preview of ${v.name}`}
-      title="Plays a preview. In the prototype it's your browser's own voice."
+      title={v.preview_url ? "ElevenLabs' own preview of this voice. Free." : "No preview from ElevenLabs, so your browser's voice reads a line."}
     >
       <Play aria-hidden /> {compact ? "Preview" : "Play preview"}
     </Button>
@@ -580,30 +580,53 @@ function CloneVoice({ c, p, choose, drafting, onDone }: { c: Client; p: Person; 
 // client's voice model is always one that applies IPA (Settings only offers those). Hear it plays the real voice.
 // Each Hear it is saved against its exact input (voice, model, IPA), so playing it again with nothing changed costs nothing.
 
+// One sound at a time: starting another stops the last.
+let playing: HTMLAudioElement | null = null;
+function playOnce(src: string) {
+  playing?.pause();
+  playing = new Audio(src);
+  void playing.play();
+}
+
+// Real: the dev server's proxy asks ElevenLabs for "This is <name>." in this person's voice and the client's model, with
+// the name written as its IPA. The take is saved against that exact input, so asking again with nothing changed is free.
 function HearIt({ c, p, unsaved }: { c: Client; p: Person; unsaved?: boolean }) {
-  const { voices, log } = useStore();
+  const { voices, log, live, loadAccount } = useStore();
   const v = voices.find((x) => x.voice_id === p.voiceId);
   const model = voiceModel(c.voiceModel);
   const line = previewLine(p);
   const bad = ipaProblems(p.ipa);
+  const [state, setState] = useState<{ busy: boolean; note: string }>({ busy: false, note: "" });
+  const hear = async () => {
+    if (!v) return;
+    setState({ busy: true, note: "" });
+    try {
+      const res = await fetch("/api/el/hear", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ voiceId: v.voice_id, modelId: model.id, text: line, name: p.name, ipa: p.ipa }) });
+      // No proxy or no key on this machine: the browser's own voice stands in.
+      if (res.status === 503 || res.status === 404) {
+        speak(line, { gender: v.labels.gender });
+        setState({ busy: false, note: "No ElevenLabs key on this machine, so this was your browser's voice." });
+        return;
+      }
+      if (!res.ok) throw new Error(((await res.json()) as { error: string }).error);
+      const hit = res.headers.get("x-cache") === "hit";
+      const chars = res.headers.get("x-characters");
+      const sent = decodeURIComponent(res.headers.get("x-text") ?? line);
+      playOnce(URL.createObjectURL(await res.blob()));
+      const note = hit ? "Saved take, played again. No credits." : `New take: ${chars} ElevenLabs characters.`;
+      setState({ busy: false, note });
+      log(`ElevenLabs ${model.id}, voice ${v.name}: "${sent}"${unsaved ? " (unsaved change)" : ""}. ${note}`);
+      if (!hit) void loadAccount();
+    } catch (e) {
+      setState({ busy: false, note: `ElevenLabs said no: ${String(e).slice(0, 160)}` });
+    }
+  };
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        disabled={!v || bad.length > 0}
-        onClick={() => {
-          if (!v) return;
-          speak(line, { gender: v.labels.gender });
-          log(
-            `Would play the saved take for (${v.voice_id}, ${model.id}, ${p.ipa.trim() ? `IPA ${p.ipa.trim()}` : "no IPA"}) if there is one; otherwise POST /v1/text-to-speech/${v.voice_id} with model_id ${model.id}, text "${line}"${p.ipa.trim() ? ` and the phoneme rule "${p.name.trim()}" → ${p.ipa.trim()}${unsaved ? " as a one-off, since the change isn't saved yet" : ""}` : ""}, then save it under that input.`,
-          );
-        }}
-      >
-        <Play aria-hidden /> Hear it
+      <Button type="button" variant="outline" size="sm" disabled={!v || bad.length > 0 || state.busy} onClick={() => void hear()}>
+        {state.busy ? <Loader2 className="animate-spin" aria-hidden /> : <Play aria-hidden />} Hear it
       </Button>
-      <Hint>{bad.length ? "Fix the IPA first." : `${c.name} uses ${model.name}.`}</Hint>
+      <Hint>{bad.length ? "Fix the IPA first." : state.note || `${model.name}${live ? ", real ElevenLabs" : ""}.`}</Hint>
     </div>
   );
 }
