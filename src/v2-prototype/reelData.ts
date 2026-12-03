@@ -106,8 +106,11 @@ export const POSTED_RANGE = "12–25 s";
 export type Line = { id: string; speakerId: string; words: string };
 export type Clip = {
   id: string;
-  // A short name made from what we see, by a small cheap model, so a clip keeps its name when it moves.
+  // A short name made from what we see by a small, cheap model (like a chat app titling a thread), so a clip
+  // keeps its name when it moves. `namedFrom`: the prose it was named from. Typing a name by hand stops renaming.
   name: string;
+  namedFrom?: string;
+  nameByHand?: boolean;
   see: Prompt;
   lines: Line[];
   seconds: number;
@@ -401,6 +404,25 @@ export function mockWords(c: Client, topic: string, version: number, note?: stri
   };
 }
 
+// Stands in for the small model that names a clip: the first phrase of what we see, without filler words.
+const FILLER = new Set("a an the and of on at to in then as with up down over its his her their it is are while from by for into twice slowly each both".split(" "));
+export function shortName(see: Prompt, c: Client): string {
+  const words: string[] = [];
+  for (const p of see) {
+    if (p.t === "mention") {
+      const m = findMention(c, p.kind, p.id);
+      const name = m?.name ?? p.name;
+      words.push(p.kind === "person" ? name.split(" ")[0] : name.toLowerCase());
+      continue;
+    }
+    const head = p.text.split(/[.,:;]/);
+    words.push(...head[0].split(/\s+/).filter((w) => w && !FILLER.has(w.toLowerCase())).map((w) => w.toLowerCase()));
+    if (head.length > 1 && words.length) break;
+  }
+  const out = words.join(" ").split(" ").slice(0, 5).join(" ");
+  return out ? out[0].toUpperCase() + out.slice(1) : "";
+}
+
 // About 2.6 words a second for a voice-over.
 export const readSeconds = (text: string) => Math.max(1, Math.round(text.trim().split(/\s+/).filter(Boolean).length / 2.6));
 
@@ -500,6 +522,10 @@ export function seedReels(clients: Client[]): Reel[] {
     },
   };
   done = made(done, [2, 1, 3]);
+  // The seeds were named from what they show, so nothing renames them on first look.
+  const named = (r: Reel): Reel => ({ ...r, video: { ...r.video, clips: r.video.clips.map((k) => ({ ...k, namedFrom: proseOf(k.see, c) })) } });
+  partWay = named(partWay);
+  done = named(done);
   done = acceptAll(done, ["video", "finish"], { video: 6, finish: 1 });
   return [partWay, done];
 }

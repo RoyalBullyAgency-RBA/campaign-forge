@@ -1,7 +1,7 @@
 // PROTOTYPE, throwaway. A client's reels: a list, and one reel as five steps shown one at a time.
 // Each step is accepted ("Looks good"), regenerated with a note, or typed by hand. Changing something marks only
 // the steps made from it out of date. Every model here is a timer and a placeholder: no API, no credits.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Copy, Download, GripVertical, Image as ImageIcon, Loader2, Play, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -39,6 +39,7 @@ import {
   linesSeconds,
   newLine,
   speakersOf,
+  shortName,
   spoken,
   newClip,
   reelSeconds,
@@ -891,6 +892,8 @@ function FrameStep(p: StepProps) {
 const CLIP_LABEL: Record<ClipState, string> = { empty: "No take yet", working: "Making…", made: "Made", changed: "Changed since its take", stale: "Starting frame changed" };
 
 const clampSeconds = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
+// The height of one folded clip row while dragging, gap included.
+const ROW = 52;
 
 function VideoStep(p: StepProps) {
   const { c, r, epoch } = p;
@@ -899,8 +902,17 @@ function VideoStep(p: StepProps) {
   const total = reelSeconds(r);
   const anyWorking = r.video.clips.some((k) => k.working);
   const frameV = r.steps.frame.accepted?.made ?? 0;
-  const [grab, setGrab] = useState<string | null>(null);
-  const [over, setOver] = useState<number | null>(null);
+  const n = r.video.clips.length;
+  // Dragging, after the research (NN/g, Chrome's guidance, Atlassian's Pragmatic drag and drop): drag by the handle;
+  // the clips fold to one-line rows so the whole list fits on screen; the others slide out of the way while you drag;
+  // Escape cancels; the keyboard can do the same (Space to pick up, arrows, Space to drop); every move can be undone.
+  // `moving`: the pointer has moved a few pixels, so a plain click on the handle doesn't fold the list.
+  type Drag = { id: string; from: number; to: number; startY: number; dy: number; keyboard: boolean; moving: boolean };
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const [said, setSaid] = useState("");
+  const dragRef = useRef<Drag | null>(null);
+  dragRef.current = drag;
+  const rowOf = (id: string) => document.querySelector<HTMLElement>(`[data-clip-row="${id}"]`);
   const setVideo = (fn: (v: Reel["video"]) => Reel["video"]) => updateReel(r.id, (x) => ({ ...x, video: fn(x.video) }));
   const setModel = (id: VideoModelId) =>
     setVideo((v) => {
@@ -915,6 +927,98 @@ function VideoStep(p: StepProps) {
       clips.splice(to, 0, k);
       return { ...v, clips };
     });
+  const label = (id: string) => {
+    const i = r.video.clips.findIndex((k) => k.id === id);
+    return r.video.clips[i]?.name || `Clip ${i + 1}`;
+  };
+  const finish = (commit: boolean) => {
+    const d = dragRef.current;
+    setDrag(null);
+    if (!d) return;
+    if (!d.moving) return;
+    const name = label(d.id);
+    if (!commit || d.to === d.from) {
+      setSaid(commit ? `${name} stayed at position ${d.from + 1}.` : `Cancelled. ${name} is back at position ${d.from + 1}.`);
+      return;
+    }
+    move(d.from, d.to);
+    setSaid(`${name} moved to position ${d.to + 1} of ${n}.`);
+    toast(`Moved "${name}" to position ${d.to + 1}`, { action: { label: "Undo", onClick: () => move(d.to, d.from) } });
+    window.requestAnimationFrame(() => rowOf(d.id)?.scrollIntoView({ block: "nearest" }));
+  };
+  const grab = (e: ReactPointerEvent, i: number) => {
+    if (e.button !== 0 || anyWorking) return;
+    e.preventDefault();
+    const id = r.video.clips[i].id;
+    setDrag({ id, from: i, to: i, startY: e.clientY, dy: 0, keyboard: false, moving: false });
+    setSaid(`Picked up ${label(id)}, position ${i + 1} of ${n}.`);
+  };
+  const handleKey = (e: ReactKeyboardEvent, i: number) => {
+    const d = dragRef.current;
+    if (!d) {
+      if (e.key === " " || e.key === "Enter") {
+        e.preventDefault();
+        if (anyWorking) return;
+        const id = r.video.clips[i].id;
+        setDrag({ id, from: i, to: i, startY: 0, dy: 0, keyboard: true, moving: true });
+        setSaid(`Picked up ${label(id)}, position ${i + 1} of ${n}. Arrow keys to move, Space to drop, Escape to cancel.`);
+      }
+      return;
+    }
+    if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+      e.preventDefault();
+      const to = Math.max(0, Math.min(n - 1, d.to + (e.key === "ArrowUp" ? -1 : 1)));
+      setDrag({ ...d, to });
+      setSaid(`Position ${to + 1} of ${n}.`);
+    } else if (e.key === " " || e.key === "Enter") {
+      e.preventDefault();
+      finish(true);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      finish(false);
+    }
+  };
+  // Once the cards fold, put the picked-up row under the pointer, so it doesn't jump away from the hand.
+  useLayoutEffect(() => {
+    const d = dragRef.current;
+    if (!d?.moving) return;
+    const el = rowOf(d.id);
+    if (!el) return;
+    if (d.keyboard) {
+      el.querySelector<HTMLElement>("[data-handle]")?.focus();
+      el.scrollIntoView({ block: "nearest" });
+      return;
+    }
+    const box = el.getBoundingClientRect();
+    window.scrollBy(0, box.top + box.height / 2 - d.startY);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drag?.id, drag?.keyboard, drag?.moving]);
+  useEffect(() => {
+    if (!drag || drag.keyboard) return;
+    const onMove = (e: PointerEvent) =>
+      setDrag((d) => {
+        if (!d) return d;
+        const dy = e.clientY - d.startY;
+        if (!d.moving && Math.abs(dy) < 4) return d;
+        return { ...d, dy, moving: true, to: Math.max(0, Math.min(n - 1, d.from + Math.round(dy / ROW))) };
+      });
+    const onUp = () => finish(true);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && finish(false);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("keydown", onKey);
+    document.body.style.cursor = "grabbing";
+    document.body.style.userSelect = "none";
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("keydown", onKey);
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drag?.id, drag?.keyboard]);
+
   const todo = r.video.clips.filter((k) => clipState(r, k) !== "made" && clipState(r, k) !== "working" && proseOf(k.see, c));
   const makeAll = () => {
     log(`Mock: would make ${todo.length} clip${todo.length === 1 ? "" : "s"} at once on Leonardo. No credits used.`);
@@ -973,48 +1077,54 @@ function VideoStep(p: StepProps) {
         {!frameV && <Hint className="text-warning">Accept a starting frame first.</Hint>}
       </div>
 
-      <ol className="space-y-3" aria-label="Clips, in order">
-        {r.video.clips.map((k, i) => (
-          <li
-            key={k.id}
-            draggable={grab === k.id}
-            onDragStart={(e) => {
-              e.dataTransfer.effectAllowed = "move";
-              e.dataTransfer.setData("text/plain", String(i));
-            }}
-            onDragOver={(e) => {
-              if (grab === null) return;
-              e.preventDefault();
-              setOver(i);
-            }}
-            onDragLeave={() => setOver((o) => (o === i ? null : o))}
-            onDrop={(e) => {
-              e.preventDefault();
-              move(Number(e.dataTransfer.getData("text/plain")), i);
-              setGrab(null);
-              setOver(null);
-            }}
-            onDragEnd={() => {
-              setGrab(null);
-              setOver(null);
-            }}
-            className={cn("rounded-lg transition-shadow", over === i && grab !== k.id && "ring-2 ring-ring")}
-          >
-            <ClipCard
-              c={c}
-              r={r}
-              k={k}
-              i={i}
-              n={r.video.clips.length}
-              epoch={epoch}
-              frameV={frameV}
-              onGrab={(on) => setGrab(on ? k.id : null)}
-              onMove={(to) => move(i, to)}
-              onRemove={() => setVideo((v) => ({ ...v, clips: v.clips.filter((x) => x.id !== k.id) }))}
-            />
-          </li>
-        ))}
-      </ol>
+      <p className="sr-only" aria-live="assertive">
+        {said}
+      </p>
+      {drag?.moving ? (
+        <ol className="relative" aria-label="Clips, in order" style={{ height: n * ROW }}>
+          {r.video.clips.map((k, i) => {
+            const here = k.id === drag.id;
+            const shift = here ? (drag.keyboard ? (drag.to - drag.from) * ROW : Math.max(-drag.from * ROW - 6, Math.min((n - 1 - drag.from) * ROW + 6, drag.dy))) : drag.from < drag.to && i > drag.from && i <= drag.to ? -ROW : drag.to < drag.from && i >= drag.to && i < drag.from ? ROW : 0;
+            const pos = here ? drag.to : i + (shift > 0 ? 1 : shift < 0 ? -1 : 0);
+            return (
+              <li
+                key={k.id}
+                data-clip-row={k.id}
+                className={cn("absolute inset-x-0 flex items-center gap-3 rounded-lg border bg-card px-3 text-sm", here ? "z-10 border-foreground/50 shadow-lg ring-1 ring-foreground/30" : "transition-transform duration-150 ease-out")}
+                style={{ top: i * ROW, height: ROW - 8, transform: `translateY(${shift}px)`, transition: here && !drag.keyboard ? "none" : undefined }}
+              >
+                <button type="button" data-handle aria-label={`Move ${k.name || `clip ${i + 1}`}`} onKeyDown={(e) => handleKey(e, i)} className="-ml-1 cursor-grabbing rounded p-0.5 text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <GripVertical className="h-4 w-4" aria-hidden />
+                </button>
+                <span className="w-4 text-xs tabular-nums text-muted-foreground">{pos + 1}</span>
+                <span className="min-w-0 flex-1 truncate font-medium">{k.name || `Clip ${i + 1}`}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">{speakersOf(c, k).map((x) => x.name.split(" ")[0]).join(", ") || "Nobody speaks"}</span>
+                <span className="w-10 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{k.seconds} s</span>
+              </li>
+            );
+          })}
+        </ol>
+      ) : (
+        <ol className="space-y-3" aria-label="Clips, in order">
+          {r.video.clips.map((k, i) => (
+            <li key={k.id} data-clip-row={k.id}>
+              <ClipCard
+                c={c}
+                r={r}
+                k={k}
+                i={i}
+                n={n}
+                epoch={epoch}
+                frameV={frameV}
+                onGrab={(e) => grab(e, i)}
+                onHandleKey={(e) => handleKey(e, i)}
+                onMove={(to) => move(i, to)}
+                onRemove={() => setVideo((v) => ({ ...v, clips: v.clips.filter((x) => x.id !== k.id) }))}
+              />
+            </li>
+          ))}
+        </ol>
+      )}
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <Button size="sm" variant="outline" disabled={anyWorking} onClick={() => setVideo((v) => ({ ...v, clips: [...v.clips, newClip(r)] }))}>
@@ -1031,7 +1141,55 @@ function VideoStep(p: StepProps) {
   );
 }
 
-function ClipCard({ c, r, k, i, n, epoch, frameV, onGrab, onMove, onRemove }: { c: Client; r: Reel; k: Clip; i: number; n: number; epoch: number; frameV: number; onGrab: (on: boolean) => void; onMove: (to: number) => void; onRemove: () => void }) {
+// The clip's name, made from what we see a moment after you stop typing. Click it to name it yourself.
+function ClipName({ c, r, k }: { c: Client; r: Reel; k: Clip }) {
+  const { updateReel, log } = useStore();
+  const [editing, setEditing] = useState(false);
+  const [naming, setNaming] = useState(false);
+  const prose = proseOf(k.see, c);
+  const set = (patch: Partial<Clip>) => updateReel(r.id, (x) => ({ ...x, video: { ...x.video, clips: x.video.clips.map((y) => (y.id === k.id ? { ...y, ...patch } : y)) } }));
+  useEffect(() => {
+    if (k.nameByHand || !prose || k.namedFrom === prose) return;
+    const wait = window.setTimeout(() => {
+      setNaming(true);
+      const done = window.setTimeout(() => {
+        const name = shortName(k.see, c);
+        log(`Mock: would ask a small, cheap model for a 2–5 word name for "${prose}". Got "${name}". A fraction of a cent.`);
+        set({ name, namedFrom: prose });
+        setNaming(false);
+      }, 600);
+      return () => window.clearTimeout(done);
+    }, 900);
+    return () => window.clearTimeout(wait);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prose, k.nameByHand, k.namedFrom]);
+  if (editing)
+    return (
+      <Input
+        autoFocus
+        aria-label="Clip name"
+        defaultValue={k.name}
+        className="h-7 w-64 text-sm font-semibold"
+        onBlur={(e) => {
+          const name = e.target.value.trim();
+          set(name ? { name, nameByHand: true } : { name: "", nameByHand: false, namedFrom: undefined });
+          setEditing(false);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur();
+          if (e.key === "Escape") setEditing(false);
+        }}
+      />
+    );
+  return (
+    <button type="button" onClick={() => setEditing(true)} title="Rename" className="flex min-w-0 items-center gap-1.5 rounded text-sm font-semibold outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+      <span className="truncate">{k.name || "Untitled clip"}</span>
+      {naming && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" aria-label="Naming" />}
+    </button>
+  );
+}
+
+function ClipCard({ c, r, k, i, n, epoch, frameV, onGrab, onHandleKey, onMove, onRemove }: { c: Client; r: Reel; k: Clip; i: number; n: number; epoch: number; frameV: number; onGrab: (e: ReactPointerEvent) => void; onHandleKey: (e: ReactKeyboardEvent) => void; onMove: (to: number) => void; onRemove: () => void }) {
   const { updateReel, runClip, log } = useStore();
   const model = videoModel(r.video.model);
   const state = clipState(r, k);
@@ -1091,15 +1249,17 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, onGrab, onMove, onRemove }: { 
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            aria-label={`Drag to move clip ${i + 1}`}
+            data-handle
+            aria-label={`Move ${k.name || `clip ${i + 1}`}. Space to pick up.`}
             title="Drag to reorder"
-            onMouseDown={() => onGrab(true)}
-            onMouseUp={() => onGrab(false)}
-            className="-ml-1 cursor-grab rounded p-0.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
+            onPointerDown={onGrab}
+            onKeyDown={onHandleKey}
+            className="-ml-1 cursor-grab touch-none rounded p-0.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
           >
             <GripVertical className="h-4 w-4" aria-hidden />
           </button>
-          <span className="text-sm font-semibold">Clip {i + 1}</span>
+          <span className="text-xs tabular-nums text-muted-foreground">{i + 1}</span>
+          <ClipName c={c} r={r} k={k} />
           {state !== "made" && state !== "working" && (
             <Tag tone={state === "empty" ? "neutral" : "warning"} icon={state === "empty" ? undefined : AlertTriangle}>
               {CLIP_LABEL[state]}
