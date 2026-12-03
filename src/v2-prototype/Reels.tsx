@@ -45,6 +45,8 @@ import {
   STEPS,
   VIDEO_MODELS,
   availablePhotos,
+  framePhotos,
+  valuesOf,
   currentStep,
   imageModel,
   isDirty,
@@ -683,12 +685,39 @@ function FrameStep(p: StepProps) {
     const ph = { id: newId("ph"), name: `upload-${r.frame.uploads.length + 1}.jpg` };
     setFrame((f) => ({ ...f, uploads: [...f.uploads, ph], checked: [...f.checked, ph.id], seen: [...f.seen, ph.id] }));
   };
+  const usingImage = r.frame.source === "image";
+  const all = framePhotos(r, c);
+  const picked = all.find((x) => x.photo.id === r.frame.imageId) ?? null;
+  // Using an image is instant and free: picking one is the frame being "made".
+  const useImage = (fn: (f: Reel["frame"]) => Reel["frame"]) =>
+    updateReel(r.id, (x) => {
+      const next = { ...x, frame: fn({ ...x.frame, source: "image" }) };
+      if (!next.frame.imageId) return next;
+      const s0 = next.steps.frame;
+      return { ...next, steps: { ...next.steps, frame: { ...s0, made: s0.made + 1, madeWith: valuesOf(next, "frame"), madeBasis: {} } } };
+    });
+  const upload = (file: File) => {
+    const ph = { id: newId("ph"), name: file.name, previewUrl: URL.createObjectURL(file) };
+    log(`Would upload ${file.name} to this reel's storage, crop it to 9:16 and use it as the starting frame. No image model, no credits.`);
+    useImage((f) => ({ ...f, uploads: [...f.uploads, ph], imageId: ph.id }));
+  };
 
   return (
     <StepBody {...p} step="frame">
       <PreviewLayout
         preview={
-          busy ? (
+          usingImage ? (
+            picked?.photo.previewUrl ? (
+              <Frame916 label={picked.photo.name}>
+                <img src={picked.photo.previewUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                <figcaption className="absolute inset-x-0 bottom-0 truncate bg-black/55 px-2 py-1 text-[0.6875rem] text-white/90">{picked.photo.name}, cropped to 9:16</figcaption>
+              </Frame916>
+            ) : picked ? (
+              <MockMedia kind="frame" version={all.indexOf(picked) + 7} label={`${picked.photo.name} (${picked.owner})`} />
+            ) : (
+              <Placeholder>Pick an image. It's used as it is, cropped to 9:16.</Placeholder>
+            )
+          ) : busy ? (
             <Placeholder working>Making the starting frame…</Placeholder>
           ) : st.made ? (
             <MockMedia kind="frame" version={st.made} label={`Starting frame v${st.made}${changed ? " (from the earlier prompt)" : ""}`} />
@@ -697,6 +726,63 @@ function FrameStep(p: StepProps) {
           )
         }
       >
+        <div className="inline-flex rounded-md border p-0.5" role="tablist" aria-label="Where the starting frame comes from">
+          {(
+            [
+              ["generate", "Generate it"],
+              ["image", "Use an image"],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={r.frame.source === key}
+              disabled={busy}
+              onClick={() => (key === "image" ? useImage((f) => f) : setFrame((f) => ({ ...f, source: "generate" })))}
+              className={cn("h-8 rounded px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring", r.frame.source === key ? "bg-accent font-medium" : "text-muted-foreground hover:text-foreground")}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {usingImage ? (
+          <div className="space-y-3">
+            <Hint>Used as it is, cropped to 9:16. No image model and no credits. Upload one you made elsewhere, or use a photo from the Profile.</Hint>
+            <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm font-medium hover:bg-accent/60 focus-within:ring-2 focus-within:ring-ring">
+              <Plus className="h-4 w-4" aria-hidden /> Upload an image
+              <input type="file" accept="image/*" className="sr-only" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+            </label>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2" role="radiogroup" aria-label="Image to use">
+              {all.map((x) => {
+                const on = x.photo.id === r.frame.imageId;
+                return (
+                  <button
+                    key={x.photo.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => useImage((f) => ({ ...f, imageId: x.photo.id }))}
+                    className={cn("overflow-hidden rounded-md border text-left outline-none focus-visible:ring-2 focus-visible:ring-ring", on ? "border-foreground ring-1 ring-foreground" : "hover:border-foreground/40")}
+                  >
+                    <span className="relative flex aspect-square items-center justify-center bg-muted">
+                      {x.photo.previewUrl ? <img src={x.photo.previewUrl} alt="" className="absolute inset-0 h-full w-full object-cover" /> : <ImageIcon className="h-5 w-5 text-muted-foreground" aria-hidden />}
+                      {on && (
+                        <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-foreground text-background">
+                          <Check className="h-3 w-3" strokeWidth={3} aria-hidden />
+                        </span>
+                      )}
+                    </span>
+                    <span className="block truncate px-2 pt-1 text-xs font-medium">{x.photo.name}</span>
+                    <span className="block truncate px-2 pb-1.5 text-[0.6875rem] text-muted-foreground">{x.owner}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <>
         <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
           <div className="grid gap-1.5">
             <Label htmlFor="image-model">Image model</Label>
@@ -791,6 +877,8 @@ function FrameStep(p: StepProps) {
           <MockTag />
           {changed && !busy && <Hint>Changed since v{st.made}.</Hint>}
         </div>
+          </>
+        )}
       </PreviewLayout>
     </StepBody>
   );

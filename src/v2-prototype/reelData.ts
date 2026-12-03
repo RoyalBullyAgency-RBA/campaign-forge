@@ -208,6 +208,8 @@ export function depsOf(_r: Reel, k: StepKey): Dep[] {
 export type Accepted = { values: string; made: number; basis: Partial<Record<Dep, string>> };
 export type StepRun = { working: boolean; made: number; notes: string[]; madeWith?: string; madeBasis?: Partial<Record<Dep, string>>; accepted: Accepted | null };
 
+export type FrameSource = "generate" | "image";
+
 export type Words = { kind: ReelKind; topic: string; hook: string; caption: string };
 
 export type Reel = {
@@ -222,7 +224,9 @@ export type Reel = {
   // The kind of reel they were last written for.
   writtenKind: ReelKind | null;
   // checked: photo ids that will be sent. seen: photo ids already offered once, so new mentions get added and old ones aren't re-added.
-  frame: { prompt: Prompt; imageModel: ImageModelId; checked: string[]; seen: string[]; uploads: Photo[] };
+  // The starting frame is either generated (prompt, image model, reference photos) or an image used as it is:
+  // any photo from the Profile, or one uploaded for this reel, cropped to 9:16. Using an image costs nothing.
+  frame: { source: FrameSource; prompt: Prompt; imageModel: ImageModelId; checked: string[]; seen: string[]; uploads: Photo[]; imageId: string | null };
   video: { model: VideoModelId; resolution: string; clips: Clip[] };
   // Optional parts of the finished reel. Captions, logo and loudness are always on.
   finish: { phoneId: string | null; startCard: boolean; endCard: boolean; music: string };
@@ -235,7 +239,7 @@ export function valuesOf(r: Reel, k: StepKey): string {
     case "words":
       return JSON.stringify(r.words);
     case "frame":
-      return JSON.stringify([r.frame.prompt, r.frame.imageModel, [...r.frame.checked].sort()]);
+      return r.frame.source === "image" ? JSON.stringify(["image", r.frame.imageId]) : JSON.stringify(["generate", r.frame.prompt, r.frame.imageModel, [...r.frame.checked].sort()]);
     case "video":
       return JSON.stringify([r.video.model, r.video.resolution, r.video.clips.map((k) => [k.id, k.see, linesValue(k), k.seconds])]);
     case "finish":
@@ -250,7 +254,7 @@ export function restoreValues(r: Reel, k: StepKey, snapshot: string): Reel {
     case "words":
       return { ...r, words: v };
     case "frame":
-      return { ...r, frame: { ...r.frame, prompt: v[0], imageModel: v[1], checked: v[2] } };
+      return v[0] === "image" ? { ...r, frame: { ...r.frame, source: "image", imageId: v[1] } } : { ...r, frame: { ...r.frame, source: "generate", prompt: v[1], imageModel: v[2], checked: v[3] } };
     case "video":
       return {
         ...r,
@@ -338,7 +342,7 @@ export function newReel(c: Client): Reel {
     words: { kind: "presenter", topic: "", hook: "", caption: "" },
     writtenFrom: null,
     writtenKind: null,
-    frame: { prompt: [], imageModel: "nano-banana-pro", checked: [], seen: [], uploads: [] },
+    frame: { source: "generate", prompt: [], imageModel: "nano-banana-pro", checked: [], seen: [], uploads: [], imageId: null },
     video: { model: DEFAULT_VIDEO_MODEL, resolution: "480p", clips: [{ id: newId("clip"), name: "", see: [], lines: [], seconds: 5, takes: 0, working: false }] },
     finish: { phoneId: defaultPhoneId(c), startCard: false, endCard: true, music: "none" },
   };
@@ -449,6 +453,8 @@ export function seedReels(clients: Client[]): Reel[] {
       checked: [],
       seen: [],
       uploads: [],
+      source: "generate",
+      imageId: null,
     },
   };
   partWay = {
@@ -478,7 +484,7 @@ export function seedReels(clients: Client[]): Reel[] {
     words: words(topic2, 0),
     writtenFrom: topic2,
     writtenKind: "presenter",
-    frame: { prompt: [m("person", "p-dale", "Dale Whitaker"), t(" on a ladder holding a dented shingle up to the camera, the "), m("object", "o-truck", "Company truck"), t(" parked below.")], imageModel: "nano-banana-pro", checked: [], seen: [], uploads: [] },
+    frame: { prompt: [m("person", "p-dale", "Dale Whitaker"), t(" on a ladder holding a dented shingle up to the camera, the "), m("object", "o-truck", "Company truck"), t(" parked below.")], imageModel: "nano-banana-pro", checked: [], seen: [], uploads: [], source: "generate", imageId: null },
   };
   done = acceptAll(syncChecked(done, c), ["words", "frame"], { words: 1, frame: 1 });
   done = {
@@ -496,4 +502,14 @@ export function seedReels(clients: Client[]): Reel[] {
   done = made(done, [2, 1, 3]);
   done = acceptAll(done, ["video", "finish"], { video: 6, finish: 1 });
   return [partWay, done];
+}
+
+// ---- An image used as the starting frame ----
+
+// Every photo that can be the starting frame as it is: the Profile's people and objects, then this reel's uploads.
+export function framePhotos(r: Reel, c: Client): RefPhoto[] {
+  return [
+    ...mentionables(c).flatMap((m) => m.photos.map((photo) => ({ photo, owner: m.name }))),
+    ...r.frame.uploads.map((photo) => ({ photo, owner: "Uploaded for this reel" })),
+  ];
 }
