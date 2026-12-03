@@ -494,11 +494,11 @@ const overlayOf = (c: Client, r: Reel): Overlay => ({
   mascot: mascotOf(c)?.name ?? null,
   hook: r.words.hook.trim() || r.words.topic.trim(),
   logo: c.brand.logos[0] ? c.brand.logos[0].label ?? c.brand.logos[0].value : null,
-  phone: c.business.phones.find((p) => p.id === r.finish.phoneId)?.value ?? null,
+  phone: c.business.phones[0]?.value ?? null,
   main: c.brand.colors[0]?.value ?? "#1E3A8A",
   accent: c.brand.colors[1]?.value ?? "#F59E0B",
   tagline: "",
-  email: "",
+  email: c.business.emails[0]?.value ?? "",
   website: c.business.websites[0]?.value ?? "",
   name: c.business.nameInContent[0]?.value ?? c.name,
 });
@@ -1472,24 +1472,8 @@ function FinishStep(p: StepProps) {
   const setFinish = (patch: Partial<Reel["finish"]>) => updateReel(r.id, (x) => ({ ...x, finish: { ...x.finish, ...patch } }));
   const firstClipV = r.video.clips[0]?.takes ?? 0;
 
-  const phonePicker =
-    c.business.phones.length === 0 ? (
-      <span className="text-warning">No phone in the Profile</span>
-    ) : (
-      <Select value={r.finish.phoneId ?? undefined} onValueChange={(v) => setFinish({ phoneId: v })}>
-        <SelectTrigger aria-label="Phone shown" className="h-8 w-full max-w-[16rem]">
-          <SelectValue placeholder="Choose a phone" />
-        </SelectTrigger>
-        <SelectContent>
-          {c.business.phones.map((ph) => (
-            <SelectItem key={ph.id} value={ph.id}>
-              {ph.value}
-              {ph.label && <span className="ml-2 text-xs text-muted-foreground">{ph.label}</span>}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    );
+  // The Profile has one phone, so the badge shows it. Nothing to pick.
+  const phonePicker = c.business.phones[0] ? <span className="tabular-nums">{c.business.phones[0].value}</span> : <span className="text-warning">No phone in the Profile</span>;
   const swatch = (hex: string) => (
     <span className="inline-flex items-center gap-1.5 tabular-nums">
       <span className="h-3.5 w-3.5 rounded-sm border" style={{ background: hex }} aria-hidden /> {hex}

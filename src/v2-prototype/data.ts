@@ -66,47 +66,24 @@ export type FieldDef<K extends string> = {
   description: string;
   required?: boolean;
   single?: boolean;
-  kind?: "text" | "color" | "file" | "address";
+  kind?: "text" | "color" | "file";
   placeholder?: string;
   // Shown when an entry can carry a label (phones, logos, colors).
   labelPlaceholder?: string;
   addLabel: string;
 };
 
-// Only exact facts, each in a strict shape (2 Dec, research note client-profile-fields.md). Services, offers,
-// cities served, tagline, email and the like are left to each reel's copy, so nobody keeps lists that go stale.
-export type BusinessKey = "nameInContent" | "phones" | "websites" | "address";
+// Contact facts only, one of each, until someone needs more (3 Dec). Services, offers, cities served and the like
+// are left to each reel's copy, so nobody keeps lists that go stale.
+export type BusinessKey = "nameInContent" | "phones" | "emails" | "websites" | "address";
 export type BrandKey = "logos" | "colors";
 
 export const BUSINESS_FIELDS: FieldDef<BusinessKey>[] = [
-  {
-    key: "nameInContent",
-    label: "Name in content",
-    description: "Spelled exactly as content should write it.",
-    required: true,
-    single: true,
-    placeholder: "Riverside Roofing",
-    addLabel: "Add name",
-  },
-  {
-    key: "phones",
-    label: "Phones",
-    description: "At least one. Label where each is listed.",
-    required: true,
-    placeholder: "(555) 010-0000",
-    labelPlaceholder: "Google, truck wrap…",
-    addLabel: "Add phone",
-  },
-  { key: "websites", label: "Website", description: "The business's own site.", single: true, placeholder: "business.example", addLabel: "Add website" },
-  {
-    key: "address",
-    label: "Address",
-    description: "One exact address, the same everywhere the business is listed. Roofers usually keep it hidden from customers.",
-    single: true,
-    kind: "address",
-    placeholder: "1200 River Rd, Springfield, IL 62701",
-    addLabel: "Add address",
-  },
+  { key: "nameInContent", label: "Business name", description: "Spelled exactly as content should write it.", required: true, single: true, placeholder: "Riverside Roofing", addLabel: "Add name" },
+  { key: "phones", label: "Phone", description: "", required: true, single: true, placeholder: "(555) 010-0000", addLabel: "Add phone" },
+  { key: "emails", label: "Email", description: "", single: true, placeholder: "hello@business.example", addLabel: "Add email" },
+  { key: "websites", label: "Website", description: "", single: true, placeholder: "business.example", addLabel: "Add website" },
+  { key: "address", label: "Address", description: "", single: true, placeholder: "1200 River Rd, Springfield, IL 62701", addLabel: "Add address" },
 ];
 
 export const BRAND_FIELDS: FieldDef<BrandKey>[] = [
@@ -170,7 +147,7 @@ export const localDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() 
 const daysAgo = (days: number) => localDate(new Date(Date.now() - days * 86_400_000));
 
 export function emptyBusiness(): Client["business"] {
-  return { nameInContent: [], phones: [], websites: [], address: [] };
+  return { nameInContent: [], phones: [], emails: [], websites: [], address: [] };
 }
 export function emptyBrand(): Client["brand"] {
   return { logos: [], colors: [] };
@@ -231,13 +208,10 @@ export function seedClients(): Client[] {
       updatedBy: "Jordan Reyes",
       business: {
         nameInContent: [e("Riverside Roofing")],
-        phones: [
-          e("(555) 010-2231", { label: "Google" }),
-          e("(555) 010-7788", { label: "Tracking line (CallSling)" }),
-          e("(555) 010-4410", { label: "Facebook", unsure: { note: "Only two old posts list this number. It may be retired.", source: "Facebook page, posts from 2024" } }),
-        ],
+        phones: [e("(555) 010-2231")],
+        emails: [e("hello@riverside-roofing.example")],
         websites: [e("riverside-roofing.example")],
-        address: [e("1200 River Rd, Springfield, IL 62701", { label: "Hidden" })],
+        address: [e("1200 River Rd, Springfield, IL 62701")],
       },
       brand: {
         logos: [e("riverside-logo-dark.png", { label: "Dark" }), e("riverside-logo-light.png", { label: "Light" })],
