@@ -23,7 +23,7 @@ import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
-import { EL_VOICES, KIND_LABEL, LIBRARY_MATCH, ipaProblems, kindOf, newId, voiceModel, type Client, type ElVoice, type Person, type VoiceKind } from "./data";
+import { EL_VOICES, KIND_LABEL, LIBRARY_MATCH, kindOf, newId, voiceModel, type Client, type ElVoice, type Person, type VoiceKind } from "./data";
 import { EditButton, useEditLock } from "./ClientPages";
 import { useStore } from "./store";
 import { Badge, Card, Hint, PhotoEditor, PhotoTile, Section, SettingRow, ValueBox, speak } from "./ui";
@@ -46,7 +46,7 @@ export function PeopleSection({ c }: { c: Client }) {
           disabled={editing !== null}
           onClick={() => {
             // A person always has a voice: a new one starts on a stock voice until you pick or clone theirs.
-            const p: Person = { id: newId("p"), name: "", title: "", photos: [], voiceId: EL_VOICES.find((v) => v.category === "premade")!.voice_id, ipa: "" };
+            const p: Person = { id: newId("p"), name: "", title: "", photos: [], voiceId: EL_VOICES.find((v) => v.category === "premade")!.voice_id, sayAs: "" };
             setFresh(p);
             start(p.id);
           }}
@@ -107,7 +107,7 @@ function PersonCard({ c, p, isNew, onDone }: { c: Client; p: Person; isNew: bool
       <SettingRow label="Voice">
         <VoiceRow c={c} p={p} />
       </SettingRow>
-      <SettingRow label="Pronunciation" description="IPA only.">
+      <SettingRow label="Pronunciation" description="How the voice says their name.">
         <PronunciationView c={c} p={p} />
       </SettingRow>
     </Card>
@@ -137,11 +137,11 @@ function PersonEditor({ c, p, isNew, onDone }: { c: Client; p: Person; isNew: bo
             </Button>
             <Button
               size="sm"
-              disabled={!draft.name.trim() || ipaProblems(draft.ipa).length > 0}
+              disabled={!draft.name.trim()}
               onClick={() => {
-                const saved = { ...draft, name: draft.name.trim(), title: draft.title.trim(), ipa: draft.ipa.trim() };
+                const saved = { ...draft, name: draft.name.trim(), title: draft.title.trim(), sayAs: draft.sayAs.trim() };
                 savePerson(c.id, saved);
-                const rules = saved.ipa ? `phoneme rule ${saved.ipa} in the client's IPA dictionary` : "";
+                const rules = saved.sayAs ? `alias rule ${saved.name} → ${saved.sayAs} in the client's dictionary` : "";
                 log(`Would save ${saved.name}: ${saved.photos.length} photo${saved.photos.length === 1 ? "" : "s"}${voiceChanged ? `, voice ${saved.voiceId ?? "none"}` : ""}${rules ? `, and set the ${rules}` : ""}.`);
                 stop();
                 onDone();
@@ -181,7 +181,7 @@ function PersonEditor({ c, p, isNew, onDone }: { c: Client; p: Person; isNew: bo
           </div>
         )}
       </SettingRow>
-      <SettingRow label="Pronunciation" description="IPA only.">
+      <SettingRow label="Pronunciation" description="Only needed if the voice says it wrong.">
         <PronunciationEditor c={c} p={draft} onChange={(patch) => setDraft({ ...draft, ...patch })} />
       </SettingRow>
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
@@ -576,9 +576,10 @@ function CloneVoice({ c, p, choose, drafting, onDone }: { c: Client; p: Person; 
 }
 
 // ---- Pronunciation ----
-// IPA only. The field refuses anything that isn't an IPA symbol, so a respelling like "Dayl" can't be saved, and the
-// client's voice model is always one that applies IPA (Settings only offers those). Hear it plays the real voice.
-// Each Hear it is saved against its exact input (voice, model, IPA), so playing it again with nothing changed costs nothing.
+// Play the name first; only if the voice says it wrong, type it the way it sounds and play again until it's right.
+// The text goes in the name's place as plain text, so every model reads it. No IPA (4 Dec; see the name-pronunciation
+// spike, prototype/name-pronunciation). Each Hear it is saved against its exact input (voice, model, text), so playing
+// it again with nothing changed costs nothing.
 
 // One sound at a time: starting another stops the last.
 let playing: HTMLAudioElement | null = null;
@@ -589,23 +590,23 @@ function playOnce(src: string) {
 }
 
 // Real: the dev server's proxy asks ElevenLabs for "This is <name>." in this person's voice and the client's model, with
-// the name written as its IPA. The take is saved against that exact input, so asking again with nothing changed is free.
-function HearIt({ c, p, unsaved }: { c: Client; p: Person; unsaved?: boolean }) {
+// the name replaced by its "say it like" text when there is one. The take is saved against that exact input.
+function useHear(c: Client, p: Person, unsaved?: boolean, onHeard?: (sayAs: string) => void) {
   const { voices, log, live, loadAccount } = useStore();
   const v = voices.find((x) => x.voice_id === p.voiceId);
   const model = voiceModel(c.voiceModel);
   const line = previewLine(p);
-  const bad = ipaProblems(p.ipa);
   const [state, setState] = useState<{ busy: boolean; note: string }>({ busy: false, note: "" });
   const hear = async () => {
-    if (!v) return;
+    if (!v || state.busy) return;
     setState({ busy: true, note: "" });
     try {
-      const res = await fetch("/api/el/hear", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ voiceId: v.voice_id, modelId: model.id, text: line, name: p.name, ipa: p.ipa }) });
+      const res = await fetch("/api/el/hear", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ voiceId: v.voice_id, modelId: model.id, text: line, name: p.name, sayAs: p.sayAs }) });
       // No proxy or no key on this machine: the browser's own voice stands in.
       if (res.status === 503 || res.status === 404) {
-        speak(line, { gender: v.labels.gender });
+        speak(p.sayAs.trim() ? line.split(p.name.trim()).join(p.sayAs.trim()) : line, { gender: v.labels.gender });
         setState({ busy: false, note: "No ElevenLabs key on this machine, so this was your browser's voice." });
+        onHeard?.(p.sayAs.trim());
         return;
       }
       if (!res.ok) throw new Error(((await res.json()) as { error: string }).error);
@@ -615,57 +616,95 @@ function HearIt({ c, p, unsaved }: { c: Client; p: Person; unsaved?: boolean }) 
       playOnce(URL.createObjectURL(await res.blob()));
       const note = hit ? "Saved take, played again. No credits." : `New take: ${chars} ElevenLabs characters.`;
       setState({ busy: false, note });
+      onHeard?.(p.sayAs.trim());
       log(`ElevenLabs ${model.id}, voice ${v.name}: "${sent}"${unsaved ? " (unsaved change)" : ""}. ${note}`);
       if (!hit) void loadAccount();
     } catch (e) {
       setState({ busy: false, note: `ElevenLabs said no: ${String(e).slice(0, 160)}` });
     }
   };
+  return { hear, ready: !!v, busy: state.busy, note: state.note || `${model.name}${live ? ", real ElevenLabs" : ""}.` };
+}
+
+function HearButton({ h }: { h: ReturnType<typeof useHear> }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <Button type="button" variant="outline" size="sm" disabled={!v || bad.length > 0 || state.busy} onClick={() => void hear()}>
-        {state.busy ? <Loader2 className="animate-spin" aria-hidden /> : <Play aria-hidden />} Hear it
+      <Button type="button" variant="outline" size="sm" disabled={!h.ready || h.busy} onClick={() => void h.hear()}>
+        {h.busy ? <Loader2 className="animate-spin" aria-hidden /> : <Play aria-hidden />} Hear it
       </Button>
-      <Hint>{bad.length ? "Fix the IPA first." : state.note || `${model.name}${live ? ", real ElevenLabs" : ""}.`}</Hint>
+      <Hint>{h.note}</Hint>
     </div>
   );
 }
 
 function PronunciationView({ c, p }: { c: Client; p: Person }) {
+  const h = useHear(c, p);
   return (
     <div className="space-y-2">
-      <ValueBox empty={!p.ipa} className="max-w-sm">
-        <span className="w-12 shrink-0 text-muted-foreground">IPA</span>
-        <span className={cn("min-w-0 truncate", p.ipa && "font-medium")}>{p.ipa || "Not set. The name is read as written."}</span>
+      <ValueBox empty={!p.sayAs} className="max-w-sm">
+        <span className="w-16 shrink-0 text-muted-foreground">Said as</span>
+        <span className={cn("min-w-0 truncate", p.sayAs && "font-medium")}>{p.sayAs || "Read as written."}</span>
       </ValueBox>
-      <HearIt c={c} p={p} />
+      <HearButton h={h} />
     </div>
   );
 }
 
 function PronunciationEditor({ c, p, onChange }: { c: Client; p: Person; onChange: (patch: Partial<Person>) => void }) {
-  const bad = ipaProblems(p.ipa);
+  const [open, setOpen] = useState(!!p.sayAs);
+  const [tried, setTried] = useState<string[]>([]);
+  const h = useHear(c, p, true, (said) => said && setTried((t) => (t.includes(said) ? t : [...t, said])));
+  const earlier = tried.filter((t) => t !== p.sayAs.trim());
   return (
     <div className="max-w-xl space-y-3">
-      <div className="grid gap-1.5">
-        <Label htmlFor={`ipa-${p.id}`}>
-          IPA <span className="font-normal text-muted-foreground">optional</span>
-        </Label>
-        <Input id={`ipa-${p.id}`} aria-invalid={bad.length > 0} className={cn("h-9 max-w-xs", bad.length && "border-destructive")} value={p.ipa} placeholder="deɪl ˈwɪtəkər" onChange={(e) => onChange({ ipa: e.target.value })} />
-        {bad.length > 0 ? (
-          <Hint className="text-destructive">
-            Not IPA: {bad.map((ch) => (ch === " " ? "space" : `“${ch}”`)).join(" ")}. Use IPA symbols only, no capitals, digits or hyphens.
-          </Hint>
-        ) : (
+      <HearButton h={h} />
+      {!open ? (
+        <Hint>
+          Said wrong?{" "}
+          <button type="button" className="font-medium text-foreground underline underline-offset-2 hover:text-primary" onClick={() => setOpen(true)}>
+            Type it the way it sounds
+          </button>
+        </Hint>
+      ) : (
+        <div className="grid gap-1.5">
+          <Label htmlFor={`say-${p.id}`}>
+            Say it like <span className="font-normal text-muted-foreground">optional</span>
+          </Label>
+          <Input
+            id={`say-${p.id}`}
+            autoFocus={!p.sayAs}
+            className="h-9 max-w-xs"
+            value={p.sayAs}
+            placeholder="dayl WIT-uh-ker"
+            onChange={(e) => onChange({ sayAs: e.target.value })}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void h.hear();
+              }
+            }}
+          />
           <Hint>
-            The sounds of the name in the phonetic alphabet; mark stress with <span className="font-semibold text-foreground">ˈ</span> and <span className="font-semibold text-foreground">ˌ</span>.{" "}
-            <a href="https://en.wikipedia.org/wiki/Help:IPA/English" target="_blank" rel="noreferrer" className="font-medium text-foreground underline underline-offset-2 hover:text-primary">
-              How to write IPA
-            </a>
+            The whole name, typed the way it sounds: hyphens between parts, <span className="font-semibold text-foreground">CAPITALS</span> for the loud part. Hear it again until it's right; Enter plays it.
           </Hint>
-        )}
-      </div>
-      <HearIt c={c} p={p} unsaved />
+          {earlier.length > 0 && (
+            <Hint>
+              Tried:{" "}
+              {earlier.map((t, i) => (
+                <span key={t}>
+                  {i > 0 && " · "}
+                  <s>{t}</s>
+                </span>
+              ))}
+            </Hint>
+          )}
+          {p.sayAs && (
+            <button type="button" className="w-fit text-[0.8125rem] text-muted-foreground underline underline-offset-2 hover:text-foreground" onClick={() => { onChange({ sayAs: "" }); setOpen(false); }}>
+              Read it as written instead
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

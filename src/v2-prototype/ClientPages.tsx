@@ -22,7 +22,7 @@ import {
   BRAND_FIELDS,
   BUSINESS_FIELDS,
   SECTIONS,
-  IPA_MODELS,
+  VOICE_MODELS,
   missingForReady,
   missingSentence,
   newId,
@@ -699,7 +699,7 @@ export function ClientSettingsPage() {
           <SettingRow
             label="Voice model"
             htmlFor="voice-model"
-            description="Only models that apply a person's IPA are offered."
+            description="Every model reads how a name is said, so any of them works."
             end
           >
             <Select
@@ -714,7 +714,7 @@ export function ClientSettingsPage() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {IPA_MODELS.map((m) => (
+                {VOICE_MODELS.map((m) => (
                   <SelectItem key={m.id} value={m.id}>
                     {m.name}
                   </SelectItem>

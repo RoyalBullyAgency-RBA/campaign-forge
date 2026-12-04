@@ -25,16 +25,9 @@ function elevenLabsProxy(): Plugin {
     req.on("end", () => ok(b));
   });
 
-  // The name is said from its IPA, written inline between slashes, which v4, v4 Turbo and v3 read (tested 3 Dec:
-  // "This is /bəˈnænə/." came back as "banana"). One /…/ per word when the name and the IPA have as many words.
-  // Pronunciation dictionaries would need a permission this key doesn't have, and aren't needed.
-  const withIpa = (text: string, name: string, ipa: string) => {
-    if (!ipa.trim() || !name.trim()) return text;
-    const words = name.trim().split(/\s+/);
-    const sounds = ipa.trim().split(/\s+/);
-    const said = words.length === sounds.length ? sounds.map((x) => `/${x}/`).join(" ") : `/${ipa.trim()}/`;
-    return text.split(name.trim()).join(said);
-  };
+  // A person's "say it like" text is sent in place of their name, as plain text, which every model reads. That's what
+  // an alias rule in a pronunciation dictionary would do; dictionaries need a permission this key doesn't have.
+  const withSayAs = (text: string, name: string, sayAs: string) => (sayAs.trim() && name.trim() ? text.split(name.trim()).join(sayAs.trim()) : text);
 
   return {
     name: "prototype-elevenlabs-proxy",
@@ -60,8 +53,8 @@ function elevenLabsProxy(): Plugin {
             return send(r.status, { tier: d.tier, voice_slots_used: d.voice_slots_used, voice_limit: d.voice_limit, can_use_instant_voice_cloning: d.can_use_instant_voice_cloning, character_count: d.character_count, character_limit: d.character_limit });
           }
           if (req.method === "POST" && req.url?.startsWith("/hear")) {
-            const { voiceId, modelId, text, name, ipa } = JSON.parse(await readBody(req)) as { voiceId: string; modelId: string; text: string; name: string; ipa: string };
-            const said = withIpa(text, name ?? "", ipa ?? "");
+            const { voiceId, modelId, text, name, sayAs } = JSON.parse(await readBody(req)) as { voiceId: string; modelId: string; text: string; name: string; sayAs: string };
+            const said = withSayAs(text, name ?? "", sayAs ?? "");
             const file = path.join(cache, `${hash({ voiceId, modelId, said })}.mp3`);
             res.setHeader("content-type", "audio/mpeg");
             res.setHeader("x-text", encodeURIComponent(said));

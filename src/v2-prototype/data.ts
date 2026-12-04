@@ -55,9 +55,9 @@ export type Person = {
   title: string;
   photos: Photo[];
   voiceId: string;
-  // Optional IPA, stored bare with real ˈ and ˌ, and the only way to set a pronunciation: the field takes IPA
-  // symbols only, so a plain respelling can't be saved. Real app: a phoneme rule in the client's IPA dictionary.
-  ipa: string;
+  // Optional: the name typed the way it sounds ("dayl WIT-uh-ker"), set only when the voice says it wrong.
+  // Sent as plain text in the name's place, so it works on every model. Real app: an alias rule in the client's dictionary.
+  sayAs: string;
 };
 
 export type RefObject = { id: string; name: string; photos: Photo[] };
@@ -111,29 +111,24 @@ export type Client = {
 // ---- ElevenLabs text-to-speech models ----
 // The API doesn't say which models apply phoneme rules (GET /v1/models has no such field), so the app keeps this list itself.
 // Per the two newest ElevenLabs guides: v4, v4 Turbo, v3 and Flash v2 apply them; Flash v2.5 and Multilingual v2 skip them silently.
-// Pronunciation is IPA only, so only the models that apply it are offered (IPA_MODELS). Tested 3 Dec with the IPA for
+// Pronunciation is a respelling sent as text, which every model reads, so every model is offered (4 Dec). Before that it
+// was IPA only and only the models that apply it were offered. Tested 3 Dec with the IPA for
 // "banana" inline on a made-up word, checked by speech-to-text: v4, v4 Turbo and v3 said "banana"; Flash v2 said
 // "Benin" and Multilingual v2 "Bay Nana". So Flash v2 is out too.
 
 export type VoiceModelId = "eleven_v4" | "eleven_v4_turbo" | "eleven_v3" | "eleven_flash_v2" | "eleven_flash_v2_5" | "eleven_multilingual_v2";
-export type VoiceModel = { id: VoiceModelId; name: string; short: string; appliesIpa: boolean };
+export type VoiceModel = { id: VoiceModelId; name: string; short: string };
 
 export const VOICE_MODELS: VoiceModel[] = [
-  { id: "eleven_v4", name: "Eleven v4", short: "v4", appliesIpa: true },
-  { id: "eleven_v4_turbo", name: "Eleven v4 Turbo", short: "v4 Turbo", appliesIpa: true },
-  { id: "eleven_v3", name: "Eleven v3", short: "v3", appliesIpa: true },
-  { id: "eleven_flash_v2", name: "Flash v2", short: "Flash v2", appliesIpa: false },
-  { id: "eleven_flash_v2_5", name: "Flash v2.5", short: "Flash v2.5", appliesIpa: false },
-  { id: "eleven_multilingual_v2", name: "Multilingual v2", short: "Multilingual v2", appliesIpa: false },
+  { id: "eleven_v4", name: "Eleven v4", short: "v4" },
+  { id: "eleven_v4_turbo", name: "Eleven v4 Turbo", short: "v4 Turbo" },
+  { id: "eleven_v3", name: "Eleven v3", short: "v3" },
+  { id: "eleven_flash_v2", name: "Flash v2", short: "Flash v2" },
+  { id: "eleven_flash_v2_5", name: "Flash v2.5", short: "Flash v2.5" },
+  { id: "eleven_multilingual_v2", name: "Multilingual v2", short: "Multilingual v2" },
 ];
 
 export const voiceModel = (id: VoiceModelId) => VOICE_MODELS.find((m) => m.id === id) ?? VOICE_MODELS[0];
-export const IPA_MODELS = VOICE_MODELS.filter((m) => m.appliesIpa);
-
-// IPA symbols only: lowercase letters, the IPA letters, stress and length marks, syllable dots, ties and spaces.
-// No capitals, digits or hyphens, so "Dayl Whit-uh-ker" is refused and only real IPA is saved.
-const IPA_OK = /^[a-zæçðøħŋœɐɑɒɓɔɕɖɗɘəɚɛɜɝɞɟɠɡɢɣɤɥɦɧɨɩɪɫɬɭɮɯɰɱɲɳɴɵɶɸɹɺɻɼɽɾɿʀʁʂʃʄʈʉʊʋʌʍʎʏʐʑʒʔʕʘʙʛʜʝʟʡʢβθχˈˌːˑ.\u0300-\u036f\u035c\u0361‿ ]*$/;
-export const ipaProblems = (ipa: string) => [...new Set([...ipa].filter((ch) => !IPA_OK.test(ch)))];
 
 export type Role = "Owner" | "Admin" | "Member";
 export type Member = { id: string; name: string; email: string; role: Role; joinedAt: string; you?: boolean };
@@ -198,9 +193,9 @@ const dale: Person = {
   title: "Owner",
   photos: [seed("dale-front"), seed("dale-three-quarter"), seed("dale-profile"), seed("dale-on-roof")],
   voiceId: "cjVigY5qzO86Huf0OWal",
-  ipa: "deɪl ˈwɪtəkər",
+  sayAs: "",
 };
-const marisol: Person = { id: "p-marisol", name: "Marisol Vega", title: "Office manager", photos: [seed("marisol-front"), seed("marisol-three-quarter"), seed("marisol-front-desk")], voiceId: "EXAVITQu4vr4xnSDxMaL", ipa: "mɑːriˈsoʊl ˈveɪɡə" };
+const marisol: Person = { id: "p-marisol", name: "Marisol Vega", title: "Office manager", photos: [seed("marisol-front"), seed("marisol-three-quarter"), seed("marisol-front-desk")], voiceId: "EXAVITQu4vr4xnSDxMaL", sayAs: "mar-ee-SOLE VAY-guh" };
 
 function client(c: Omit<Client, "business" | "brand" | "voiceModel"> & { voiceModel?: VoiceModelId; business?: Partial<Client["business"]>; brand?: Partial<Client["brand"]> }): Client {
   return { voiceModel: "eleven_v4", ...c, business: { ...emptyBusiness(), ...c.business }, brand: { ...emptyBrand(), ...c.brand } };
@@ -228,7 +223,7 @@ export function seedClients(): Client[] {
       people: [
         dale,
         marisol,
-        { id: "p-rivet", name: "Rivet the beaver", title: "Mascot", photos: [seed("rivet-front"), seed("rivet-waving"), seed("rivet-on-roof")], voiceId: "N2lVS1w4EtoT3dr4eOWO", ipa: "ˈrɪvɪt" },
+        { id: "p-rivet", name: "Rivet the beaver", title: "Mascot", photos: [seed("rivet-front"), seed("rivet-waving"), seed("rivet-on-roof")], voiceId: "N2lVS1w4EtoT3dr4eOWO", sayAs: "" },
       ],
       objects: [
         { id: "o-cricket", name: "Roof cricket", photos: [seed("cricket-front"), seed("cricket-side")] },
