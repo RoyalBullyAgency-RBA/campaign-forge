@@ -1,4 +1,5 @@
-// PROTOTYPE, throwaway. Campaign Forge v2 mock: every client, person, voice and number here is made up.
+// PROTOTYPE, throwaway. Campaign Forge v2 mock: every client, person, voice and number here is made up, except John's
+// Roofing: a real client, added 5 Dec 2026 to test with real people (internal only, never published).
 // Nothing is saved or sent anywhere; reloading the page resets it. Phones use 555-01xx, the range kept for fiction,
 // behind a real area code. Domains look real but were checked unregistered on 4 Dec 2026 (no DNS), so no link
 // points at a real business; riversideroofing.com, for one, is a real company's.
@@ -141,6 +142,8 @@ const e = (value: string, extra: Partial<Entry> = {}): Entry => ({ id: newId("e"
 // Riverside Roofing's photos and logos are real images, made up in ChatGPT on 3 Dec 2026 (public/v2-seed/riverside).
 // Nobody in them is a real person.
 const seed = (file: string): Photo => ({ id: newId("ph"), name: `${file}.jpg`, previewUrl: `/v2-seed/riverside/${file}.jpg` });
+// John's Roofing's files, from johnsroofingdfw.com on 5 Dec 2026.
+const johns = (file: string): Photo => ({ id: newId("ph"), name: file, previewUrl: `/v2-seed/johns/${file}` });
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 export const localDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const daysAgo = (days: number) => localDate(new Date(Date.now() - days * 86_400_000));
@@ -229,6 +232,45 @@ export function seedClients(): Client[] {
         { id: "o-cricket", name: "Roof cricket", photos: [seed("cricket-front"), seed("cricket-side")] },
         { id: "o-truck", name: "Company truck", photos: [seed("truck-side"), seed("truck-rear")] },
       ],
+    }),
+    // Real, from royal-bully-ops .scratch/client-source-of-truth/johns-roofing.md (22 Nov) and johnsroofingdfw.com (5 Dec).
+    client({
+      id: "johns-roofing",
+      name: "John's Roofing",
+      createdAt: daysAgo(0),
+      updatedAt: ago(1),
+      updatedBy: "Stefan",
+      business: {
+        nameInContent: [e("John's Roofing")],
+        phones: [
+          e("(469) 547-5435", {
+            unsure: {
+              note: "The call-or-text line on the site and Facebook. Google, BBB and Yelp show John's own cell instead, which must never be published (Michael, 16 Oct).",
+              source: "johnsroofingdfw.com; client-source-of-truth row 7–8",
+            },
+          }),
+        ],
+        emails: [e("outreach@johnsroofingdfw.com")],
+        websites: [e("johnsroofingdfw.com")],
+        address: [
+          e("McKinney, TX", {
+            unsure: { note: "A service-area business: say \"based in McKinney, TX\", never a street and never Fate. Facebook, Yelp and BBB each show a different street.", source: "AI-CONTENT-RULES.md §2; client-source-of-truth row 10" },
+          }),
+        ],
+      },
+      brand: {
+        logos: [e("johns-roofing-logo-3.png", { label: "Light and dark", previewUrl: "/v2-seed/johns/johns-logo.png" })],
+        colors: [
+          e("#0C1F3A", { label: "Main", unsure: { note: "Navy from the website's colors (taken from the truck wrap), not given by the client.", source: "Site styles.css" } }),
+          e("#FA6E1D", { label: "Accent", unsure: { note: "Safety orange from the website's colors, not given by the client.", source: "Site styles.css" } }),
+        ],
+      },
+      // Stock ElevenLabs voices until they're cloned: Eric for John, Sarah for Jennifer.
+      people: [
+        { id: "p-john", name: "John Hernandez", title: "Owner", photos: [johns("john-front.png")], voiceId: "cjVigY5qzO86Huf0OWal", sayAs: "" },
+        { id: "p-jennifer", name: "Jennifer Hernandez", title: "Co-owner", photos: [johns("jennifer-front.png")], voiceId: "EXAVITQu4vr4xnSDxMaL", sayAs: "" },
+      ],
+      objects: [],
     }),
     client({
       id: "summit-pest-control",

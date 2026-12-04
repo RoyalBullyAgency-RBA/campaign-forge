@@ -636,7 +636,45 @@ export function seedReels(clients: Client[]): Reel[] {
   partWay = named(partWay);
   done = named(done);
   done = acceptAll(done, ["video", "overlay"], { video: 6, overlay: 1 });
-  return [partWay, done];
+  return [partWay, done, ...johnsDraft(clients)];
+}
+
+// John's Roofing, the real test client: everything typed in, nothing made or accepted. Stefan presses each button.
+// Its rules: no "free", never Fate or a street, no dashes or hashtags, nobody on a roof, no clipboards or screens.
+function johnsDraft(clients: Client[]): Reel[] {
+  const c = clients.find((x) => x.id === "johns-roofing");
+  if (!c) return [];
+  const john = m("person", "p-john", "John Hernandez");
+  const jen = m("person", "p-jennifer", "Jennifer Hernandez");
+  let r: Reel = {
+    ...newReel(c),
+    id: "reel-johns-proof",
+    words: {
+      kind: "presenter",
+      topic: "Why we photograph your roof before we quote",
+      hook: "Would you sign a roof quote without photos?",
+      caption: "Before we quote your roof, we photograph every slope and walk you through what we found. Proof first. Then the roof. John's Roofing, based in McKinney, TX.",
+    },
+    writtenFrom: "Why we photograph your roof before we quote",
+    writtenKind: "presenter",
+    cover: {
+      ...newReel(c).cover,
+      source: "generate",
+      imageModel: "nano-banana-pro",
+      prompt: [
+        john,
+        t(" and "),
+        jen,
+        t(" stand side by side on the driveway of a brick two-story home in McKinney, Texas, the roof behind them, late afternoon light. Both face the camera, relaxed. Candid phone photo, eye level from the ground. Nobody on the roof. No clipboards, screens, text or logos."),
+      ],
+    },
+  };
+  const k1 = { ...newClip(r, [newLine("p-john", "Before we quote any roof, we photograph every slope and show you exactly what we found.")], [john, t(" talks to the camera in the driveway. "), jen, t(" stands beside him, listening and nodding, her mouth closed the whole time.")], "", { kind: "cover" }) };
+  r = { ...r, video: { ...r.video, clips: [k1] } };
+  const k2 = newClip(r, [newLine("p-jennifer", "Proof first. Then the roof. Call John's Roofing and we'll walk you through the photos.")], [jen, t(" turns to the camera and talks. "), john, t(" stands beside her, smiling, his mouth closed the whole time.")], "", { kind: "previous" });
+  r = { ...r, video: { ...r.video, clips: [k1, k2] } };
+  r = r.video.clips.reduce((x, k) => syncClipRefs(x, c, k.id), syncChecked(r, c));
+  return [{ ...r, video: { ...r.video, clips: r.video.clips.map((k) => ({ ...k, name: shortName(k.see, c), namedFrom: proseOf(k.see, c) })) } }];
 }
 
 // ---- Images used as they are ----
