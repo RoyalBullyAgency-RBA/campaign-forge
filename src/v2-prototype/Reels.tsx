@@ -2053,7 +2053,8 @@ function OverlayStep(p: StepProps) {
                 {moment === g.moment && <span className="ml-auto text-xs text-muted-foreground">In the preview</span>}
               </button>
               {g.rows.map((x) => (
-                <div key={x.part} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-t px-3 py-2.5 text-sm">
+                // Touching a row shows its moment, so what the switch changes is in the preview.
+                <div key={x.part} onClickCapture={() => setMoment(g.moment)} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-t px-3 py-2.5 text-sm">
                   <div className="min-w-0">
                     <p className="font-medium">{x.part}</p>
                     <p className="text-[0.8125rem] text-muted-foreground">{x.what}</p>
