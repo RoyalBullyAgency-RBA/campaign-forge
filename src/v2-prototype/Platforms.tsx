@@ -10,7 +10,7 @@ export type Platform = "facebook" | "instagram" | "tiktok" | "youtube";
 export type Where = "profile" | "playing";
 
 export const PLATFORMS: { key: Platform; name: string; grid: number; gridName: string; gridNote: string }[] = [
-  { key: "facebook", name: "Facebook", grid: 9 / 16, gridName: "Reels tab", gridNote: "Facebook's Reels tab shows the whole starting frame." },
+  { key: "facebook", name: "Facebook", grid: 9 / 16, gridName: "Reels tab", gridNote: "Facebook's Reels tab shows the whole cover." },
   { key: "instagram", name: "Instagram", grid: 3 / 4, gridName: "Profile grid", gridNote: "Instagram's grid shows only the middle 3:4." },
   { key: "tiktok", name: "TikTok", grid: 3 / 4, gridName: "Profile grid", gridNote: "TikTok's grid shows only the middle 3:4." },
   { key: "youtube", name: "YouTube", grid: 2 / 3, gridName: "Shorts tab", gridNote: "YouTube's Shorts tab shows only the middle 2:3." },
@@ -206,7 +206,7 @@ export function ProfileMock({ app, name, cover }: { app: Platform; name: string;
   );
   return (
     <figure
-      aria-label={`${p.name} ${p.gridName.toLowerCase()} with this starting frame`}
+      aria-label={`${p.name} ${p.gridName.toLowerCase()} with this cover`}
       className={cn("relative mx-auto aspect-[9/16] w-full select-none overflow-hidden rounded-xl border shadow-sm [container-type:inline-size]", dark ? "bg-neutral-950 text-white" : "bg-white text-neutral-900")}
     >
       <div className="flex items-center gap-[2.5cqw] px-[4cqw] pb-[3cqw] pt-[5cqw]">
