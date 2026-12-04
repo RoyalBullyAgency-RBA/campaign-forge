@@ -1,5 +1,5 @@
 // PROTOTYPE, throwaway. App frame: sidebar with the logo and navigation, a top bar with the Agency/client switcher.
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Building2, ChevronsUpDown, Clapperboard, IdCard, LayoutGrid, PanelLeft, PanelLeftClose, Plus, Search, Settings, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
-import { Wordmark } from "@/components/shared/Wordmark";
+import { APP_NAME } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 import { missingForReady, type Client, type Member } from "./data";
 import { PrototypeBar } from "./PrototypeBar";
@@ -213,8 +213,7 @@ function SidebarContent({ current, me, viewAs }: { current: Client | undefined; 
   return (
     <>
       <Link to="/v2/dashboard" className="flex h-[4.5rem] shrink-0 items-center gap-2 pl-14 pr-5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring">
-        <Wordmark size="sm" />
-        <span className="rounded bg-secondary px-1.5 py-0.5 text-[0.625rem] font-semibold uppercase tracking-wide text-muted-foreground">v2</span>
+        <span className="whitespace-nowrap text-sm font-semibold tracking-tight text-foreground">{APP_NAME}</span>
       </Link>
       <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 pt-1" aria-label="Main">
         {current ? (
@@ -312,10 +311,11 @@ export function Shell({ children }: { children: ReactNode }) {
       </Sheet>
       {!(phone && openPhone) && <SidebarToggle open={shown} onToggle={toggle} className="fixed left-3 top-[1.125rem] z-50" />}
       <div className={cn("flex min-w-0 flex-1 flex-col", still && "min-h-0")}>
-        <header className={cn("flex h-[4.5rem] w-full shrink-0 items-center gap-3 border-b px-4 md:px-8", !(open && !phone) && "pl-14 md:pl-16")}>
+        <header className={cn("sticky top-0 z-40 flex h-[4.5rem] w-full shrink-0 items-center gap-3 border-b bg-background px-4 md:px-8", !(open && !phone) && "pl-14 md:pl-16")}>
           <Switcher />
         </header>
-        <main className={cn("w-full flex-1 px-4 pt-6 md:px-8", still ? "flex min-h-0 flex-col" : wide ? "pb-24" : "max-w-[90rem] pb-24")}>{children}</main>
+        {/* The top bar stays put while the page scrolls under it, so anything else that sticks sits below it (--sticky-top). */}
+        <main style={{ "--sticky-top": still ? "0px" : "4.5rem" } as CSSProperties} className={cn("w-full flex-1 px-4 pt-6 md:px-8", still ? "flex min-h-0 flex-col" : wide ? "pb-24" : "max-w-[90rem] pb-24")}>{children}</main>
       </div>
       <PrototypeBar />
     </div>

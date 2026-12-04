@@ -78,7 +78,7 @@ export type SideNavItem = { key: string; label: string; to: string; hint?: React
 export function SectionLayout({ items, children }: { items: SideNavItem[]; children: ReactNode }) {
   return (
     <div className="grid gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] xl:gap-8">
-      <nav aria-label="Sections" className="flex gap-1 overflow-x-auto lg:sticky lg:top-6 lg:flex-col lg:gap-0.5 lg:self-start lg:overflow-visible">
+      <nav aria-label="Sections" className="flex gap-1 overflow-x-auto lg:sticky lg:top-[calc(var(--sticky-top,0px)+1.5rem)] lg:flex-col lg:gap-0.5 lg:self-start lg:overflow-visible">
         {items.map((it) => (
           <NavLink
             key={it.key}
@@ -120,7 +120,7 @@ export function Section({
   return (
     <section className={className}>
       {(title || actions) && (
-        <header className={cn("mb-3 flex flex-wrap items-end justify-between gap-3", sticky && "sticky top-0 z-10 mb-0 bg-background pb-3")}>
+        <header className={cn("mb-3 flex flex-wrap items-end justify-between gap-3", sticky && "sticky top-[var(--sticky-top,0px)] z-10 mb-0 bg-background pb-3")}>
           <div className="min-w-0">
             {title && <h2 className="text-base font-semibold leading-6">{title}</h2>}
             {description && <p className={cn(DESC, "max-w-[70ch]")}>{description}</p>}
@@ -152,7 +152,7 @@ export function Card({
   // overflow-clip, not overflow-hidden, so an editing card's header can stick inside the profile's scroll area.
   return (
     <div className={cn("overflow-clip rounded-lg border bg-card text-card-foreground", editing && "border-foreground/30", className)}>
-      {header && <div className={cn("flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3", editing && "sticky top-0 z-10 bg-card")}>{header}</div>}
+      {header && <div className={cn("flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3", editing && "sticky top-[var(--sticky-top,0px)] z-10 bg-card")}>{header}</div>}
       <div className={cn(padded && "p-4")}>{children}</div>
       {footer && <div className="flex flex-wrap items-center justify-end gap-2 border-t bg-muted/40 px-4 py-3">{footer}</div>}
     </div>

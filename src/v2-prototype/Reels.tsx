@@ -237,7 +237,7 @@ function ReelEditor({ c, r }: { c: Client; r: Reel }) {
         }
       />
       <div className="grid items-start gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] xl:gap-8">
-        <aside className="min-w-0 space-y-6 lg:sticky lg:top-6">
+        <aside className="min-w-0 space-y-6 lg:sticky lg:top-[calc(var(--sticky-top,0px)+1.5rem)]">
           <StepNav r={r} at={at} go={go} />
           <ReelSoFar c={c} r={r} at={at} />
         </aside>
@@ -669,7 +669,7 @@ function Placeholder({ children, className, working }: { children: ReactNode; cl
 function PreviewLayout({ preview, children }: { preview: ReactNode; children: ReactNode }) {
   return (
     <div className="grid max-w-[80rem] gap-6 md:grid-cols-[minmax(12rem,16rem)_minmax(0,1fr)] 2xl:grid-cols-[22rem_minmax(0,1fr)]">
-      <div className="mx-auto w-full max-w-[16rem] md:sticky md:top-6 md:self-start 2xl:max-w-[22rem] [@media(max-height:860px)]:max-w-[13.5rem]">{preview}</div>
+      <div className="mx-auto w-full max-w-[16rem] md:sticky md:top-[calc(var(--sticky-top,0px)+1.5rem)] md:self-start 2xl:max-w-[22rem] [@media(max-height:860px)]:max-w-[13.5rem]">{preview}</div>
       <div className="min-w-0 space-y-5">{children}</div>
     </div>
   );

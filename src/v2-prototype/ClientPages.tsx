@@ -597,7 +597,7 @@ function ObjectEditor({ c, o, isNew, onDone }: { c: Client; o: RefObject; isNew:
   return (
       <div className="bg-muted/30">
         {/* Cancel and Save sit where the Edit button was, and stay in reach while the object is edited. */}
-        <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b bg-card px-4 py-3">
+        <div className="sticky top-[var(--sticky-top,0px)] z-10 flex flex-wrap items-center justify-between gap-3 border-b bg-card px-4 py-3">
           <p className="text-sm font-medium leading-6">{isNew ? "New object" : `Editing ${o.name}`}</p>
           <div className="flex shrink-0 items-center gap-2">
             <Button variant="ghost" size="sm" onClick={cancel}>
