@@ -1,41 +1,40 @@
-// Throwaway: screenshots of the app views on Cover and Overlay. node prototype-freeze/look.mjs
+// Throwaway: screenshots of real takes, the large view, overlay switches and music. node prototype-freeze/look.mjs
 import { chromium } from "@playwright/test";
 const base = "http://localhost:8090/v2/clients/riverside-roofing/reels";
 const out = "C:/Users/Anon/scratch/proto-edit/shots";
 const browser = await chromium.launch();
 const errors = [];
-const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+const page = await browser.newPage({ viewport: { width: 1366, height: 900 } });
 page.on("pageerror", (e) => errors.push(e.message));
 page.on("console", (m) => m.type() === "error" && errors.push(`console: ${m.text()}`));
 const nav = (name) => page.getByRole("navigation", { name: "Steps" }).getByRole("button", { name }).click();
-const pick = (name) => page.getByRole("radio", { name, exact: true }).first().click();
-const crop = async (name) => {
-  await page.waitForTimeout(400);
-  const col = page.getByRole("radiogroup", { name: "How it's shown" }).locator("xpath=ancestor::div[contains(@class,'md:sticky')][1]");
-  await col.screenshot({ path: `${out}/d7-${name}.png` });
-};
-await page.goto(`${base}/reel-cricket`, { waitUntil: "networkidle" });
-await nav("Cover");
-// double-click the hook: nothing should get selected
-const img = page.getByRole("img", { name: /in the cover/ });
-const b = await img.boundingBox();
-await page.mouse.dblclick(b.x + b.width / 2, b.y + b.height * 0.22);
-await page.setViewportSize({ width: 1366, height: 1100 });
-console.log("selected after double-click:", JSON.stringify(await page.evaluate(() => String(getSelection()))));
-await crop("cover-edit");
-for (const app of ["Instagram", "YouTube"]) {
-  await pick(app);
-  await crop(`cover-${app}-profile`);
-  await pick("Playing");
-  await crop(`cover-${app}-playing`);
-  await pick(app === "Instagram" ? "Profile grid" : "Shorts tab");
-}
+const shot = async (name) => { await page.waitForTimeout(1200); await page.screenshot({ path: `${out}/d8-${name}.png` }); };
 await page.goto(`${base}/reel-hail`, { waitUntil: "networkidle" });
+await nav("Video");
+await shot("video");
 await nav("Overlay");
-await pick("Throughout");
-for (const app of ["Facebook", "TikTok", "YouTube"]) {
-  await pick(app);
-  await crop(`overlay-${app}`);
-}
+await page.getByRole("radio", { name: "No app", exact: true }).click();
+await shot("overlay-start");
+// hook size must not change when "Open on the cover" flips
+const hookSize = async () => page.locator("button[aria-label^='See the'] span.uppercase").first().evaluate((e) => getComputedStyle(e).fontSize).catch(() => "none");
+const before = await hookSize();
+await page.getByRole("switch", { name: "Open on the cover" }).click();
+const after = await hookSize();
+console.log("hook font size, cover off / on:", before, after);
+await page.getByRole("switch", { name: "Open on the cover" }).click();
+await page.getByRole("switch", { name: "Subtitles" }).click();
+await page.getByRole("radio", { name: "Throughout" }).first().click();
+await shot("overlay-throughout");
+await page.getByRole("button", { name: /See the .* larger/ }).click();
+await shot("overlay-big");
+await page.keyboard.press("Escape");
+// music: a 60 s silent track
+await page.setInputFiles("input[type=file][accept='audio/*']", "C:/Users/Anon/scratch/proto-edit/music-60s.mp3");
+await shot("overlay-music");
+await nav("Finish");
+await page.getByRole("button", { name: "Save and go" }).click();
+await shot("finish");
+await page.getByRole("button", { name: /See the .* larger/ }).click();
+await shot("finish-big");
 await browser.close();
 console.log(errors.length ? errors.join("\n") : "no errors");

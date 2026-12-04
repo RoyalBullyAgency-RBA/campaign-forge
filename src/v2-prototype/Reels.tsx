@@ -510,10 +510,14 @@ function Field({ id, label, where, extra, stale, children }: { id: string; label
 
 // ---- Mock media: a 9:16 frame standing in for an image or a video, with the fixed overlay template ----
 
-type Overlay = { kind: ReelKind; mascot: string | null; hook: string; logo: string | null; logoLight: string | null; logoDark: string | null; phone: string | null; main: string; accent: string; tagline: string; email: string; website: string; name: string };
+type Overlay = { showHook: boolean; showLogo: boolean; showBadge: boolean; subtitle: string | null; kind: ReelKind; mascot: string | null; hook: string; logo: string | null; logoLight: string | null; logoDark: string | null; phone: string | null; main: string; accent: string; tagline: string; email: string; website: string; name: string };
 type Moment = "hook" | "main" | "end";
 
 const overlayOf = (c: Client, r: Reel): Overlay => ({
+  showHook: r.overlay.hook,
+  showLogo: r.overlay.logo,
+  showBadge: r.overlay.badge,
+  subtitle: r.overlay.subtitles ? (r.video.clips.flatMap((k) => spoken(k))[0]?.words.trim() ?? null) : null,
   kind: r.words.kind,
   mascot: mascotOf(c)?.name ?? null,
   hook: r.words.hook.trim() || r.words.topic.trim(),
@@ -530,6 +534,17 @@ const overlayOf = (c: Client, r: Reel): Overlay => ({
   name: c.business.nameInContent[0]?.value ?? c.name,
 });
 
+// Every made take shows one of three real 8 s clips of Dale from the 3 Dec feasibility run (Kling/Wan through our own
+// pipeline), so previews look like what comes back: real footage, its first and last frames, and sound.
+const TAKE_DIR = "/v2-seed/riverside/takes";
+type Take = { video: string; first: string; last: string };
+const takeOf = (clipIndex: number, take: number): Take => {
+  const n = ((clipIndex + Math.max(take, 1) - 1) % 3) + 1;
+  return { video: `${TAKE_DIR}/take-${n}.mp4`, first: `${TAKE_DIR}/take-${n}-first.jpg`, last: `${TAKE_DIR}/take-${n}-last.jpg` };
+};
+// A generated cover shows the start frame Leonardo made in that run.
+const GENERATED_COVER = `${TAKE_DIR}/cover-generated.jpg`;
+
 function Frame916({ children, className, label }: { children?: ReactNode; className?: string; label: string }) {
   return (
     <figure aria-label={label} className={cn("relative mx-auto aspect-[9/16] w-full select-none overflow-hidden rounded-xl border bg-muted/40 shadow-sm [container-type:inline-size]", className)}>
@@ -538,40 +553,40 @@ function Frame916({ children, className, label }: { children?: ReactNode; classN
   );
 }
 
-function MockMedia({ kind, version, label, seconds, overlay, moment = "main", className }: { kind: "frame" | "video"; version: number; label: string; seconds?: number; overlay?: Overlay; moment?: Moment; className?: string }) {
+function MockMedia({ kind, version, label, seconds, overlay, moment = "main", className, take, big }: { kind: "frame" | "video"; version: number; label: string; seconds?: number; overlay?: Overlay; moment?: Moment; className?: string; take?: Take; big?: boolean }) {
   const h = (version * 47 + 200) % 360;
   if (overlay && moment === "end" && overlay.kind === "mascot")
     return (
       <Frame916 label={`${label}, mascot end card`} className={className}>
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-5 text-center text-white" style={{ background: `linear-gradient(180deg, #7dd3fc, ${overlay.main})` }}>
-          <span className="text-lg font-extrabold uppercase leading-tight">{overlay.name}</span>
-          <span className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-dashed border-white/70 text-[0.6875rem] leading-tight">
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-[4cqw] p-[7cqw] text-center text-white" style={{ background: `linear-gradient(180deg, #7dd3fc, ${overlay.main})` }}>
+          <span className="text-[7cqw] font-extrabold uppercase leading-tight">{overlay.name}</span>
+          <span className="flex h-[32cqw] w-[32cqw] items-center justify-center rounded-full border-2 border-dashed border-white/70 text-[3.8cqw] leading-tight">
             {overlay.mascot ?? "Mascot"}
             <br />
             animated
           </span>
-          <span className="rounded px-2 py-1 text-xs font-bold" style={{ background: overlay.accent }}>
+          <span className="rounded px-[3cqw] py-[1.5cqw] text-[4.2cqw] font-bold" style={{ background: overlay.accent }}>
             Contact us today
           </span>
-          {overlay.phone && <span className="text-base font-bold tabular-nums">{overlay.phone}</span>}
-          <span className="text-[0.6875rem] opacity-90">{overlay.website}</span>
+          {overlay.phone && <span className="text-[6cqw] font-bold tabular-nums">{overlay.phone}</span>}
+          <span className="text-[3.8cqw] opacity-90">{overlay.website}</span>
         </div>
       </Frame916>
     );
   if (overlay && moment === "end")
     return (
       <Frame916 label={`${label}, end card`} className={className}>
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-5 text-center" style={{ background: overlay.main, color: "white" }}>
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-[4cqw] p-[7cqw] text-center" style={{ background: overlay.main, color: "white" }}>
           {overlay.logoDark ? (
-            <img src={overlay.logoDark} alt={`${overlay.name} logo`} className="h-28 w-28 rounded-md object-contain" />
+            <img src={overlay.logoDark} alt={`${overlay.name} logo`} className="h-[45cqw] w-[45cqw] rounded-md object-contain" />
           ) : (
-            <span className="rounded-md bg-white/95 px-3 py-2 text-sm font-bold" style={{ color: overlay.main }}>
+            <span className="rounded-md bg-white/95 px-[4cqw] py-[2cqw] text-[5cqw] font-bold" style={{ color: overlay.main }}>
               {overlay.logo ? `${overlay.name} logo` : overlay.name}
             </span>
           )}
-          {overlay.tagline && <span className="text-[0.8125rem] font-medium italic leading-snug">{overlay.tagline}</span>}
-          {overlay.phone && <span className="text-lg font-bold tabular-nums" style={{ color: overlay.accent }}>{overlay.phone}</span>}
-          <span className="text-[0.6875rem] leading-snug opacity-90">
+          {overlay.tagline && <span className="text-[4.5cqw] font-medium italic leading-snug">{overlay.tagline}</span>}
+          {overlay.phone && <span className="text-[7cqw] font-bold tabular-nums" style={{ color: overlay.accent }}>{overlay.phone}</span>}
+          <span className="text-[3.8cqw] leading-snug opacity-90">
             {overlay.email}
             <br />
             {overlay.website}
@@ -581,35 +596,57 @@ function MockMedia({ kind, version, label, seconds, overlay, moment = "main", cl
     );
   return (
     <Frame916 label={label} className={className}>
-      <div className="absolute inset-0" style={{ background: `linear-gradient(165deg, hsl(${h} 22% 34%), hsl(${(h + 50) % 360} 18% 14%) 72%)` }} />
-      <div className="absolute inset-0 flex items-center justify-center text-white/60" aria-hidden>
-        {kind === "video" ? (
-          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-black/40">
-            <Play className="h-6 w-6" />
-          </span>
-        ) : (
-          <ImageIcon className="h-8 w-8" />
-        )}
-      </div>
-      {seconds !== undefined && <span className="absolute left-2 top-2 rounded bg-black/55 px-1.5 py-0.5 text-[0.625rem] tabular-nums text-white">0:{String(seconds).padStart(2, "0")}</span>}
-      {overlay && moment === "hook" && overlay.hook && overlay.kind === "mascot" && (
-        <span className="absolute right-3 top-[12%] max-w-[70%] rounded-2xl rounded-br-sm bg-white px-2.5 py-1.5 text-xs font-bold leading-tight text-neutral-900 shadow">{overlay.hook}</span>
+      {take && kind === "video" ? (
+        <TakeVideo take={take} moment={moment} big={big} />
+      ) : kind === "frame" ? (
+        <img src={GENERATED_COVER} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" />
+      ) : (
+        <>
+          <div className="absolute inset-0" style={{ background: `linear-gradient(165deg, hsl(${h} 22% 34%), hsl(${(h + 50) % 360} 18% 14%) 72%)` }} />
+          <div className="absolute inset-0 flex items-center justify-center text-white/60" aria-hidden>
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-black/40">
+              <Play className="h-6 w-6" />
+            </span>
+          </div>
+        </>
       )}
-      {overlay && moment === "hook" && overlay.hook && overlay.kind === "presenter" && (
-        <span className="absolute inset-x-3 top-[18%] rounded-md px-2 py-1.5 text-center text-sm font-extrabold uppercase leading-tight" style={{ background: overlay.main, color: overlay.accent }}>
-          {overlay.hook}
-        </span>
-      )}
-      {overlay && moment === "main" && overlay.kind === "presenter" && overlay.logo && <span className="absolute right-2 top-2 overflow-hidden rounded bg-white/90 px-1.5 py-0.5 text-[0.625rem] font-bold" style={{ color: overlay.main }}>{overlay.logoLight ? <img src={overlay.logoLight} alt="Logo" className="h-7 w-7 object-contain" /> : "LOGO"}</span>}
-      {overlay && moment === "main" && overlay.kind === "presenter" && overlay.phone && (
-        <span className="absolute bottom-10 right-2 rounded-md px-2 py-1 text-right text-[0.625rem] font-bold leading-tight tabular-nums text-white" style={{ background: overlay.accent }}>
+      {seconds !== undefined && <span className="absolute left-[3cqw] top-[3cqw] rounded bg-black/55 px-[1.8cqw] py-[0.6cqw] text-[3.4cqw] tabular-nums text-white">0:{String(seconds).padStart(2, "0")}</span>}
+      {overlay && moment === "hook" && overlay.showHook && <HookOnTop ov={overlay} />}
+      {overlay && moment === "main" && overlay.kind === "presenter" && overlay.showLogo && overlay.logo && <span className="absolute right-[3cqw] top-[3cqw] overflow-hidden rounded bg-white/90 p-[1cqw] text-[3.4cqw] font-bold" style={{ color: overlay.main }}>{overlay.logoLight ? <img src={overlay.logoLight} alt="Logo" className="h-[13cqw] w-[13cqw] object-contain" /> : "LOGO"}</span>}
+      {overlay && moment === "main" && overlay.kind === "presenter" && overlay.showBadge && overlay.phone && (
+        <span className="absolute bottom-[16%] right-[3cqw] rounded-[1.5cqw] px-[3cqw] py-[1.5cqw] text-right text-[3.4cqw] font-bold leading-tight tabular-nums text-white" style={{ background: overlay.accent }}>
           Give Us a Call
           <br />
           {overlay.phone}
         </span>
       )}
-      <figcaption className="absolute inset-x-0 bottom-0 truncate bg-black/55 px-2 py-1 text-[0.6875rem] text-white/90">{label}</figcaption>
+      {overlay && moment === "main" && overlay.subtitle && (
+        <span className="absolute inset-x-[8cqw] bottom-[27%] text-center">
+          <span className="rounded-[1cqw] bg-black/70 px-[2cqw] py-[0.8cqw] text-[4.4cqw] font-semibold leading-snug text-white [box-decoration-break:clone]">{overlay.subtitle}</span>
+        </span>
+      )}
+      <figcaption className="absolute inset-x-0 bottom-0 truncate bg-black/55 px-[3cqw] py-[1.2cqw] text-[3.6cqw] text-white/90">{label}</figcaption>
     </Frame916>
+  );
+}
+
+// A real take playing under the overlay. Small previews play muted on a loop; the large view plays with sound.
+// "Start" holds the first frame, so what's shown matches the first seconds.
+function TakeVideo({ take, moment, big }: { take: Take; moment: Moment; big?: boolean }) {
+  const still = moment === "hook";
+  return (
+    <video
+      key={`${take.video}-${still}-${big}`}
+      src={take.video}
+      poster={take.first}
+      muted={!big}
+      autoPlay={!still}
+      loop
+      playsInline
+      preload="metadata"
+      onClick={big ? (e) => (e.currentTarget.paused ? e.currentTarget.play() : e.currentTarget.pause()) : undefined}
+      className="absolute inset-0 h-full w-full object-cover"
+    />
   );
 }
 
@@ -647,7 +684,7 @@ function ReelSoFar({ c, r, at }: { c: Client; r: Reel; at: StepKey }) {
       <p className="mb-2 px-2.5 text-xs font-medium text-muted-foreground">The reel so far</p>
       <div className="max-w-[11rem] px-2.5">
         {videoV ? (
-          <MockMedia kind="video" version={videoV} label={status} seconds={reelSeconds(r)} overlay={withOverlay ? overlayOf(c, r) : undefined} />
+          <MockMedia kind="video" version={videoV} label={status} seconds={reelSeconds(r)} overlay={withOverlay ? overlayOf(c, r) : undefined} take={takeOf(0, r.video.clips[0]?.takes ?? 1)} />
         ) : frameV && coverStill(c, r).src ? (
           <Frame916 label={status}>
             <CroppedImg src={coverStill(c, r).src!} crop={r.cover.crop} />
@@ -706,6 +743,7 @@ function CroppedImg({ src, crop }: { src: string; crop: Crop }) {
 
 // A small 9:16 still: an image, a stand-in for a frame of a video, or an empty dashed slot.
 type StillProps = { src?: string; crop?: Crop; mock?: number; empty?: ReactNode };
+// A made take's own frame, as a still.
 function Still({ src, crop = NO_CROP, mock, empty, className }: StillProps & { className?: string }) {
   if (src)
     return (
@@ -729,7 +767,7 @@ function coverStill(c: Client, r: Reel): StillProps & { name: string } {
     return x.photo.previewUrl ? { src: x.photo.previewUrl, crop: cv.crop, name: x.photo.name } : { mock: 7, name: x.photo.name };
   }
   const v = r.steps.frame.made;
-  return v ? { mock: v, name: `Generated, v${v}` } : { name: "No cover yet", empty: "No cover yet" };
+  return v ? { src: GENERATED_COVER, name: `Generated, v${v}` } : { name: "No cover yet", empty: "No cover yet" };
 }
 
 // Every photo that can be used as it is: the Profile's people and objects, then this reel's uploads. A search, a
@@ -1558,7 +1596,7 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, lifted, onGrab, onHandleKey, o
     const x = photoById(id);
     return x ? (x.photo.previewUrl ? { src: x.photo.previewUrl } : { mock: 7 }) : { empty: "Pick an image" };
   };
-  const prevEnd: StillProps = !prev ? { empty: "No clip before" } : prev.end && photoById(prev.end) ? stillOf(prev.end) : prev.takes ? { mock: prev.takes * 3 + i - 1 } : { empty: `Clip ${i} isn't made yet` };
+  const prevEnd: StillProps = !prev ? { empty: "No clip before" } : prev.end && photoById(prev.end) ? stillOf(prev.end) : prev.takes ? { src: takeOf(i - 1, prev.takes).last } : { empty: `Clip ${i} isn't made yet` };
   const startImage = k.start.kind === "image" ? k.start.id : null;
   const startStill: StillProps = k.start.kind === "cover" ? cov : k.start.kind === "previous" ? prevEnd : stillOf(startImage);
   const startTag = k.start.kind === "cover" ? "The cover" : k.start.kind === "previous" ? `End of clip ${i}` : photoById(startImage)?.photo.name ?? "Pick an image";
@@ -1660,7 +1698,7 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, lifted, onGrab, onHandleKey, o
                 <Still empty={<Loader2 className="h-5 w-5 animate-spin" aria-label="Making" />} />
               ) : k.takes ? (
                 <button type="button" onClick={() => setBig(true)} aria-label={`Watch take ${shown ?? k.takes} of ${k.name || `clip ${i + 1}`}`} className="relative block w-full rounded-md outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring">
-                  <Still mock={(shown ?? k.takes) * 3 + i} />
+                  <Still src={takeOf(i, shown ?? k.takes).first} />
                   <span className="absolute inset-0 flex items-center justify-center" aria-hidden>
                     <span className="flex h-8 w-8 items-center justify-center rounded-full bg-black/45 text-white">
                       <Play className="h-4 w-4" />
@@ -1810,7 +1848,7 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, lifted, onGrab, onHandleKey, o
             {k.name || `Clip ${i + 1}`} <span className="font-normal text-muted-foreground">· take {shown ?? k.takes} · {k.seconds} s</span>
           </DialogTitle>
           <div className="h-[min(78vh,52rem)] aspect-[9/16]">
-            <MockMedia kind="video" version={(shown ?? k.takes) * 3 + i} label={`Take ${shown ?? k.takes}`} seconds={k.seconds} className="h-full w-auto" />
+            <MockMedia kind="video" version={(shown ?? k.takes) * 3 + i} label={`Take ${shown ?? k.takes}`} seconds={k.seconds} className="h-full w-auto" take={takeOf(i, shown ?? k.takes)} big />
           </div>
           {said.length > 0 && (
             <ul className="max-w-[min(78vh,52rem)] space-y-1 text-sm">
@@ -1873,31 +1911,61 @@ const MOMENTS: { key: Moment; text: string }[] = [
 
 function ReelPreview({ c, r, moment, setMoment }: { c: Client; r: Reel; moment: Moment; setMoment: (m: Moment) => void }) {
   const [app, setApp] = useApp("facebook");
+  const [big, setBig] = useState(false);
+  const firstClipV = r.video.clips[0]?.takes ?? 0;
+  const label = moment === "hook" ? "Start" : moment === "main" ? "Throughout" : "End card";
+  const has = (r.overlay.coverFirst && moment === "hook") || firstClipV > 0;
+  return (
+    <div className="space-y-2">
+      {has ? (
+        <button type="button" onClick={() => setBig(true)} aria-label={`See the ${label.toLowerCase()} larger`} className="group relative block w-full rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <ReelFrame c={c} r={r} moment={moment} app={app} />
+          <span className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded bg-black/60 px-1.5 py-0.5 text-[0.625rem] text-white group-hover:block">Click to enlarge</span>
+        </button>
+      ) : (
+        <Placeholder>No clips yet.</Placeholder>
+      )}
+      <div className="flex justify-center">
+        <Choice label="Moment shown in the preview" value={moment} options={MOMENTS} onChange={setMoment} />
+      </div>
+      <AppPicker value={app} onChange={setApp} plain={{ text: "No app", icon: "none" }} />
+      <Dialog open={big} onOpenChange={setBig}>
+        <DialogContent className="w-auto max-w-[calc(100vw-2rem)] gap-3 p-4">
+          <DialogTitle className="pr-8 text-base">
+            {reelTitle(r)} <span className="font-normal text-muted-foreground">· {label}{app ? ` · as seen in ${app[0].toUpperCase()}${app.slice(1)}` : ""}</span>
+          </DialogTitle>
+          <div className="aspect-[9/16] h-[min(78vh,52rem)]">
+            <ReelFrame c={c} r={r} moment={moment} app={app} big />
+          </div>
+          <div className="flex justify-center">
+            <Choice label="Moment shown" value={moment} options={MOMENTS} onChange={setMoment} />
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+// One moment of the finished reel, with the app's own buttons on top if an app is picked.
+function ReelFrame({ c, r, moment, app, big }: { c: Client; r: Reel; moment: Moment; app: Platform | null; big?: boolean }) {
   const ov = overlayOf(c, r);
   const firstClipV = r.video.clips[0]?.takes ?? 0;
   const cov = coverStill(c, r);
   const showCover = moment === "hook" && r.overlay.coverFirst;
   const m = moment === "end" && !r.overlay.endCard ? "main" : moment;
+  const label = moment === "hook" ? "Start" : moment === "main" ? "Throughout" : "End card";
   return (
-    <div className="space-y-2">
-      <div className="relative [container-type:inline-size]">
-        {showCover ? (
-          <Frame916 label="Start: the cover for 1 s">
-            {cov.src ? <CroppedImg src={cov.src} crop={cov.crop ?? NO_CROP} /> : <Still {...cov} className="absolute inset-0 h-full rounded-none border-0" />}
-            <HookOnTop ov={ov} />
-            <figcaption className="absolute inset-x-0 bottom-0 truncate bg-black/55 px-2 py-1 text-[0.6875rem] text-white/90">0:00 · the cover, 1 s</figcaption>
-          </Frame916>
-        ) : firstClipV ? (
-          <MockMedia kind="video" version={firstClipV * 3} label={moment === "hook" ? "Start" : moment === "main" ? "Throughout" : "End card"} seconds={moment === "end" ? undefined : reelSeconds(r)} overlay={ov} moment={m} />
-        ) : (
-          <Placeholder>No clips yet.</Placeholder>
-        )}
-        {app && (showCover || firstClipV > 0) && <AppChrome app={app} name={ov.name} caption={r.words.caption || ov.hook} />}
-      </div>
-      <div className="flex justify-center">
-        <Choice label="Moment shown in the preview" value={moment} options={MOMENTS} onChange={setMoment} />
-      </div>
-      <AppPicker value={app} onChange={setApp} plain={{ text: "No app", icon: "none" }} />
+    <div className="relative h-full [container-type:inline-size]">
+      {showCover ? (
+        <Frame916 label="Start: the cover for 1 s" className={big ? "h-full w-auto" : undefined}>
+          {cov.src ? <CroppedImg src={cov.src} crop={cov.crop ?? NO_CROP} /> : <Still {...cov} className="absolute inset-0 h-full rounded-none border-0" />}
+          <HookOnTop ov={ov} />
+          <figcaption className="absolute inset-x-0 bottom-0 truncate bg-black/55 px-[3cqw] py-[1.2cqw] text-[3.6cqw] text-white/90">0:00 · the cover, 1 s</figcaption>
+        </Frame916>
+      ) : (
+        <MockMedia kind="video" version={firstClipV * 3} label={label} seconds={moment === "end" ? undefined : reelSeconds(r)} overlay={ov} moment={m} take={takeOf(0, firstClipV)} big={big} className={big ? "h-full w-auto" : undefined} />
+      )}
+      {app && <AppChrome app={app} name={ov.name} caption={r.words.caption || ov.hook} />}
     </div>
   );
 }
@@ -1912,27 +1980,28 @@ function OverlayStep(p: StepProps) {
   const set = (patch: Partial<Reel["overlay"]>) => updateReel(r.id, (x) => ({ ...x, overlay: { ...x.overlay, ...patch } }));
   const logo = c.brand.logos.find((l) => /light/i.test(l.label ?? "")) ?? c.brand.logos[0];
   const onOff = (id: string, on: boolean, setOn: (v: boolean) => void, label: string) => <Switch id={id} checked={on} onCheckedChange={setOn} aria-label={label} />;
-  const always = <span className="text-xs text-muted-foreground">Always</span>;
+  const phone = c.business.phones[0]?.value;
+  const firstLine = r.video.clips.flatMap((k) => spoken(k))[0];
 
-  // Each row: what it is, what it does, and its control (a switch, or "Always" for parts that are always on).
+  // Each row: what it is, what it does, and its switch. Everything here can be turned off.
   type Row = { part: string; what: ReactNode; control: ReactNode };
   const groups: { moment: Moment; title: string; rows: Row[] }[] = [
     {
       moment: "hook",
       title: "Start",
       rows: [
-        { part: "Open on the cover", what: <>Show the cover for 1 s before clip 1, so the feed opens on the same picture as the profile grid.</>, control: onOff("cover-first", r.overlay.coverFirst, (v) => set({ coverFirst: v }), "Open on the cover") },
+        { part: "Open on the cover", what: <>Show the cover for 1 s before clip 1, so the reel opens on the same picture people tapped.</>, control: onOff("cover-first", r.overlay.coverFirst, (v) => set({ coverFirst: v }), "Open on the cover") },
         {
           part: "Hook",
           what: (
             <>
-              {ov.hook ? `“${ov.hook}”` : <span className="text-warning">No hook</span>}, on screen for the first 4 s.{" "}
+              {ov.hook ? `“${ov.hook}”` : <span className="text-warning">No hook</span>}, written over the first 4 s.{" "}
               <button type="button" onClick={() => go("words")} className="underline underline-offset-2 hover:text-foreground">
                 Edit it in Words
               </button>
             </>
           ),
-          control: always,
+          control: onOff("hook", r.overlay.hook, (v) => set({ hook: v }), "Hook"),
         },
       ],
     },
@@ -1940,27 +2009,18 @@ function OverlayStep(p: StepProps) {
       moment: "main",
       title: "Throughout",
       rows: [
-        { part: "Subtitles", what: "Each clip's lines, on screen as they're said.", control: always },
-        { part: "Logo", what: logo ? "Top right, the whole time." : <span className="text-warning">No logo in the Profile.</span>, control: always },
-        { part: "Call badge", what: c.business.phones[0] ? `${c.business.phones[0].value}, ${saidAt >= 0 ? `from when it's said in clip ${saidAt + 1}` : "from 5 s (no line says the number)"}.` : <span className="text-warning">No phone in the Profile.</span>, control: always },
         {
-          part: "Music",
-          what: r.overlay.music === "none" ? "Just the voices and the clips' own sound." : "Under the voices, quieter.",
-          control: (
-            <Select value={r.overlay.music} onValueChange={(v) => set({ music: v })}>
-              <SelectTrigger aria-label="Music" className="h-8 w-[10.5rem]">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {MUSIC.map((m) => (
-                  <SelectItem key={m.id} value={m.id}>
-                    {m.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          ),
+          part: "Subtitles",
+          what: firstLine ? <>The words people say, written under them as they say them, like “{firstLine.words.trim().split(" ").slice(0, 6).join(" ")}…”. They come from the lines in Video, so there's nothing to type.</> : "Nobody speaks in the clips, so there's nothing to show.",
+          control: onOff("subtitles", r.overlay.subtitles, (v) => set({ subtitles: v }), "Subtitles"),
         },
+        { part: "Logo in the corner", what: logo ? "Top right, from when the hook ends." : <span className="text-warning">No logo in the Profile.</span>, control: onOff("logo", r.overlay.logo, (v) => set({ logo: v }), "Logo in the corner") },
+        {
+          part: "Phone in the corner",
+          what: phone ? `“Give Us a Call” with ${phone}, bottom right, ${saidAt >= 0 ? `from when it's said in clip ${saidAt + 1}` : "from when the hook ends"}. This isn't the end card.` : <span className="text-warning">No phone in the Profile.</span>,
+          control: onOff("badge", r.overlay.badge, (v) => set({ badge: v }), "Phone in the corner"),
+        },
+        { part: "Music", what: <MusicPick r={r} onChange={(music) => set({ music })} />, control: null },
       ],
     },
     {
@@ -2054,7 +2114,7 @@ function FinishStep(p: StepProps) {
   const coverFrom = r.cover.source === "image" ? framePhotos(r, c).find((x) => x.photo.id === r.cover.imageId) : null;
   const logoLight = c.brand.logos.find((l) => /light/i.test(l.label ?? "")) ?? c.brand.logos[0];
   const logoDark = c.brand.logos.find((l) => /dark/i.test(l.label ?? "")) ?? c.brand.logos[0];
-  const music = MUSIC.find((m) => m.id === r.overlay.music)?.name ?? "No music";
+  const music = r.overlay.music ? `${r.overlay.music.name}, fitted to ${mmss(total)}` : "No music";
   const off = <span className="text-muted-foreground">Off</span>;
 
   type Row = { part: string; what: ReactNode; from: ReactNode };
@@ -2081,7 +2141,7 @@ function FinishStep(p: StepProps) {
             </From>
           ),
         },
-        { part: "Hook", what: ov.hook ? `“${ov.hook}”` : <span className="text-warning">None</span>, from: <From c={c} go={go} step="words">Hook</From> },
+        { part: "Hook", what: !r.overlay.hook ? off : ov.hook ? `“${ov.hook}”` : <span className="text-warning">None</span>, from: <From c={c} go={go} step="words">Hook</From> },
       ],
     },
     {
@@ -2091,10 +2151,10 @@ function FinishStep(p: StepProps) {
       rows: [
         { part: "Clips", what: `${r.video.clips.length} clips, ${clipsSec} s, in order: ${r.video.clips.map((k, i) => k.name || `Clip ${i + 1}`).join(" · ")}`, from: <From c={c} go={go} step="video">{null}</From> },
         { part: "Voices", what: voiced.length ? voiced.map((x) => x.name).join(", ") : "Nobody speaks", from: <From c={c} go={go} hash="people">People</From> },
-        { part: "Subtitles", what: "Each clip's lines, as they're said", from: <From c={c} go={go} step="video">Lines</From> },
+        { part: "Subtitles", what: r.overlay.subtitles ? "The words people say, under them as they say them" : off, from: <From c={c} go={go} step="video">Lines</From> },
         {
-          part: "Logo",
-          what: (
+          part: "Logo in the corner",
+          what: !r.overlay.logo ? off : (
             <span className="flex items-center gap-2">
               <Thumb src={logoLight?.previewUrl} wide />
               {logoLight ? logoLight.value : <span className="text-warning">None</span>}
@@ -2102,7 +2162,7 @@ function FinishStep(p: StepProps) {
           ),
           from: <From c={c} go={go} hash="brand">Brand</From>,
         },
-        { part: "Call badge", what: c.business.phones[0] ? `${c.business.phones[0].value}${saidAt >= 0 ? `, from clip ${saidAt + 1}` : ""}` : <span className="text-warning">No phone</span>, from: <From c={c} go={go} hash="business">Business</From> },
+        { part: "Phone in the corner", what: !r.overlay.badge ? off : c.business.phones[0] ? `${c.business.phones[0].value}${saidAt >= 0 ? `, from clip ${saidAt + 1}` : ""}` : <span className="text-warning">No phone</span>, from: <From c={c} go={go} hash="business">Business</From> },
         { part: "Music", what: music, from: <From c={c} go={go} step="overlay">{null}</From> },
       ],
     },
@@ -2143,7 +2203,7 @@ function FinishStep(p: StepProps) {
 
   // The export runs in this browser: join the clips, lay the overlay on top, encode the MP4. No render service.
   const exportMp4 = () => {
-    log(`Would export ${file} in this browser (WebCodecs): ${r.video.clips.length} clips joined with hard cuts${r.overlay.coverFirst ? ", the cover for 1 s first" : ""}, voice at even loudness${r.overlay.music !== "none" ? ", music under it" : ""}, subtitles, logo, call badge${saidAt >= 0 ? ` from when the number is said in clip ${saidAt + 1}` : ""}${r.overlay.endCard ? ", end card" : ""}, all clear of the app's buttons. ${REEL_PIXELS}, ${total} s. Nothing is uploaded.`);
+    log(`Would export ${file} in this browser (WebCodecs): ${r.video.clips.length} clips joined with hard cuts${r.overlay.coverFirst ? ", the cover for 1 s first" : ""}, voice at even loudness${r.overlay.music ? `, ${r.overlay.music.name} under it, fitted to the reel` : ""}${r.overlay.hook ? ", the hook" : ""}${r.overlay.subtitles ? ", subtitles" : ""}${r.overlay.logo ? ", logo" : ""}${r.overlay.badge ? `, phone in the corner${saidAt >= 0 ? ` from when the number is said in clip ${saidAt + 1}` : ""}` : ""}${r.overlay.endCard ? ", end card" : ""}, all clear of the app's buttons. ${REEL_PIXELS}, ${total} s. Nothing is uploaded.`);
     setExporting(0);
     const t = window.setInterval(() => {
       setExporting((x) => {
@@ -2247,10 +2307,49 @@ function numberSaidIn(c: Client, r: Reel) {
   return r.video.clips.findIndex((k) => spoken(k).some((l) => l.words.replace(/\D/g, "").includes(digits)));
 }
 
-// Stock tracks, not generated. "None" is the default.
-const MUSIC = [
-  { id: "none", name: "No music" },
-  { id: "calm-acoustic", name: "Calm acoustic" },
-  { id: "upbeat-light", name: "Upbeat, light" },
-  { id: "warm-piano", name: "Warm piano" },
-];
+// The reel's full length: the cover second, the clips and the end card.
+const reelTotal = (r: Reel) => (r.overlay.coverFirst ? 1 : 0) + reelSeconds(r) + (r.overlay.endCard ? REEL_KINDS.presenter.endSeconds : 0);
+const mmss = (n: number) => `${Math.floor(n / 60)}:${String(Math.round(n % 60)).padStart(2, "0")}`;
+
+// Music is uploaded, never edited. Code fits it to the reel: a longer track is cut to the reel's length and fades out
+// over the last 2 s, a shorter one fades out at its own end, and it always sits quieter under the voices.
+function MusicPick({ r, onChange }: { r: Reel; onChange: (m: Reel["overlay"]["music"]) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const m = r.overlay.music;
+  const total = reelTotal(r);
+  const pick = (f: File) => {
+    const url = URL.createObjectURL(f);
+    const a = new Audio(url);
+    a.onloadedmetadata = () => onChange({ name: f.name, seconds: a.duration, url });
+  };
+  return (
+    <span className="block space-y-2">
+      <input ref={input} type="file" accept="audio/*" className="hidden" onChange={(e) => e.target.files?.[0] && pick(e.target.files[0])} />
+      {m ? (
+        <>
+          <span className="block">
+            <span className="font-medium text-foreground">{m.name}</span> · {mmss(m.seconds)}.{" "}
+            {m.seconds > total + 0.5 ? `The reel is ${mmss(total)}, so it uses the first ${mmss(total)} and fades out over the last 2 s.` : m.seconds < total - 0.5 ? `It's shorter than the reel (${mmss(total)}), so it fades out at ${mmss(m.seconds)} and the rest has no music.` : "It's the reel's length."}{" "}
+            It plays quieter under the voices.
+          </span>
+          {m.url && <audio src={m.url} controls className="h-8 w-full max-w-xs" />}
+          <span className="flex gap-2">
+            <Button size="sm" variant="outline" onClick={() => input.current?.click()}>
+              <Upload aria-hidden /> Replace
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => onChange(null)}>
+              Remove
+            </Button>
+          </span>
+        </>
+      ) : (
+        <>
+          <span className="block">No music. Any length works: it's cut or faded to fit the reel, and plays quieter under the voices.</span>
+          <Button size="sm" variant="outline" onClick={() => input.current?.click()}>
+            <Upload aria-hidden /> Upload music
+          </Button>
+        </>
+      )}
+    </span>
+  );
+}

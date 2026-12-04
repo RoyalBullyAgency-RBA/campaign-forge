@@ -284,6 +284,7 @@ export function depsOf(_r: Reel, k: StepKey): Dep[] {
 export type Accepted = { values: string; made: number; basis: Partial<Record<Dep, string>> };
 export type StepRun = { working: boolean; made: number; notes: string[]; madeWith?: string; madeBasis?: Partial<Record<Dep, string>>; accepted: Accepted | null };
 
+export type Music = { name: string; seconds: number; url?: string };
 export type Words = { kind: ReelKind; topic: string; hook: string; caption: string };
 
 export type Reel = {
@@ -301,9 +302,9 @@ export type Reel = {
   // Images uploaded for this reel only: used as the cover, a clip's start or end, or sent as reference photos.
   uploads: Photo[];
   video: { model: VideoModelId; clips: Clip[] };
-  // What's laid on top by code (step 4). Subtitles, logo, loudness and the safe zone are always on.
-  // coverFirst: also show the cover for 1 s before clip 1.
-  overlay: { phoneId: string | null; coverFirst: boolean; endCard: boolean; music: string };
+  // What's laid on top by code (step 4). Loudness is always evened out.
+  // coverFirst: also show the cover for 1 s before clip 1. music: an uploaded track, fitted to the reel's length by code.
+  overlay: { phoneId: string | null; coverFirst: boolean; hook: boolean; subtitles: boolean; logo: boolean; badge: boolean; endCard: boolean; music: Music | null };
 };
 
 // ---- Each step's own values, as compared by value ----
@@ -424,7 +425,7 @@ export function newReel(c: Client): Reel {
     cover: { source: "image", prompt: [], imageModel: "nano-banana-pro", checked: [], seen: [], imageId: null, crop: NO_CROP },
     uploads: [],
     video: { model: DEFAULT_VIDEO_MODEL, clips: [{ id: newId("clip"), name: "", see: [], lines: [], seconds: 5, start: { kind: "cover" }, end: null, checked: [], seen: [], takes: 0, working: false }] },
-    overlay: { phoneId: defaultPhoneId(c), coverFirst: false, endCard: true, music: "none" },
+    overlay: { phoneId: defaultPhoneId(c), coverFirst: false, hook: true, subtitles: false, logo: true, badge: true, endCard: true, music: null },
   };
 }
 
