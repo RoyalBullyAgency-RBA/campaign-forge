@@ -1,5 +1,6 @@
 // PROTOTYPE, throwaway. A reel: five steps, one on screen at a time. Every "model" here is a timer and a placeholder;
 // nothing calls an API or spends credits. The log says what the real app would have sent.
+import type { LiveTake } from "./live";
 import { newId, type Client, type Photo } from "./data";
 
 // ---- Prompts with mentions ----
@@ -120,7 +121,7 @@ export const NO_CROP: Crop = { x: 50, y: 50, zoom: 1 };
 // History: every generated hook look is kept, in order, and each one records the picture it was designed on (the
 // picture went to the model as a reference). `current` is the version in use (0 = none yet). pos: the layer's centre,
 // in % of the frame. A hook version belongs to this reel's cover; it isn't shared with other reels.
-export type HookVersion = { n: number; look: string; picture: string };
+export type HookVersion = { n: number; look: string; picture: string; url?: string };
 export type HookLayer = { source: "generate" | "upload"; look: string; made: number; current: number; versions: HookVersion[]; uploadUrl: string | null; pos: { x: number; y: number } };
 export const NEW_HOOK: HookLayer = { source: "generate", look: "", made: 0, current: 0, versions: [], uploadUrl: null, pos: { x: 50, y: 26 } };
 // History keeps two kinds of thing, and nothing else: what was generated (always kept, it cost money) and what was in
@@ -128,7 +129,8 @@ export const NEW_HOOK: HookLayer = { source: "generate", look: "", made: 0, curr
 // saves: one snapshot per save, newest last: the picture ("image:<id>" or "generated:<v>") and the hook look in use
 // (a generated look's number, or an uploaded hook image). generated: how many pictures were generated (versions 1..n).
 export type FrameSave = { picture: string; look: number | null; hookUpload: string | null; at: string };
-export type Cover = { source: FrameSource; prompt: Prompt; imageModel: ImageModelId; checked: string[]; seen: string[]; added?: string[]; imageId: string | null; crop: Crop; hook: HookLayer; saves?: FrameSave[]; generated?: number };
+// `generatedUrls` and `generatedIds`: with real calls on, each generated picture version's file and its Leonardo id.
+export type Cover = { generatedUrls?: Record<number, string>; generatedIds?: Record<number, string>; source: FrameSource; prompt: Prompt; imageModel: ImageModelId; checked: string[]; seen: string[]; added?: string[]; imageId: string | null; crop: Crop; hook: HookLayer; saves?: FrameSave[]; generated?: number };
 
 // ---- Clips ----
 // A reel is an ordered list of clips; a one-shot reel is a list of one. Each clip is what we see and what's said.
@@ -166,6 +168,8 @@ export type Clip = {
   // What the latest take was made from: the clip's values, and the pictures it started and ended on (`picksKey`).
   madeWith?: string;
   madeFrame?: string;
+  // With real calls on: each take's files (by take number), from prototype-live.ts.
+  liveTakes?: Record<number, LiveTake>;
 };
 const linesValue = (k: Clip) => k.lines.map((l) => [l.speakerId, l.words.trim()]);
 export const clipValues = (r: Reel, k: Clip) => JSON.stringify([k.see, linesValue(k), k.seconds, r.video.model]);
@@ -636,7 +640,57 @@ export function seedReels(clients: Client[]): Reel[] {
   partWay = named(partWay);
   done = named(done);
   done = acceptAll(done, ["video", "overlay"], { video: 6, overlay: 1 });
-  return [partWay, done];
+  return [partWay, done, testDraft(c)];
+}
+
+// The end-to-end test with real calls (5 Dec): everything typed in, nothing made or accepted, so each button is
+// pressed by hand. It checks what's never been run: Kling 4.0, two people in one picture, a silent person's lips
+// staying still, a clip carrying on from the last frame of the one before, and two people talking in one clip.
+function testDraft(c: Client): Reel {
+  const dale = m("person", "p-dale", "Dale Whitaker");
+  const marisol = m("person", "p-marisol", "Marisol Vega");
+  const topic = "Why we photograph your roof before we quote";
+  const base = newReel(c);
+  let r: Reel = {
+    ...base,
+    id: "reel-test-both",
+    createdAt: ago(5),
+    updatedAt: ago(5),
+    words: {
+      kind: "presenter",
+      topic,
+      hook: "Would you sign a roof quote without photos?",
+      caption: "Before we quote your roof, we photograph every slope and walk you through what we found. Riverside Roofing, Springfield.",
+    },
+    writtenFrom: topic,
+    writtenKind: "presenter",
+    cover: {
+      ...base.cover,
+      source: "generate",
+      imageModel: "nano-banana-pro",
+      prompt: [
+        dale,
+        t(" and "),
+        marisol,
+        t(" stand side by side in the front yard of a two-story house, the roof behind them, late afternoon light. Both face the camera, relaxed, waist up. Candid phone photo, eye level from the ground."),
+      ],
+    },
+  };
+  const line = (who: string, words: string) => newLine(who, words);
+  const k1 = newClip(r, [line("p-dale", "Before we quote any roof, we photograph every slope and show you exactly what we found.")], [dale, t(" talks to the camera in the front yard. "), marisol, t(" stands beside him, listening and nodding.")], "", { kind: "cover" });
+  r = { ...r, video: { ...r.video, clips: [k1] } };
+  const k2 = newClip(r, [line("p-marisol", "So you see the damage yourself, before you pay a cent.")], [marisol, t(" turns to the camera and talks. "), dale, t(" stands beside her, smiling.")], "", { kind: "previous" });
+  r = { ...r, video: { ...r.video, clips: [k1, k2] } };
+  const k3 = newClip(
+    r,
+    [line("p-marisol", "Dale, how long does the inspection take?"), line("p-dale", "About twenty minutes. Call Riverside Roofing and we'll set it up.")],
+    [marisol, t(" turns to "), dale, t(" and asks him; he answers her, then looks at the camera.")],
+    "",
+    { kind: "previous" },
+  );
+  r = { ...r, video: { ...r.video, clips: [k1, k2, k3] } };
+  r = r.video.clips.reduce((x, k) => syncClipRefs(x, c, k.id), syncChecked(r, c));
+  return { ...r, video: { ...r.video, clips: r.video.clips.map((k) => ({ ...k, name: shortName(k.see, c), namedFrom: proseOf(k.see, c) })) } };
 }
 
 // ---- Images used as they are ----

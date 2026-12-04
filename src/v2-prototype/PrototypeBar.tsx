@@ -4,12 +4,15 @@ import { useState } from "react";
 import { FlaskConical, RotateCcw, ScrollText, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useStore, type ViewAs } from "./store";
+import { setLive, useLive } from "./live";
+import { Switch } from "@/components/ui/switch";
 
 const VIEWS: ViewAs[] = ["Owner", "Admin", "Member", "Not staff"];
 
 export function PrototypeBar() {
   const { viewAs, setViewAs, reset, logLines: log } = useStore();
   const [open, setOpen] = useState(false);
+  const live = useLive();
 
   return (
     <>
@@ -43,7 +46,13 @@ export function PrototypeBar() {
         <span className="flex shrink-0 items-center gap-1.5 font-medium">
           <FlaskConical className="h-4 w-4" aria-hidden /> Prototype with made-up data. Nothing is saved.
         </span>
-        <span className="ml-auto shrink-0 text-muted-foreground">View as</span>
+        <label className={cn("ml-auto flex shrink-0 items-center gap-2 rounded-md border px-2 py-1", live.on && live.ready ? "border-warning/60 text-warning" : "text-muted-foreground")} title={live.ready ? "Generate calls Leonardo and ElevenLabs for real." : "No keys in .env.local, so everything stays mocked."}>
+          <Switch checked={live.on && live.ready} disabled={!live.ready} onCheckedChange={setLive} aria-label="Real calls" />
+          <span className="font-medium">Real calls</span>
+          {live.ready && <span className="tabular-nums">${live.spent.toFixed(2)} spent</span>}
+          {live.step && <span className="max-w-[18rem] truncate text-xs">· {live.step}</span>}
+        </label>
+        <span className="shrink-0 text-muted-foreground">View as</span>
         <div className="flex shrink-0 rounded-md border bg-background p-0.5" role="group" aria-label="View as">
           {VIEWS.map((v) => (
             <button

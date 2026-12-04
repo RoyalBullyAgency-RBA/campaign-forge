@@ -85,6 +85,7 @@ import {
   type VideoModelId,
   type View,
 } from "./reelData";
+import { fileRef, liveOn, runLive, useLive, type LiveRef, type LiveTake } from "./live";
 import { useStore } from "./store";
 import { Badge, Card, Hint, PageHeader, Section, Tag, timeAgo } from "./ui";
 
@@ -102,6 +103,8 @@ function whereText(r: Reel) {
 
 
 function MockTag() {
+  const live = useLive();
+  if (live.on && live.ready) return <span className="inline-flex h-5 items-center rounded bg-warning/15 px-1.5 text-[0.6875rem] font-medium text-warning">Real call: spends credits</span>;
   return <span className="inline-flex h-5 items-center rounded bg-muted px-1.5 text-[0.6875rem] font-medium text-muted-foreground">Mock: no credits used</span>;
 }
 
@@ -548,6 +551,9 @@ const takeOf = (clipIndex: number, take: number): Take => {
 };
 // A generated cover shows the start frame Leonardo made in that run.
 const GENERATED_COVER = `${TAKE_DIR}/cover-generated.jpg`;
+// With real calls on, a generated picture (by its number) and a take have real files; otherwise the samples above.
+const coverSrc = (r: Reel, n: number) => r.cover.generatedUrls?.[n] ?? GENERATED_COVER;
+const takeFor = (r: Reel, clipIndex: number, take: number): Take => r.video.clips[clipIndex]?.liveTakes?.[take] ?? takeOf(clipIndex, take);
 
 function Frame916({ children, className, label }: { children?: ReactNode; className?: string; label: string }) {
   return (
@@ -688,7 +694,7 @@ function ReelSoFar({ c, r, at }: { c: Client; r: Reel; at: StepKey }) {
       <p className="mb-2 px-2.5 text-xs font-medium text-muted-foreground">The reel so far</p>
       <div className="max-w-[11rem] px-2.5">
         {videoV ? (
-          <MockMedia kind="video" version={videoV} label={status} seconds={reelSeconds(r)} overlay={withOverlay ? overlayOf(c, r) : undefined} take={takeOf(0, r.video.clips[0]?.takes ?? 1)} />
+          <MockMedia kind="video" version={videoV} label={status} seconds={reelSeconds(r)} overlay={withOverlay ? overlayOf(c, r) : undefined} take={takeFor(r, 0, r.video.clips[0]?.takes ?? 1)} />
         ) : frameV && coverStill(c, r).src ? (
           <Frame916 label={status}>
             <CroppedImg src={coverStill(c, r).src!} crop={r.cover.crop} />
@@ -770,8 +776,8 @@ function coverStill(c: Client, r: Reel): StillProps & { name: string } {
     if (!x) return { name: "No picture yet", empty: "No picture yet" };
     return x.photo.previewUrl ? { src: x.photo.previewUrl, crop: cv.crop, name: x.photo.name } : { mock: 7, name: x.photo.name };
   }
-  const v = r.steps.frame.made;
-  return v ? { src: GENERATED_COVER, name: `Generated, v${v}` } : { name: "No picture yet", empty: "No picture yet" };
+  const v = cv.generated ?? 0;
+  return v ? { src: coverSrc(r, v), name: `Generated, v${v}` } : { name: "No picture yet", empty: "No picture yet" };
 }
 
 // Every photo that can be used as it is: the Profile's people and objects, then this reel's uploads. A search, a
@@ -986,7 +992,9 @@ function HookOnTop({ ov, onMove }: { ov: Overlay; onMove?: (pos: { x: number; y:
   if (!ov.showHook || !ov.hook) return null;
   if (ov.kind === "mascot") return <span className="pointer-events-none absolute right-[5cqw] top-[18%] max-w-[70%] select-none rounded-[5cqw] rounded-br-sm bg-white px-[3.5cqw] py-[2cqw] text-[4.4cqw] font-bold leading-tight text-neutral-900 shadow">{ov.hook}</span>;
   const h = ov.hookLayer;
-  const art = h.source === "upload" ? (h.uploadUrl ? <img src={h.uploadUrl} alt="" draggable={false} className="block w-full" /> : null) : h.current ? <HookArt text={ov.hook} look={(h.current - 1) % HOOK_LOOKS} /> : null;
+  const art = h.source === "upload" ? (h.uploadUrl ? <img src={h.uploadUrl} alt="" draggable={false} className="block w-full" /> : null) : h.current ? (
+    h.versions.find((v) => v.n === h.current)?.url ? <img src={h.versions.find((v) => v.n === h.current)?.url} alt="" draggable={false} className="block w-full" /> : <HookArt text={ov.hook} look={(h.current - 1) % HOOK_LOOKS} />
+  ) : null;
   if (!art) return null;
   return (
     <span
@@ -1100,7 +1108,7 @@ function CropEditor({ src, name, crop, onChange, ov, onHookMove }: { src: string
 
 function StartingFrameStep(p: StepProps) {
   const { c, r, epoch } = p;
-  const { updateReel, runStep, log } = useStore();
+  const { updateReel, runStep, runStepLive, log } = useStore();
   const st = r.steps.frame;
   const busy = st.working;
   const cv = r.cover;
@@ -1129,6 +1137,18 @@ function StartingFrameStep(p: StepProps) {
   const make = () => {
     const names = checked.map((x) => x.photo.name);
     log(`Mock: would call ${model.name} on ${model.host} at 9:16 for the cover's picture, with no text, from "${prose}" and ${names.length} reference photo${names.length === 1 ? "" : "s"}${names.length ? `: ${names.join(", ")}` : ""}. No credits used.`);
+    if (liveOn()) {
+      const refs = checked.flatMap((x) => fileRef(x.photo.previewUrl) ?? []);
+      log(`Real call: ${model.name} on Leonardo for the cover's picture, with ${refs.length} reference photo${refs.length === 1 ? "" : "s"}.`);
+      runStepLive(r.id, "frame", async () => {
+        const out = await runLive<{ url: string; leonardoId: string }>("cover", { prompt: `${prose} Vertical 9:16 photo. No text, captions or logos.`, refs, model: cv.imageModel });
+        return (x) => {
+          const n = (x.cover.generated ?? 0) + 1;
+          return { ...x, cover: { ...x.cover, generated: n, generatedUrls: { ...(x.cover.generatedUrls ?? {}), [n]: out.url }, generatedIds: { ...(x.cover.generatedIds ?? {}), [n]: out.leonardoId } } };
+        };
+      });
+      return;
+    }
     runStep(r.id, "frame", undefined, (x) => ({ ...x, cover: { ...x.cover, generated: (x.cover.generated ?? 0) + 1 } }));
   };
   const addPhoto = (id: string, upload?: Photo) => {
@@ -1167,7 +1187,7 @@ function StartingFrameStep(p: StepProps) {
     <MockMedia kind="frame" version={all.indexOf(picked) + 7} label={picked.photo.name} className="absolute inset-0 rounded-none border-0" />
   ) : !usingImage && st.made ? (
     <>
-      <img src={GENERATED_COVER} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" />
+      <img src={coverSrc(r, cv.generated ?? 0)} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" />
       <HookOnTop ov={ov} />
     </>
   ) : null;
@@ -1176,6 +1196,21 @@ function StartingFrameStep(p: StepProps) {
     log(`Mock: would call GPT Image 2.6 on Leonardo (v2 /generations, transparency: true) at 9:16 for the hook “${hookWords}”${hk.look.trim() ? `, looking like “${hk.look.trim()}”` : ""}, with the cover's picture as a reference so it fits. Only the hook comes back, on a see-through background. No credits used.`);
     setHookBusy(true);
     const picture = usingImage ? `image:${cv.imageId}` : `generated:${st.made}`;
+    if (liveOn()) {
+      const ref: LiveRef | null = usingImage ? fileRef(picked?.photo.previewUrl) : cv.generatedIds?.[cv.generated ?? 0] ? { generated: cv.generatedIds[cv.generated ?? 0] } : null;
+      runLive<{ url: string }>("hook", { text: hookWords, look: hk.look.trim(), picture: ref ?? undefined }).then(
+        (out) => {
+          const n = hk.made + 1;
+          setHook({ made: n, current: n, source: "generate", versions: [...hk.versions, { n, look: hk.look.trim(), picture, url: out.url }] });
+          setHookBusy(false);
+        },
+        (e: unknown) => {
+          setHookBusy(false);
+          log(`Real call failed: ${e instanceof Error ? e.message : String(e)}`);
+        },
+      );
+      return;
+    }
     window.setTimeout(() => {
       const n = hk.made + 1;
       setHook({ made: n, current: n, source: "generate", versions: [...hk.versions, { n, look: hk.look.trim(), picture }] });
@@ -1210,7 +1245,7 @@ function StartingFrameStep(p: StepProps) {
               <Placeholder working>Making the picture…</Placeholder>
             ) : st.made ? (
               <Frame916 label={`Picture v${st.made}${changed ? " (from the earlier prompt)" : ""}`}>
-                <img src={GENERATED_COVER} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" />
+                <img src={coverSrc(r, cv.generated ?? 0)} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" />
                 <HookOnTop ov={ov} onMove={(pos) => setHook({ pos })} />
               </Frame916>
             ) : (
@@ -1436,7 +1471,7 @@ function PictureHistory({ c, r, onUseImage, onUseGenerated }: { c: Client; r: Re
           const v = Number(k.slice(10));
           return (
             <GalleryTile key={k} tag={tag} on={inUse === k} label={`Picture v${v}`} title={`Generated picture v${v}`} onClick={() => onUseGenerated(v)}>
-              <img src={GENERATED_COVER} alt="" className="absolute inset-0 h-full w-full object-cover" />
+              <img src={coverSrc(r, v)} alt="" className="absolute inset-0 h-full w-full object-cover" />
             </GalleryTile>
           );
         }
@@ -1849,7 +1884,7 @@ function PickTile({ on, still, label, sub, onClick, disabled }: { on: boolean; s
 }
 
 function ClipCard({ c, r, k, i, n, epoch, frameV, lifted, onGrab, onHandleKey, onMove, onRemove }: { c: Client; r: Reel; k: Clip; i: number; n: number; epoch: number; frameV: number; lifted: boolean; onGrab: (e: ReactPointerEvent) => void; onHandleKey: (e: ReactKeyboardEvent) => void; onMove: (to: number) => void; onRemove: () => void }) {
-  const { updateReel, runClip, log } = useStore();
+  const { updateReel, runClip, runClipLive, log } = useStore();
   const model = videoModel(r.video.model);
   const state = clipState(r, k);
   const [shown, setShown] = useState<number | null>(null);
@@ -1880,7 +1915,7 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, lifted, onGrab, onHandleKey, o
     const x = photoById(id);
     return x ? (x.photo.previewUrl ? { src: x.photo.previewUrl } : { mock: 7 }) : { empty: "Pick an image" };
   };
-  const prevEnd: StillProps = !prev ? { empty: "No clip before" } : prev.end && photoById(prev.end) ? stillOf(prev.end) : prev.takes ? { src: takeOf(i - 1, prev.takes).last } : { empty: `Clip ${i} isn't made yet` };
+  const prevEnd: StillProps = !prev ? { empty: "No clip before" } : prev.end && photoById(prev.end) ? stillOf(prev.end) : prev.takes ? { src: takeFor(r, i - 1, prev.takes).last } : { empty: `Clip ${i} isn't made yet` };
   const startImage = st0.kind === "image" ? st0.id : null;
   const startStill: StillProps = st0.kind === "cover" ? cov : st0.kind === "previous" ? prevEnd : stillOf(startImage);
   const startTag = st0.kind === "cover" ? "Cover picture" : st0.kind === "previous" ? `End of clip ${i}` : photoById(startImage)?.photo.name ?? "Pick an image";
@@ -1916,6 +1951,40 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, lifted, onGrab, onHandleKey, o
     const refsText = sent.length ? `, ${sent.length} reference photo${sent.length === 1 ? "" : "s"} (${sent.map((x) => x.photo.name).join(", ")})` : "";
     log(`Mock: would call ${model.name} on Leonardo: start frame ${startText}${endOn}${refsText}, prompt "${prose}${quoted ? ` ${quoted}` : ""} ${PROMPT_RULES}", ${k.seconds} s, ${REEL_SIZE}, 9:16, with sound. ${convert} If the words don't match the lines, or two lines overlap, the clip is made again on its own. No credits used.`);
     setShown(null);
+    if (liveOn()) {
+      // Who's who for the model: each speaker's name with "the man" or "the woman" from their voice.
+      const who = (id: string) => {
+        const p = c.people.find((x) => x.id === id);
+        const g = voices.find((v) => v.voice_id === p?.voiceId)?.labels.gender;
+        return `${p?.name ?? "Someone"}${g === "male" ? " (the man)" : g === "female" ? " (the woman)" : ""}`;
+      };
+      const lines = said.map((l) => ({ voiceId: c.people.find((p) => p.id === l.speakerId)?.voiceId ?? "", name: nameOf(l.speakerId), words: l.words.trim() }));
+      const spoken = said.map((l) => `${who(l.speakerId)} says: "${l.words.trim()}"`).join(" ");
+      const silent = said.length ? " Anyone without a line keeps their mouth closed the whole time." : " Nobody speaks.";
+      const cv = r.cover;
+      const pickedCover = framePhotos(r, c).find((x) => x.photo.id === cv.imageId);
+      const coverRef: LiveRef | null = cv.source === "image" ? fileRef(pickedCover?.photo.previewUrl) : cv.generatedIds?.[cv.generated ?? 0] ? { generated: cv.generatedIds[cv.generated ?? 0] } : null;
+      const start = st0.kind === "cover" ? coverRef : st0.kind === "previous" ? (prev?.takes ? fileRef(takeFor(r, i - 1, prev.takes).last) : null) : fileRef(photoById(st0.id)?.photo.previewUrl);
+      if (!start) {
+        log("Real call not made: its starting picture has no file the server can read (an image uploaded in this tab, or a cover made while real calls were off).");
+        return;
+      }
+      const payload = {
+        prompt: `${prose}${spoken ? ` ${spoken}` : ""}${silent} ${PROMPT_RULES}`,
+        seconds: k.seconds,
+        start,
+        end: k.end ? fileRef(photoById(k.end)?.photo.previewUrl) ?? undefined : undefined,
+        refs: sent.flatMap((x) => fileRef(x.photo.previewUrl) ?? []),
+        lines,
+      };
+      log(`Real call: Kling 4.0 on Leonardo for clip ${i + 1} (${k.seconds} s, 720×1280, with sound)${lines.length ? `, then Voice Changer for ${[...new Set(lines.map((l) => l.name))].join(" and ")}` : ""}.`);
+      runClipLive(r.id, k.id, async () => {
+        const take = await runLive<LiveTake>("clip", payload);
+        log(`Clip ${i + 1} is back: $${take.dollars.toFixed(2)} on Leonardo. It heard: "${take.heard || "(no speech)"}"`);
+        return take;
+      });
+      return;
+    }
     runClip(r.id, k.id);
   };
   const hear = () => {
@@ -1982,7 +2051,7 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, lifted, onGrab, onHandleKey, o
                 <Still empty={<Loader2 className="h-5 w-5 animate-spin" aria-label="Making" />} />
               ) : k.takes ? (
                 <button type="button" onClick={() => setBig(true)} aria-label={`Watch take ${shown ?? k.takes} of ${k.name || `clip ${i + 1}`}`} className="relative block w-full rounded-md outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring">
-                  <Still src={takeOf(i, shown ?? k.takes).first} />
+                  <Still src={takeFor(r, i, shown ?? k.takes).first} />
                   <span className="absolute inset-0 flex items-center justify-center" aria-hidden>
                     <span className="flex h-8 w-8 items-center justify-center rounded-full bg-black/45 text-white">
                       <Play className="h-4 w-4" />
@@ -2002,7 +2071,7 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, lifted, onGrab, onHandleKey, o
             )}
           </div>
           {problem && <Hint className="text-warning">{problem}</Hint>}
-          <EarlierTakes made={k.takes} shown={shown} noun="Take " thumb={(n) => takeOf(i, n).first} onShow={setShown} onUse={(t) => log(`Would make take ${t} of clip ${i + 1} the current one.`)} />
+          <EarlierTakes made={k.takes} shown={shown} noun="Take " thumb={(n) => takeFor(r, i, n).first} onShow={setShown} onUse={(t) => log(`Would make take ${t} of clip ${i + 1} the current one.`)} />
         </div>
 
         <div className="grid min-w-0 content-start gap-1.5">
@@ -2132,7 +2201,7 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, lifted, onGrab, onHandleKey, o
             {k.name || `Clip ${i + 1}`} <span className="font-normal text-muted-foreground">· take {shown ?? k.takes} · {k.seconds} s</span>
           </DialogTitle>
           <div className="h-[min(78vh,52rem)] aspect-[9/16]">
-            <MockMedia kind="video" version={(shown ?? k.takes) * 3 + i} label={`Take ${shown ?? k.takes}`} seconds={k.seconds} className="h-full w-auto" take={takeOf(i, shown ?? k.takes)} big />
+            <MockMedia kind="video" version={(shown ?? k.takes) * 3 + i} label={`Take ${shown ?? k.takes}`} seconds={k.seconds} className="h-full w-auto" take={takeFor(r, i, shown ?? k.takes)} big />
           </div>
           {said.length > 0 && (
             <ul className="max-w-[min(78vh,52rem)] space-y-1 text-sm">
@@ -2239,7 +2308,7 @@ function ReelFrame({ c, r, moment, app, big }: { c: Client; r: Reel; moment: Mom
   const label = moment === "hook" ? "Start" : moment === "main" ? "Throughout" : "End card";
   // Clip 1's first frame is the cover's picture, so Start shows that picture (the sample takes don't match it).
   const cov = coverStill(c, r);
-  const startTake = moment === "hook" && cov.src ? { ...takeOf(0, firstClipV), first: cov.src } : takeOf(0, firstClipV);
+  const startTake = moment === "hook" && cov.src ? { ...takeFor(r, 0, firstClipV), first: cov.src } : takeFor(r, 0, firstClipV);
   return (
     <div className="relative h-full [container-type:inline-size]">
       <MockMedia kind="video" version={firstClipV * 3} label={label} seconds={moment === "end" ? undefined : reelSeconds(r)} overlay={ov} moment={m} take={startTake} big={big} className={big ? "h-full w-auto" : undefined} />

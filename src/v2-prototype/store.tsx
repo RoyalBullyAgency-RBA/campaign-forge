@@ -20,6 +20,7 @@ import {
   type VoiceModelId,
 } from "./data";
 import { basisNow, clipValues, newReel, picksKey, restoreValues, seedReels, valuesOf, type Reel, type StepKey } from "./reelData";
+import type { LiveTake } from "./live";
 
 export type ViewAs = Role | "Not staff";
 export type LogLine = { id: string; at: string; text: string };
@@ -195,6 +196,47 @@ function useStoreValue() {
           }),
         }));
       }, WORK_MS[key]);
+    },
+    // The same as runStep and runClip, but the work is a real call: the step stays "working" until it comes back.
+    // A failure leaves everything as it was and says why in the log.
+    runStepLive(id: string, key: StepKey, work: () => Promise<(r: Reel) => Reel>) {
+      set((p) => ({ ...p, reels: p.reels.map((r) => (r.id === id ? { ...r, steps: { ...r.steps, [key]: { ...r.steps[key], working: true } } } : r)) }));
+      work().then(
+        (apply) =>
+          set((p) => ({
+            ...p,
+            reels: p.reels.map((r) => {
+              if (r.id !== id) return r;
+              const st = r.steps[key];
+              const next = apply(r);
+              return { ...next, updatedAt: now(), steps: { ...next.steps, [key]: { ...st, working: false, made: st.made + 1, madeWith: valuesOf(next, key), madeBasis: basisNow(next, key) } } };
+            }),
+          })),
+        (e: unknown) => {
+          set((p) => ({ ...p, reels: p.reels.map((r) => (r.id === id ? { ...r, steps: { ...r.steps, [key]: { ...r.steps[key], working: false } } } : r)) }));
+          log(`Real call failed: ${e instanceof Error ? e.message : String(e)}`);
+        },
+      );
+    },
+    runClipLive(id: string, clipId: string, work: () => Promise<LiveTake>) {
+      const setClip = (r: Reel, fn: (k: Reel["video"]["clips"][number]) => Reel["video"]["clips"][number]): Reel => ({ ...r, video: { ...r.video, clips: r.video.clips.map((k) => (k.id === clipId ? fn(k) : k)) } });
+      set((p) => ({ ...p, reels: p.reels.map((r) => (r.id === id ? setClip(r, (k) => ({ ...k, working: true })) : r)) }));
+      work().then(
+        (take) =>
+          set((p) => ({
+            ...p,
+            reels: p.reels.map((r) => {
+              if (r.id !== id) return r;
+              const next = setClip(r, (k) => ({ ...k, working: false, takes: k.takes + 1, liveTakes: { ...(k.liveTakes ?? {}), [k.takes + 1]: take }, madeWith: clipValues(r, k), madeFrame: picksKey(r, k) }));
+              const st = next.steps.video;
+              return { ...next, updatedAt: now(), steps: { ...next.steps, video: { ...st, made: st.made + 1, madeWith: valuesOf(next, "video"), madeBasis: basisNow(next, "video") } } };
+            }),
+          })),
+        (e: unknown) => {
+          set((p) => ({ ...p, reels: p.reels.map((r) => (r.id === id ? setClip(r, (k) => ({ ...k, working: false })) : r)) }));
+          log(`Real call failed: ${e instanceof Error ? e.message : String(e)}`);
+        },
+      );
     },
     // Make one clip again. The Video step's version goes up with every clip take, so Voice and Finish see the change.
     runClip(id: string, clipId: string) {

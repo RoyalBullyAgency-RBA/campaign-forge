@@ -1,4 +1,5 @@
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
+import { prototypeLive } from "./prototype-live";
 import react from "@vitejs/plugin-react";
 import path from "path";
 import fs from "fs";
@@ -9,11 +10,12 @@ import { componentTagger } from "lovable-tagger";
 // The key stays on this machine: it's read from the file named by ELEVENLABS_KEY_FILE (or by .scratch/elevenlabs-key-path),
 // never sent to the browser. Every take is saved in .scratch/el-cache under a hash of its exact input
 // (voice, model, the text as sent), so asking again with nothing changed plays the saved file and costs nothing.
-function elevenLabsProxy(): Plugin {
+function elevenLabsProxy(envKey = ""): Plugin {
   const root = __dirname;
   const cache = path.join(root, ".scratch", "el-cache");
   const keyFile = () => process.env.ELEVENLABS_KEY_FILE || (fs.existsSync(path.join(root, ".scratch", "elevenlabs-key-path")) ? fs.readFileSync(path.join(root, ".scratch", "elevenlabs-key-path"), "utf8").trim() : "");
   const key = () => {
+    if (envKey) return envKey;
     const f = keyFile();
     return f && fs.existsSync(f) ? fs.readFileSync(f, "utf8").trim() : "";
   };
@@ -79,7 +81,9 @@ function elevenLabsProxy(): Plugin {
   };
 }
 
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, __dirname, "");
+  return {
   server: {
     host: "::",
     port: 8080,
@@ -87,10 +91,11 @@ export default defineConfig(({ mode }) => ({
       overlay: false,
     },
   },
-  plugins: [react(), mode === "development" && componentTagger(), elevenLabsProxy()].filter(Boolean),
+  plugins: [react(), mode === "development" && componentTagger(), elevenLabsProxy(env.ELEVENLABS_API_KEY), prototypeLive(env)].filter(Boolean),
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
     },
   },
-}));
+  };
+});
