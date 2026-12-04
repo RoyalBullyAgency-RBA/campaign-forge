@@ -302,8 +302,8 @@ export type Reel = {
   uploads: Photo[];
   video: { model: VideoModelId; clips: Clip[] };
   // What's laid on top by code (step 4). Subtitles, logo, loudness and the safe zone are always on.
-  // coverFirst: also show the cover for 1 s before clip 1. aiLabel: "AI illustration" on screen throughout.
-  overlay: { phoneId: string | null; coverFirst: boolean; aiLabel: boolean; endCard: boolean; music: string };
+  // coverFirst: also show the cover for 1 s before clip 1.
+  overlay: { phoneId: string | null; coverFirst: boolean; endCard: boolean; music: string };
 };
 
 // ---- Each step's own values, as compared by value ----
@@ -424,7 +424,7 @@ export function newReel(c: Client): Reel {
     cover: { source: "image", prompt: [], imageModel: "nano-banana-pro", checked: [], seen: [], imageId: null, crop: NO_CROP },
     uploads: [],
     video: { model: DEFAULT_VIDEO_MODEL, clips: [{ id: newId("clip"), name: "", see: [], lines: [], seconds: 5, start: { kind: "cover" }, end: null, checked: [], seen: [], takes: 0, working: false }] },
-    overlay: { phoneId: defaultPhoneId(c), coverFirst: false, aiLabel: true, endCard: true, music: "none" },
+    overlay: { phoneId: defaultPhoneId(c), coverFirst: false, endCard: true, music: "none" },
   };
 }
 

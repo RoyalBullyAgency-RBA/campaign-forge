@@ -3,7 +3,7 @@
 // the steps made from it out of date. Every model here is a timer and a placeholder: no API, no credits.
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
-import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Copy, Download, GripVertical, Image as ImageIcon, Loader2, Play, Plus, Search, Trash2, Upload, Users, ZoomIn, ZoomOut } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Copy, Download, Eye, Film, GripVertical, Image as ImageIcon, Loader2, Play, Plus, Search, Trash2, Upload, Users, ZoomIn, ZoomOut } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -509,11 +509,10 @@ function Field({ id, label, where, extra, stale, children }: { id: string; label
 
 // ---- Mock media: a 9:16 frame standing in for an image or a video, with the fixed overlay template ----
 
-type Overlay = { aiLabel: boolean; kind: ReelKind; mascot: string | null; hook: string; logo: string | null; logoLight: string | null; logoDark: string | null; phone: string | null; main: string; accent: string; tagline: string; email: string; website: string; name: string };
+type Overlay = { kind: ReelKind; mascot: string | null; hook: string; logo: string | null; logoLight: string | null; logoDark: string | null; phone: string | null; main: string; accent: string; tagline: string; email: string; website: string; name: string };
 type Moment = "hook" | "main" | "end";
 
 const overlayOf = (c: Client, r: Reel): Overlay => ({
-  aiLabel: r.overlay.aiLabel,
   kind: r.words.kind,
   mascot: mascotOf(c)?.name ?? null,
   hook: r.words.hook.trim() || r.words.topic.trim(),
@@ -608,7 +607,6 @@ function MockMedia({ kind, version, label, seconds, overlay, moment = "main", cl
           {overlay.phone}
         </span>
       )}
-      {overlay && moment === "main" && overlay.aiLabel && <span className="absolute left-2 top-8 rounded bg-black/60 px-1.5 py-0.5 text-[0.5625rem] font-medium text-white">AI illustration</span>}
       <figcaption className="absolute inset-x-0 bottom-0 truncate bg-black/55 px-2 py-1 text-[0.6875rem] text-white/90">{label}</figcaption>
     </Frame916>
   );
@@ -962,9 +960,6 @@ function CropEditor({ src, name, crop, onChange, ov }: { src: string; name: stri
       >
         <CroppedImg src={src} crop={crop} />
         <HookOnTop ov={ov} />
-        {/* Instagram's profile grid shows the middle 3:4 of a reel's cover. */}
-        <span className="pointer-events-none absolute inset-x-0 top-[12.5%] h-[75%] border-y-2 border-dashed border-white/80" aria-hidden />
-        <span className="pointer-events-none absolute left-1.5 top-[12.5%] mt-1 rounded bg-black/60 px-1.5 py-0.5 text-[0.625rem] text-white">Profile grid shows this part</span>
       </div>
       <div className="flex items-center gap-2">
         <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0" aria-label="Zoom out" disabled={crop.zoom <= 1} onClick={() => onChange({ ...crop, zoom: clampTo(Math.round((crop.zoom - 0.1) * 100) / 100, 1, 3) })}>
@@ -979,6 +974,45 @@ function CropEditor({ src, name, crop, onChange, ov }: { src: string; name: stri
         </Button>
       </div>
       <Hint className="text-center">Drag to move it, scroll to zoom.</Hint>
+    </div>
+  );
+}
+
+// The cover as it shows on the page, measured 4 Dec on Flying Cow's pages:
+// Facebook's Reels tab shows the whole 9:16 cover; Instagram's profile grid shows the middle 3:4.
+function WhereSeen({ src, crop, ov }: { src: string; crop: Crop; ov: Overlay }) {
+  const W = 84; // tile width in px
+  const inner = 260; // the cover drawn at a fixed size, then scaled down, so the hook keeps its proportions
+  const k = W / inner;
+  const full = (inner * 16) / 9;
+  const cover = (
+    <div className="absolute left-0 origin-top-left" style={{ width: inner, height: full, transform: `scale(${k})` }}>
+      <CroppedImg src={src} crop={crop} />
+      <HookOnTop ov={ov} />
+    </div>
+  );
+  const tile = (title: string, ratio: number, badge: ReactNode) => {
+    const h = W / ratio;
+    return (
+      <figure className="space-y-1">
+        <div className="relative overflow-hidden rounded-md border bg-muted" style={{ width: W, height: h }}>
+          <div className="absolute inset-x-0" style={{ top: -(full * k - h) / 2 }}>{cover}</div>
+          {badge}
+        </div>
+        <figcaption className="text-[0.6875rem] leading-tight text-muted-foreground">{title}</figcaption>
+      </figure>
+    );
+  };
+  return (
+    <div className="flex items-start gap-4 rounded-lg border p-3">
+      <div className="min-w-0 max-w-[14rem] space-y-1">
+        <p className="text-sm font-medium">How it shows on the page</p>
+        <p className="text-xs text-muted-foreground">Facebook shows the whole cover. Instagram's grid cuts off the top and bottom, so keep the hook and faces near the middle.</p>
+      </div>
+      <div className="ml-auto flex shrink-0 gap-3">
+        {tile("Facebook · Reels tab", 9 / 16, <span className="absolute bottom-1 left-1.5 flex items-center gap-0.5 text-[0.625rem] font-semibold text-white drop-shadow"><Eye className="h-3 w-3" aria-hidden />84</span>)}
+        {tile("Instagram · profile grid", 3 / 4, <Film className="absolute right-1 top-1 h-3 w-3 text-white drop-shadow" aria-hidden />)}
+      </div>
     </div>
   );
 }
@@ -1058,7 +1092,8 @@ function CoverStep(p: StepProps) {
           </div>
         }
       >
-        <Hint>What people see on the profile grid and tap. The hook is written on it by code. Clip 1 starts from it unless you pick something else.</Hint>
+        <Hint>What people see on the page's Reels tab and tap. The hook is written on it by code. Clip 1 starts from it unless you pick something else.</Hint>
+        {usingImage && picked?.photo.previewUrl && <WhereSeen src={picked.photo.previewUrl} crop={cv.crop} ov={ov} />}
         <Choice
           label="Where the cover comes from"
           value={cv.source}
@@ -1929,7 +1964,6 @@ function OverlayStep(p: StepProps) {
         { part: "Subtitles", what: "Each clip's lines, on screen as they're said.", control: always },
         { part: "Logo", what: logo ? "Top right, the whole time." : <span className="text-warning">No logo in the Profile.</span>, control: always },
         { part: "Call badge", what: c.business.phones[0] ? `${c.business.phones[0].value}, ${saidAt >= 0 ? `from when it's said in clip ${saidAt + 1}` : "from 5 s (no line says the number)"}.` : <span className="text-warning">No phone in the Profile.</span>, control: always },
-        { part: "AI label", what: "“AI illustration”, top left, the whole time.", control: onOff("ai-label", r.overlay.aiLabel, (v) => set({ aiLabel: v }), "AI illustration label") },
         {
           part: "Music",
           what: r.overlay.music === "none" ? "Just the voices and the clips' own sound." : "Under the voices, quieter.",
@@ -2094,7 +2128,6 @@ function FinishStep(p: StepProps) {
           from: <From c={c} go={go} hash="brand">Brand</From>,
         },
         { part: "Call badge", what: c.business.phones[0] ? `${c.business.phones[0].value}${saidAt >= 0 ? `, from clip ${saidAt + 1}` : ""}` : <span className="text-warning">No phone</span>, from: <From c={c} go={go} hash="business">Business</From> },
-        { part: "AI label", what: r.overlay.aiLabel ? "“AI illustration”" : off, from: <From c={c} go={go} step="overlay">{null}</From> },
         { part: "Music", what: music, from: <From c={c} go={go} step="overlay">{null}</From> },
       ],
     },
@@ -2135,7 +2168,7 @@ function FinishStep(p: StepProps) {
 
   // The export runs in this browser: join the clips, lay the overlay on top, encode the MP4. No render service.
   const exportMp4 = () => {
-    log(`Would export ${file} in this browser (WebCodecs): ${r.video.clips.length} clips joined with hard cuts${r.overlay.coverFirst ? ", the cover for 1 s first" : ""}, voice at even loudness${r.overlay.music !== "none" ? ", music under it" : ""}, subtitles, logo, call badge${saidAt >= 0 ? ` from when the number is said in clip ${saidAt + 1}` : ""}${r.overlay.aiLabel ? ", AI illustration label" : ""}${r.overlay.endCard ? ", end card" : ""}, all clear of the app's buttons. ${REEL_PIXELS}, ${total} s. Nothing is uploaded.`);
+    log(`Would export ${file} in this browser (WebCodecs): ${r.video.clips.length} clips joined with hard cuts${r.overlay.coverFirst ? ", the cover for 1 s first" : ""}, voice at even loudness${r.overlay.music !== "none" ? ", music under it" : ""}, subtitles, logo, call badge${saidAt >= 0 ? ` from when the number is said in clip ${saidAt + 1}` : ""}${r.overlay.endCard ? ", end card" : ""}, all clear of the app's buttons. ${REEL_PIXELS}, ${total} s. Nothing is uploaded.`);
     setExporting(0);
     const t = window.setInterval(() => {
       setExporting((x) => {
