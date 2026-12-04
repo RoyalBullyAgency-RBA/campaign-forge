@@ -25,6 +25,7 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { AppChrome, AppPicker, ProfileMock, WherePicker, useApp, type Platform, type Where } from "./Platforms";
 import { newId, type Client, type Photo } from "./data";
 import type { ReelKind } from "./reelData";
 import { ClientHeader, useCurrentClient } from "./ClientPages";
@@ -531,7 +532,7 @@ const overlayOf = (c: Client, r: Reel): Overlay => ({
 
 function Frame916({ children, className, label }: { children?: ReactNode; className?: string; label: string }) {
   return (
-    <figure aria-label={label} className={cn("relative mx-auto aspect-[9/16] w-full overflow-hidden rounded-xl border bg-muted/40 shadow-sm", className)}>
+    <figure aria-label={label} className={cn("relative mx-auto aspect-[9/16] w-full select-none overflow-hidden rounded-xl border bg-muted/40 shadow-sm [container-type:inline-size]", className)}>
       {children}
     </figure>
   );
@@ -902,9 +903,9 @@ function Choice<T extends string>({ label, value, options, onChange, disabled }:
 // The hook as code lays it on the cover and the first seconds.
 function HookOnTop({ ov }: { ov: Overlay }) {
   if (!ov.hook) return null;
-  if (ov.kind === "mascot") return <span className="pointer-events-none absolute right-3 top-[18%] max-w-[70%] rounded-2xl rounded-br-sm bg-white px-2.5 py-1.5 text-xs font-bold leading-tight text-neutral-900 shadow">{ov.hook}</span>;
+  if (ov.kind === "mascot") return <span className="pointer-events-none absolute right-[5cqw] top-[18%] max-w-[70%] select-none rounded-[5cqw] rounded-br-sm bg-white px-[3.5cqw] py-[2cqw] text-[4.4cqw] font-bold leading-tight text-neutral-900 shadow">{ov.hook}</span>;
   return (
-    <span className="pointer-events-none absolute inset-x-3 top-[18%] rounded-md px-2 py-1.5 text-center text-sm font-extrabold uppercase leading-tight" style={{ background: ov.main, color: ov.accent }}>
+    <span className="pointer-events-none absolute inset-x-[5cqw] top-[18%] select-none rounded-[1.5cqw] px-[3cqw] py-[2cqw] text-center text-[5.5cqw] font-extrabold uppercase leading-tight" style={{ background: ov.main, color: ov.accent }}>
       {ov.hook}
     </span>
   );
@@ -956,7 +957,8 @@ function CropEditor({ src, name, crop, onChange, ov }: { src: string; name: stri
         onPointerMove={(e) => drag.current && onChange(pan(drag.current.from, e.clientX - drag.current.x, e.clientY - drag.current.y))}
         onPointerUp={() => (drag.current = null)}
         onKeyDown={keys}
-        className="relative mx-auto aspect-[9/16] w-full cursor-grab touch-none overflow-hidden rounded-xl border bg-muted shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
+        onDoubleClick={(e) => e.preventDefault()}
+        className="relative mx-auto aspect-[9/16] w-full cursor-grab touch-none select-none overflow-hidden rounded-xl border bg-muted shadow-sm outline-none [container-type:inline-size] focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
       >
         <CroppedImg src={src} crop={crop} />
         <HookOnTop ov={ov} />
@@ -974,45 +976,6 @@ function CropEditor({ src, name, crop, onChange, ov }: { src: string; name: stri
         </Button>
       </div>
       <Hint className="text-center">Drag to move it, scroll to zoom.</Hint>
-    </div>
-  );
-}
-
-// The cover as it shows on the page, measured 4 Dec on Flying Cow's pages:
-// Facebook's Reels tab shows the whole 9:16 cover; Instagram's profile grid shows the middle 3:4.
-function WhereSeen({ src, crop, ov }: { src: string; crop: Crop; ov: Overlay }) {
-  const W = 84; // tile width in px
-  const inner = 260; // the cover drawn at a fixed size, then scaled down, so the hook keeps its proportions
-  const k = W / inner;
-  const full = (inner * 16) / 9;
-  const cover = (
-    <div className="absolute left-0 origin-top-left" style={{ width: inner, height: full, transform: `scale(${k})` }}>
-      <CroppedImg src={src} crop={crop} />
-      <HookOnTop ov={ov} />
-    </div>
-  );
-  const tile = (title: string, ratio: number, badge: ReactNode) => {
-    const h = W / ratio;
-    return (
-      <figure className="space-y-1">
-        <div className="relative overflow-hidden rounded-md border bg-muted" style={{ width: W, height: h }}>
-          <div className="absolute inset-x-0" style={{ top: -(full * k - h) / 2 }}>{cover}</div>
-          {badge}
-        </div>
-        <figcaption className="text-[0.6875rem] leading-tight text-muted-foreground">{title}</figcaption>
-      </figure>
-    );
-  };
-  return (
-    <div className="flex items-start gap-4 rounded-lg border p-3">
-      <div className="min-w-0 max-w-[14rem] space-y-1">
-        <p className="text-sm font-medium">How it shows on the page</p>
-        <p className="text-xs text-muted-foreground">Facebook shows the whole cover. Instagram's grid cuts off the top and bottom, so keep the hook and faces near the middle.</p>
-      </div>
-      <div className="ml-auto flex shrink-0 gap-3">
-        {tile("Facebook · Reels tab", 9 / 16, <span className="absolute bottom-1 left-1.5 flex items-center gap-0.5 text-[0.625rem] font-semibold text-white drop-shadow"><Eye className="h-3 w-3" aria-hidden />84</span>)}
-        {tile("Instagram · profile grid", 3 / 4, <Film className="absolute right-1 top-1 h-3 w-3 text-white drop-shadow" aria-hidden />)}
-      </div>
     </div>
   );
 }
@@ -1067,13 +1030,36 @@ function CoverStep(p: StepProps) {
     });
   const setCrop = (crop: Crop) => updateReel(r.id, (x) => asMade({ ...x, cover: { ...x.cover, crop } }));
   const ov = overlayOf(c, r);
+  const [app, setApp] = useApp(null);
+  const [where, setWhere] = useState<Where>("profile");
+  // The cover as a 9:16 picture, for the app views.
+  const art = usingImage && picked?.photo.previewUrl ? (
+    <>
+      <CroppedImg src={picked.photo.previewUrl} crop={cv.crop} />
+      <HookOnTop ov={ov} />
+    </>
+  ) : usingImage && picked ? (
+    <MockMedia kind="frame" version={all.indexOf(picked) + 7} label={picked.photo.name} className="absolute inset-0 rounded-none border-0" />
+  ) : !usingImage && st.made ? (
+    <MockMedia kind="frame" version={st.made} label={`Cover v${st.made}`} className="absolute inset-0 rounded-none border-0" />
+  ) : null;
+  const inApp = app !== null && art !== null && !busy;
 
   return (
     <StepBody {...p} step="frame">
       <PreviewLayout
         preview={
           <div className="space-y-2">
-            {usingImage ? (
+            {inApp ? (
+              where === "profile" ? (
+                <ProfileMock app={app} name={ov.name} cover={art} />
+              ) : (
+                <Frame916 label="The cover, playing">
+                  {art}
+                  <AppChrome app={app} name={ov.name} caption={r.words.caption || ov.hook} />
+                </Frame916>
+              )
+            ) : usingImage ? (
               picked?.photo.previewUrl ? (
                 <CropEditor key={picked.photo.id} src={picked.photo.previewUrl} name={picked.photo.name} crop={cv.crop} onChange={setCrop} ov={ov} />
               ) : picked ? (
@@ -1088,12 +1074,17 @@ function CoverStep(p: StepProps) {
             ) : (
               <Placeholder>No cover yet. It shows here, 9:16, once it's made.</Placeholder>
             )}
+            {art !== null && !busy && (
+              <>
+                <AppPicker value={app} onChange={setApp} plain={{ text: "Edit", icon: "edit" }} />
+                {app && <WherePicker app={app} value={where} onChange={setWhere} />}
+              </>
+            )}
             {startsHere.length > 0 && <p className="text-center text-xs text-muted-foreground">Clip {startsHere.join(", ")} start{startsHere.length === 1 ? "s" : ""} from it.</p>}
           </div>
         }
       >
-        <Hint>What people see on the page's Reels tab and tap. The hook is written on it by code. Clip 1 starts from it unless you pick something else.</Hint>
-        {usingImage && picked?.photo.previewUrl && <WhereSeen src={picked.photo.previewUrl} crop={cv.crop} ov={ov} />}
+        <Hint>What people see on the profile and tap. The hook is written on it by code. Clip 1 starts from it unless you pick something else.</Hint>
         <Choice
           label="Where the cover comes from"
           value={cv.source}
@@ -1873,19 +1864,6 @@ function EarlierTakes({ made, shown, noun, onShow, onUse }: { made: number; show
 
 // ---- 4. Overlay: what code lays on top of the clips, and the music under them ----
 
-// Where Instagram's own buttons and text sit over a reel. Nothing is placed there.
-function AppChrome() {
-  const stripes = { backgroundImage: "repeating-linear-gradient(135deg, rgba(255,255,255,0.22) 0 6px, transparent 6px 12px)" };
-  return (
-    <span className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl" aria-hidden>
-      <span className="absolute inset-x-0 top-0 h-[14%] border-b border-dashed border-white/70 bg-black/25" style={stripes} />
-      <span className="absolute inset-x-0 bottom-0 h-[20%] border-t border-dashed border-white/70 bg-black/25" style={stripes} />
-      <span className="absolute left-1.5 top-1.5 rounded bg-black/70 px-1 text-[0.5625rem] text-white">App's buttons</span>
-      <span className="absolute bottom-1.5 left-1.5 rounded bg-black/70 px-1 text-[0.5625rem] text-white">App's buttons and caption</span>
-    </span>
-  );
-}
-
 // The moment buttons under a reel preview.
 const MOMENTS: { key: Moment; text: string }[] = [
   { key: "hook", text: "Start" },
@@ -1893,7 +1871,8 @@ const MOMENTS: { key: Moment; text: string }[] = [
   { key: "end", text: "End card" },
 ];
 
-function ReelPreview({ c, r, moment, setMoment, chrome }: { c: Client; r: Reel; moment: Moment; setMoment: (m: Moment) => void; chrome?: boolean }) {
+function ReelPreview({ c, r, moment, setMoment }: { c: Client; r: Reel; moment: Moment; setMoment: (m: Moment) => void }) {
+  const [app, setApp] = useApp("facebook");
   const ov = overlayOf(c, r);
   const firstClipV = r.video.clips[0]?.takes ?? 0;
   const cov = coverStill(c, r);
@@ -1901,7 +1880,7 @@ function ReelPreview({ c, r, moment, setMoment, chrome }: { c: Client; r: Reel; 
   const m = moment === "end" && !r.overlay.endCard ? "main" : moment;
   return (
     <div className="space-y-2">
-      <div className="relative">
+      <div className="relative [container-type:inline-size]">
         {showCover ? (
           <Frame916 label="Start: the cover for 1 s">
             {cov.src ? <CroppedImg src={cov.src} crop={cov.crop ?? NO_CROP} /> : <Still {...cov} className="absolute inset-0 h-full rounded-none border-0" />}
@@ -1913,11 +1892,12 @@ function ReelPreview({ c, r, moment, setMoment, chrome }: { c: Client; r: Reel; 
         ) : (
           <Placeholder>No clips yet.</Placeholder>
         )}
-        {chrome && <AppChrome />}
+        {app && (showCover || firstClipV > 0) && <AppChrome app={app} name={ov.name} caption={r.words.caption || ov.hook} />}
       </div>
       <div className="flex justify-center">
         <Choice label="Moment shown in the preview" value={moment} options={MOMENTS} onChange={setMoment} />
       </div>
+      <AppPicker value={app} onChange={setApp} plain={{ text: "No app", icon: "none" }} />
     </div>
   );
 }
@@ -1926,7 +1906,6 @@ function OverlayStep(p: StepProps) {
   const { c, r, go } = p;
   const { updateReel } = useStore();
   const [moment, setMoment] = useState<Moment>("hook");
-  const [chrome, setChrome] = useState(true);
   const ov = overlayOf(c, r);
   const spec = REEL_KINDS.presenter;
   const saidAt = numberSaidIn(c, r);
@@ -1996,15 +1975,11 @@ function OverlayStep(p: StepProps) {
       <PreviewLayout
         preview={
           <div className="space-y-2">
-            <ReelPreview c={c} r={r} moment={moment} setMoment={setMoment} chrome={chrome} />
-            <label className="flex cursor-pointer items-center justify-center gap-2 text-xs text-muted-foreground">
-              <input type="checkbox" checked={chrome} onChange={(e) => setChrome(e.target.checked)} className="h-3.5 w-3.5 accent-[hsl(var(--foreground))]" />
-              Show where the app's buttons go
-            </label>
+            <ReelPreview c={c} r={r} moment={moment} setMoment={setMoment} />
           </div>
         }
       >
-        <Hint>Laid on top of the clips by code, the same way every time. Nothing goes in the striped areas, where Instagram's buttons and caption sit.</Hint>
+        <Hint>Laid on top of the clips by code, the same way every time. Pick an app under the preview to see its own buttons and caption on top.</Hint>
         <div className="divide-y rounded-md border">
           {groups.map((g) => (
             <section key={g.moment} aria-label={g.title}>
