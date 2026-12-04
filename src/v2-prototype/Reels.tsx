@@ -986,10 +986,10 @@ function HookArt({ text, look }: { text: string; look: number }) {
 // The hook layer where it sits on the frame. With `onMove` it can be dragged.
 function HookOnTop({ ov, onMove }: { ov: Overlay; onMove?: (pos: { x: number; y: number }) => void }) {
   const drag = useRef<{ x: number; y: number; from: { x: number; y: number }; w: number; h: number } | null>(null);
-  if (!ov.hook) return null;
+  if (!ov.showHook || !ov.hook) return null;
   if (ov.kind === "mascot") return <span className="pointer-events-none absolute right-[5cqw] top-[18%] max-w-[70%] select-none rounded-[5cqw] rounded-br-sm bg-white px-[3.5cqw] py-[2cqw] text-[4.4cqw] font-bold leading-tight text-neutral-900 shadow">{ov.hook}</span>;
   const h = ov.hookLayer;
-  const art = h.source === "upload" ? (h.uploadUrl ? <img src={h.uploadUrl} alt="" draggable={false} className="block w-full" /> : null) : h.made ? <HookArt text={ov.hook} look={(h.made - 1) % HOOK_LOOKS} /> : null;
+  const art = h.source === "upload" ? (h.uploadUrl ? <img src={h.uploadUrl} alt="" draggable={false} className="block w-full" /> : null) : h.current ? <HookArt text={ov.hook} look={(h.current - 1) % HOOK_LOOKS} /> : null;
   if (!art) return null;
   return (
     <span
@@ -1119,6 +1119,7 @@ function StartingFrameStep(p: StepProps) {
   const [adding, setAdding] = useState(false);
   const hk = cv.hook;
   const [hookBusy, setHookBusy] = useState(false);
+  const [changing, setChanging] = useState(false);
   const setHook = (patch: Partial<HookLayer>) => updateReel(r.id, (x) => ({ ...x, cover: { ...x.cover, hook: { ...x.cover.hook, ...patch } } }));
   const hookWords = r.words.hook.trim();
 
@@ -1132,7 +1133,7 @@ function StartingFrameStep(p: StepProps) {
   const make = () => {
     const names = checked.map((x) => x.photo.name);
     log(`Mock: would call ${model.name} on ${model.host} at 9:16 for the starting frame's picture, with no text, from "${prose}" and ${names.length} reference photo${names.length === 1 ? "" : "s"}${names.length ? `: ${names.join(", ")}` : ""}. No credits used.`);
-    runStep(r.id, "frame", undefined, (x) => x);
+    runStep(r.id, "frame", undefined, (x) => ({ ...x, cover: { ...x.cover, generated: (x.cover.generated ?? 0) + 1 } }));
   };
   const addPhoto = (id: string, upload?: Photo) => {
     updateReel(r.id, (x) => ({ ...x, uploads: upload ? [...x.uploads, upload] : x.uploads, cover: { ...x.cover, added: [...(x.cover.added ?? []), id], checked: x.cover.checked.length < model.refLimit ? [...x.cover.checked, id] : x.cover.checked } }));
@@ -1150,7 +1151,9 @@ function StartingFrameStep(p: StepProps) {
   const useImage = (imageId: string | null, upload?: Photo) =>
     updateReel(r.id, (x) => {
       const fresh = imageId !== null && imageId !== x.cover.imageId;
-      const next = { ...x, uploads: upload ? [...x.uploads, upload] : x.uploads, cover: { ...x.cover, source: "image" as const, imageId: imageId ?? x.cover.imageId, crop: fresh ? NO_CROP : x.cover.crop } };
+      const id = imageId ?? x.cover.imageId;
+      const used = id ? [id, ...(x.cover.used ?? []).filter((y) => y !== id)] : x.cover.used;
+      const next = { ...x, uploads: upload ? [...x.uploads, upload] : x.uploads, cover: { ...x.cover, source: "image" as const, imageId: id, crop: fresh ? NO_CROP : x.cover.crop, used } };
       return next.cover.imageId ? asMade(next) : next;
     });
   const setCrop = (crop: Crop) => updateReel(r.id, (x) => asMade({ ...x, cover: { ...x.cover, crop } }));
@@ -1175,8 +1178,10 @@ function StartingFrameStep(p: StepProps) {
   const makeHook = () => {
     log(`Mock: would call GPT Image 2.6 on Leonardo (v2 /generations, transparency: true) at 9:16 for the hook “${hookWords}”${hk.look.trim() ? `, looking like “${hk.look.trim()}”` : ""}, with the starting frame's picture as a reference so it fits. Only the hook comes back, on a see-through background. No credits used.`);
     setHookBusy(true);
+    const picture = usingImage ? `image:${cv.imageId}` : `generated:${st.made}`;
     window.setTimeout(() => {
-      setHook({ made: hk.made + 1, source: "generate" });
+      const n = hk.made + 1;
+      setHook({ made: n, current: n, source: "generate", versions: [...hk.versions, { n, look: hk.look.trim(), picture }] });
       setHookBusy(false);
     }, 900);
   };
@@ -1225,8 +1230,10 @@ function StartingFrameStep(p: StepProps) {
         }
       >
         <Hint>The reel's first picture, with the hook on top: what people see on the profile and tap. Clip 1 always starts from the picture.</Hint>
+        <div className="grid gap-x-8 gap-y-5 2xl:grid-cols-2">
+        <section aria-label="Picture" className="min-w-0 space-y-4">
         <h3 className="text-sm font-semibold">Picture</h3>
-        <Hint className="-mt-3">No words on it. The hook goes on below, as its own layer.</Hint>
+        <Hint className="-mt-3">No words on it. The hook goes on top, as its own layer.</Hint>
         <Choice
           label="Where the picture comes from"
           value={cv.source}
@@ -1239,7 +1246,37 @@ function StartingFrameStep(p: StepProps) {
         />
 
         {usingImage ? (
-          <PhotoPicker c={c} r={r} value={cv.imageId} label="Image to use as the picture" height="h-[min(26rem,55vh)]" onPick={(id, upload) => useImage(id, upload)} />
+          picked ? (
+            <>
+              <div className="flex items-center gap-3 rounded-md border p-2">
+                <span className="w-11 shrink-0">
+                  <Still {...(picked.photo.previewUrl ? { src: picked.photo.previewUrl, crop: cv.crop } : { mock: 7 })} />
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">{picked.photo.name}</p>
+                  <p className="text-xs text-muted-foreground">{picked.owner}'s photo. Drag and zoom it in the preview.</p>
+                </div>
+                <Button size="sm" variant="outline" className="ml-auto shrink-0" disabled={busy} onClick={() => setChanging(true)}>
+                  Change
+                </Button>
+              </div>
+              <PickDialog open={changing} onOpenChange={setChanging} title="Pick the picture" note="The reel's first picture, with no words on it. Clip 1 starts from it.">
+                <PhotoPicker
+                  c={c}
+                  r={r}
+                  value={cv.imageId}
+                  label="Image to use as the picture"
+                  height="h-[min(26rem,55vh)]"
+                  onPick={(id, upload) => {
+                    useImage(id, upload);
+                    setChanging(false);
+                  }}
+                />
+              </PickDialog>
+            </>
+          ) : (
+            <PhotoPicker c={c} r={r} value={cv.imageId} label="Image to use as the picture" height="h-[min(22rem,45vh)]" onPick={(id, upload) => useImage(id, upload)} />
+          )
         ) : (
           <>
             <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
@@ -1300,8 +1337,17 @@ function StartingFrameStep(p: StepProps) {
           </>
         )}
 
-        <section aria-label="Hook" className="space-y-3 border-t pt-5">
-          <h3 className="text-sm font-semibold">Hook</h3>
+        </section>
+
+        <section aria-label="Hook" className="min-w-0 space-y-3 border-t pt-5 2xl:border-l 2xl:border-t-0 2xl:pl-8 2xl:pt-0">
+          <div className="flex items-center gap-3">
+            <h3 className="text-sm font-semibold">Hook</h3>
+            <Switch className="ml-auto" checked={r.overlay.hook} onCheckedChange={(v) => updateReel(r.id, (x) => ({ ...x, overlay: { ...x.overlay, hook: v } }))} aria-label="Hook on the starting frame" />
+          </div>
+          {!r.overlay.hook ? (
+            <Hint>Off: the reel opens on the picture alone, with no words.</Hint>
+          ) : (
+          <>
           <Hint>
             {hookWords ? <>“{hookWords}”, from Words. </> : <span className="text-warning">No hook in Words yet. </span>}
             <button type="button" onClick={() => p.go("words")} className="underline underline-offset-2 hover:text-foreground">
@@ -1361,9 +1407,91 @@ function StartingFrameStep(p: StepProps) {
               <Hint>A PNG or WebP with a see-through background, the same size as the reel (9:16). Drag it on the preview to move it.</Hint>
             </div>
           )}
+          </>
+          )}
         </section>
+        </div>
+
+        <StartHistory c={c} r={r} onUseImage={(id) => useImage(id)} onUseLook={(n) => setHook({ current: n, source: "generate" })} onUseGenerated={(v) => log(`Would make picture v${v} the one in use.`)} />
       </PreviewLayout>
     </StepBody>
+  );
+}
+
+// A picture, as a small 9:16 still, from its history key: "image:<photo id>" or "generated:<version>".
+function pictureSrc(c: Client, r: Reel, key: string): string | undefined {
+  if (key.startsWith("generated:")) return GENERATED_COVER;
+  return framePhotos(r, c).find((x) => x.photo.id === key.slice(6))?.photo.previewUrl ?? undefined;
+}
+
+// One thing in a history strip: a small 9:16 picture, its label, and "In use" or a click to use it.
+function HistoryTile({ on, label, sub, onClick, children }: { on: boolean; label: string; sub?: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} disabled={on} aria-pressed={on} className={cn("group w-[4.75rem] shrink-0 space-y-1 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring", on && "cursor-default")}>
+      <span className={cn("relative block aspect-[9/16] w-full overflow-hidden rounded-md border bg-muted [container-type:inline-size]", on ? "ring-2 ring-foreground" : "group-hover:border-foreground/50")}>
+        {children}
+        {!on && <span className="absolute inset-x-1 bottom-1 rounded bg-black/65 py-0.5 text-center text-[0.625rem] font-medium text-white opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100">Use this</span>}
+      </span>
+      <span className="block truncate text-[0.6875rem] font-medium">{label}</span>
+      <span className="block truncate text-[0.625rem] text-muted-foreground">{on ? "In use" : sub}</span>
+    </button>
+  );
+}
+
+// Everything this reel's starting frame has used or made, kept so an earlier one is one click away. Pictures: every
+// image it used and every picture it generated. Hook looks: every look generated, each on the picture it was made for.
+function StartHistory({ c, r, onUseImage, onUseLook, onUseGenerated }: { c: Client; r: Reel; onUseImage: (id: string) => void; onUseLook: (n: number) => void; onUseGenerated: (v: number) => void }) {
+  const cv = r.cover;
+  const all = framePhotos(r, c);
+  const used = (cv.used ?? []).map((id) => all.find((x) => x.photo.id === id)).filter((x): x is (typeof all)[number] => !!x);
+  const made = cv.generated ?? 0;
+  const generated = Array.from({ length: made }, (_, i) => made - i);
+  const looks = [...cv.hook.versions].reverse();
+  const ov = overlayOf(c, r);
+  if (used.length + generated.length + looks.length === 0) return null;
+  return (
+    <section aria-label="History" className="space-y-4 border-t pt-5">
+      <div>
+        <h3 className="text-sm font-semibold">History</h3>
+        <Hint>Everything this reel's starting frame has used or made. Click one to use it again.</Hint>
+      </div>
+      {(used.length > 0 || generated.length > 0) && (
+        <div className="space-y-1.5">
+          <p className="text-xs font-medium text-muted-foreground">Pictures</p>
+          <div className="flex gap-3 overflow-x-auto pb-1">
+            {used.map((x) => (
+              <HistoryTile key={x.photo.id} on={cv.source === "image" && cv.imageId === x.photo.id} label={x.photo.name} sub={x.owner} onClick={() => onUseImage(x.photo.id)}>
+                {x.photo.previewUrl && <img src={x.photo.previewUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+              </HistoryTile>
+            ))}
+            {generated.map((v) => (
+              <HistoryTile key={`g${v}`} on={cv.source === "generate" && v === made} label={`Generated v${v}`} sub="Made in this reel" onClick={() => onUseGenerated(v)}>
+                <img src={GENERATED_COVER} alt="" className="absolute inset-0 h-full w-full object-cover" />
+              </HistoryTile>
+            ))}
+          </div>
+        </div>
+      )}
+      {looks.length > 0 && (
+        <div className="space-y-1.5">
+          <p className="text-xs font-medium text-muted-foreground">Hook looks</p>
+          <div className="flex gap-3 overflow-x-auto pb-1">
+            {looks.map((h) => {
+              const src = pictureSrc(c, r, h.picture);
+              const onPicture = h.picture.startsWith("generated:") ? `picture v${h.picture.slice(10)}` : all.find((x) => x.photo.id === h.picture.slice(6))?.photo.name ?? "an earlier picture";
+              return (
+                <HistoryTile key={h.n} on={cv.hook.source === "generate" && cv.hook.current === h.n} label={`Look ${h.n}`} sub={`Made on ${onPicture}`} onClick={() => onUseLook(h.n)}>
+                  {src && <img src={src} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+                  <span className="absolute w-[88%] -translate-x-1/2 -translate-y-1/2" style={{ left: `${cv.hook.pos.x}%`, top: `${cv.hook.pos.y}%` }}>
+                    <HookArt text={ov.hook} look={(h.n - 1) % HOOK_LOOKS} />
+                  </span>
+                </HistoryTile>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -1895,7 +2023,7 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, lifted, onGrab, onHandleKey, o
             )}
           </div>
           {problem && <Hint className="text-warning">{problem}</Hint>}
-          <EarlierTakes made={k.takes} shown={shown} noun="Take " onShow={setShown} onUse={(t) => log(`Would make take ${t} of clip ${i + 1} the current one.`)} />
+          <EarlierTakes made={k.takes} shown={shown} noun="Take " thumb={(n) => takeOf(i, n).first} onShow={setShown} onUse={(t) => log(`Would make take ${t} of clip ${i + 1} the current one.`)} />
         </div>
 
         <div className="grid min-w-0 content-start gap-1.5">
@@ -2043,7 +2171,7 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, lifted, onGrab, onHandleKey, o
 }
 
 // Earlier takes stay with the reel but folded away. Show one, then make it the current take if it's better.
-function EarlierTakes({ made, shown, noun, onShow, onUse }: { made: number; shown: number | null; noun: string; onShow: (n: number | null) => void; onUse: (n: number) => void }) {
+function EarlierTakes({ made, shown, noun, onShow, onUse, thumb }: { made: number; shown: number | null; noun: string; onShow: (n: number | null) => void; onUse: (n: number) => void; thumb?: (n: number) => string }) {
   if (made < 2) return null;
   const earlier = Array.from({ length: made - 1 }, (_, i) => made - 1 - i);
   return (
@@ -2052,6 +2180,7 @@ function EarlierTakes({ made, shown, noun, onShow, onUse }: { made: number; show
       <ul className="mt-1.5 divide-y rounded-md border">
         {earlier.map((n) => (
           <li key={n} className={cn("flex items-center gap-2 px-2.5 py-1.5", shown === n && "bg-accent")}>
+            {thumb && <img src={thumb(n)} alt="" className="h-12 w-[1.6875rem] shrink-0 rounded border object-cover" />}
             <span className="flex-1 tabular-nums">
               {noun}
               {n}
@@ -2164,12 +2293,12 @@ function OverlayStep(p: StepProps) {
           part: "Hook",
           what: (
             <>
-              {ov.hook ? `“${ov.hook}”` : <span className="text-warning">No hook</span>}, as designed in{" "}
+              {r.overlay.hook ? <>{ov.hook ? `“${ov.hook}”` : <span className="text-warning">No hook</span>}, as designed in </> : <>Off. Turn it on in </>}
               <button type="button" onClick={() => go("frame")} className="underline underline-offset-2 hover:text-foreground">
                 Starting frame
               </button>
-              . On screen from the start, then it goes.
-              <span className="mt-2 flex items-center gap-3">
+              {r.overlay.hook ? ". On screen from the start, then it goes." : "."}
+              {r.overlay.hook && <span className="mt-2 flex items-center gap-3">
                 <input
                   type="range"
                   aria-label="How long the hook stays on screen"
@@ -2182,10 +2311,10 @@ function OverlayStep(p: StepProps) {
                   className="h-6 min-w-0 max-w-[16rem] flex-1 accent-[hsl(var(--foreground))]"
                 />
                 <span className="w-24 text-xs tabular-nums text-foreground">Gone at {r.overlay.hookSeconds} s</span>
-              </span>
+              </span>}
             </>
           ),
-          control: onOff("hook", r.overlay.hook, (v) => set({ hook: v }), "Hook"),
+          control: null,
         },
       ],
     },

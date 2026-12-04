@@ -117,10 +117,15 @@ export type FrameSource = "image" | "generate";
 // crop: how an image used as it is sits in the 9:16 frame. x, y: the point it's centred on (0–100). zoom: 1 fills the frame.
 export type Crop = { x: number; y: number; zoom: number };
 export const NO_CROP: Crop = { x: 50, y: 50, zoom: 1 };
-// hook.made: how many times its look was generated (0 = not yet). pos: the layer's centre, in % of the frame.
-export type HookLayer = { source: "generate" | "upload"; look: string; made: number; uploadUrl: string | null; pos: { x: number; y: number } };
-export const NEW_HOOK: HookLayer = { source: "generate", look: "", made: 0, uploadUrl: null, pos: { x: 50, y: 26 } };
-export type Cover = { source: FrameSource; prompt: Prompt; imageModel: ImageModelId; checked: string[]; seen: string[]; added?: string[]; imageId: string | null; crop: Crop; hook: HookLayer };
+// History: every generated hook look is kept, in order, and each one records the picture it was designed on (the
+// picture went to the model as a reference). `current` is the version in use (0 = none yet). pos: the layer's centre,
+// in % of the frame. A hook version belongs to this reel's starting frame; it isn't shared with other reels.
+export type HookVersion = { n: number; look: string; picture: string };
+export type HookLayer = { source: "generate" | "upload"; look: string; made: number; current: number; versions: HookVersion[]; uploadUrl: string | null; pos: { x: number; y: number } };
+export const NEW_HOOK: HookLayer = { source: "generate", look: "", made: 0, current: 0, versions: [], uploadUrl: null, pos: { x: 50, y: 26 } };
+// used: every image this reel's starting frame has used, newest first, so an earlier one is one click away.
+// generated: how many pictures this reel's starting frame has generated; they're versions 1..generated.
+export type Cover = { source: FrameSource; prompt: Prompt; imageModel: ImageModelId; checked: string[]; seen: string[]; added?: string[]; imageId: string | null; crop: Crop; hook: HookLayer; used?: string[]; generated?: number };
 
 // ---- Clips ----
 // A reel is an ordered list of clips; a one-shot reel is a list of one. Each clip is what we see and what's said.
@@ -571,7 +576,7 @@ export function seedReels(clients: Client[]): Reel[] {
     words: words(topic, 1),
     writtenFrom: topic,
     writtenKind: "presenter",
-    cover: { source: "image", prompt: [], imageModel: "nano-banana-pro", checked: [], seen: [], imageId: photoId(c, "cricket-front.jpg"), crop: { x: 50, y: 40, zoom: 1.2 }, hook: NEW_HOOK },
+    cover: { source: "image", prompt: [], imageModel: "nano-banana-pro", checked: [], seen: [], imageId: photoId(c, "cricket-front.jpg"), crop: { x: 50, y: 40, zoom: 1.2 }, hook: NEW_HOOK, used: [photoId(c, "cricket-front.jpg") ?? ""] },
     uploads: [{ id: "ph-porch", name: "porch-wide.jpg" }],
   };
   partWay = {
@@ -602,7 +607,7 @@ export function seedReels(clients: Client[]): Reel[] {
     words: words(topic2, 0),
     writtenFrom: topic2,
     writtenKind: "presenter",
-    cover: { source: "image", prompt: [], imageModel: "nano-banana-pro", checked: [], seen: [], imageId: photoId(c, "dale-on-roof.jpg"), crop: NO_CROP, hook: { ...NEW_HOOK, look: "Big bold white letters, the key word in yellow", made: 1 } },
+    cover: { source: "image", prompt: [], imageModel: "nano-banana-pro", checked: [], seen: [], imageId: photoId(c, "dale-on-roof.jpg"), crop: NO_CROP, hook: { ...NEW_HOOK, look: "Big bold white letters, the key word in yellow", made: 1, current: 1, versions: [{ n: 1, look: "Big bold white letters, the key word in yellow", picture: `image:${photoId(c, "dale-on-roof.jpg")}` }] }, used: [photoId(c, "dale-on-roof.jpg") ?? ""] },
   };
   done = acceptAll(syncChecked(done, c), ["words", "frame"], { words: 1, frame: 1 });
   done = {
