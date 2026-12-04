@@ -223,8 +223,14 @@ function useStoreValue() {
           const fresh = key === "words" || key === "overlay" || key === "finish";
           const made = fresh ? Math.max(1, st.made) : st.made;
           const madeBasis = fresh ? basisNow(r, key) : st.madeBasis ?? {};
+          // Saving the starting frame records what was in use, for its history.
+          const cv = r.cover;
+          const snap = key === "frame" && (cv.source === "generate" ? (cv.generated ?? 0) > 0 : !!cv.imageId)
+            ? [...(cv.saves ?? []), { picture: cv.source === "generate" ? `generated:${cv.generated}` : `image:${cv.imageId}`, look: cv.hook.source === "generate" && cv.hook.current ? cv.hook.current : null, hookUpload: cv.hook.source === "upload" ? cv.hook.uploadUrl : null, at: now() }]
+            : cv.saves;
           return {
             ...r,
+            cover: { ...cv, saves: snap },
             writtenFrom: key === "words" ? r.words.topic : r.writtenFrom,
             writtenKind: key === "words" ? r.words.kind : r.writtenKind,
             updatedAt: now(),

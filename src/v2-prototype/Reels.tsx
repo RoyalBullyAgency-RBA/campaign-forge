@@ -791,17 +791,17 @@ function PhotoPicker({ c, r, value, onPick, label, height = "h-[18rem]", exclude
   };
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative">
+      <div className="grid grid-cols-3 gap-2">
+        <div className="relative min-w-0">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <Input type="search" aria-label={`Search: ${label}`} placeholder="Search photos" className="h-8 w-44 pl-8" value={q} onChange={(e) => setQ(e.target.value)} />
+          <Input type="search" aria-label={`Search: ${label}`} placeholder="Search" className="h-8 w-full pl-8" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <Select value={who} onValueChange={setWho}>
-          <SelectTrigger aria-label="Whose photos" className="h-8 w-[12.5rem]">
+          <SelectTrigger aria-label="Whose photos" className="h-8 w-full min-w-0">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Everyone ({all.length})</SelectItem>
+            <SelectItem value="all">All ({all.length})</SelectItem>
             {owners.map((o) => (
               <SelectItem key={o} value={o}>
                 {o} ({all.filter((x) => x.owner === o).length})
@@ -809,13 +809,10 @@ function PhotoPicker({ c, r, value, onPick, label, height = "h-[18rem]", exclude
             ))}
           </SelectContent>
         </Select>
-        <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-sm font-medium hover:bg-accent/60 focus-within:ring-2 focus-within:ring-ring">
-          <Upload className="h-3.5 w-3.5" aria-hidden /> Upload
+        <label className="inline-flex h-8 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-md border px-2.5 text-sm font-medium hover:bg-accent/60 focus-within:ring-2 focus-within:ring-ring">
+          <Upload className="h-3.5 w-3.5 shrink-0" aria-hidden /> Upload
           <input type="file" accept="image/*" className="sr-only" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
         </label>
-        <span className="ml-auto text-xs tabular-nums text-muted-foreground">
-          {shown.length} of {all.length}
-        </span>
       </div>
       <div className={cn("overflow-y-auto rounded-md border bg-background/40 p-2", height)}>
         {shown.length === 0 ? (
@@ -1151,8 +1148,7 @@ function StartingFrameStep(p: StepProps) {
     updateReel(r.id, (x) => {
       const fresh = imageId !== null && imageId !== x.cover.imageId;
       const id = imageId ?? x.cover.imageId;
-      const used = id ? [id, ...(x.cover.used ?? []).filter((y) => y !== id)] : x.cover.used;
-      const next = { ...x, uploads: upload ? [...x.uploads, upload] : x.uploads, cover: { ...x.cover, source: "image" as const, imageId: id, crop: fresh ? NO_CROP : x.cover.crop, used } };
+      const next = { ...x, uploads: upload ? [...x.uploads, upload] : x.uploads, cover: { ...x.cover, source: "image" as const, imageId: id, crop: fresh ? NO_CROP : x.cover.crop } };
       return next.cover.imageId ? asMade(next) : next;
     });
   const setCrop = (crop: Crop) => updateReel(r.id, (x) => asMade({ ...x, cover: { ...x.cover, crop } }));
@@ -1224,15 +1220,15 @@ function StartingFrameStep(p: StepProps) {
                 {app && <WherePicker app={app} value={where} onChange={setWhere} />}
               </>
             )}
-            {startsHere.length > 0 && <p className="text-center text-xs text-muted-foreground">Clip {startsHere.join(", ")} start{startsHere.length === 1 ? "s" : ""} from the picture. The hook isn't sent.</p>}
+            <p className="text-center text-xs text-muted-foreground">What people see on the profile and tap. Clip {startsHere.length ? startsHere.join(", ") : 1} start{startsHere.length > 1 ? "" : "s"} from the picture; the hook isn't sent.</p>
           </div>
         }
       >
-        <Hint>The reel's first picture, with the hook on top: what people see on the profile and tap. Clip 1 always starts from the picture.</Hint>
         <div className="grid gap-x-8 gap-y-5 2xl:grid-cols-2">
         <section aria-label="Picture" className="min-w-0 space-y-4">
-        <h3 className="text-sm font-semibold">Picture</h3>
-        <Hint className="-mt-3">No words on it. The hook goes on top, as its own layer.</Hint>
+        <h3 className="text-sm font-semibold">
+          Picture <span className="font-normal text-muted-foreground">· no words on it</span>
+        </h3>
         <Choice
           label="Where the picture comes from"
           value={cv.source}
@@ -1319,11 +1315,10 @@ function StartingFrameStep(p: StepProps) {
           ) : (
           <>
           <Hint>
-            {hookWords ? <>“{hookWords}”, from Words. </> : <span className="text-warning">No hook in Words yet. </span>}
+            {hookWords ? <>“{hookWords}” · </> : <span className="text-warning">No hook in Words yet · </span>}
             <button type="button" onClick={() => p.go("words")} className="underline underline-offset-2 hover:text-foreground">
-              Edit it in Words
+              Edit in Words
             </button>
-            . Its own layer on a see-through background, so the picture under it stays clean for the video.
           </Hint>
           <Choice
             label="Where the hook's look comes from"
@@ -1342,7 +1337,7 @@ function StartingFrameStep(p: StepProps) {
                   Describe the look <span className="font-normal text-muted-foreground">optional</span>
                 </Label>
                 <Input id="hook-look" className="h-9" value={hk.look} disabled={hookBusy} placeholder="Big bold white letters, the key word in yellow" onChange={(e) => setHook({ look: e.target.value })} />
-                <Hint>Made by GPT Image 2.6 on Leonardo with a see-through background. The picture goes along, so the hook fits it. Only the hook comes back.</Hint>
+                <Hint>GPT Image 2.6 on Leonardo: a see-through layer, made to fit the picture.</Hint>
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 <Button size="sm" variant={hk.made ? "outline" : "default"} disabled={!hookWords || !hasPicture || hookBusy || busy} onClick={makeHook}>
@@ -1358,7 +1353,7 @@ function StartingFrameStep(p: StepProps) {
                 </Button>
                 <MockTag />
                 {!hasPicture && <Hint>Make or pick the picture first: the hook is designed to fit it.</Hint>}
-                {hk.made > 0 && hasPicture && <Hint>Drag the hook on the preview to move it.</Hint>}
+                {hk.made > 0 && hasPicture && <Hint>Drag it on the preview to move it.</Hint>}
               </div>
             </>
           ) : (
@@ -1401,11 +1396,12 @@ function Gallery({ title, label, children, big }: { title: string; label: string
     </div>
   );
 }
-function GalleryTile({ on, label, title, onClick, children }: { on: boolean; label: string; title: string; onClick: () => void; children: ReactNode }) {
+function GalleryTile({ on, label, title, onClick, children, tag }: { on: boolean; label: string; title: string; onClick: () => void; children: ReactNode; tag?: string }) {
   return (
     <button type="button" role="radio" aria-checked={on} title={title} onClick={onClick} className={cn("min-w-0 overflow-hidden rounded-md border text-left outline-none focus-visible:ring-2 focus-visible:ring-ring", on ? "border-foreground ring-1 ring-foreground" : "hover:border-foreground/40")}>
       <span className="relative flex aspect-square items-center justify-center overflow-hidden bg-muted [container-type:inline-size]">
         {children}
+        {tag && <span className="absolute left-1 top-1 rounded bg-black/70 px-1 py-px text-[0.5625rem] font-medium uppercase tracking-wide text-white">{tag}</span>}
         {on && (
           <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-foreground text-background">
             <Check className="h-3 w-3" strokeWidth={3} aria-hidden />
@@ -1417,26 +1413,39 @@ function GalleryTile({ on, label, title, onClick, children }: { on: boolean; lab
   );
 }
 
-// The Picture column's history: every image this reel's starting frame used and every picture it generated.
+// The Picture column's history: every picture this reel generated (always kept) and every picture that was in use
+// when the step was saved. Each tile says which, and a generated one that was also saved says both.
 function PictureHistory({ c, r, onUseImage, onUseGenerated }: { c: Client; r: Reel; onUseImage: (id: string) => void; onUseGenerated: (v: number) => void }) {
   const cv = r.cover;
   const all = framePhotos(r, c);
-  const used = (cv.used ?? []).map((id) => all.find((x) => x.photo.id === id)).filter((x): x is (typeof all)[number] => !!x);
+  const savedKeys = [...new Set([...(cv.saves ?? [])].reverse().map((x) => x.picture))];
   const made = cv.generated ?? 0;
-  const generated = Array.from({ length: made }, (_, i) => made - i);
-  if (used.length + generated.length < 2) return null;
+  const genKeys = Array.from({ length: made }, (_, i) => `generated:${made - i}`);
+  const keys = [...new Set([...genKeys, ...savedKeys])];
+  if (keys.length === 0) return null;
+  const inUse = cv.source === "generate" ? `generated:${made}` : `image:${cv.imageId}`;
   return (
-    <Gallery title={`Used in this reel (${used.length + generated.length})`} label="Pictures this reel has used">
-      {used.map((x) => (
-        <GalleryTile key={x.photo.id} on={cv.source === "image" && cv.imageId === x.photo.id} label={x.owner} title={x.photo.name} onClick={() => onUseImage(x.photo.id)}>
-          {x.photo.previewUrl && <img src={x.photo.previewUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />}
-        </GalleryTile>
-      ))}
-      {generated.map((v) => (
-        <GalleryTile key={`g${v}`} on={cv.source === "generate" && v === made} label={`Generated v${v}`} title={`Generated picture, v${v}`} onClick={() => onUseGenerated(v)}>
-          <img src={GENERATED_COVER} alt="" className="absolute inset-0 h-full w-full object-cover" />
-        </GalleryTile>
-      ))}
+    <Gallery title="History" label="Pictures this reel generated or saved">
+      {keys.map((k) => {
+        const saved = savedKeys.includes(k);
+        const gen = k.startsWith("generated:");
+        const tag = gen && saved ? "Generated · saved" : gen ? "Generated" : "Saved";
+        if (gen) {
+          const v = Number(k.slice(10));
+          return (
+            <GalleryTile key={k} tag={tag} on={inUse === k} label={`Picture v${v}`} title={`Generated picture v${v}`} onClick={() => onUseGenerated(v)}>
+              <img src={GENERATED_COVER} alt="" className="absolute inset-0 h-full w-full object-cover" />
+            </GalleryTile>
+          );
+        }
+        const x = all.find((y) => y.photo.id === k.slice(6));
+        if (!x) return null;
+        return (
+          <GalleryTile key={k} tag={tag} on={inUse === k} label={x.owner} title={x.photo.name} onClick={() => onUseImage(x.photo.id)}>
+            {x.photo.previewUrl && <img src={x.photo.previewUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+          </GalleryTile>
+        );
+      })}
     </Gallery>
   );
 }
@@ -1447,11 +1456,12 @@ function HookHistory({ c, r, onUse }: { c: Client; r: Reel; onUse: (n: number) =
   const h = r.cover.hook;
   const ov = overlayOf(c, r);
   const bg = coverStill(c, r).src;
-  if (h.versions.length < 2) return null;
+  const saved = new Set((r.cover.saves ?? []).map((x) => x.look).filter((x): x is number => x !== null));
+  if (h.versions.length === 0) return null;
   return (
-    <Gallery big title={`Looks made (${h.versions.length})`} label="Hook looks">
+    <Gallery big title="History" label="Hook looks">
       {[...h.versions].reverse().map((v) => (
-        <GalleryTile key={v.n} on={h.source === "generate" && h.current === v.n} label={`Look ${v.n}`} title={v.look ? `Look ${v.n}: ${v.look}` : `Look ${v.n}`} onClick={() => onUse(v.n)}>
+        <GalleryTile key={v.n} tag={saved.has(v.n) ? "Generated · saved" : "Generated"} on={h.source === "generate" && h.current === v.n} label={`Look ${v.n}`} title={v.look ? `Look ${v.n}: ${v.look}` : `Look ${v.n}`} onClick={() => onUse(v.n)}>
           {bg && <img src={bg} alt="" className="absolute inset-0 h-full w-full scale-110 object-cover blur-[3px] brightness-75" />}
           <span className="relative w-[94%]">
             <HookArt text={ov.hook} look={(v.n - 1) % HOOK_LOOKS} />

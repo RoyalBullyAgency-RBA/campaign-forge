@@ -123,9 +123,12 @@ export const NO_CROP: Crop = { x: 50, y: 50, zoom: 1 };
 export type HookVersion = { n: number; look: string; picture: string };
 export type HookLayer = { source: "generate" | "upload"; look: string; made: number; current: number; versions: HookVersion[]; uploadUrl: string | null; pos: { x: number; y: number } };
 export const NEW_HOOK: HookLayer = { source: "generate", look: "", made: 0, current: 0, versions: [], uploadUrl: null, pos: { x: 50, y: 26 } };
-// used: every image this reel's starting frame has used, newest first, so an earlier one is one click away.
-// generated: how many pictures this reel's starting frame has generated; they're versions 1..generated.
-export type Cover = { source: FrameSource; prompt: Prompt; imageModel: ImageModelId; checked: string[]; seen: string[]; added?: string[]; imageId: string | null; crop: Crop; hook: HookLayer; used?: string[]; generated?: number };
+// History keeps two kinds of thing, and nothing else: what was generated (always kept, it cost money) and what was in
+// use each time the step was saved ("Save" or "Looks good"). Clicking around photos without saving leaves no trace.
+// saves: one snapshot per save, newest last: the picture ("image:<id>" or "generated:<v>") and the hook look in use
+// (a generated look's number, or an uploaded hook image). generated: how many pictures were generated (versions 1..n).
+export type FrameSave = { picture: string; look: number | null; hookUpload: string | null; at: string };
+export type Cover = { source: FrameSource; prompt: Prompt; imageModel: ImageModelId; checked: string[]; seen: string[]; added?: string[]; imageId: string | null; crop: Crop; hook: HookLayer; saves?: FrameSave[]; generated?: number };
 
 // ---- Clips ----
 // A reel is an ordered list of clips; a one-shot reel is a list of one. Each clip is what we see and what's said.
@@ -576,7 +579,7 @@ export function seedReels(clients: Client[]): Reel[] {
     words: words(topic, 1),
     writtenFrom: topic,
     writtenKind: "presenter",
-    cover: { source: "image", prompt: [], imageModel: "nano-banana-pro", checked: [], seen: [], imageId: photoId(c, "cricket-front.jpg"), crop: { x: 50, y: 40, zoom: 1.2 }, hook: NEW_HOOK, used: [photoId(c, "cricket-front.jpg") ?? ""] },
+    cover: { source: "image", prompt: [], imageModel: "nano-banana-pro", checked: [], seen: [], imageId: photoId(c, "cricket-front.jpg"), crop: { x: 50, y: 40, zoom: 1.2 }, hook: NEW_HOOK },
     uploads: [{ id: "ph-porch", name: "porch-wide.jpg" }],
   };
   partWay = {
@@ -607,7 +610,7 @@ export function seedReels(clients: Client[]): Reel[] {
     words: words(topic2, 0),
     writtenFrom: topic2,
     writtenKind: "presenter",
-    cover: { source: "image", prompt: [], imageModel: "nano-banana-pro", checked: [], seen: [], imageId: photoId(c, "dale-on-roof.jpg"), crop: NO_CROP, hook: { ...NEW_HOOK, look: "Big bold white letters, the key word in yellow", made: 1, current: 1, versions: [{ n: 1, look: "Big bold white letters, the key word in yellow", picture: `image:${photoId(c, "dale-on-roof.jpg")}` }] }, used: [photoId(c, "dale-on-roof.jpg") ?? ""] },
+    cover: { source: "image", prompt: [], imageModel: "nano-banana-pro", checked: [], seen: [], imageId: photoId(c, "dale-on-roof.jpg"), crop: NO_CROP, hook: { ...NEW_HOOK, look: "Big bold white letters, the key word in yellow", made: 1, current: 1, versions: [{ n: 1, look: "Big bold white letters, the key word in yellow", picture: `image:${photoId(c, "dale-on-roof.jpg")}` }] }, saves: [{ picture: `image:${photoId(c, "dale-on-roof.jpg")}`, look: 1, hookUpload: null, at: "yesterday" }] },
   };
   done = acceptAll(syncChecked(done, c), ["words", "frame"], { words: 1, frame: 1 });
   done = {
