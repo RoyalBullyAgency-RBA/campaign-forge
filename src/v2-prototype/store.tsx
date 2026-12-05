@@ -19,7 +19,7 @@ import {
   type Role,
   type VoiceModelId,
 } from "./data";
-import { basisNow, clipValues, newReel, picksKey, restoreValues, seedReels, valuesOf, type Reel, type StepKey } from "./reelData";
+import { basisNow, clipValues, hasLive, newReel, picksKey, restoreValues, seedReels, settled, valuesOf, withLiveResults, type LiveResults, type Reel, type StepKey } from "./reelData";
 import type { LiveTake } from "./live";
 
 export type ViewAs = Role | "Not staff";
@@ -86,6 +86,30 @@ function useStoreValue() {
       .catch(() => undefined);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => void loadAccount(), []);
+
+  // Reels made with real calls are kept by the dev server: read them once, then send each one again when it changes.
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    fetch("/api/live/reels")
+      .then(async (r) => {
+        if (!r.ok) return;
+        const saved = Object.values((await r.json()) as Record<string, Reel>).map(settled);
+        set((p) => ({ ...p, reels: [...p.reels.map((x) => saved.find((y) => y.id === x.id) ?? x), ...saved.filter((y) => !p.reels.some((x) => x.id === y.id))] }));
+      })
+      .catch(() => undefined)
+      .finally(() => setLoaded(true));
+  }, []);
+  useEffect(() => {
+    if (!loaded) return;
+    const t = window.setTimeout(() => {
+      for (const r of s.reels.filter(hasLive)) void fetch("/api/live/reels", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(r) }).catch(() => undefined);
+    }, 600);
+    return () => window.clearTimeout(t);
+  }, [s.reels, loaded]);
+  // Dev only: put a run's results back into a reel (window.__v2Restore("reel-id", results)).
+  useEffect(() => {
+    (window as unknown as { __v2Restore?: (id: string, res: LiveResults) => void }).__v2Restore = (id, res) => set((p) => ({ ...p, reels: p.reels.map((x) => (x.id === id ? withLiveResults(x, res) : x)) }));
+  }, []);
 
   const touch = (id: string, fn: (c: Client) => Client) =>
     set((p) => ({ ...p, clients: p.clients.map((c) => (c.id === id ? { ...fn(c), updatedAt: now(), updatedBy: ME } : c)) }));

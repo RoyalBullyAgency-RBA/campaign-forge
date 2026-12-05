@@ -693,6 +693,42 @@ function testDraft(c: Client): Reel {
   return { ...r, video: { ...r.video, clips: r.video.clips.map((k) => ({ ...k, name: shortName(k.see, c), namedFrom: proseOf(k.see, c) })) } };
 }
 
+// ---- Real results ----
+
+export const hasLive = (r: Reel) =>
+  Object.keys(r.cover.generatedUrls ?? {}).length > 0 || r.cover.hook.versions.some((v) => v.url) || r.video.clips.some((k) => Object.keys(k.liveTakes ?? {}).length > 0);
+
+// A reel read back from the dev server: nothing is still working, since the calls it waited on are gone.
+export const settled = (r: Reel): Reel => ({
+  ...r,
+  steps: Object.fromEntries(Object.entries(r.steps).map(([k, s]) => [k, { ...s, working: false }])) as Reel["steps"],
+  video: { ...r.video, clips: r.video.clips.map((k) => ({ ...k, working: false })) },
+});
+
+// Put a finished run's results back into a reel: the generated cover and hook layer (Words and Cover accepted), and one
+// take per clip in order. Video is left to review. Used once, 5 Dec, for the first real run, whose tab was lost.
+export type LiveResults = { cover: { url: string; id: string }; hook: { url: string; look: string }; takes: LiveTake[] };
+export function withLiveResults(r: Reel, res: LiveResults): Reel {
+  const at = new Date().toISOString();
+  let x: Reel = {
+    ...r,
+    cover: {
+      ...r.cover,
+      source: "generate",
+      generated: 1,
+      generatedUrls: { 1: res.cover.url },
+      generatedIds: { 1: res.cover.id },
+      hook: { ...r.cover.hook, source: "generate", look: res.hook.look, made: 1, current: 1, versions: [{ n: 1, look: res.hook.look, picture: "generated:1", url: res.hook.url }] },
+      saves: [{ picture: "generated:1", look: 1, hookUpload: null, at }],
+    },
+  };
+  x = acceptAll(x, ["words", "frame"], { words: 1, frame: 1 });
+  const withTakes: Reel = { ...x, video: { ...x.video, clips: x.video.clips.map((k, i) => (res.takes[i] ? { ...k, working: false, takes: 1, liveTakes: { 1: res.takes[i] }, madeWith: clipValues(x, k) } : k)) } };
+  x = { ...withTakes, video: { ...withTakes.video, clips: withTakes.video.clips.map((k) => (k.takes ? { ...k, madeFrame: picksKey(withTakes, k) } : k)) } };
+  const made = res.takes.length;
+  return { ...x, updatedAt: at, steps: { ...x.steps, video: { ...x.steps.video, working: false, made, madeWith: valuesOf(x, "video"), madeBasis: basisNow(x, "video"), accepted: null } } };
+}
+
 // ---- Images used as they are ----
 
 // Every photo that can be the cover, or a clip's start or end, as it is: the Profile's people and objects, then this

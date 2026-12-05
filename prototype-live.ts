@@ -25,6 +25,7 @@ export function prototypeLive(env: Record<string, string>): Plugin {
   const media = path.join(base, "media");
   const ledgerFile = path.join(base, "ledger.json");
   const uploadsFile = path.join(base, "uploads.json");
+  const reelsDir = path.join(base, "reels");
   const LEO = env.LEONARDO_API_KEY ?? "";
   const EL = env.ELEVENLABS_API_KEY ?? "";
   const jobs = new Map<string, Job>();
@@ -238,6 +239,7 @@ export function prototypeLive(env: Record<string, string>): Plugin {
     configureServer(server) {
       fs.mkdirSync(cap, { recursive: true });
       fs.mkdirSync(media, { recursive: true });
+      fs.mkdirSync(reelsDir, { recursive: true });
       server.middlewares.use("/api/live", async (req, res) => {
         const send = (status: number, body: unknown) => {
           res.statusCode = status;
@@ -252,6 +254,19 @@ export function prototypeLive(env: Record<string, string>): Plugin {
             const ext = path.extname(f);
             res.setHeader("content-type", ext === ".mp4" ? "video/mp4" : ext === ".png" ? "image/png" : ext === ".jpg" ? "image/jpeg" : ext === ".mp3" ? "audio/mpeg" : "application/octet-stream");
             return res.end(fs.readFileSync(f));
+          }
+          // Reels with real results, kept here so they survive a reload and open in any browser.
+          if (url.startsWith("/reels")) {
+            if (req.method === "GET") {
+              const all = Object.fromEntries(fs.readdirSync(reelsDir).filter((f) => f.endsWith(".json")).map((f) => [f.slice(0, -5), JSON.parse(fs.readFileSync(path.join(reelsDir, f), "utf8"))]));
+              return send(200, all);
+            }
+            if (req.method === "POST") {
+              const reel = JSON.parse(await readBody(req)) as { id?: string };
+              if (!reel.id || !/^[\w-]+$/.test(reel.id)) return send(400, { error: "A reel needs an id" });
+              fs.writeFileSync(path.join(reelsDir, `${reel.id}.json`), JSON.stringify(reel, null, 2));
+              return send(200, { saved: reel.id });
+            }
           }
           if (req.method === "GET" && url.startsWith("/status")) {
             const spent = ledger().reduce((a, x) => a + x.dollars, 0);
