@@ -253,7 +253,25 @@ export function prototypeLive(env: Record<string, string>): Plugin {
             if (!fs.existsSync(f)) return send(404, { error: "No such file" });
             const ext = path.extname(f);
             res.setHeader("content-type", ext === ".mp4" ? "video/mp4" : ext === ".png" ? "image/png" : ext === ".jpg" ? "image/jpeg" : ext === ".mp3" ? "audio/mpeg" : "application/octet-stream");
-            return res.end(fs.readFileSync(f));
+            // Byte ranges, so a browser can stream a clip and jump around in it instead of waiting for all of it.
+            const size = fs.statSync(f).size;
+            res.setHeader("accept-ranges", "bytes");
+            const m = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ""));
+            if (m && (m[1] || m[2])) {
+              const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+              const end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+              if (start > end || start >= size) {
+                res.statusCode = 416;
+                res.setHeader("content-range", `bytes */${size}`);
+                return res.end();
+              }
+              res.statusCode = 206;
+              res.setHeader("content-range", `bytes ${start}-${end}/${size}`);
+              res.setHeader("content-length", String(end - start + 1));
+              return fs.createReadStream(f, { start, end }).pipe(res);
+            }
+            res.setHeader("content-length", String(size));
+            return fs.createReadStream(f).pipe(res);
           }
           // Reels with real results, kept here so they survive a reload and open in any browser.
           if (url.startsWith("/reels")) {
