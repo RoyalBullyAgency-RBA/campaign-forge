@@ -120,9 +120,9 @@ export type Crop = { x: number; y: number; zoom: number };
 export const NO_CROP: Crop = { x: 50, y: 50, zoom: 1 };
 // History: every generated hook look is kept, in order, and each one records the picture it was designed on (the
 // picture went to the model as a reference). `current` is the version in use (0 = none yet). pos: the layer's centre,
-// in % of the frame. A hook version belongs to this reel's cover; it isn't shared with other reels.
+// in % of the frame; size: its width, in % of the frame (HOOK_SIZE if unset). A hook version belongs to this reel's cover; it isn't shared with other reels.
 export type HookVersion = { n: number; look: string; picture: string; url?: string };
-export type HookLayer = { source: "generate" | "upload"; look: string; made: number; current: number; versions: HookVersion[]; uploadUrl: string | null; pos: { x: number; y: number } };
+export type HookLayer = { source: "generate" | "upload"; look: string; made: number; current: number; versions: HookVersion[]; uploadUrl: string | null; pos: { x: number; y: number }; size?: number | undefined };
 export const NEW_HOOK: HookLayer = { source: "generate", look: "", made: 0, current: 0, versions: [], uploadUrl: null, pos: { x: 50, y: 26 } };
 // History keeps two kinds of thing, and nothing else: what was generated (always kept, it cost money) and what was in
 // use each time the step was saved ("Save" or "Looks good"). Clicking around photos without saving leaves no trace.

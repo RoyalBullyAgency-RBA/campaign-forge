@@ -3,7 +3,7 @@
 // the steps made from it out of date. Every model here is a timer and a placeholder: no API, no credits.
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
-import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Copy, Download, Eye, Film, GripVertical, Image as ImageIcon, Loader2, Play, Plus, Search, Trash2, Upload, Users, ZoomIn, ZoomOut } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Copy, Download, Eye, Film, GripVertical, Image as ImageIcon, Loader2, Maximize2, Pause, Play, Plus, RotateCcw, Search, Trash2, Upload, Users, Volume2, VolumeX, ZoomIn, ZoomOut } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -74,6 +74,7 @@ import {
   videoModel,
   viewOf,
   NO_CROP,
+  NEW_HOOK,
   type Clip,
   type Crop,
   type Prompt,
@@ -86,6 +87,7 @@ import {
   type View,
 } from "./reelData";
 import { fileRef, liveOn, runLive, useLive, type LiveRef, type LiveTake } from "./live";
+import { recordReel, trimTransparent, type Plan, type Sub } from "./reelExport";
 import { useStore } from "./store";
 import { Badge, Card, Hint, PageHeader, Section, Tag, timeAgo } from "./ui";
 
@@ -660,6 +662,354 @@ function TakeVideo({ take, moment, big }: { take: Take; moment: Moment; big?: bo
   );
 }
 
+// ---- The whole reel, played start to end: every clip in order, the overlay at its times, then the end card ----
+
+// Each take's real length, read from its file once and shared by every player and the download.
+const durations = new Map<string, number>();
+const durationSubs = new Set<() => void>();
+function useDurations(urls: string[]) {
+  const [, bump] = useState(0);
+  const key = urls.join("|");
+  useEffect(() => {
+    const f = () => bump((n) => n + 1);
+    durationSubs.add(f);
+    for (const u of key.split("|").filter(Boolean)) {
+      if (durations.has(u)) continue;
+      durations.set(u, NaN);
+      const v = document.createElement("video");
+      v.preload = "metadata";
+      v.onloadedmetadata = () => {
+        durations.set(u, v.duration);
+        durationSubs.forEach((g) => g());
+      };
+      v.src = u;
+    }
+    return () => void durationSubs.delete(f);
+  }, [key]);
+}
+
+type Seg = { take: Take; at: number; dur: number };
+// When each part is on screen, in seconds from the reel's start. hookTo: when the hook goes (the Start moment ends).
+type Timeline = { segs: Seg[]; clipsEnd: number; endSec: number; total: number; hookTo: number; logoFrom: number; badgeFrom: number; subs: Sub[] };
+
+function useTimeline(c: Client, r: Reel, bare?: boolean): Timeline {
+  const takes = r.video.clips.map((k, i) => takeFor(r, i, k.takes || 1));
+  useDurations(takes.map((x) => x.video));
+  let at = 0;
+  const subs: Sub[] = [];
+  const segs = r.video.clips.map((k, i) => {
+    const d = durations.get(takes[i].video);
+    const dur = d && Number.isFinite(d) ? d : k.seconds;
+    // Subtitles: each line a few words at a time, spread over the clip by word count.
+    const lines = spoken(k).map((l) => l.words.trim().split(/\s+/).filter(Boolean));
+    const n = lines.reduce((a, l) => a + l.length, 0);
+    let w = 0;
+    for (const l of lines)
+      for (let j = 0; j < l.length; j += 6) {
+        const take = l.slice(j, j + 6);
+        subs.push({ from: at + 0.2 + (w / n) * (dur - 0.4), to: at + 0.2 + ((w + take.length) / n) * (dur - 0.4), text: take.join(" ") });
+        w += take.length;
+      }
+    const s = { take: takes[i], at, dur };
+    at += dur;
+    return s;
+  });
+  const clipsEnd = at;
+  const endSec = !bare && r.overlay.endCard ? REEL_KINDS[r.words.kind].endSeconds : 0;
+  const hookTo = r.overlay.hook ? Math.min(r.overlay.hookSeconds, clipsEnd) : 0.5;
+  const logoFrom = r.overlay.hook ? hookTo : 0;
+  const saidAt = numberSaidIn(c, r);
+  return { segs, clipsEnd, endSec, total: clipsEnd + endSec, hookTo, logoFrom, badgeFrom: saidAt >= 0 ? (segs[saidAt]?.at ?? logoFrom) : logoFrom, subs: r.overlay.subtitles && !bare ? subs : [] };
+}
+
+const momentAt = (tl: Timeline, x: number): Moment => (tl.endSec && x >= tl.clipsEnd ? "end" : x < tl.hookTo ? "hook" : "main");
+const momentStart = (tl: Timeline, m: Moment) => (m === "hook" ? 0 : m === "main" ? Math.min(tl.hookTo + 0.05, Math.max(0, tl.clipsEnd - 0.1)) : tl.clipsEnd);
+const clock = (n: number) => `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, "0")}`;
+
+// What code lays on top of the clips at time t, or the end card.
+function OverlayAt({ ov, tl, t }: { ov: Overlay; tl: Timeline; t: number }) {
+  if (tl.endSec && t >= tl.clipsEnd) return <MockMedia kind="video" version={0} label="End card" overlay={ov} moment="end" className="absolute inset-0 rounded-none border-0 shadow-none" />;
+  const sub = tl.subs.find((s) => t >= s.from && t < s.to);
+  const presenter = ov.kind === "presenter";
+  return (
+    <>
+      {t < tl.hookTo && <HookOnTop ov={ov} />}
+      {presenter && ov.showLogo && ov.logo && t >= tl.logoFrom && (
+        <span className="pointer-events-none absolute right-[3cqw] top-[3cqw] overflow-hidden rounded bg-white/90 p-[1cqw] text-[3.4cqw] font-bold" style={{ color: ov.main }}>
+          {ov.logoLight ? <img src={ov.logoLight} alt="Logo" className="h-[13cqw] w-[13cqw] object-contain" /> : "LOGO"}
+        </span>
+      )}
+      {presenter && ov.showBadge && ov.phone && t >= tl.badgeFrom && (
+        <span className="pointer-events-none absolute bottom-[16%] right-[3cqw] rounded-[1.5cqw] px-[3cqw] py-[1.5cqw] text-right text-[3.4cqw] font-bold leading-tight tabular-nums text-white" style={{ background: ov.accent }}>
+          Give Us a Call
+          <br />
+          {ov.phone}
+        </span>
+      )}
+      {sub && (
+        <span className="pointer-events-none absolute inset-x-[8cqw] bottom-[27%] text-center">
+          <span className="rounded-[1cqw] bg-black/70 px-[2cqw] py-[0.8cqw] text-[4.4cqw] font-semibold leading-snug text-white [box-decoration-break:clone]">{sub.text}</span>
+        </span>
+      )}
+    </>
+  );
+}
+
+type PlayerProps = { c: Client; r: Reel; app?: Platform | null; moment?: Moment; setMoment?: (m: Moment) => void; startAt?: number; autoPlay?: boolean; compact?: boolean; bare?: boolean; onEnlarge?: (t: number) => void };
+
+// Plays the whole reel once, start to end, and stops (play again from the button). Click the picture to pause.
+// The strip under it shows every part in order; click or drag it to go anywhere.
+function ReelPlayer({ c, r, app = null, moment, setMoment, startAt = 0, autoPlay, compact, bare, onEnlarge }: PlayerProps) {
+  const tl = useTimeline(c, r, bare);
+  const ov = overlayOf(c, r);
+  const tlRef = useRef(tl);
+  tlRef.current = tl;
+  const vids = useRef<(HTMLVideoElement | null)[]>([]);
+  const music = useRef<HTMLAudioElement>(null);
+  const [t, setT] = useState(startAt);
+  const tRef = useRef(startAt);
+  const [playing, setPlaying] = useState(false);
+  const [muted, setMuted] = useState(!!compact);
+  const lastSeg = useRef(-2);
+  const segAt = (x: number) => (x >= tlRef.current.clipsEnd ? -1 : tlRef.current.segs.findIndex((s) => x < s.at + s.dur));
+  const mu = r.overlay.music?.url ? r.overlay.music : null;
+
+  const syncMusic = (x: number, play: boolean) => {
+    const m = music.current;
+    if (!m || !mu) return;
+    const T = tlRef.current;
+    const left = Math.min(T.total, mu.seconds) - x;
+    if (left <= 0) return m.pause();
+    if (Math.abs(m.currentTime - x) > 0.3) m.currentTime = x;
+    m.volume = 0.25 * Math.max(0, Math.min(1, left / 2));
+    if (play && m.paused) void m.play().catch(() => undefined);
+    if (!play) m.pause();
+  };
+  // Put every clip where time x says, without playing.
+  const place = (x: number) => {
+    const T = tlRef.current;
+    const i = segAt(x);
+    const shown = i >= 0 ? i : T.endSec ? -1 : T.segs.length - 1;
+    vids.current.forEach((v, j) => {
+      if (!v) return;
+      v.pause();
+      if (j === shown) v.currentTime = Math.min(x - T.segs[j].at, T.segs[j].dur - 0.05);
+    });
+    lastSeg.current = i;
+    syncMusic(x, false);
+  };
+  const seek = (x: number) => {
+    const y = clampTo(x, 0, tlRef.current.total);
+    tRef.current = y;
+    setT(y);
+    place(y);
+  };
+
+  useEffect(() => {
+    if (!playing) return;
+    if (tRef.current >= tlRef.current.total - 0.05) seek(0);
+    let raf = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      const T = tlRef.current;
+      const dt = (now - last) / 1000;
+      last = now;
+      let x = tRef.current;
+      const i = segAt(x);
+      if (i >= 0) {
+        const s = T.segs[i];
+        const v = vids.current[i];
+        if (i !== lastSeg.current) {
+          lastSeg.current = i;
+          vids.current.forEach((w, j) => j !== i && w?.pause());
+          if (v) v.currentTime = Math.max(0, x - s.at);
+        }
+        if (!v) x += dt;
+        else {
+          if (v.paused && !v.ended) void v.play().catch(() => undefined);
+          x = v.ended || v.currentTime >= s.dur - 0.03 ? s.at + s.dur : Math.max(x, s.at + v.currentTime);
+        }
+      } else {
+        if (lastSeg.current !== -1) vids.current.forEach((w) => w?.pause());
+        lastSeg.current = -1;
+        x += dt;
+      }
+      syncMusic(x, true);
+      if (x >= T.total) {
+        tRef.current = T.total;
+        setT(T.total);
+        setPlaying(false);
+        return;
+      }
+      tRef.current = x;
+      setT(x);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+      vids.current.forEach((w) => w?.pause());
+      music.current?.pause();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing]);
+
+  useEffect(() => {
+    if (startAt) seek(startAt);
+    if (autoPlay) setPlaying(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // The Start / Throughout / End card buttons jump there; playing past a boundary moves the buttons along.
+  const now = momentAt(tl, t);
+  const told = useRef<Moment | undefined>(moment);
+  useEffect(() => {
+    if (now !== told.current) {
+      told.current = now;
+      setMoment?.(now);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [now]);
+  useEffect(() => {
+    if (moment && moment !== momentAt(tlRef.current, tRef.current)) {
+      told.current = moment;
+      seek(momentStart(tlRef.current, moment));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [moment]);
+
+  const i = segAt(t);
+  const shown = i >= 0 ? i : tl.endSec ? -1 : tl.segs.length - 1;
+  const ended = t >= tl.total - 0.05;
+  const toggle = () => setPlaying((p) => !p);
+  const pct = (x: number) => `${(x / Math.max(tl.total, 0.001)) * 100}%`;
+  const strip = useRef<HTMLDivElement>(null);
+  const scrub = useRef(false);
+  const seekAtPointer = (clientX: number) => {
+    const b = strip.current?.getBoundingClientRect();
+    if (b) seek(((clientX - b.left) / b.width) * tl.total);
+  };
+
+  return (
+    <div className="space-y-1.5">
+      <figure
+        aria-label={`The reel, ${clock(t)} of ${clock(tl.total)}`}
+        onClick={toggle}
+        className="relative mx-auto aspect-[9/16] w-full cursor-pointer select-none overflow-hidden rounded-xl border bg-black shadow-sm [container-type:inline-size]"
+      >
+        {tl.segs.map((s, j) => (
+          <video
+            key={`${j}-${s.take.video}`}
+            ref={(el) => (vids.current[j] = el)}
+            src={s.take.video}
+            poster={j === 0 ? s.take.first : undefined}
+            muted={muted}
+            playsInline
+            preload={compact ? "metadata" : "auto"}
+            className={cn("pointer-events-none absolute inset-0 h-full w-full object-cover", j === shown ? "opacity-100" : "opacity-0")}
+          />
+        ))}
+        {!bare && <OverlayAt ov={ov} tl={tl} t={t} />}
+        {app && <AppChrome app={app} name={ov.name} caption={r.words.caption || ov.hook} />}
+        {!playing && (
+          <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <span className="flex h-[15cqw] w-[15cqw] items-center justify-center rounded-full bg-black/55 text-white">{ended ? <RotateCcw className="h-[7cqw] w-[7cqw]" /> : <Play className="h-[7cqw] w-[7cqw]" />}</span>
+          </span>
+        )}
+        {mu && <audio ref={music} src={mu.url} muted={muted} preload="auto" />}
+      </figure>
+      <div className="flex items-center gap-1">
+        <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0" aria-label={playing ? "Pause" : ended ? "Play again from the start" : "Play"} onClick={toggle}>
+          {playing ? <Pause aria-hidden /> : ended ? <RotateCcw aria-hidden /> : <Play aria-hidden />}
+        </Button>
+        <span className="text-xs tabular-nums text-muted-foreground">
+          {clock(t)} / {clock(tl.total)}
+        </span>
+        <span className="ml-auto flex">
+          <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={muted ? "Sound on" : "Sound off"} onClick={() => setMuted((m) => !m)}>
+            {muted ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}
+          </Button>
+          {onEnlarge && (
+            <Button
+              size="icon"
+              variant="ghost"
+              className="h-7 w-7"
+              aria-label="See it larger"
+              onClick={() => {
+                setPlaying(false);
+                onEnlarge(tRef.current);
+              }}
+            >
+              <Maximize2 aria-hidden />
+            </Button>
+          )}
+        </span>
+      </div>
+      {/* Every part of the reel in order, to scale. The bar above the clips is how long the hook stays. */}
+      <div
+        ref={strip}
+        role="slider"
+        tabIndex={0}
+        aria-label="Where in the reel"
+        aria-valuemin={0}
+        aria-valuemax={Math.round(tl.total)}
+        aria-valuenow={Math.round(t)}
+        aria-valuetext={`${clock(t)} of ${clock(tl.total)}, ${now === "hook" ? "start" : now === "main" ? `clip ${i + 1}` : "end card"}`}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          scrub.current = true;
+          seekAtPointer(e.clientX);
+        }}
+        onPointerMove={(e) => scrub.current && seekAtPointer(e.clientX)}
+        onPointerUp={() => (scrub.current = false)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+            e.preventDefault();
+            seek(tRef.current + (e.key === "ArrowLeft" ? -1 : 1));
+          } else if (e.key === " ") {
+            e.preventDefault();
+            toggle();
+          }
+        }}
+        className={cn("relative cursor-pointer touch-none select-none rounded outline-none focus-visible:ring-2 focus-visible:ring-ring", compact ? "h-3" : "h-7")}
+      >
+        {r.overlay.hook && !bare && <span className="absolute left-0 top-0 h-[3px] rounded-full bg-amber-400" style={{ width: pct(tl.hookTo) }} title="Hook" />}
+        {tl.segs.map((s, j) => (
+          <span key={j} className={cn("absolute bottom-0 flex items-center justify-center overflow-hidden rounded-sm text-[0.625rem] font-medium text-foreground/70", compact ? "top-[3px]" : "top-[5px]", j % 2 ? "bg-muted-foreground/25" : "bg-muted-foreground/40")} style={{ left: `calc(${pct(s.at)} + 1px)`, width: `calc(${pct(s.dur)} - 2px)` }}>
+            {!compact && `Clip ${j + 1}`}
+          </span>
+        ))}
+        {tl.endSec > 0 && (
+          <span className={cn("absolute bottom-0 flex items-center justify-center overflow-hidden rounded-sm text-[0.625rem] font-medium text-white", compact ? "top-[3px]" : "top-[5px]")} style={{ left: `calc(${pct(tl.clipsEnd)} + 1px)`, width: `calc(${pct(tl.endSec)} - 1px)`, background: ov.main }}>
+            {!compact && "End"}
+          </span>
+        )}
+        <span className="pointer-events-none absolute -bottom-0.5 -top-0.5 w-0.5 -translate-x-1/2 rounded-full bg-foreground" style={{ left: pct(t) }} />
+      </div>
+    </div>
+  );
+}
+
+// The reel as one timed plan, for the download: the same parts at the same times as the player.
+async function planOf(c: Client, r: Reel, tl: Timeline): Promise<Plan> {
+  const ov = overlayOf(c, r);
+  const h = r.cover.hook;
+  const url = hookImageUrl(h);
+  const img = url ? await trimTransparent(url) : null;
+  const presenter = ov.kind === "presenter";
+  return {
+    clips: tl.segs.map((s) => ({ url: s.take.video, at: s.at, dur: s.dur })),
+    clipsEnd: tl.clipsEnd,
+    total: tl.total,
+    hook: ov.showHook && presenter && (img || (h.source === "generate" && h.current && ov.hook)) ? { to: tl.hookTo, img, text: ov.hook, pos: h.pos, size: hookSize(h) } : null,
+    logo: presenter && ov.showLogo && ov.logoLight ? { url: ov.logoLight, from: tl.logoFrom } : null,
+    badge: presenter && ov.showBadge && ov.phone ? { from: tl.badgeFrom, phone: ov.phone, bg: ov.accent } : null,
+    subs: tl.subs,
+    end: tl.endSec ? { bg: ov.main, accent: ov.accent, logo: ov.logoDark, name: ov.name, tagline: ov.tagline, phone: ov.phone, email: ov.email, website: ov.website } : null,
+    music: r.overlay.music?.url ? { url: r.overlay.music.url, seconds: r.overlay.music.seconds } : null,
+  };
+}
+
 function Placeholder({ children, className, working }: { children: ReactNode; className?: string; working?: boolean }) {
   return (
     <Frame916 label="Not made yet" className={cn("border-dashed bg-transparent shadow-none", className)}>
@@ -694,7 +1044,10 @@ function ReelSoFar({ c, r, at }: { c: Client; r: Reel; at: StepKey }) {
       <p className="mb-2 px-2.5 text-xs font-medium text-muted-foreground">The reel so far</p>
       <div className="max-w-[11rem] px-2.5">
         {videoV ? (
-          <MockMedia kind="video" version={videoV} label={status} seconds={reelSeconds(r)} overlay={withOverlay ? overlayOf(c, r) : undefined} take={takeFor(r, 0, r.video.clips[0]?.takes ?? 1)} />
+          <>
+            <ReelPlayer c={c} r={r} compact bare={!withOverlay} />
+            <p className="mt-1 text-[0.6875rem] text-muted-foreground">{status}</p>
+          </>
         ) : frameV && coverStill(c, r).src ? (
           <Frame916 label={status}>
             <CroppedImg src={coverStill(c, r).src!} crop={r.cover.crop} />
@@ -777,7 +1130,7 @@ function coverStill(c: Client, r: Reel): StillProps & { name: string } {
     return x.photo.previewUrl ? { src: x.photo.previewUrl, crop: cv.crop, name: x.photo.name } : { mock: 7, name: x.photo.name };
   }
   const v = cv.generated ?? 0;
-  return v ? { src: coverSrc(r, v), name: `Generated, v${v}` } : { name: "No picture yet", empty: "No picture yet" };
+  return v ? { src: coverSrc(r, v), crop: cv.crop, name: `Generated, v${v}` } : { name: "No picture yet", empty: "No picture yet" };
 }
 
 // Every photo that can be used as it is: the Profile's people and objects, then this reel's uploads. A search, a
@@ -986,59 +1339,108 @@ function HookArt({ text, look }: { text: string; look: number }) {
   );
 }
 
-// The hook layer where it sits on the frame. With `onMove` it can be dragged.
-function HookOnTop({ ov, onMove }: { ov: Overlay; onMove?: (pos: { x: number; y: number }) => void }) {
-  const drag = useRef<{ x: number; y: number; from: { x: number; y: number }; w: number; h: number } | null>(null);
-  if (!ov.showHook || !ov.hook) return null;
-  if (ov.kind === "mascot") return <span className="pointer-events-none absolute right-[5cqw] top-[18%] max-w-[70%] select-none rounded-[5cqw] rounded-br-sm bg-white px-[3.5cqw] py-[2cqw] text-[4.4cqw] font-bold leading-tight text-neutral-900 shadow">{ov.hook}</span>;
+// The hook's width in % of the frame when it hasn't been resized, and the range it can be resized in.
+const HOOK_SIZE = 70;
+const HOOK_MIN = 25;
+const HOOK_MAX = 100;
+const hookSize = (h: HookLayer) => h.size ?? HOOK_SIZE;
+
+// The hook layer's image (generated or uploaded), trimmed to its lettering; null for a mock look or none yet.
+function hookImageUrl(h: HookLayer): string | null {
+  if (h.source === "upload") return h.uploadUrl;
+  return h.versions.find((v) => v.n === h.current)?.url ?? null;
+}
+function useTrimmed(url: string | null) {
+  const [out, setOut] = useState<{ url: string; src: string } | null>(null);
+  useEffect(() => {
+    if (!url) return;
+    let live = true;
+    trimTransparent(url).then(
+      (src) => live && setOut({ url, src }),
+      () => live && setOut({ url, src: url }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [url]);
+  return url && out?.url === url ? out.src : null;
+}
+
+function TrimmedImg({ url }: { url: string }) {
+  const src = useTrimmed(url);
+  return src ? <img src={src} alt="" draggable={false} className="block w-full" /> : null;
+}
+
+type HookPatch = { pos?: { x: number; y: number }; size?: number | undefined };
+
+// The hook layer where it sits on the frame: its lettering only, centred on `pos`, `size` % of the frame wide. With
+// `onChange` it can be dragged to move it and resized from its corner (arrow keys and + / - too).
+function HookOnTop({ ov, onChange }: { ov: Overlay; onChange?: (p: HookPatch) => void }) {
+  const drag = useRef<{ x: number; y: number; from: { x: number; y: number }; size: number; w: number; h: number; resize: boolean } | null>(null);
   const h = ov.hookLayer;
-  const art = h.source === "upload" ? (h.uploadUrl ? <img src={h.uploadUrl} alt="" draggable={false} className="block w-full" /> : null) : h.current ? (
-    h.versions.find((v) => v.n === h.current)?.url ? <img src={h.versions.find((v) => v.n === h.current)?.url} alt="" draggable={false} className="block w-full" /> : <HookArt text={ov.hook} look={(h.current - 1) % HOOK_LOOKS} />
-  ) : null;
+  const img = useTrimmed(hookImageUrl(h));
+  if (!ov.showHook) return null;
+  if (ov.kind === "mascot") return ov.hook ? <span className="pointer-events-none absolute right-[5cqw] top-[18%] max-w-[70%] select-none rounded-[5cqw] rounded-br-sm bg-white px-[3.5cqw] py-[2cqw] text-[4.4cqw] font-bold leading-tight text-neutral-900 shadow">{ov.hook}</span> : null;
+  const size = hookSize(h);
+  const art = hookImageUrl(h) ? (img ? <img src={img} alt="" draggable={false} className="pointer-events-none block w-full" /> : null) : h.source === "generate" && h.current && ov.hook ? <HookArt text={ov.hook} look={(h.current - 1) % HOOK_LOOKS} /> : null;
   if (!art) return null;
+  const start = (e: ReactPointerEvent<HTMLElement>, resize: boolean) => {
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const frame = (resize ? e.currentTarget.parentElement!.parentElement! : e.currentTarget.parentElement!).getBoundingClientRect();
+    drag.current = { x: e.clientX, y: e.clientY, from: h.pos, size, w: frame.width, h: frame.height, resize };
+  };
+  const move = (e: ReactPointerEvent<HTMLElement>) => {
+    const d = drag.current;
+    if (!d || !onChange) return;
+    e.stopPropagation();
+    if (d.resize) onChange({ size: Math.round(clampTo(d.size + ((e.clientX - d.x) / d.w) * 200, HOOK_MIN, HOOK_MAX)) });
+    else onChange({ pos: { x: Math.round(clampTo(d.from.x + ((e.clientX - d.x) / d.w) * 100, 5, 95)), y: Math.round(clampTo(d.from.y + ((e.clientY - d.y) / d.h) * 100, 3, 97)) } });
+  };
   return (
     <span
-      role={onMove ? "slider" : undefined}
-      aria-label={onMove ? "The hook. Drag it to move it; arrow keys work too." : undefined}
-      aria-valuetext={onMove ? `${h.pos.x}% across, ${h.pos.y}% down` : undefined}
-      tabIndex={onMove ? 0 : undefined}
-      onPointerDown={
-        onMove
-          ? (e) => {
-              e.stopPropagation();
-              e.currentTarget.setPointerCapture(e.pointerId);
-              const box = e.currentTarget.parentElement!.getBoundingClientRect();
-              drag.current = { x: e.clientX, y: e.clientY, from: h.pos, w: box.width, h: box.height };
-            }
-          : undefined
-      }
-      onPointerMove={(e) => {
-        const d = drag.current;
-        if (!d || !onMove) return;
-        onMove({ x: Math.round(clampTo(d.from.x + ((e.clientX - d.x) / d.w) * 100, 10, 90)), y: Math.round(clampTo(d.from.y + ((e.clientY - d.y) / d.h) * 100, 5, 95)) });
-      }}
+      role={onChange ? "slider" : undefined}
+      aria-label={onChange ? "The hook. Drag it to move it, drag its corner to resize it; arrow keys and + or - work too." : undefined}
+      aria-valuetext={onChange ? `${h.pos.x}% across, ${h.pos.y}% down, ${size}% wide` : undefined}
+      tabIndex={onChange ? 0 : undefined}
+      onPointerDown={onChange ? (e) => start(e, false) : undefined}
+      onPointerMove={move}
       onPointerUp={() => (drag.current = null)}
       onKeyDown={
-        onMove
+        onChange
           ? (e) => {
               const m: Record<string, [number, number]> = { ArrowLeft: [-2, 0], ArrowRight: [2, 0], ArrowUp: [0, -2], ArrowDown: [0, 2] };
-              if (!m[e.key]) return;
+              const grow = e.key === "+" || e.key === "=" ? 4 : e.key === "-" ? -4 : 0;
+              if (!m[e.key] && !grow) return;
               e.preventDefault();
               e.stopPropagation();
-              onMove({ x: clampTo(h.pos.x + m[e.key][0], 10, 90), y: clampTo(h.pos.y + m[e.key][1], 5, 95) });
+              if (grow) onChange({ size: clampTo(size + grow, HOOK_MIN, HOOK_MAX) });
+              else onChange({ pos: { x: clampTo(h.pos.x + m[e.key][0], 5, 95), y: clampTo(h.pos.y + m[e.key][1], 3, 97) } });
             }
           : undefined
       }
-      className={cn("absolute w-[88%] -translate-x-1/2 -translate-y-1/2 select-none", onMove ? "cursor-move rounded outline-none ring-white/70 hover:ring-1 focus-visible:ring-2" : "pointer-events-none")}
-      style={{ left: `${h.pos.x}%`, top: `${h.pos.y}%` }}
+      className={cn("absolute block -translate-x-1/2 -translate-y-1/2 select-none [container-type:inline-size]", onChange ? "group/hook cursor-move rounded outline-dashed outline-1 outline-white/0 hover:outline-white/80 focus-visible:outline-white" : "pointer-events-none")}
+      style={{ left: `${h.pos.x}%`, top: `${h.pos.y}%`, width: `${size}%` }}
     >
       {art}
+      {onChange && (
+        <span
+          aria-hidden
+          onPointerDown={(e) => start(e, true)}
+          onPointerMove={move}
+          onPointerUp={(e) => {
+            e.stopPropagation();
+            drag.current = null;
+          }}
+          className="absolute -bottom-1.5 -right-1.5 h-3.5 w-3.5 cursor-nwse-resize rounded-sm border border-neutral-900 bg-white opacity-0 shadow group-hover/hook:opacity-100 group-focus-visible/hook:opacity-100"
+        />
+      )}
     </span>
   );
 }
 
 // Move and zoom an image inside the 9:16 cover. Drag to move, scroll or the slider to zoom; arrows and + / - too.
-function CropEditor({ src, name, crop, onChange, ov, onHookMove }: { src: string; name: string; crop: Crop; onChange: (c: Crop) => void; ov: Overlay; onHookMove?: (pos: { x: number; y: number }) => void }) {
+function CropEditor({ src, name, crop, onChange, ov, onHook }: { src: string; name: string; crop: Crop; onChange: (c: Crop) => void; ov: Overlay; onHook?: (p: HookPatch) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const latest = useRef({ crop, onChange });
   latest.current = { crop, onChange };
@@ -1087,7 +1489,7 @@ function CropEditor({ src, name, crop, onChange, ov, onHookMove }: { src: string
         className="relative mx-auto aspect-[9/16] w-full cursor-grab touch-none select-none overflow-hidden rounded-xl border bg-muted shadow-sm outline-none [container-type:inline-size] focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
       >
         <CroppedImg src={src} crop={crop} />
-        <HookOnTop ov={ov} onMove={onHookMove} />
+        <HookOnTop ov={ov} onChange={onHook} />
       </div>
       <div className="flex items-center gap-2">
         <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0" aria-label="Zoom out" disabled={crop.zoom <= 1} onClick={() => onChange({ ...crop, zoom: clampTo(Math.round((crop.zoom - 0.1) * 100) / 100, 1, 3) })}>
@@ -1101,7 +1503,7 @@ function CropEditor({ src, name, crop, onChange, ov, onHookMove }: { src: string
           Reset
         </Button>
       </div>
-      <Hint className="text-center">Drag the picture to move it, scroll to zoom. Drag the hook to move the hook.</Hint>
+      <Hint className="text-center">Drag the picture to move it, scroll to zoom. Drag the hook to move it, its corner to resize it.</Hint>
     </div>
   );
 }
@@ -1144,12 +1546,12 @@ function StartingFrameStep(p: StepProps) {
         const out = await runLive<{ url: string; leonardoId: string }>("cover", { prompt: `${prose} Vertical 9:16 photo. No text, captions or logos.`, refs, model: cv.imageModel });
         return (x) => {
           const n = (x.cover.generated ?? 0) + 1;
-          return { ...x, cover: { ...x.cover, generated: n, generatedUrls: { ...(x.cover.generatedUrls ?? {}), [n]: out.url }, generatedIds: { ...(x.cover.generatedIds ?? {}), [n]: out.leonardoId } } };
+          return { ...x, cover: { ...x.cover, crop: NO_CROP, generated: n, generatedUrls: { ...(x.cover.generatedUrls ?? {}), [n]: out.url }, generatedIds: { ...(x.cover.generatedIds ?? {}), [n]: out.leonardoId } } };
         };
       });
       return;
     }
-    runStep(r.id, "frame", undefined, (x) => ({ ...x, cover: { ...x.cover, generated: (x.cover.generated ?? 0) + 1 } }));
+    runStep(r.id, "frame", undefined, (x) => ({ ...x, cover: { ...x.cover, crop: NO_CROP, generated: (x.cover.generated ?? 0) + 1 } }));
   };
   const addPhoto = (id: string, upload?: Photo) => {
     updateReel(r.id, (x) => ({ ...x, uploads: upload ? [...x.uploads, upload] : x.uploads, cover: { ...x.cover, added: [...(x.cover.added ?? []), id], checked: x.cover.checked.length < model.refLimit ? [...x.cover.checked, id] : x.cover.checked } }));
@@ -1174,6 +1576,8 @@ function StartingFrameStep(p: StepProps) {
       return next.cover.imageId ? asMade(next) : next;
     });
   const setCrop = (crop: Crop) => updateReel(r.id, (x) => asMade({ ...x, cover: { ...x.cover, crop } }));
+  // A generated picture can be moved and zoomed too. That isn't a new picture, so no new version.
+  const setGenCrop = (crop: Crop) => updateReel(r.id, (x) => ({ ...x, cover: { ...x.cover, crop } }));
   const ov = overlayOf(c, r);
   const [app, setApp] = useApp(null);
   const [where, setWhere] = useState<Where>("profile");
@@ -1187,7 +1591,7 @@ function StartingFrameStep(p: StepProps) {
     <MockMedia kind="frame" version={all.indexOf(picked) + 7} label={picked.photo.name} className="absolute inset-0 rounded-none border-0" />
   ) : !usingImage && st.made ? (
     <>
-      <img src={coverSrc(r, cv.generated ?? 0)} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" />
+      <CroppedImg src={coverSrc(r, cv.generated ?? 0)} crop={cv.crop} />
       <HookOnTop ov={ov} />
     </>
   ) : null;
@@ -1235,7 +1639,7 @@ function StartingFrameStep(p: StepProps) {
               )
             ) : usingImage ? (
               picked?.photo.previewUrl ? (
-                <CropEditor key={picked.photo.id} src={picked.photo.previewUrl} name={picked.photo.name} crop={cv.crop} onChange={setCrop} ov={ov} onHookMove={(pos) => setHook({ pos })} />
+                <CropEditor key={picked.photo.id} src={picked.photo.previewUrl} name={picked.photo.name} crop={cv.crop} onChange={setCrop} ov={ov} onHook={setHook} />
               ) : picked ? (
                 <MockMedia kind="frame" version={all.indexOf(picked) + 7} label={`${picked.photo.name} (${picked.owner})`} />
               ) : (
@@ -1244,10 +1648,7 @@ function StartingFrameStep(p: StepProps) {
             ) : busy ? (
               <Placeholder working>Making the picture…</Placeholder>
             ) : st.made ? (
-              <Frame916 label={`Picture v${st.made}${changed ? " (from the earlier prompt)" : ""}`}>
-                <img src={coverSrc(r, cv.generated ?? 0)} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" />
-                <HookOnTop ov={ov} onMove={(pos) => setHook({ pos })} />
-              </Frame916>
+              <CropEditor key={`generated-${cv.generated ?? 0}`} src={coverSrc(r, cv.generated ?? 0)} name={`Picture v${st.made}${changed ? " (from the earlier prompt)" : ""}`} crop={cv.crop} onChange={setGenCrop} ov={ov} onHook={setHook} />
             ) : (
               <Placeholder>No picture yet. It shows here, 9:16, once it's made.</Placeholder>
             )}
@@ -1274,7 +1675,7 @@ function StartingFrameStep(p: StepProps) {
             { key: "image", text: "Use an image" },
             { key: "generate", text: "Generate it" },
           ]}
-          onChange={(v) => (v === "image" ? useImage(null) : setCover((x) => ({ ...x, source: "generate" })))}
+          onChange={(v) => (v === "image" ? useImage(null) : setCover((x) => ({ ...x, source: "generate", crop: NO_CROP })))}
         />
 
         {usingImage ? (
@@ -1390,7 +1791,7 @@ function StartingFrameStep(p: StepProps) {
                 </Button>
                 <MockTag />
                 {!hasPicture && <Hint>Make or pick the picture first: the hook is designed to fit it.</Hint>}
-                {hk.made > 0 && hasPicture && <Hint>Drag it on the preview to move it.</Hint>}
+                {hk.made > 0 && hasPicture && <Hint>Drag it on the preview to move it, its corner to resize it.</Hint>}
               </div>
             </>
           ) : (
@@ -1403,10 +1804,25 @@ function StartingFrameStep(p: StepProps) {
                 className="h-9 max-w-[24rem] cursor-pointer"
                 onChange={(e) => {
                   const f = e.target.files?.[0];
-                  if (f) setHook({ uploadUrl: URL.createObjectURL(f) });
+                  if (!f) return;
+                  const read = new FileReader();
+                  read.onload = () => setHook({ uploadUrl: String(read.result) });
+                  read.readAsDataURL(f);
                 }}
               />
-              <Hint>A PNG or WebP with a see-through background, the same size as the reel (9:16). Drag it on the preview to move it.</Hint>
+              <Hint>A PNG or WebP with a see-through background. Only its lettering is kept; drag it on the preview to move it, its corner to resize it.</Hint>
+            </div>
+          )}
+          {(hk.source === "upload" ? !!hk.uploadUrl : hk.current > 0) && (
+            <div className="flex items-center gap-2">
+              <Label htmlFor="hook-size" className="w-10 shrink-0">
+                Size
+              </Label>
+              <input id="hook-size" type="range" min={HOOK_MIN} max={HOOK_MAX} step={1} value={hookSize(hk)} onChange={(e) => setHook({ size: Number(e.target.value) })} className="h-7 min-w-0 max-w-[16rem] flex-1 accent-[hsl(var(--foreground))]" />
+              <span className="w-24 text-xs tabular-nums text-muted-foreground">{hookSize(hk)}% of the width</span>
+              <Button size="sm" variant="ghost" className="h-7 px-2" disabled={hk.size === undefined && hk.pos.x === NEW_HOOK.pos.x && hk.pos.y === NEW_HOOK.pos.y} onClick={() => setHook({ size: undefined, pos: NEW_HOOK.pos })}>
+                Reset
+              </Button>
             </div>
           )}
           <HookHistory c={c} r={r} onUse={(n) => setHook({ current: n, source: "generate" })} />
@@ -1500,9 +1916,7 @@ function HookHistory({ c, r, onUse }: { c: Client; r: Reel; onUse: (n: number) =
       {[...h.versions].reverse().map((v) => (
         <GalleryTile key={v.n} tag={saved.has(v.n) ? "Generated · saved" : "Generated"} on={h.source === "generate" && h.current === v.n} label={`Look ${v.n}`} title={v.look ? `Look ${v.n}: ${v.look}` : `Look ${v.n}`} onClick={() => onUse(v.n)}>
           {bg && <img src={bg} alt="" className="absolute inset-0 h-full w-full scale-110 object-cover blur-[3px] brightness-75" />}
-          <span className="relative w-[94%]">
-            <HookArt text={ov.hook} look={(v.n - 1) % HOOK_LOOKS} />
-          </span>
+          <span className="relative w-[94%] [container-type:inline-size]">{v.url ? <TrimmedImg url={v.url} /> : <HookArt text={ov.hook} look={(v.n - 1) % HOOK_LOOKS} />}</span>
         </GalleryTile>
       ))}
     </Gallery>
@@ -2265,54 +2679,26 @@ const MOMENTS: { key: Moment; text: string }[] = [
 
 function ReelPreview({ c, r, moment, setMoment }: { c: Client; r: Reel; moment: Moment; setMoment: (m: Moment) => void }) {
   const [app, setApp] = useApp("facebook");
-  const [big, setBig] = useState(false);
-  const firstClipV = r.video.clips[0]?.takes ?? 0;
-  const label = moment === "hook" ? "Start" : moment === "main" ? "Throughout" : "End card";
-  const has = firstClipV > 0;
+  const [bigAt, setBigAt] = useState<number | null>(null);
+  const has = (r.video.clips[0]?.takes ?? 0) > 0;
   return (
     <div className="space-y-2">
-      {has ? (
-        <button type="button" onClick={() => setBig(true)} aria-label={`See the ${label.toLowerCase()} larger`} className="group relative block w-full rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          <ReelFrame c={c} r={r} moment={moment} app={app} />
-          <span className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded bg-black/60 px-1.5 py-0.5 text-[0.625rem] text-white group-hover:block">Click to enlarge</span>
-        </button>
-      ) : (
-        <Placeholder>No clips yet.</Placeholder>
-      )}
+      {has ? <ReelPlayer c={c} r={r} app={app} moment={moment} setMoment={setMoment} onEnlarge={setBigAt} /> : <Placeholder>No clips yet.</Placeholder>}
       <div className="flex justify-center">
-        <Choice label="Moment shown in the preview" value={moment} options={MOMENTS} onChange={setMoment} />
+        <Choice label="Jump to" value={moment} options={MOMENTS} onChange={setMoment} />
       </div>
       <AppPicker value={app} onChange={setApp} plain={{ text: "No app", icon: "none" }} />
-      <Dialog open={big} onOpenChange={setBig}>
+      <Dialog open={bigAt !== null} onOpenChange={(o) => !o && setBigAt(null)}>
         <DialogContent className="w-auto max-w-[calc(100vw-2rem)] gap-3 p-4">
           <DialogTitle className="pr-8 text-base">
-            {reelTitle(r)} <span className="font-normal text-muted-foreground">· {label}{app ? ` · as seen in ${app[0].toUpperCase()}${app.slice(1)}` : ""}</span>
+            {reelTitle(r)} <span className="font-normal text-muted-foreground">{app ? `· as seen in ${app[0].toUpperCase()}${app.slice(1)}` : ""}</span>
           </DialogTitle>
-          <div className="aspect-[9/16] h-[min(78vh,52rem)]">
-            <ReelFrame c={c} r={r} moment={moment} app={app} big />
-          </div>
+          <div className="w-[min(calc((100vh-12rem)*9/16),30rem)]">{bigAt !== null && <ReelPlayer c={c} r={r} app={app} moment={moment} setMoment={setMoment} startAt={bigAt} autoPlay />}</div>
           <div className="flex justify-center">
-            <Choice label="Moment shown" value={moment} options={MOMENTS} onChange={setMoment} />
+            <Choice label="Jump to" value={moment} options={MOMENTS} onChange={setMoment} />
           </div>
         </DialogContent>
       </Dialog>
-    </div>
-  );
-}
-
-// One moment of the finished reel, with the app's own buttons on top if an app is picked.
-function ReelFrame({ c, r, moment, app, big }: { c: Client; r: Reel; moment: Moment; app: Platform | null; big?: boolean }) {
-  const ov = overlayOf(c, r);
-  const firstClipV = r.video.clips[0]?.takes ?? 0;
-  const m = moment === "end" && !r.overlay.endCard ? "main" : moment;
-  const label = moment === "hook" ? "Start" : moment === "main" ? "Throughout" : "End card";
-  // Clip 1's first frame is the cover's picture, so Start shows that picture (the sample takes don't match it).
-  const cov = coverStill(c, r);
-  const startTake = moment === "hook" && cov.src ? { ...takeFor(r, 0, firstClipV), first: cov.src } : takeFor(r, 0, firstClipV);
-  return (
-    <div className="relative h-full [container-type:inline-size]">
-      <MockMedia kind="video" version={firstClipV * 3} label={label} seconds={moment === "end" ? undefined : reelSeconds(r)} overlay={ov} moment={m} take={startTake} big={big} className={big ? "h-full w-auto" : undefined} />
-      {app && <AppChrome app={app} name={ov.name} caption={r.words.caption || ov.hook} />}
     </div>
   );
 }
@@ -2563,21 +2949,26 @@ function FinishStep(p: StepProps) {
     },
   ];
 
-  // The export runs in this browser: join the clips, lay the overlay on top, encode the MP4. No render service.
-  const exportMp4 = () => {
-    log(`Would export ${file} in this browser (WebCodecs): ${r.video.clips.length} clips joined with hard cuts, voice at even loudness${r.overlay.music ? `, ${r.overlay.music.name} under it, fitted to the reel` : ""}${r.overlay.hook ? ", the hook" : ""}${r.overlay.subtitles ? ", subtitles" : ""}${r.overlay.logo ? ", logo" : ""}${r.overlay.badge ? `, phone in the corner${saidAt >= 0 ? ` from when the number is said in clip ${saidAt + 1}` : ""}` : ""}${r.overlay.endCard ? ", end card" : ""}, all clear of the app's buttons. ${REEL_PIXELS}, ${total} s. Nothing is uploaded.`);
+  // The export runs in this browser: join the clips, lay the overlay on top, encode the file. No render service.
+  // The prototype plays the reel into a canvas and records it, so it takes as long as the reel.
+  const tl = useTimeline(c, r);
+  const exportMp4 = async () => {
+    log(`Exporting ${file} in this browser: ${r.video.clips.length} clips joined with hard cuts${r.overlay.music ? `, ${r.overlay.music.name} under them` : ""}${r.overlay.hook ? ", the hook" : ""}${r.overlay.subtitles ? ", subtitles" : ""}${r.overlay.logo ? ", logo" : ""}${r.overlay.badge ? ", phone in the corner" : ""}${r.overlay.endCard ? ", end card" : ""}. ${REEL_PIXELS}, ${clock(tl.total)}. Nothing is uploaded.`);
     setExporting(0);
-    const t = window.setInterval(() => {
-      setExporting((x) => {
-        if (x === null) return null;
-        if (x >= 100) {
-          window.clearInterval(t);
-          toast.success(`${file} downloaded`);
-          return null;
-        }
-        return x + 5;
-      });
-    }, 120);
+    try {
+      const { blob, ext } = await recordReel(await planOf(c, r, tl), (t) => setExporting(Math.round((t / tl.total) * 100)));
+      const name = file.replace(/\.mp4$/, `.${ext}`);
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+      toast.success(`${name} downloaded`);
+    } catch (e) {
+      toast.error(`The export failed: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setExporting(null);
+    }
   };
 
   return (
@@ -2587,13 +2978,13 @@ function FinishStep(p: StepProps) {
           <div className="space-y-2">
             <ReelPreview c={c} r={r} moment={moment} setMoment={setMoment} />
             <p className="text-center text-xs tabular-nums text-muted-foreground">
-              {total} s · {REEL_PIXELS}
+              {clock(tl.total)} · {REEL_PIXELS}
             </p>
           </div>
         }
       >
         <div className="flex flex-wrap items-center gap-2">
-          <Button disabled={!ready || exporting !== null} onClick={exportMp4}>
+          <Button disabled={!ready || exporting !== null} onClick={() => void exportMp4()}>
             {exporting !== null ? <Loader2 className="animate-spin" aria-hidden /> : <Download aria-hidden />} {exporting !== null ? "Exporting…" : "Download MP4"}
           </Button>
           <span className="text-xs tabular-nums text-muted-foreground">{file}</span>
@@ -2602,7 +2993,7 @@ function FinishStep(p: StepProps) {
         {exporting !== null && (
           <div className="grid max-w-sm gap-1.5">
             <Progress value={exporting} aria-label="Export progress" className="h-1.5" />
-            <Hint>Exporting in this browser. Keep this tab open.</Hint>
+            <Hint>Making the file in this browser: it plays the reel through once ({clock(tl.total)}). Keep this tab in front.</Hint>
           </div>
         )}
 
