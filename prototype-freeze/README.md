@@ -1,72 +1,107 @@
-# Reels prototype, frozen
+# Campaign Forge v2 prototype, frozen
 
-> **Unfrozen 2026-12-02** for the clip revision: the script moved into an ordered list of clips (what we see, what's said), Voice runs on its own, tone is a client setting, Finish exports in the browser with optional start card, end card and music. The spec below is the 1 Dec freeze and is out of date until this is frozen again. The screenshots show the revision.
->
-> **3 Dec:** the video model is a dropdown of every Leonardo model with sound (Wan 3.0 at 480p by default). People speak and objects don't: every person has a voice, objects have none, and the mascot is a person. Each clip line is a speaker plus the words, so a clip can hold two people taking turns. There is no Voice step: a take comes back already in its speakers' voices. The starting frame is generated or an image used as it is (a Profile photo or an upload). Clips name themselves and drag as folded rows. The Profile keeps exact facts only, and pronunciation is IPA only.
->
-> **4 Dec:** the client's Tone setting is gone: no video model on Leonardo (Wan 3.0, Kling 4.0, Seedance 2.5) takes a tone, emotion or pace parameter, Eleven v4 has no style or speed setting (live `GET /v1/models`), and Voice Changer keeps the delivery it's given. Contact details look real (unregistered domains, 555-01xx behind a real area code), and the website and email are links. Voice Changer runs only on `eleven_english_sts_v2` and `eleven_multilingual_sts_v2`, so the client's voice model (v4, v4 Turbo, v3) and the IPA reach a reel only if its speech starts as text to speech, not on the Voice Changer path. Later on 4 Dec, pronunciation stopped being IPA: a person's name is played first, and only if the voice says it wrong does someone type it the way it sounds ("mar-ee-SOLE VAY-guh", capitals for the loud part) and play it again until it's right. That text replaces the name as plain text, so every voice model is offered again. Why: the spike on branch `prototype/name-pronunciation` (its `SPEC.md`).
->
-> **4 Dec, later:** every reel is 720p (the team's Leonardo videos are 720×1280), with no size picker. A video model is offered only if it makes sound, takes a starting frame, has 720p, and takes reference photos together with the starting frame; Kling 4.0 is the default (132 of the team's 189 videos, 6 Nov to 3 Dec). Step 2 is the **Cover**: one image ("Use an image" first, or "Generate it"), shown on the profile grid with the hook on it by code. Each clip **starts from** the cover, where the clip before ends, or an image picked inside the clip (Profile photo or upload), and **ends** wherever the model ends it or on an image (Kling 4.0 has `end_frame`). The images a clip uses live on the clip. A clip's @mentions tick their Profile photos as **reference photos** (what someone looks like, not a frame), editable per clip up to the model's limit. Moving or remaking a clip marks the clips chained after it out of date, with a warning. Every video prompt ends with "One continuous shot, no cuts. No text, captions or logos on screen." Finish adds "cover first" (1 s), an "AI illustration" label, the call badge timed to when the number is said, and one safe zone (top 14%, bottom 20%). Deleting a clip asks first; "Discard" is now "Undo changes", with Redo. Dale's three-quarter, profile and on-roof photos were remade in ChatGPT to match his front photo.
+Frozen at **`f52c851`** on `prototype/v2-mock`, 2026-12-07. This replaces the 1 Dec freeze (`e209462`) and every dated note added after it. The app gets built as **Campaign Companion**, in a new repo. Nothing in this branch merges: the real build reconstructs it.
 
-> **5 Dec:** five steps: Words, Cover, Video, **Overlay**, Finish. Words says where each field goes: the title only names the reel in the app, the hook is written on the cover and the first 4 s, and the **post caption** isn't in the video (it's copied in Finish and pasted when posting). The cover can be dragged and zoomed inside the 9:16 frame, with the hook drawn on it and dashed lines for the part the profile grid shows (3:4). Photos are picked from one picker everywhere: search, a "whose" filter, and a grid that scrolls in a fixed height, so a thousand photos stay usable. Each clip shows **Start frame → Clip → End frame** as pictures of a fixed size; clicking a frame opens the picker (the cover, the end of the clip before, or an image; for the end, "wherever it ends" is the default). Reference photos are a separate, labelled strip of small squares grouped by whose they are; click one to send it or leave it out, or add any photo. The reel uses the whole width: on a very wide screen a clip spreads into three columns (frames, what we see, what's said), on a laptop two, below that one. **Overlay** holds everything laid on top (open on the cover, AI label, music, end card; hook, subtitles, logo and call badge are always on) with a preview that stripes where the app's buttons sit. **Finish** has no settings: the preview, Download MP4, and a table of where each part comes from, each linked to its step or Profile section, plus the post caption with Copy.
+Run it: `bun run prototype` in this worktree, then open `/v2/dashboard`. Riverside Roofing is the client to use: `/v2/clients/riverside-roofing/reels/reel-hail` is a finished reel, `/reel-cricket` stopped at Cover. Screens are in `screens/`, 1440 wide, each as tall as its page. `node prototype-freeze/shoot.mjs` retakes them while the dev server runs.
 
-> **5 Dec, latest (step 2 is the Cover again, and the sidebar toggles):**
-> - **Step 2 is called Cover.** It's two things now: the picture plus the hook on top, which is what people see on the profile and in the first seconds. "Start frame" is only a clip's setting (each clip has one, and clip 1's is always the cover's picture). One name for each thing: Cover for the step, "the cover's picture" for what the video model gets.
-> - **Only the picture can put the video out of date.** Clip 1 is checked against the cover's picture itself (the image and its crop, or which generated picture), not against a version number of the step. So the hook (its words, look, position or on/off switch) can never mark a clip "Its picture changed", and nothing asks you to dismiss a warning about it. A real picture change still blocks Video until the marked clips are made again. Scrolling or clicking on the picture without moving it no longer counts as a change either.
-> - **Top bar and sidebar:** the sidebar names the app "Campaign Forge" in plain text (no logo mark, no "v2"). The top bar with the client switcher stays at the top while the page scrolls, and the step list and previews stick just below it. The sidebar has one toggle in the top-left corner, as in T3 Code (Ctrl+B or ⌘B too). On a wide screen the sidebar slides away and stays as you left it. Below 768 px it opens over the page and closes once you pick a page.
->
-> **4 Dec, latest (step 2 is the Starting frame):**
-> - **Steps:** Words, Starting frame, Video, Overlay, Finish. "Cover" is gone as a name and as a thing: the starting frame *is* what people see on the profile.
-> - **Starting frame = two layers.** The **picture** (an image or generated, no words on it) is what clip 1 always starts from; only the picture goes to the video model. The **hook** is its own layer on a see-through background, on top: the words come from Words; its look is generated by GPT Image 2.6 on Leonardo (`transparency: true`, the picture sent as a reference, an optional "describe the look") or uploaded as a see-through PNG/WebP; it's dragged into place; its on/off switch is here. Picture and Hook sit side by side on wide screens. The Picture column always shows the photo picker: search, whose photos and Upload as three equal parts of one row, then the grid. The step's one-line explanation sits under the preview.
-> - **Clip 1's start frame is locked** to the starting frame's picture ("Always, for clip 1"). Clips 2+ start from the starting frame, the end of the clip before, or an image.
-> - **Overlay:** no "Open on the cover"; the hook row has only a "Gone at N s" slider (default 4 s), and the logo and phone come in when the hook goes.
-> - **History keeps only two kinds of thing: what was generated (always kept) and what was in use at each save ("Save" or "Looks good"). Clicking around photos without saving leaves no trace.** Each tile is tagged Generated, Saved, or Generated · saved. It's shown in its own column, in the picker's gallery format, under "History". Under Picture: every picture this reel generated and every picture saved. Under Hook: every hook look generated, each shown on today's picture, blurred, so the hook stands out and no tile shows a picture that's no longer in use (each look still records the picture it was designed on). Each clip keeps its own takes (with their first frame, under "Earlier takes"). Nothing is shared across reels or clips. One click puts an earlier one back in use.
-> - **Not spec:** the four hook looks are stand-ins drawn by code; the three sample takes, and the voice differences between them, are borrowed from the 3 Dec test run.
+The screens are the spec for layout and wording. This note covers what a still picture can't show: behaviour, rules, and which parts aren't spec.
 
-Frozen at `e209462` on `prototype/v2-mock`, 2026-12-01. This folder only adds the notes and screenshots. Nothing in this branch merges: the real build reconstructs it.
-
-Run it: `bun run prototype` in this worktree, then open `/v2/clients/riverside-roofing/reels/reel-hail` (finished reel) or `/reel-cricket` (stopped partway). Screenshots are in `screens/` (1440×900); `node prototype-freeze/shoot.mjs` retakes them.
+| Screen | File |
+|---|---|
+| Agency dashboard | `01-dashboard.png` |
+| Clients | `02-clients.png` |
+| Settings: Account, Team | `03-settings-account.png`, `04-settings-team.png` |
+| Client Profile (Business, Brand, People, Reference objects) | `05-profile.png` |
+| Client Settings | `06-client-settings.png` |
+| Reels list | `07-reels.png` |
+| Reel editor: Words, Cover, Video, Overlay, Finish | `08`–`12` |
+| A reel stopped partway | `13-reel-in-progress.png` |
 
 ## Spec: build this
 
-**The reel editor**
-- Five steps in a list on the left, styled like the Settings section list: Words, Starting frame, Video, Voice, Finish.
-- A done step has a filled tick. A step not reached yet is greyed out and can't be clicked ("Opens after …"). An out-of-date step says "Out of date". You can click back to any step you've reached.
-- "The reel so far" preview sits under the list.
-- Very little helper text: no step intros, at most a few words under a field.
-- No AI writing anywhere, no "Regenerate with a note", no sparkle styling. Each step has one plain Generate button, which becomes "Generate again" after the first take.
-- Leaving a step with unsaved changes asks: Stay here, Discard and go, or Save and go.
+**App frame**
+- A sidebar with the app name in plain text, with no logo mark. One toggle in the top-left corner, also Ctrl+B or ⌘B. On a wide screen the sidebar slides away and stays as you left it. Below 768 px it opens over the page and closes once you pick a page.
+- The top bar holds the switcher between Agency and each client, plus New client. It stays at the top while the page scrolls.
+- Dark only.
 
-**One way to make a reel.** The video model speaks the script, then Voice turns that speech into the person's voice. There is no Presenter/Mascot or Sound choice. Whoever is on screen is a person from the client's People.
+**People and roles**
+- Owner, Admin and Member. Owners and Admins manage the team and a client's Settings. Only an Owner can make or change an Owner.
+- The team joins by invite link: an Owner or Admin makes one with a role, and can revoke it.
+- An account that isn't on the team sees only "This account isn't on the team" and Sign out.
 
-1. **Words:** title, hook, script and caption, typed by hand.
-2. **Starting frame:** a prompt with `@` chips that pull photos from People, a model picker that enforces the model's photo limit, and uploads for this reel only.
-3. **Video:** only models that make sound and can make one 15–30 s clip: Kling 4.0, Wan 3.0, Seedance 2.5. The script is shown as the line being said. Length and resolution pickers. One clip, no stitching.
-4. **Voice:** "In the voice of" with **Play demo** beside it, then Convert, then the take in a player with play/pause and a seek bar.
-5. **Finish:** the parts grouped by when they show (Start, Throughout, End card), each with what it shows and an Edit link; clicking a group shows that moment in the preview. Ends with **Download MP4** and **Copy caption**.
+**Clients**
+- A client is **ready** once it has its name as written in content and a phone number. Dashboard lists the clients that aren't ready and what each is missing.
+- Any Profile fact can be marked **Not sure**, with a note and a source. Dashboard lists them under Facts to check.
+- The Profile is one page with four sections:
+  - **Business** holds exact facts only: name, phone, email, website and address, one of each. Services, offers and areas served belong in each reel's own words.
+  - **Brand** holds a light and a dark logo and colours, each with a role.
+  - **People** is everyone who speaks, a mascot included. Each person has photos, a voice and a pronunciation.
+  - **Reference objects** are things that appear but never speak. They have photos and no voice.
+- **Voice:** pick one from the ElevenLabs library (search, filter by kind, Preview), or clone one from a recording. A clone requires the person's consent on file.
+- **Pronunciation:** Hear it plays the name in the client's voice model first. Only if it's said wrong does someone type it the way it sounds ("mar-ee-SOLE VAY-guh", capitals for the loud part) and play it again. That respelling replaces the name as plain text in whatever the voice reads. Any voice model can be used.
+- **Client Settings:** the internal name, the voice model (Eleven v4, v4 Turbo or v3), and Delete client, which asks first. Only Owners and Admins can change them.
 
-**Takes.** Every generation is kept. Earlier takes fold away under "Earlier takes (n)" on Video and Voice: show one, go back to the latest, or make an old one current.
+**Reels: the list**
+- Each reel shows where it is ("Step 2 of 5: Cover, to review", or Finished) and when it was last edited. Nothing is posted from the app: you download the reel and post it yourself.
 
-**Changes flow one way.** Changing the script or the frame marks the video out of date, which marks the voice out of date. Each blocks "Looks good" until it is generated again.
+**Reels: the editor**
+- Five steps run down the left: Words, Cover, Video, Overlay, Finish. A done step has a filled tick. A step you haven't reached is greyed out ("Opens after …"). A step that's out of date says so. You can go back to any step you've reached.
+- Under the steps is **"The reel so far"**, a small player for everything made so far.
+- Each step ends with **Looks good → Next**. Generate becomes "Generate again" after the first take. There's no AI writing and no sparkle styling. Help text is kept to a few words under a field.
+- Leaving a step with unsaved changes asks: Stay here, Undo changes and go, or Save and go. **Undo changes** has a Redo.
+- **History keeps two kinds of thing.** Everything generated is always kept. Whatever was in use at each Save or Looks good is kept too. Clicking around without saving leaves no trace. A tile is tagged Generated, Saved, or Generated · saved, and one click puts an earlier one back in use. History belongs to one reel and is never shared.
 
-## Agreed, not prototyped: describe in the plan
+1. **Words:** title (it only names the reel in the app), hook (written on the cover and shown for the first seconds) and post caption (not in the video: it's copied in Finish and pasted when posting). All typed by hand.
+2. **Cover:** a **picture** with the **hook** on top. The picture is what the profile grid shows, and what clip 1 starts from.
+   - The picture is either "Use an image" from the one photo picker (search, whose photos, Upload, and a fixed-height grid that scrolls, so a thousand photos stay usable) or "Generate it" from a prompt with `@` mentions.
+   - The picture can be dragged and zoomed inside the 9:16 frame, generated pictures too. The preview shows the reel inside Facebook, Instagram, TikTok and YouTube, either on the profile grid or playing.
+   - The hook is its own see-through layer, generated with an optional "describe the look" or uploaded as a PNG or WebP. It's trimmed to its lettering, dragged into place, and resized from its corner or with a Size slider. Its on/off switch is here.
+   - Only the picture goes to the video model. Changing the picture (the image, its crop, or which generated picture) marks clip 1 out of date. The hook never does.
+3. **Video:** a reel is an ordered list of **clips**. The video model is a dropdown, Kling 4.0 by default. Every reel is 720×1280.
+   - **What's offered:** a model is listed only if it makes sound, takes a start frame, does 720p, and takes reference photos alongside the start frame.
+   - **Names and order:** clips name themselves from what they show. They can be dragged (the list folds while you drag), moved up or down, or deleted (which asks first).
+   - **Start frame:** clip 1 always starts from the cover's picture. Later clips start from the cover, the end of the clip before, or an image.
+   - **End frame:** where the clip ends on its own by default, or an image if the model takes an end frame.
+   - **What we see:** typed text, with `@` mentions of people and objects. Mentioning someone ticks their Profile photos as **reference photos** (what they look like, not a frame), up to the model's limit. Each photo can be switched on or off, and any other photo can be added.
+   - **Every video prompt ends with** "One continuous shot, no cuts. No text, captions or logos on screen."
+   - **What's said:** lines, each with a speaker and the words, so two people can take turns in one clip. Hear the lines plays them. People speak and objects don't.
+   - **Length and takes:** a Length slider per clip. Each clip is generated on its own, and its takes fold under "Earlier takes (n)".
+   - **Out of date:** remaking or moving a clip marks the clips chained after it out of date, with a warning, and Video stays blocked until they're made again.
+4. **Overlay:** everything drawn on top of the clips by code, the same way every time.
+   - **Start:** the hook, gone at N s (4 s by default).
+   - **Throughout:** subtitles taken from the lines (no typing), the logo top right and "Give Us a Call" with the phone number bottom right. The logo and phone come in when the hook goes.
+   - **Music:** optional. Upload any length, and it's cut or faded to fit and plays quieter under the voices.
+   - **End card:** the last 2 s, showing logo, phone, email and website on the brand colour.
+   - **Preview:** Start, Throughout and End card jump the preview to that moment, and an app picker shows each app's own buttons and caption on top.
+5. **Finish:** there are no settings here.
+   - **The preview plays the whole reel once:** each clip in order, the overlay at its times, then the end card. Below it is a strip of the reel's parts to click or drag through.
+   - **Download MP4** saves `<client>-<title>.mp4`.
+   - **Where each part comes from:** a table grouped by Start, Throughout and End card, each row linked to its step or Profile section.
+   - **Post caption:** with Copy caption.
 
-- An upload gets a name and becomes an `@` chip with a delete button. An upload the prompt doesn't mention is an error. Uploads and chips share the model's photo limit (6 for Nano Banana Pro).
-- Finish shows the client's real logo.
+## Settled by real runs: the plan's architecture starts here
+
+All of these calls ran from this branch's dev server (`prototype-live.ts`). The plan writes them up as what was tried and what it showed.
+
+- **A clip is made in five steps:**
+  1. Leonardo `kling-4.0` makes the clip with sound at 720×1280, 3–30 s. It takes `start_frame`, an optional `end_frame`, up to 10 `image_reference` photos, and `motion_has_audio: true`, so the model speaks the lines itself.
+  2. ElevenLabs `scribe_v1` transcribes the speech with timestamps for each word.
+  3. The speech is cut where one line ends and the next begins. Lines in a row by the same speaker count as one stretch.
+  4. Voice Changer (`eleven_multilingual_sts_v2`) turns each stretch into its speaker's voice.
+  5. The voices are joined and laid back on the video.
+
+  This settles the 1 Dec "waiting on the lip-sync test" question: speech stays in the clip and Voice Changer converts it. There is no separate Voice step. It ran end to end on 5 Dec on Riverside's `reel-test-both`: two people in one picture, a clip carrying on from the last frame of the one before, and two speakers in one clip. Real spend for that run is in `.scratch/live/ledger.json`.
+- **Cover picture:** Leonardo Nano Banana Pro (`gemini-image-2`, up to 6 reference photos, each with a strength) or GPT Image 2.6 (up to 16), at 768×1376. It's the 4 Dec feasibility run in `feasibility-2026-12-04/`.
+- **Hook layer:** GPT Image 2.6 on Leonardo with `transparency: true`, with the cover's picture sent as a reference so the colours fit.
+- **Voice settings:** no Leonardo video model and no ElevenLabs model takes a tone, emotion or pace setting, so there is no Tone setting. Voice Changer only runs on the `*_sts_v2` models, which is why speech has to start as the clip's own audio.
+- **Pronunciation:** the respelling approach is from the spike on branch `prototype/name-pronunciation` (its `SPEC.md`).
+- **Export:** the prototype records the reel in the browser in real time (MediaRecorder on a canvas). The real build encodes with WebCodecs, drawing the same parts at the same times. It stays a browser export, not a server render.
 
 ## Not spec
 
-- All data: Riverside Roofing, Dale Whitaker, the reels, dates, prices, "Mock: no credits used".
-- The voice demo and takes are the browser's built-in voice; the seek bar doesn't really seek.
-- The placeholder "LOGO" and "Give Us a Call" end card.
-- The bottom prototype bar (View as, Log, Reset) and the client Settings page's voice model card.
-- Code quality: no tests, no error handling.
-
-## Waiting on the lip-sync test
-
-How Video and Voice work underneath is still open, so the plan should hold them back as one ticket:
-- **(c)** convert the video's own speech with ElevenLabs Voice Changer (what the prototype shows),
-- **(a)** record the script in the cloned voice, then re-sync the lips with Kling's lip-sync API,
-- **(d)** give Wan or Seedance the owner's voice as reference audio.
-
-Also open: whether narration over footage with nobody talking works through the video model, or needs a plain voice-over path back. Research: `docs/research/reel-lip-sync.md`, `reel-video-generation.md` on `main` (uncommitted).
+- **The name "Campaign Forge":** the app is called Campaign Companion.
+- **All data:** Riverside Roofing, Summit Pest Control, Lakeview Plumbing, Dale, Marisol, Rivet, the reels, dates, contact details, and "Mock: no credits used".
+- **Stand-ins:** the mocked hook looks drawn by code, and the borrowed sample takes in `public/v2-seed/`.
+- **Prototype-only controls:** the bottom prototype bar (Real calls and the money spent, View as, Log, Reset).
+- **Prototype plumbing:** the dev-server job API, its `.scratch/live` storage, and the polling.
+- **Code quality:** there are no tests and no error handling.
