@@ -1,9 +1,0 @@
-{
-  "imports": {
-    "@jsquash/webp/decode.js": "npm:@jsquash/webp@1.4.0/decode.js",
-    "@supabase/supabase-js": "npm:@supabase/supabase-js@2.57.4",
-    "fflate": "npm:fflate@0.8.2",
-    "mammoth": "npm:mammoth@1.8.0",
-    "unpdf": "npm:unpdf@0.12.1"
-  }
-}

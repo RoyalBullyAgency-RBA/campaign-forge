@@ -1,7 +1,0 @@
-{
-  "package.json": {
-    "devDependencies": {
-      "count": 2
-    }
-  }
-}

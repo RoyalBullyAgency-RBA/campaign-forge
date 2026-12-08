@@ -1,1 +1,0 @@
-drop function if exists public._seed_vault_secret(text, text);

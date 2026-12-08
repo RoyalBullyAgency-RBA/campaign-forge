@@ -1,6 +1,0 @@
-{
-  "extends": [
-    "./tsconfig.functions.preset.json",
-    "./tsconfig.base.json"
-  ]
-}

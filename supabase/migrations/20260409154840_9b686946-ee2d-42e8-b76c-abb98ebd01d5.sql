@@ -1,1 +1,0 @@
-UPDATE public.campaign_asset_images SET status = 'queued', error_message = NULL WHERE campaign_id = '57c2e25c-b5c2-42d6-a802-7f7b9093bdd6' AND status = 'failed';
