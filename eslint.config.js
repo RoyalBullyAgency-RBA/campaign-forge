@@ -6,13 +6,18 @@ import reactRefresh from "eslint-plugin-react-refresh";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist", ".output", ".vinxi", ".oj-cache"] },
+  { ignores: ["dist", ".output", ".vinxi", ".oj-cache", ".proof", "src/routeTree.gen.ts"] },
   {
-    extends: [js.configs.recommended, ...tseslint.configs.recommended],
+    // A comment can't switch a rule off: the only way past a check is to change this file.
+    linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: "error" },
+  },
+  {
+    extends: [js.configs.recommended, ...tseslint.configs.recommendedTypeChecked],
     files: ["**/*.{ts,tsx}"],
     languageOptions: {
-      ecmaVersion: 2020,
+      ecmaVersion: 2022,
       globals: globals.browser,
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
     plugins: {
       "react-hooks": reactHooks,
@@ -32,9 +37,59 @@ export default tseslint.config(
           ],
         },
       ],
-      "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
-      "@typescript-eslint/no-unused-vars": "off",
+      "react-refresh/only-export-components": [
+        "error",
+        {
+          allowConstantExport: true,
+          // shadcn/ui files export these helpers next to their components.
+          allowExportNames: [
+            "badgeVariants",
+            "buttonVariants",
+            "navigationMenuTriggerStyle",
+            "toggleVariants",
+            "useFormField",
+            "useSidebar",
+            "Route",
+          ],
+        },
+      ],
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_" },
+      ],
+      "@typescript-eslint/ban-ts-comment": [
+        "error",
+        {
+          "ts-ignore": true,
+          "ts-expect-error": true,
+          "ts-nocheck": true,
+          "ts-check": false,
+        },
+      ],
+      "@typescript-eslint/switch-exhaustiveness-check": [
+        "error",
+        { considerDefaultExhaustiveForUnions: false, requireDefaultForNonUnion: true },
+      ],
+      "@typescript-eslint/no-floating-promises": "error",
+      "@typescript-eslint/consistent-type-assertions": ["error", { assertionStyle: "never" }],
+      "@typescript-eslint/no-non-null-assertion": "error",
     },
+  },
+  {
+    // TanStack Router splits route files itself, so a route file may export Route beside its components.
+    files: ["src/routes/**/*.tsx"],
+    rules: { "react-refresh/only-export-components": "off" },
+  },
+  {
+    // Code this repo doesn't own: shadcn/ui's generated components and Lovable's server plumbing.
+    // They keep the type-aware rules but may cast, as they ship.
+    files: [
+      "src/components/ui/**",
+      "src/lib/error-capture.ts",
+      "src/lib/lovable-error-reporting.ts",
+      "src/server.ts",
+    ],
+    rules: { "@typescript-eslint/consistent-type-assertions": "off" },
   },
   eslintPluginPrettier,
 );
