@@ -154,6 +154,12 @@ export const PARTIAL_READS = [
   })),
 ];
 
+/** A refresh that a read already on its way can answer shows what was there before the change. */
+export const STALE_REFRESHES = each(
+  ["CallExpression[callee.property.name=/^(invalidateQueries|refetchQueries)$/]"],
+  "After a change, lists are read again with refreshed() (src/data/queries.ts), which first drops a read that began before the change. A write made with useWrite() does it for you.",
+);
+
 /** A page the server rendered shows its controls before they work. */
 export const RAW_CONTROLS = each(
   [

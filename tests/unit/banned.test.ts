@@ -14,6 +14,7 @@ import {
   RERUNS,
   SHARED_STATE,
   SLEEPS,
+  STALE_REFRESHES,
   SWALLOWED_ERRORS,
   TIMEOUTS,
   TIMERS_IN_FAKES,
@@ -106,6 +107,16 @@ const lists: Case[] = [
       "await Promise.all([first.click(), second.click()]);",
       "const link = await page.evaluate(() => navigator.clipboard.readText());",
     ],
+  },
+  {
+    name: "a refresh a read already on its way can answer",
+    list: STALE_REFRESHES,
+    file: "src/example.tsx",
+    fails: [
+      "void qc.invalidateQueries({ queryKey: keys.voices });",
+      "await queryClient.refetchQueries({ queryKey: ['clients'] });",
+    ],
+    passes: ["void refreshed(qc, [keys.voices]);"],
   },
   {
     name: "state kept between tests",

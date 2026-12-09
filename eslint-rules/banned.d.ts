@@ -14,3 +14,4 @@ export const UNVERSIONED_UPDATES: Banned[];
 export const CHAIN: number;
 export const PARTIAL_READS: Banned[];
 export const RAW_CONTROLS: Banned[];
+export const STALE_REFRESHES: Banned[];

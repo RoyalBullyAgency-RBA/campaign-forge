@@ -1,5 +1,11 @@
 // The screens' view of the data: cached reads, and writes that refresh what they change.
-import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+  type QueryKey,
+} from "@tanstack/react-query";
 import { useEffect } from "react";
 
 import * as clients from "./clients";
@@ -16,10 +22,24 @@ export const keys = {
   files: (paths: string[]) => ["files", ...paths],
 };
 
+/**
+ * Reads these again, after something changed them. A read already on its way is dropped first: it
+ * may have asked before the change landed, and the query library takes such a read's answer as
+ * the fresh one when the list hasn't loaded once yet.
+ */
+export async function refreshed(qc: QueryClient, queryKeys: QueryKey[]): Promise<void> {
+  await Promise.all(
+    queryKeys.map(async (queryKey) => {
+      await qc.cancelQueries({ queryKey });
+      await qc.invalidateQueries({ queryKey });
+    }),
+  );
+}
+
 /** Who's signed in. Refreshes on sign-in and sign-out. */
 export function useMe() {
   const qc = useQueryClient();
-  useEffect(() => team.onAuthChange(() => void qc.invalidateQueries({ queryKey: keys.me })), [qc]);
+  useEffect(() => team.onAuthChange(() => void refreshed(qc, [keys.me])), [qc]);
   return useQuery({ queryKey: keys.me, queryFn: team.getMe, staleTime: 60_000 });
 }
 
@@ -58,7 +78,7 @@ export function useWrite<A extends unknown[], R>(
   const m = useMutation({
     mutationFn: (args: A) => write(...args),
     onSuccess: async (_result, args) => {
-      await Promise.all(refresh(...args).map((queryKey) => qc.invalidateQueries({ queryKey })));
+      await refreshed(qc, refresh(...args));
     },
   });
   // The promise settles when the write and its refresh are over, so a button that returns it

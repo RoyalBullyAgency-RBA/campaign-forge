@@ -29,7 +29,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { clients, keys, useVoices, voices as voiceApi } from "@/data/queries";
+import { clients, keys, refreshed, useVoices, voices as voiceApi } from "@/data/queries";
 import { introLine, type Person } from "@/domain/clients";
 import {
   KIND_LABEL,
@@ -537,7 +537,7 @@ function CloneVoice({ p, onDone }: { p: Person; onDone: () => void }) {
   const ready = !blocked && consent && files.length > 0 && name.trim();
 
   const finish = (result: CloneResult) => {
-    void qc.invalidateQueries({ queryKey: keys.voices });
+    void refreshed(qc, [keys.voices]);
     switch (result.kind) {
       case "cloned":
         void setVoice.mutate([p.id, result.voiceId], {

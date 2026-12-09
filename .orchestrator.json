@@ -29,6 +29,7 @@
     "tests/unit/stack.test.ts",
     "tests/unit/every-row.test.ts",
     "src/data/supabase.ts",
+    "src/data/queries.test.ts",
     "src/components/ui/action.tsx",
     "src/components/ui/use-action.ts",
     "src/components/ui/action.test.tsx"
