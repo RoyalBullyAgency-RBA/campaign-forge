@@ -1,0 +1,642 @@
+{
+  "journeys": [
+    {
+      "title": "A teammate changes their name and their password in Account",
+      "file": "tests/e2e/account.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "account",
+          "file": "runs/account-A-teammate-changes-ea1ce-d-their-password-in-Account/01-account.png",
+          "screen": "/v2/settings/account"
+        },
+        {
+          "name": "name-typed",
+          "file": "runs/account-A-teammate-changes-ea1ce-d-their-password-in-Account/02-name-typed.png",
+          "screen": "/v2/settings/account"
+        },
+        {
+          "name": "name-saved",
+          "file": "runs/account-A-teammate-changes-ea1ce-d-their-password-in-Account/03-name-saved.png",
+          "screen": "/v2/settings/account"
+        },
+        {
+          "name": "password-typed",
+          "file": "runs/account-A-teammate-changes-ea1ce-d-their-password-in-Account/04-password-typed.png",
+          "screen": "/v2/settings/account"
+        },
+        {
+          "name": "password-changed",
+          "file": "runs/account-A-teammate-changes-ea1ce-d-their-password-in-Account/05-password-changed.png",
+          "screen": "/v2/settings/account"
+        }
+      ]
+    },
+    {
+      "title": "A teammate changes their email in Account and the team list shows the new one",
+      "file": "tests/e2e/account.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "account",
+          "file": "runs/account-A-teammate-changes-501c7-team-list-shows-the-new-one/01-account.png",
+          "screen": "/v2/settings/account"
+        },
+        {
+          "name": "email-typed",
+          "file": "runs/account-A-teammate-changes-501c7-team-list-shows-the-new-one/02-email-typed.png",
+          "screen": "/v2/settings/account"
+        },
+        {
+          "name": "email-saved",
+          "file": "runs/account-A-teammate-changes-501c7-team-list-shows-the-new-one/03-email-saved.png",
+          "screen": "/v2/settings/account"
+        },
+        {
+          "name": "team-shows-new-email",
+          "file": "runs/account-A-teammate-changes-501c7-team-list-shows-the-new-one/04-team-shows-new-email.png",
+          "screen": "/v2/settings/team"
+        }
+      ]
+    },
+    {
+      "title": "An owner adds a client and the dashboard says what it still needs to be ready",
+      "file": "tests/e2e/clients.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "clients",
+          "file": "runs/clients-An-owner-adds-a-cl-bf5e4--it-still-needs-to-be-ready/01-clients.png",
+          "screen": "/v2/clients"
+        },
+        {
+          "name": "new-client-named",
+          "file": "runs/clients-An-owner-adds-a-cl-bf5e4--it-still-needs-to-be-ready/02-new-client-named.png",
+          "screen": "/v2/clients"
+        },
+        {
+          "name": "new-client-profile",
+          "file": "runs/clients-An-owner-adds-a-cl-bf5e4--it-still-needs-to-be-ready/03-new-client-profile.png",
+          "screen": "/v2/clients/harbor-lane-bakery/profile"
+        },
+        {
+          "name": "dashboard-not-ready",
+          "file": "runs/clients-An-owner-adds-a-cl-bf5e4--it-still-needs-to-be-ready/04-dashboard-not-ready.png",
+          "screen": "/v2/dashboard"
+        }
+      ]
+    },
+    {
+      "title": "An owner fills in a client's business name and phone and the client becomes ready",
+      "file": "tests/e2e/clients.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "dashboard",
+          "file": "runs/clients-An-owner-fills-in--0fe73-nd-the-client-becomes-ready/01-dashboard.png",
+          "screen": "/v2/dashboard"
+        },
+        {
+          "name": "business-open",
+          "file": "runs/clients-An-owner-fills-in--0fe73-nd-the-client-becomes-ready/02-business-open.png",
+          "screen": "/v2/clients/lakeview-plumbing/profile"
+        },
+        {
+          "name": "business-filled",
+          "file": "runs/clients-An-owner-fills-in--0fe73-nd-the-client-becomes-ready/03-business-filled.png",
+          "screen": "/v2/clients/lakeview-plumbing/profile"
+        },
+        {
+          "name": "client-ready",
+          "file": "runs/clients-An-owner-fills-in--0fe73-nd-the-client-becomes-ready/04-client-ready.png",
+          "screen": "/v2/clients/lakeview-plumbing/profile"
+        },
+        {
+          "name": "dashboard-after",
+          "file": "runs/clients-An-owner-fills-in--0fe73-nd-the-client-becomes-ready/05-dashboard-after.png",
+          "screen": "/v2/dashboard"
+        }
+      ]
+    },
+    {
+      "title": "A fact marked not sure with a note and a source shows on the dashboard under Facts to check",
+      "file": "tests/e2e/clients.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "dashboard-nothing-to-check",
+          "file": "runs/clients-A-fact-marked-not--508c4-hboard-under-Facts-to-check/01-dashboard-nothing-to-check.png",
+          "screen": "/v2/dashboard"
+        },
+        {
+          "name": "phone-marked-not-sure",
+          "file": "runs/clients-A-fact-marked-not--508c4-hboard-under-Facts-to-check/02-phone-marked-not-sure.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        },
+        {
+          "name": "note-on-hover",
+          "file": "runs/clients-A-fact-marked-not--508c4-hboard-under-Facts-to-check/03-note-on-hover.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        },
+        {
+          "name": "dashboard-facts-to-check",
+          "file": "runs/clients-A-fact-marked-not--508c4-hboard-under-Facts-to-check/04-dashboard-facts-to-check.png",
+          "screen": "/v2/dashboard"
+        }
+      ]
+    },
+    {
+      "title": "An owner edits one card at a time and Cancel leaves it as it was",
+      "file": "tests/e2e/clients.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "business-changed",
+          "file": "runs/clients-An-owner-edits-one-a695d--Cancel-leaves-it-as-it-was/01-business-changed.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        },
+        {
+          "name": "business-as-it-was",
+          "file": "runs/clients-An-owner-edits-one-a695d--Cancel-leaves-it-as-it-was/02-business-as-it-was.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        },
+        {
+          "name": "opened-again-unchanged",
+          "file": "runs/clients-An-owner-edits-one-a695d--Cancel-leaves-it-as-it-was/03-opened-again-unchanged.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        }
+      ]
+    },
+    {
+      "title": "An owner renames a client and picks its voice model in the client's settings",
+      "file": "tests/e2e/clients.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "client-settings",
+          "file": "runs/clients-An-owner-renames-a-77cd8-el-in-the-client-s-settings/01-client-settings.png",
+          "screen": "/v2/clients/riverside-roofing/settings"
+        },
+        {
+          "name": "new-name-typed",
+          "file": "runs/clients-An-owner-renames-a-77cd8-el-in-the-client-s-settings/02-new-name-typed.png",
+          "screen": "/v2/clients/riverside-roofing/settings"
+        },
+        {
+          "name": "voice-models",
+          "file": "runs/clients-An-owner-renames-a-77cd8-el-in-the-client-s-settings/03-voice-models.png",
+          "screen": "/v2/clients/riverside-roofing/settings"
+        },
+        {
+          "name": "renamed-and-v3",
+          "file": "runs/clients-An-owner-renames-a-77cd8-el-in-the-client-s-settings/04-renamed-and-v3.png",
+          "screen": "/v2/clients/riverside-roofing/settings"
+        },
+        {
+          "name": "profile-uses-v3",
+          "file": "runs/clients-An-owner-renames-a-77cd8-el-in-the-client-s-settings/05-profile-uses-v3.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        }
+      ]
+    },
+    {
+      "title": "An owner deletes a client after being asked first",
+      "file": "tests/e2e/clients.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "danger-zone",
+          "file": "runs/clients-An-owner-deletes-a-client-after-being-asked-first/01-danger-zone.png",
+          "screen": "/v2/clients/riverside-roofing/settings"
+        },
+        {
+          "name": "asked-first",
+          "file": "runs/clients-An-owner-deletes-a-client-after-being-asked-first/02-asked-first.png",
+          "screen": "/v2/clients/riverside-roofing/settings"
+        },
+        {
+          "name": "client-gone",
+          "file": "runs/clients-An-owner-deletes-a-client-after-being-asked-first/03-client-gone.png",
+          "screen": "/v2/clients"
+        }
+      ]
+    },
+    {
+      "title": "A teammate hides the sidebar and switches between the agency and a client",
+      "file": "tests/e2e/frame.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "sidebar-shown",
+          "file": "runs/frame-A-teammate-hides-the-702f5-een-the-agency-and-a-client/01-sidebar-shown.png",
+          "screen": "/v2/dashboard"
+        },
+        {
+          "name": "sidebar-hidden",
+          "file": "runs/frame-A-teammate-hides-the-702f5-een-the-agency-and-a-client/02-sidebar-hidden.png",
+          "screen": "/v2/dashboard"
+        },
+        {
+          "name": "switcher-search",
+          "file": "runs/frame-A-teammate-hides-the-702f5-een-the-agency-and-a-client/03-switcher-search.png",
+          "screen": "/v2/dashboard"
+        },
+        {
+          "name": "client-sidebar-still-hidden",
+          "file": "runs/frame-A-teammate-hides-the-702f5-een-the-agency-and-a-client/04-client-sidebar-still-hidden.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        },
+        {
+          "name": "agency-sidebar-still-hidden",
+          "file": "runs/frame-A-teammate-hides-the-702f5-een-the-agency-and-a-client/05-agency-sidebar-still-hidden.png",
+          "screen": "/v2/dashboard"
+        },
+        {
+          "name": "sidebar-back",
+          "file": "runs/frame-A-teammate-hides-the-702f5-een-the-agency-and-a-client/06-sidebar-back.png",
+          "screen": "/v2/dashboard"
+        }
+      ]
+    },
+    {
+      "title": "An owner adds a light and a dark logo and colours with their roles to a client's brand",
+      "file": "tests/e2e/profile.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "brand-empty",
+          "file": "runs/profile-An-owner-adds-a-li-fa109-r-roles-to-a-client-s-brand/01-brand-empty.png",
+          "screen": "/v2/clients/lakeview-plumbing/profile"
+        },
+        {
+          "name": "brand-filled",
+          "file": "runs/profile-An-owner-adds-a-li-fa109-r-roles-to-a-client-s-brand/02-brand-filled.png",
+          "screen": "/v2/clients/lakeview-plumbing/profile"
+        },
+        {
+          "name": "brand-saved",
+          "file": "runs/profile-An-owner-adds-a-li-fa109-r-roles-to-a-client-s-brand/03-brand-saved.png",
+          "screen": "/v2/clients/lakeview-plumbing/profile"
+        }
+      ]
+    },
+    {
+      "title": "An owner adds a person with photos and picks their voice from the library after a preview",
+      "file": "tests/e2e/profile.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "no-people-yet",
+          "file": "runs/profile-An-owner-adds-a-pe-5443f-the-library-after-a-preview/01-no-people-yet.png",
+          "screen": "/v2/clients/lakeview-plumbing/profile"
+        },
+        {
+          "name": "person-with-photos",
+          "file": "runs/profile-An-owner-adds-a-pe-5443f-the-library-after-a-preview/02-person-with-photos.png",
+          "screen": "/v2/clients/lakeview-plumbing/profile"
+        },
+        {
+          "name": "library-voice-previewed",
+          "file": "runs/profile-An-owner-adds-a-pe-5443f-the-library-after-a-preview/03-library-voice-previewed.png",
+          "screen": "/v2/clients/lakeview-plumbing/profile"
+        },
+        {
+          "name": "voice-chosen",
+          "file": "runs/profile-An-owner-adds-a-pe-5443f-the-library-after-a-preview/04-voice-chosen.png",
+          "screen": "/v2/clients/lakeview-plumbing/profile"
+        },
+        {
+          "name": "person-added",
+          "file": "runs/profile-An-owner-adds-a-pe-5443f-the-library-after-a-preview/05-person-added.png",
+          "screen": "/v2/clients/lakeview-plumbing/profile"
+        }
+      ]
+    },
+    {
+      "title": "An owner clones a person's voice from a recording once their consent is on file",
+      "file": "tests/e2e/profile.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "clone-form",
+          "file": "runs/profile-An-owner-clones-a--3ad6a-ce-their-consent-is-on-file/01-clone-form.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        },
+        {
+          "name": "recording-no-consent",
+          "file": "runs/profile-An-owner-clones-a--3ad6a-ce-their-consent-is-on-file/02-recording-no-consent.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        },
+        {
+          "name": "consent-on-file",
+          "file": "runs/profile-An-owner-clones-a--3ad6a-ce-their-consent-is-on-file/03-consent-on-file.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        },
+        {
+          "name": "clone-chosen",
+          "file": "runs/profile-An-owner-clones-a--3ad6a-ce-their-consent-is-on-file/04-clone-chosen.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        },
+        {
+          "name": "cloned-voice-saved",
+          "file": "runs/profile-An-owner-clones-a--3ad6a-ce-their-consent-is-on-file/05-cloned-voice-saved.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        }
+      ]
+    },
+    {
+      "title": "An owner hears how a name is said and types how it sounds when it is said wrong",
+      "file": "tests/e2e/profile.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "before-hearing",
+          "file": "runs/profile-An-owner-hears-how-4936e-ounds-when-it-is-said-wrong/01-before-hearing.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        },
+        {
+          "name": "heard-said-wrong",
+          "file": "runs/profile-An-owner-hears-how-4936e-ounds-when-it-is-said-wrong/02-heard-said-wrong.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        },
+        {
+          "name": "typed-how-it-sounds",
+          "file": "runs/profile-An-owner-hears-how-4936e-ounds-when-it-is-said-wrong/03-typed-how-it-sounds.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        },
+        {
+          "name": "said-as-saved",
+          "file": "runs/profile-An-owner-hears-how-4936e-ounds-when-it-is-said-wrong/04-said-as-saved.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        }
+      ]
+    },
+    {
+      "title": "An owner adds a reference object with photos and no voice",
+      "file": "tests/e2e/profile.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "reference-objects",
+          "file": "runs/profile-An-owner-adds-a-re-36820-ct-with-photos-and-no-voice/01-reference-objects.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        },
+        {
+          "name": "object-filled",
+          "file": "runs/profile-An-owner-adds-a-re-36820-ct-with-photos-and-no-voice/02-object-filled.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        },
+        {
+          "name": "object-added",
+          "file": "runs/profile-An-owner-adds-a-re-36820-ct-with-photos-and-no-voice/03-object-added.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        }
+      ]
+    },
+    {
+      "title": "An owner changes a person's voice from their card without opening the editor",
+      "file": "tests/e2e/profile.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "rivet-card",
+          "file": "runs/profile-An-owner-changes-a-10ad8--without-opening-the-editor/01-rivet-card.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        },
+        {
+          "name": "designed-voices",
+          "file": "runs/profile-An-owner-changes-a-10ad8--without-opening-the-editor/02-designed-voices.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        },
+        {
+          "name": "voice-changed",
+          "file": "runs/profile-An-owner-changes-a-10ad8--without-opening-the-editor/03-voice-changed.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        }
+      ]
+    },
+    {
+      "title": "An owner sets a name back to being read as written",
+      "file": "tests/e2e/profile.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "said-as-respelling",
+          "file": "runs/profile-An-owner-sets-a-name-back-to-being-read-as-written/01-said-as-respelling.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        },
+        {
+          "name": "read-as-written-chosen",
+          "file": "runs/profile-An-owner-sets-a-name-back-to-being-read-as-written/02-read-as-written-chosen.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        },
+        {
+          "name": "read-as-written-saved",
+          "file": "runs/profile-An-owner-sets-a-name-back-to-being-read-as-written/03-read-as-written-saved.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        }
+      ]
+    },
+    {
+      "title": "An owner removes a person from a client after being asked first",
+      "file": "tests/e2e/profile.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "editing-rivet",
+          "file": "runs/profile-An-owner-removes-a-bfe37-ent-after-being-asked-first/01-editing-rivet.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        },
+        {
+          "name": "asked-first",
+          "file": "runs/profile-An-owner-removes-a-bfe37-ent-after-being-asked-first/02-asked-first.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        },
+        {
+          "name": "rivet-removed",
+          "file": "runs/profile-An-owner-removes-a-bfe37-ent-after-being-asked-first/03-rivet-removed.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        }
+      ]
+    },
+    {
+      "title": "An owner renames a reference object and removes one of its photos",
+      "file": "tests/e2e/profile.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "objects",
+          "file": "runs/profile-An-owner-renames-a-c922b-d-removes-one-of-its-photos/01-objects.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        },
+        {
+          "name": "renamed-photo-removed",
+          "file": "runs/profile-An-owner-renames-a-c922b-d-removes-one-of-its-photos/02-renamed-photo-removed.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        },
+        {
+          "name": "object-saved",
+          "file": "runs/profile-An-owner-renames-a-c922b-d-removes-one-of-its-photos/03-object-saved.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        }
+      ]
+    },
+    {
+      "title": "An owner deletes a reference object after being asked first",
+      "file": "tests/e2e/profile.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "editing-truck",
+          "file": "runs/profile-An-owner-deletes-a-c2be2-ect-after-being-asked-first/01-editing-truck.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        },
+        {
+          "name": "asked-first",
+          "file": "runs/profile-An-owner-deletes-a-c2be2-ect-after-being-asked-first/02-asked-first.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        },
+        {
+          "name": "truck-deleted",
+          "file": "runs/profile-An-owner-deletes-a-c2be2-ect-after-being-asked-first/03-truck-deleted.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        }
+      ]
+    },
+    {
+      "title": "An owner makes an invite link for a new member and then revokes it",
+      "file": "tests/e2e/team.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "team",
+          "file": "runs/team-An-owner-makes-an-inv-9e343--member-and-then-revokes-it/01-team.png",
+          "screen": "/v2/settings/team"
+        },
+        {
+          "name": "invite-roles",
+          "file": "runs/team-An-owner-makes-an-inv-9e343--member-and-then-revokes-it/02-invite-roles.png",
+          "screen": "/v2/settings/team"
+        },
+        {
+          "name": "invite-made",
+          "file": "runs/team-An-owner-makes-an-inv-9e343--member-and-then-revokes-it/03-invite-made.png",
+          "screen": "/v2/settings/team"
+        },
+        {
+          "name": "invite-revoked",
+          "file": "runs/team-An-owner-makes-an-inv-9e343--member-and-then-revokes-it/04-invite-revoked.png",
+          "screen": "/v2/settings/team"
+        }
+      ]
+    },
+    {
+      "title": "An owner changes a teammate's role and removes a teammate",
+      "file": "tests/e2e/team.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "teammates",
+          "file": "runs/team-An-owner-changes-a-te-6dcc6-role-and-removes-a-teammate/01-teammates.png",
+          "screen": "/v2/settings/team"
+        },
+        {
+          "name": "role-choices",
+          "file": "runs/team-An-owner-changes-a-te-6dcc6-role-and-removes-a-teammate/02-role-choices.png",
+          "screen": "/v2/settings/team"
+        },
+        {
+          "name": "priya-member",
+          "file": "runs/team-An-owner-changes-a-te-6dcc6-role-and-removes-a-teammate/03-priya-member.png",
+          "screen": "/v2/settings/team"
+        },
+        {
+          "name": "jordan-removed",
+          "file": "runs/team-An-owner-changes-a-te-6dcc6-role-and-removes-a-teammate/04-jordan-removed.png",
+          "screen": "/v2/settings/team"
+        }
+      ]
+    },
+    {
+      "title": "A member sees the clients but cannot manage the team or delete a client",
+      "file": "tests/e2e/team.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "clients",
+          "file": "runs/team-A-member-sees-the-cli-aef68-the-team-or-delete-a-client/01-clients.png",
+          "screen": "/v2/clients"
+        },
+        {
+          "name": "settings-without-team",
+          "file": "runs/team-A-member-sees-the-cli-aef68-the-team-or-delete-a-client/02-settings-without-team.png",
+          "screen": "/v2/settings/account"
+        },
+        {
+          "name": "cannot-delete-client",
+          "file": "runs/team-A-member-sees-the-cli-aef68-the-team-or-delete-a-client/03-cannot-delete-client.png",
+          "screen": "/v2/clients/riverside-roofing/settings"
+        }
+      ]
+    },
+    {
+      "title": "An account that is not on the team sees only that it is not on the team and Sign out",
+      "file": "tests/e2e/team.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "dashboard-as-owner",
+          "file": "runs/team-An-account-that-is-no-d858a-ot-on-the-team-and-Sign-out/01-dashboard-as-owner.png",
+          "screen": "/v2/dashboard"
+        },
+        {
+          "name": "not-on-the-team",
+          "file": "runs/team-An-account-that-is-no-d858a-ot-on-the-team-and-Sign-out/02-not-on-the-team.png",
+          "screen": "/v2/dashboard"
+        },
+        {
+          "name": "client-as-owner",
+          "file": "runs/team-An-account-that-is-no-d858a-ot-on-the-team-and-Sign-out/03-client-as-owner.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        },
+        {
+          "name": "not-on-the-team-from-a-client",
+          "file": "runs/team-An-account-that-is-no-d858a-ot-on-the-team-and-Sign-out/04-not-on-the-team-from-a-client.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        }
+      ]
+    },
+    {
+      "title": "An admin invites and manages teammates but cannot make or change an owner",
+      "file": "tests/e2e/team.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "owners-locked",
+          "file": "runs/team-An-admin-invites-and--2f6ba-not-make-or-change-an-owner/01-owners-locked.png",
+          "screen": "/v2/settings/team"
+        },
+        {
+          "name": "invite-roles-without-owner",
+          "file": "runs/team-An-admin-invites-and--2f6ba-not-make-or-change-an-owner/02-invite-roles-without-owner.png",
+          "screen": "/v2/settings/team"
+        },
+        {
+          "name": "admin-invite-made",
+          "file": "runs/team-An-admin-invites-and--2f6ba-not-make-or-change-an-owner/03-admin-invite-made.png",
+          "screen": "/v2/settings/team"
+        },
+        {
+          "name": "teammate-roles-without-owner",
+          "file": "runs/team-An-admin-invites-and--2f6ba-not-make-or-change-an-owner/04-teammate-roles-without-owner.png",
+          "screen": "/v2/settings/team"
+        },
+        {
+          "name": "jordan-admin",
+          "file": "runs/team-An-admin-invites-and--2f6ba-not-make-or-change-an-owner/05-jordan-admin.png",
+          "screen": "/v2/settings/team"
+        }
+      ]
+    }
+  ]
+}
