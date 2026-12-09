@@ -23,7 +23,31 @@ export type Database = {
   };
   public: {
     Tables: {
-      [_ in never]: never;
+      teammates: {
+        Row: {
+          joined_at: string;
+          name: string;
+          role: Database["public"]["Enums"]["team_role"];
+          user_id: string;
+          version: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          joined_at?: string;
+          name: string;
+          role: Database["public"]["Enums"]["team_role"];
+          user_id: string;
+          version?: number;
+        };
+        Update: {
+          joined_at?: string;
+          name?: string;
+          role?: Database["public"]["Enums"]["team_role"];
+          user_id?: string;
+          version?: number;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -32,7 +56,7 @@ export type Database = {
       [_ in never]: never;
     };
     Enums: {
-      [_ in never]: never;
+      team_role: "owner" | "admin" | "member";
     };
     CompositeTypes: {
       [_ in never]: never;
@@ -146,6 +170,8 @@ export const Constants = {
     Enums: {},
   },
   public: {
-    Enums: {},
+    Enums: {
+      team_role: ["owner", "admin", "member"],
+    },
   },
 } as const;
