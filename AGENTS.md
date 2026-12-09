@@ -31,15 +31,27 @@ use the editor.
 
 # Campaign Forge's own rules
 
-- **One check.** `bun run check` runs formatting, types, lint, unit and database tests, the build,
-  the browser journeys and the proof rules. It needs Docker and the local database:
-  `bun run db:start` once per boot. CI runs the same check on every push.
+- **One check.** `node scripts/check.ts` installs, then runs formatting, types, lint, the database's
+  own tests, the unit and database tests, the build, the browser journeys and the proof rules. It
+  stops at the first step that fails and names it. It needs Docker running and nothing else: each
+  run starts its own database, app and fake ElevenLabs on free ports and deletes them when it ends,
+  so two checkouts can run it at once. CI runs the same command on every push.
+- **One test file.** `node scripts/test.ts <test file> <junit report>` runs one unit, database or
+  journey file the same way. `node scripts/dev.ts` runs the app to click through, against its own
+  database. `bun run dev` is Lovable's and reads the real one: don't try things out there.
+- **Rules.** Lint holds what a test and the app may not do, such as a sleep, a raised time limit, a
+  dropped error or a server function that takes data unparsed (`eslint-rules/banned.js`). Each
+  message names the fix. No comment switches a check off. If a rule fails correct code, say so and
+  stop: the exception goes in `eslint.config.js`, which a ticket doesn't change.
 - **The schema is ours, not Lovable's.** The owner chose this over the Lovable rule above. Change it
-  with a new file in `supabase/migrations/`, never by editing one already applied. Then
-  `bun run db:reset` locally and `bun run db:types`. Production gets the same SQL through the Lovable
-  MCP's `query_database`, recorded in `supabase_migrations.schema_migrations`.
-- **Doors.** Each outside contact (database, server functions, secrets, network, clock) has one
-  module it must go through. `eslint-rules/doors.js` lists them, and lint names the door to use.
+  with a new file in `supabase/migrations/`, never by editing one already applied. A migration that
+  makes a table gets rows for it in `supabase/rows/<migration>.sql`, written for the tables as that
+  migration leaves them: the check applies every later migration over those rows, the way
+  production's rows will meet it. A table has row level security on, or the check fails. Then
+  `node scripts/types.ts`. Production gets the same SQL through the Lovable MCP's `query_database`,
+  recorded in `supabase_migrations.schema_migrations`.
+- **Doors.** Each outside contact (database, server functions, secrets, network, clock, writing a
+  time) has one module it must go through. `eslint-rules/doors.js` lists them, and lint names the door to use.
 - **Proof.** Every change someone could see gets a journey in `tests/e2e/`: a browser test that
   walks it and calls `shot("name")` at each step a person would look at. The check's last step
   (`tests/proof/`) fails a journey that passes without a screenshot, a journey that's skipped, and

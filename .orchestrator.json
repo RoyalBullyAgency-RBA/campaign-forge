@@ -1,10 +1,10 @@
 {
   "ci": "check",
-  "check": "bun install --frozen-lockfile && bun run check",
-  "test": ["node", "tests/run-one.mjs", "{file}", "{junit}"],
+  "check": "node scripts/check.ts",
+  "test": ["node", "scripts/test.ts", "{file}", "{junit}"],
   "journeys": "tests/e2e",
   "proof": "proof",
-  "show": "Start Docker, then `bun install` and `bun run db:start` once. A change someone could see is shown by a journey in tests/e2e that walks it and calls shot() at each step: `bun run test:e2e` starts the app and the fake ElevenLabs itself, and stops them. GitHub's check takes the screenshots that count and uploads them as the `proof` artifact, so take none by hand. See .claude/skills/verify-campaign-forge/SKILL.md.",
+  "show": "Start Docker, then `bun install`. A change someone could see is shown by a journey in tests/e2e that walks it and calls shot() at each step. `node scripts/test.ts tests/e2e/<file> <junit report>` starts this checkout's own database, the app and the fake ElevenLabs, runs that file's journeys, and stops and deletes what it started; `node scripts/check.ts` does the same for everything. GitHub's check takes the screenshots that count and uploads them as the `proof` artifact, so take none by hand. To click through the app yourself: `node scripts/dev.ts`. See .claude/skills/verify-campaign-forge/SKILL.md.",
   "owned": [
     ".orchestrator.json",
     ".github/**",
@@ -15,6 +15,15 @@
     "playwright.config.ts",
     "vitest.config.ts",
     "tests/proof/**",
-    "tests/run-one.mjs"
+    "scripts/**",
+    "supabase/config.jsonc",
+    "supabase/supabase.lock",
+    "supabase/tests/tables.test.sql",
+    ".prettierignore",
+    ".prettierrc",
+    ".gitattributes",
+    "tests/e2e/helpers.ts",
+    "tests/unit/doors.test.ts",
+    "tests/unit/banned.test.ts"
   ]
 }

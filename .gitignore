@@ -32,6 +32,7 @@ dist-ssr
 *.sw?
 
 .scratch
+.stack
 .proof
 test-results
 playwright-report

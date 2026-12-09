@@ -6,7 +6,7 @@ import { expect, test as base, type Locator, type Page } from "@playwright/test"
 import { z } from "zod";
 
 export type Who = "owner" | "admin" | "member" | "outsider";
-export const FAKE = "http://127.0.0.1:54400";
+export const FAKE = `http://127.0.0.1:${process.env["FAKE_ELEVENLABS_PORT"] ?? ""}`;
 
 /** A screenshot of the journey's page, or of another page it opened, such as a second person's. */
 type Shoot = (name: string, of?: Page) => Promise<void>;

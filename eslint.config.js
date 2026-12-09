@@ -32,6 +32,7 @@ export default tseslint.config(
       ".oj-cache",
       ".proof",
       ".scratch",
+      ".stack",
       "src/routeTree.gen.ts",
       "src/data/database.types.ts",
     ],

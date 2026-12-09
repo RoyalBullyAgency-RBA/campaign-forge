@@ -1,12 +1,12 @@
 // A stand-in for the ElevenLabs API, for tests and proof runs. It answers the four calls the app
 // makes with the same shapes the real API returned on 2026-12-09, and records what it was asked.
-// Run: bun tests/fakes/elevenlabs.ts (port 54400, or FAKE_ELEVENLABS_PORT).
+// The journeys start it on FAKE_ELEVENLABS_PORT, a port the check picked for this run.
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { fileURLToPath } from "node:url";
 
 export const FAKE_KEY = "test-key";
-const port = Number(process.env["FAKE_ELEVENLABS_PORT"] ?? 54400);
+const port = Number(process.env["FAKE_ELEVENLABS_PORT"]);
 const base = `http://127.0.0.1:${port}`;
 const clip = readFileSync(fileURLToPath(new URL("../fixtures/clip.mp3", import.meta.url)));
 

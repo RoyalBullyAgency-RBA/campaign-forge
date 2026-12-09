@@ -1,16 +1,15 @@
-// Clients of the local database (bunx supabase start), signed in as the seeded team.
+// Clients of this run's own database, signed in as the team in supabase/rows.
 import { createClient } from "@supabase/supabase-js";
-import { readFileSync } from "node:fs";
-import { parseEnv } from "node:util";
 
 import type { Database } from "@/data/database.types";
 
-// Read from the file itself: Vitest has already put production's values from .env in process.env.
-const env = parseEnv(readFileSync(".env.local-db", "utf8"));
-const url = env["VITE_SUPABASE_URL"] ?? "";
-const key = env["VITE_SUPABASE_PUBLISHABLE_KEY"] ?? "";
+// Never VITE_SUPABASE_URL: that one is production's, from .env.
+const url = process.env["LOCAL_SUPABASE_URL"] ?? "";
+const key = process.env["LOCAL_SUPABASE_KEY"] ?? "";
 if (!/^http:\/\/(127\.0\.0\.1|localhost):/.test(url)) {
-  throw new Error(`Database tests run only against the local database, not ${url}`);
+  throw new Error(
+    `Database tests run against a database of their own, which the check starts: node scripts/check.ts, or node scripts/test.ts <file> <junit> for one file. LOCAL_SUPABASE_URL is "${url}".`,
+  );
 }
 
 export type Who = "owner" | "admin" | "member" | "outsider";

@@ -12,19 +12,11 @@
     "build": "vite build",
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
-    "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "test:e2e": "playwright test",
-    "proof": "PROOF=1 playwright test && bun run proof:check",
-    "proof:check": "bun tests/proof/check.ts",
-    "db:start": "supabase start -x realtime,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor",
-    "db:reset": "supabase db reset",
-    "db:types": "supabase gen types typescript --local > src/data/database.types.ts && prettier --write src/data/database.types.ts",
-    "check": "bun run format:check && bun run typecheck && bun run lint && bun run test && bun run build && bun run test:e2e && bun run proof:check"
+    "check": "node scripts/check.ts",
+    "test:file": "node scripts/test.ts",
+    "dev:local": "node scripts/dev.ts",
+    "db:types": "node scripts/types.ts"
   },
   "overrides": {
     "rolldown": "1.2.1",

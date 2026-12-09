@@ -7,7 +7,7 @@ import type { Database } from "./database.types";
 export type Db = SupabaseClient<Database>;
 
 // Public by design: Vite builds VITE_* values into the browser bundle, and row level security
-// is the access control. Production values live in .env, local ones in .env.local-db (vite --mode local-db).
+// is the access control. Production values live in .env; the check and scripts/dev.ts pass a local database's instead.
 const env = z
   .object({
     VITE_SUPABASE_URL: z.url(),

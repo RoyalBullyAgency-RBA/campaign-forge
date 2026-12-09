@@ -1,0 +1,170 @@
+// This checkout's own Supabase: its own containers, ports and data, so two checkouts that run at
+// once never meet. The CLI keys a stack by the folder it's started from.
+//
+// Only Node's built-ins are imported here and in what imports this: the check runs before the install.
+import { spawnSync } from "node:child_process";
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { createServer } from "node:net";
+
+import { rowsMissing, withRows, type Migration } from "./rows.ts";
+
+/** What the app doesn't use stays off. */
+const UNUSED = "realtime,functions,studio,mail,analytics,pooler";
+
+/**
+ * The folder the stack is started from: supabase/'s config and tests, and its migrations with each
+ * one's rows put in after it (rows.ts). Made new for every start, and ignored by git.
+ */
+const BUILT = ".stack";
+
+/** Where the stack answers, and the key a browser uses. */
+export type Stack = { url: string; key: string };
+
+/** The check can't go on, for a reason the message gives. */
+export class Failed extends Error {}
+
+/** Runs a program of the repo's, and says whether it succeeded. */
+export function run(program: string, args: string[], env: Record<string, string> = {}): boolean {
+  const result = spawnSync(program, args, {
+    stdio: "inherit",
+    env: { ...process.env, ...env },
+    windowsHide: true,
+  });
+  if (result.error) throw result.error;
+  return result.status === 0;
+}
+
+const cli = (args: string[]) => ["x", "supabase", "--workdir", BUILT, ...args];
+
+/** Runs the Supabase CLI on this checkout's stack and shows what it prints. */
+export const supabase = (args: string[]) => run("bun", cli(args));
+
+/** The same, keeping what it prints for the caller to read. */
+export function supabaseSays(args: string[]): { ok: boolean; out: string } {
+  const result = spawnSync("bun", cli(args), {
+    stdio: ["ignore", "pipe", "inherit"],
+    encoding: "utf8",
+    windowsHide: true,
+  });
+  if (result.error) throw result.error;
+  // When it failed, what it printed is the reason: show it.
+  if (result.status !== 0) console.error(result.stdout);
+  return { ok: result.status === 0, out: result.stdout };
+}
+
+function migrations(): Migration[] {
+  return readdirSync("supabase/migrations")
+    .filter((file) => file.endsWith(".sql"))
+    .map((file) => {
+      const rows = `supabase/rows/${file}`;
+      return {
+        name: file.slice(0, -".sql".length),
+        sql: readFileSync(`supabase/migrations/${file}`, "utf8"),
+        rows: existsSync(rows) ? readFileSync(rows, "utf8") : null,
+      };
+    });
+}
+
+function build() {
+  const all = migrations();
+  const missing = rowsMissing(all);
+  if (missing.length > 0) throw new Failed(missing.join("\n"));
+
+  rmSync(BUILT, { recursive: true, force: true });
+  mkdirSync(`${BUILT}/supabase/migrations`, { recursive: true });
+  for (const file of ["config.jsonc", "supabase.lock"]) {
+    copyFileSync(`supabase/${file}`, `${BUILT}/supabase/${file}`);
+  }
+  cpSync("supabase/tests", `${BUILT}/supabase/tests`, { recursive: true });
+  try {
+    for (const { file, sql } of withRows(all)) {
+      writeFileSync(`${BUILT}/supabase/migrations/${file}`, sql);
+    }
+  } catch (error) {
+    throw new Failed(error instanceof Error ? error.message : String(error));
+  }
+}
+
+const text = (from: unknown, key: string): string => {
+  const value: unknown =
+    typeof from === "object" && from !== null
+      ? Object.getOwnPropertyDescriptor(from, key)?.value
+      : undefined;
+  if (typeof value !== "string" || value === "") {
+    throw new Failed(`supabase start didn't say its ${key}.`);
+  }
+  return value;
+};
+
+/** Deletes this checkout's stack and its data. Nothing happens when there is none. */
+export function destroy() {
+  if (!existsSync(BUILT)) return;
+  supabaseSays(["stack", "destroy", "--yes"]);
+  rmSync(BUILT, { recursive: true, force: true });
+}
+
+/**
+ * A fresh stack whose database was built the way production's was: each migration in order, over
+ * the rows that were there when it ran.
+ */
+export function start(): Stack {
+  destroy();
+  build();
+  const started = supabaseSays([
+    "start",
+    "--exclude",
+    UNUSED,
+    "--eager",
+    "--output-format",
+    "json",
+  ]);
+  if (!started.ok) {
+    throw new Failed(
+      [
+        "The database didn't build. Is Docker running?",
+        'If a migration is named above, it failed over the rows that were there before it. Production has rows like them, so change the migration to carry them: a default, a backfill before a "not null", a copy before a drop.',
+        "If a _rows_after_ file is named, the rows in supabase/rows don't fit the tables as their migration left them.",
+      ].join("\n"),
+    );
+  }
+  const said: unknown = JSON.parse(started.out);
+  const env: unknown =
+    typeof said === "object" && said !== null
+      ? Object.getOwnPropertyDescriptor(said, "env")?.value
+      : undefined;
+  return { url: text(env, "API_URL"), key: text(env, "PUBLISHABLE_KEY") };
+}
+
+/** A port nothing is listening on. */
+export function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.on("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      server.close(() => {
+        if (typeof address === "object" && address) resolve(address.port);
+        else reject(new Error("The system gave no free port."));
+      });
+    });
+  });
+}
+
+/** What the tests and the app under test are told about this run's stack and ports. */
+export async function testEnv(stack: Stack): Promise<Record<string, string>> {
+  return {
+    LOCAL_SUPABASE_URL: stack.url,
+    LOCAL_SUPABASE_KEY: stack.key,
+    APP_PORT: String(await freePort()),
+    FAKE_ELEVENLABS_PORT: String(await freePort()),
+  };
+}

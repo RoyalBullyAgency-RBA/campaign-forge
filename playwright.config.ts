@@ -1,16 +1,22 @@
-// Browser journeys against the real app, the local database (bunx supabase start) and a fake ElevenLabs.
+// Browser journeys against the real app, this run's own database and a fake ElevenLabs.
 // Every run leaves each journey's screenshots in .proof/runs/ and lists them in .proof/proof.json,
 // which the check holds to the proof rules (tests/proof/). PROOF=1 also records a video of each journey.
 import { defineConfig, devices } from "@playwright/test";
-import { readFileSync } from "node:fs";
-import { parseEnv } from "node:util";
 
-const PORT = 4310;
-const FAKE = 54400;
+// The check starts the database and picks the ports, so two checkouts can run at once.
+function given(name: string): string {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(
+      `${name} isn't set. Journeys run through the check, which starts their database: node scripts/check.ts, or node scripts/test.ts <file> <junit> for one file.`,
+    );
+  }
+  return value;
+}
+
+const app = `http://127.0.0.1:${given("APP_PORT")}`;
+const fake = `http://127.0.0.1:${given("FAKE_ELEVENLABS_PORT")}`;
 const proof = Boolean(process.env["PROOF"]);
-// Set outright: a VITE_ value already in the environment (bun loads .env, which is production's)
-// would otherwise win over .env.local-db.
-const local = parseEnv(readFileSync(".env.local-db", "utf8"));
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -25,7 +31,7 @@ export default defineConfig({
       ]
     : [["list"], ["./tests/proof/reporter.ts"]],
   use: {
-    baseURL: `http://127.0.0.1:${PORT}`,
+    baseURL: app,
     ...devices["Desktop Chrome"],
     viewport: { width: 1440, height: 900 },
     video: proof ? "on" : "retain-on-failure",
@@ -34,21 +40,19 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: "bun tests/fakes/elevenlabs.ts",
-      url: `http://127.0.0.1:${FAKE}/__requests`,
-      env: { FAKE_ELEVENLABS_PORT: String(FAKE) },
-      reuseExistingServer: !process.env["CI"],
+      command: "node tests/fakes/elevenlabs.ts",
+      url: `${fake}/__requests`,
     },
     {
-      command: `bunx vite dev --mode local-db --port ${PORT} --strictPort --host 127.0.0.1`,
-      url: `http://127.0.0.1:${PORT}/sign-in`,
+      command: `node node_modules/vite/bin/vite.js dev --port ${given("APP_PORT")} --strictPort --host 127.0.0.1`,
+      url: `${app}/sign-in`,
+      // Set outright, so they win over production's values in .env.
       env: {
-        VITE_SUPABASE_URL: local["VITE_SUPABASE_URL"] ?? "",
-        VITE_SUPABASE_PUBLISHABLE_KEY: local["VITE_SUPABASE_PUBLISHABLE_KEY"] ?? "",
+        VITE_SUPABASE_URL: given("LOCAL_SUPABASE_URL"),
+        VITE_SUPABASE_PUBLISHABLE_KEY: given("LOCAL_SUPABASE_KEY"),
         ELEVENLABS_API_KEY: "test-key",
-        ELEVENLABS_BASE_URL: `http://127.0.0.1:${FAKE}`,
+        ELEVENLABS_BASE_URL: fake,
       },
-      reuseExistingServer: !process.env["CI"],
     },
   ],
 });

@@ -36,7 +36,9 @@ const lost = (left: Proof) =>
 const left = proof();
 const found = left
   ? [...problems(left, screens()), ...lost(left)]
-  : ["There is no .proof/proof.json to read. Run the journeys first: bun run test:e2e."];
+  : [
+      "There is no .proof/proof.json to read. The journeys write it: run the check, node scripts/check.ts.",
+    ];
 
 if (found.length > 0) {
   for (const line of found) console.error(`proof: ${line}`);
