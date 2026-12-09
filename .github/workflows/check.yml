@@ -28,4 +28,7 @@ jobs:
         with:
           name: proof
           path: .proof/
+          # .proof starts with a dot, which upload-artifact skips unless told otherwise.
+          include-hidden-files: true
+          if-no-files-found: error
           retention-days: 14
