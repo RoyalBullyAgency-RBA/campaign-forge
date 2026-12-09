@@ -31,15 +31,21 @@ If a run fails before the first step:
 - Find things the way a person does: by role and visible name (`getByRole`, `getByLabel`), scoped to
   a profile section with `page.locator("#business")` etc. Pass `{ exact: true }` when one label is
   part of another ("Phones 1" vs "Label for Phones 1").
-- Call `shot("step-name")` at each moment worth seeing.
+- Call `shot("step-name")` at each moment worth seeing, after waiting for what that moment shows:
+  a shot taken while the page still loads is a picture of an empty page. `shot("name", other)`
+  takes it of another page the journey opened, such as a second person's.
+- Every journey needs at least one shot, and every screen needs a shot in some journey, or the
+  check fails and says which (`bun run proof:check`, rules in `tests/proof/proof.ts`).
 - Steer the fake through names: a cloned voice named with "library" is refused, one with "verify"
   needs verification.
 
 ## 4. Evidence
 
-- `bun run proof` runs every journey with screenshots and a video. Or one file:
+- Every run of the journeys takes the screenshots. `bun run proof` also records a video of each,
+  then holds the run to the proof rules. Or one file:
   `PROOF=1 bunx playwright test tests/e2e/clients.spec.ts`.
-- Output: `.proof/runs/<journey>/NN-step.png` and `video.webm`. A failed journey also leaves
+- Output: `.proof/runs/<journey>/NN-step.png` and `video.webm`, and `.proof/proof.json`, which
+  lists each journey with its screenshots in order. A failed journey also leaves
   `test-failed-1.png`, `error-context.md` (page snapshot) and `trace.zip`
   (`bunx playwright show-trace <path>`).
 - Open the screenshots and look at them before you call the change done. A green run with a broken

@@ -20,6 +20,7 @@ test("an invite link brings a new teammate in as a member, who can't manage the 
   const guest = await (await browser.newContext()).newPage();
   await guest.goto(new URL(link).pathname);
   await expect(guest.getByRole("heading", { name: "Join as Member" })).toBeVisible();
+  await shot("join", guest);
   const email = `${unique("new").replace(" ", "-").toLowerCase()}@campaign-forge.test`;
   await guest.getByLabel("Your name").fill("Nia New");
   await guest.getByLabel("Email").fill(email);
@@ -30,7 +31,9 @@ test("an invite link brings a new teammate in as a member, who can't manage the 
 
   await guest.goto("/settings/team");
   await expect(guest).toHaveURL(/\/settings\/account$/);
+  await expect(guest.getByText("How you appear to the team")).toBeVisible();
   await expect(guest.getByRole("link", { name: "Team" })).toHaveCount(0);
+  await shot("member-account", guest);
 
   await page.reload();
   await expect(page.getByRole("cell", { name: "Nia New" }).first()).toBeVisible();
@@ -38,7 +41,7 @@ test("an invite link brings a new teammate in as a member, who can't manage the 
   await guest.close();
 });
 
-test("a member sees why they can't delete a client", async ({ page }) => {
+test("a member sees why they can't delete a client", async ({ page, shot }) => {
   await signIn(page, "owner");
   await page.getByRole("button", { name: /^Switch/ }).click();
   await page.getByRole("button", { name: "New client" }).click();
@@ -55,6 +58,7 @@ test("a member sees why they can't delete a client", async ({ page }) => {
   await page.goto(settings);
   await expect(page.getByRole("button", { name: "Delete client" })).toBeDisabled();
   await expect(page.getByText("Only an owner or admin can delete a client.")).toBeVisible();
+  await shot("delete-refused");
 });
 
 test("a signed-in account that isn't on the team is turned away", async ({ page, shot }) => {
@@ -63,10 +67,13 @@ test("a signed-in account that isn't on the team is turned away", async ({ page,
   await shot("not-staff");
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  await shot("sign-in");
 });
 
-test("a revoked or mistyped invite link says so", async ({ page }) => {
+test("a revoked or mistyped invite link says so", async ({ page, shot }) => {
   await page.goto("/join/0000deadbeef");
   await expect(page.getByRole("heading", { name: "This invite link doesn't work" })).toBeVisible();
+  await shot("invite-refused");
   void toasted;
 });

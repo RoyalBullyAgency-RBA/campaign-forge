@@ -136,9 +136,10 @@ test("an owner sets up a client: business, brand, a person with a voice, objects
   await toasted(page, `${renamed} deleted`);
   await expect(page).toHaveURL(/\/clients$/);
   await expect(page.getByText(renamed)).toHaveCount(0);
+  await shot("clients");
 });
 
-test("a refused clone says why and lets you try again", async ({ page }) => {
+test("a refused clone says why and lets you try again", async ({ page, shot }) => {
   await resetFake();
   await signIn(page, "owner");
   await page.getByRole("button", { name: /^Switch/ }).click();
@@ -160,9 +161,13 @@ test("a refused clone says why and lets you try again", async ({ page }) => {
   await dialog.getByRole("button", { name: "Clone voice" }).click();
   await expect(dialog.getByText("ElevenLabs didn't clone this recording")).toBeVisible();
   await expect(dialog.getByText(/too similar to a protected voice/)).toBeVisible();
+  await shot("clone-refused");
 });
 
-test("removing a person or an object leaves the rest of the profile editable", async ({ page }) => {
+test("removing a person or an object leaves the rest of the profile editable", async ({
+  page,
+  shot,
+}) => {
   await signIn(page, "owner");
   await page.getByRole("button", { name: /^Switch/ }).click();
   await page.getByRole("button", { name: "New client" }).click();
@@ -193,4 +198,5 @@ test("removing a person or an object leaves the rest of the profile editable", a
   await expect(people.getByRole("button", { name: "Add person" })).toBeEnabled();
   await expect(objects.getByRole("button", { name: "Add object" })).toBeEnabled();
   await expect(page.locator("#business").getByRole("button", { name: "Edit" })).toBeEnabled();
+  await shot("after-removing");
 });

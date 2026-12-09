@@ -31,17 +31,20 @@ use the editor.
 
 # Campaign Forge's own rules
 
-- **One check.** `bun run check` runs formatting, types, lint, unit and database tests, the build and
-  the browser journeys. It needs Docker and the local database: `bun run db:start` once per boot.
-  CI runs the same check on every push.
+- **One check.** `bun run check` runs formatting, types, lint, unit and database tests, the build,
+  the browser journeys and the proof rules. It needs Docker and the local database:
+  `bun run db:start` once per boot. CI runs the same check on every push.
 - **The schema is ours, not Lovable's.** The owner chose this over the Lovable rule above. Change it
   with a new file in `supabase/migrations/`, never by editing one already applied. Then
   `bun run db:reset` locally and `bun run db:types`. Production gets the same SQL through the Lovable
   MCP's `query_database`, recorded in `supabase_migrations.schema_migrations`.
 - **Doors.** Each outside contact (database, server functions, secrets, network, clock) has one
   module it must go through. `eslint-rules/doors.js` lists them, and lint names the door to use.
-- **Proof.** Every change someone could see gets a journey in `tests/e2e/`. `bun run proof` records
-  screenshots and a video of each into `.proof/runs/`; CI uploads them as the `proof` artifact.
+- **Proof.** Every change someone could see gets a journey in `tests/e2e/`: a browser test that
+  walks it and calls `shot("name")` at each step a person would look at. The check's last step
+  (`tests/proof/`) fails a journey that passes without a screenshot, a journey that's skipped, and
+  a screen (a route file with a `component`) that no journey took a screenshot on. CI uploads the
+  screenshots, a video of each journey and `proof.json`, which lists them, as the `proof` artifact.
   See `.claude/skills/verify-campaign-forge/SKILL.md`.
 - **ElevenLabs.** The key lives in Lovable's Secrets as `ELEVENLABS_API_KEY` and is read only in
   `src/server/env.ts`. Tests and proof runs use the fake in `tests/fakes/elevenlabs.ts`; never spend

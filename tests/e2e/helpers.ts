@@ -1,21 +1,25 @@
 // What every journey needs: signing in as a seeded teammate, proof screenshots, the fake's log.
+// A journey takes a screenshot with `shot` at each step a person would look at. The check fails a
+// journey that passes without one, and a screen no journey took one on: tests/proof/proof.ts.
 import { expect, test as base, type Locator, type Page } from "@playwright/test";
 import { z } from "zod";
 
 export type Who = "owner" | "admin" | "member" | "outsider";
 export const FAKE = "http://127.0.0.1:54400";
 
-export const test = base.extend<{ shot: (name: string) => Promise<void> }>({
+/** A screenshot of the journey's page, or of another page it opened, such as a second person's. */
+type Shoot = (name: string, of?: Page) => Promise<void>;
+
+export const test = base.extend<{ shot: Shoot }>({
   shot: async ({ page }, provide, info) => {
-    let n = 0;
-    await provide(async (name) => {
-      if (!process.env["PROOF"]) return;
-      n += 1;
-      await page.screenshot({
-        path: info.outputPath(`${String(n).padStart(2, "0")}-${name}.png`),
-        fullPage: false,
-      });
+    const taken: { name: string; file: string; screen: string }[] = [];
+    await provide(async (name, of = page) => {
+      const file = info.outputPath(`${String(taken.length + 1).padStart(2, "0")}-${name}.png`);
+      await of.screenshot({ path: file, fullPage: false });
+      taken.push({ name, file, screen: new URL(of.url()).pathname });
     });
+    // The proof reporter reads this list: tests/proof/reporter.ts.
+    await info.attach("proof", { body: JSON.stringify(taken), contentType: "application/json" });
   },
 });
 export { expect };

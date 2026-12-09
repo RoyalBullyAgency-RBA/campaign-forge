@@ -1,5 +1,6 @@
 // Browser journeys against the real app, the local database (bunx supabase start) and a fake ElevenLabs.
-// PROOF=1 also records a video of each journey and screenshots of each step into .proof/.
+// Every run leaves each journey's screenshots in .proof/runs/ and lists them in .proof/proof.json,
+// which the check holds to the proof rules (tests/proof/). PROOF=1 also records a video of each journey.
 import { defineConfig, devices } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
@@ -19,8 +20,12 @@ export default defineConfig({
   forbidOnly: Boolean(process.env["CI"]),
   retries: 0,
   reporter: process.env["CI"]
-    ? [["list"], ["html", { open: "never", outputFolder: ".proof/report" }]]
-    : "list",
+    ? [
+        ["list"],
+        ["html", { open: "never", outputFolder: ".proof/report" }],
+        ["./tests/proof/reporter.ts"],
+      ]
+    : [["list"], ["./tests/proof/reporter.ts"]],
   timeout: 60_000,
   expect: { timeout: 10_000 },
   use: {
