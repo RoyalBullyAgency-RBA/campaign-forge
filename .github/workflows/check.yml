@@ -16,4 +16,16 @@ jobs:
         with:
           node-version-file: package.json
       - run: bun install --frozen-lockfile
+      # The local database the tests run against: migrations from supabase/migrations, users from supabase/seed.sql.
+      - run: bun run db:start
+      - run: bunx playwright install --with-deps chromium
+      # PROOF=1 records a video and screenshots of every journey.
       - run: bun run check
+        env:
+          PROOF: "1"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: proof
+          path: .proof/
+          retention-days: 14

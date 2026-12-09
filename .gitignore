@@ -30,3 +30,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+.scratch
+.proof
+test-results
+playwright-report

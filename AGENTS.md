@@ -28,3 +28,23 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+# Campaign Forge's own rules
+
+- **One check.** `bun run check` runs formatting, types, lint, unit and database tests, the build and
+  the browser journeys. It needs Docker and the local database: `bun run db:start` once per boot.
+  CI runs the same check on every push.
+- **The schema is ours, not Lovable's.** The owner chose this over the Lovable rule above. Change it
+  with a new file in `supabase/migrations/`, never by editing one already applied. Then
+  `bun run db:reset` locally and `bun run db:types`. Production gets the same SQL through the Lovable
+  MCP's `query_database`, recorded in `supabase_migrations.schema_migrations`.
+- **Doors.** Each outside contact (database, server functions, secrets, network, clock) has one
+  module it must go through. `eslint-rules/doors.js` lists them, and lint names the door to use.
+- **Proof.** Every change someone could see gets a journey in `tests/e2e/`. `bun run proof` records
+  screenshots and a video of each into `.proof/runs/`; CI uploads them as the `proof` artifact.
+  See `.claude/skills/verify-campaign-forge/SKILL.md`.
+- **ElevenLabs.** The key lives in Lovable's Secrets as `ELEVENLABS_API_KEY` and is read only in
+  `src/server/env.ts`. Tests and proof runs use the fake in `tests/fakes/elevenlabs.ts`; never spend
+  real credits from a test.
+- **Legacy.** The old app's tables sit in the `legacy` schema in production. Build nothing on them.
+  `supabase/ops/restore-legacy.sql` puts them back.
