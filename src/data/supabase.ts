@@ -49,7 +49,7 @@ type Result = { data: unknown; error: { message: string } | null };
  */
 type OneThing<R extends Result> =
   NonNullable<R["data"]> extends readonly unknown[]
-    ? "A list is read with everyRow(), which keeps asking until it has every row."
+    ? "A list is read with everyRow(), which asks for the list's count and reads until it has that many rows."
     : R;
 
 // These throw the database's own message when a call fails, so no error is dropped on the way.
@@ -69,26 +69,52 @@ export function maybe({ data, error }: Result): unknown {
   return data ?? null;
 }
 
-/** How many rows one request asks for. Any number works: the reading stops at an empty answer. */
+/** How many rows one request asks for. Any number works: the count says when the list is whole. */
 const ASK = 1000;
 
-/** A list query, before it's sent. Every list the database client builds is one. */
+/** How many times a list longer than one answer is read from its start before giving up. */
+const READS = 3;
+
+/** A list query that asks for its count, before it's sent. */
 type Listed<Row> = {
-  range(from: number, to: number): PromiseLike<{ data: Row[] | null; error: Result["error"] }>;
+  range(
+    from: number,
+    to: number,
+  ): PromiseLike<{ data: Row[] | null; error: Result["error"]; count: number | null }>;
 };
 
 /**
  * Every row of a list. The data API stops an answer at its own row limit without saying so, so
- * this asks again from where each answer ended, until one comes back empty. Give the list an
- * order that can't tie, so no row is skipped between two requests.
+ * the list is asked for its count as well (`{ count: "exact" }`), and it's whole when it holds
+ * that many rows. A list that fits in one answer, as nearly all do, takes one request, so nothing
+ * can change between two reads of it. A longer one is asked again from where each answer ended,
+ * in an order that can't tie, and read again from its start if its count changed on the way.
  */
 export async function everyRow<Row>(list: () => Listed<Row>): Promise<Row[]> {
+  for (let read = 1; read <= READS; read += 1) {
+    const rows = await onceThrough(list);
+    if (rows) return rows;
+  }
+  throw new Error("This list kept changing while it was read. Try again.");
+}
+
+/** One read of the list from its start, or null when it changed between two of its answers. */
+async function onceThrough<Row>(list: () => Listed<Row>): Promise<Row[] | null> {
   const rows: Row[] = [];
+  let whole: number | null = null;
   for (;;) {
-    const { data, error } = await list().range(rows.length, rows.length + ASK - 1);
+    const { data, error, count } = await list().range(rows.length, rows.length + ASK - 1);
     if (error) throw new Error(error.message);
-    if (!data || data.length === 0) return rows;
-    rows.push(...data);
+    if (count === null) {
+      throw new Error(
+        'A list read with everyRow() asks for its count: .select(columns, { count: "exact" }), or .rpc(name, args, { count: "exact" }).',
+      );
+    }
+    whole ??= count;
+    if (count !== whole) return null;
+    rows.push(...(data ?? []));
+    if (rows.length >= count) return rows;
+    if (!data || data.length === 0) return null;
   }
 }
 

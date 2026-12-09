@@ -57,7 +57,7 @@ export async function signOut() {
 }
 
 export async function getTeam(): Promise<Member[]> {
-  const rows = await everyRow(() => db().rpc("team"));
+  const rows = await everyRow(() => db().rpc("team", undefined, { count: "exact" }));
   return rows.map((r) => ({
     userId: r.user_id,
     name: r.name,
@@ -71,7 +71,7 @@ export async function getInvites(): Promise<Invite[]> {
   const rows = await everyRow(() =>
     db()
       .from("invites")
-      .select("id, token, role, created_at")
+      .select("id, token, role, created_at", { count: "exact" })
       .order("created_at", { ascending: false })
       .order("id"),
   );

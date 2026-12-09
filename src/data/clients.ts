@@ -76,7 +76,9 @@ export async function listClients(): Promise<ClientSummary[]> {
   const rows = await everyRow(() =>
     db()
       .from("clients")
-      .select("id, name, created_at, updated_at, updated_by_name, client_facts(field, unsure)")
+      .select("id, name, created_at, updated_at, updated_by_name, client_facts(field, unsure)", {
+        count: "exact",
+      })
       .order("name")
       .order("id"),
   );

@@ -59,7 +59,8 @@ use the editor.
   A new thing people edit gets a `version` column and a test in `tests/db/` that the second save
   of one version is refused.
 - **Lists.** The data API cuts a list at its row limit and doesn't say so. Read a list with
-  `everyRow()`, one row with `must()` or `maybe()`, and a call with no answer with `ok()`, all from
+  `everyRow()`, asking the query for its count (`.select(columns, { count: "exact" })`), one row
+  with `must()` or `maybe()`, and a call with no answer with `ok()`, all from
   `src/data/supabase.ts`. No `.limit()` or `.range()` anywhere else.
 - **Controls.** A button is a `Button` or an `ActionButton` and a form is an `ActionForm`
   (`src/components/ui/action.tsx`). They stay off until the page is ready and while their own work
