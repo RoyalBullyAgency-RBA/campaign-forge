@@ -25,6 +25,8 @@ export async function signIn(page: Page, who: Who) {
   await page.getByLabel("Email").fill(`${who}@campaign-forge.test`);
   await page.getByLabel("Password").fill("password123");
   await page.getByRole("button", { name: "Sign in" }).click();
+  // Signed in is when the app moves on. A journey that goes elsewhere before that isn't signed in yet.
+  await expect(page).toHaveURL(/\/dashboard$/);
 }
 
 export const unique = (name: string) => `${name} ${crypto.randomUUID().slice(0, 6)}`;
