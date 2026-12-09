@@ -5,8 +5,21 @@ import reactHooks from "eslint-plugin-react-hooks";
 import reactRefresh from "eslint-plugin-react-refresh";
 import tseslint from "typescript-eslint";
 
+import doors from "./eslint-rules/doors.js";
+
 export default tseslint.config(
-  { ignores: ["dist", ".output", ".vinxi", ".oj-cache", ".proof", "src/routeTree.gen.ts"] },
+  {
+    ignores: [
+      "dist",
+      ".output",
+      ".vinxi",
+      ".oj-cache",
+      ".proof",
+      ".scratch",
+      "src/routeTree.gen.ts",
+      "src/data/database.types.ts",
+    ],
+  },
   {
     // A comment can't switch a rule off: the only way past a check is to change this file.
     linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: "error" },
@@ -74,6 +87,11 @@ export default tseslint.config(
       "@typescript-eslint/consistent-type-assertions": ["error", { assertionStyle: "never" }],
       "@typescript-eslint/no-non-null-assertion": "error",
     },
+  },
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    plugins: { doors },
+    rules: { "doors/only-through-door": "error" },
   },
   {
     // TanStack Router splits route files itself, so a route file may export Route beside its components.
