@@ -8,6 +8,7 @@ import {
   type Banned,
   CHAIN,
   CLOCK_IN_TESTS,
+  EARLY_READS,
   PARTIAL_READS,
   RAW_CONTROLS,
   RERUNS,
@@ -87,6 +88,24 @@ const lists: Case[] = [
       'export default defineConfig({ "retries": 2 });',
     ],
     passes: ["await expect.poll(() => count()).toBe(2);"],
+  },
+  {
+    name: "a read of the page that doesn't wait",
+    list: EARLY_READS,
+    fails: [
+      "const before = await links.allTextContents();",
+      "const rows = await page.getByRole('row').count();",
+      "if (await page.getByText('Saved').isVisible()) await page.reload();",
+      "const name = await page.getByLabel('Name').inputValue();",
+      "const href = await link.getAttribute('href');",
+      "for (const row of await rows.all()) await row.click();",
+    ],
+    passes: [
+      "await expect(page.getByRole('row')).toHaveCount(3);",
+      "await expect.poll(() => page.getByRole('row').count()).toBeGreaterThan(2);",
+      "await Promise.all([first.click(), second.click()]);",
+      "const link = await page.evaluate(() => navigator.clipboard.readText());",
+    ],
   },
   {
     name: "state kept between tests",

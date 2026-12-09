@@ -8,13 +8,11 @@ test("an invite link brings a new teammate in as a member, who can't manage the 
 }) => {
   await signIn(page, "owner");
   await page.goto("/settings/team");
-  const links = page.locator("code");
-  await expect(page.getByRole("heading", { name: "Teammates" })).toBeVisible();
-  const before = await links.allTextContents();
   await page.getByRole("button", { name: "Create and copy link" }).click();
-  await expect(links).toHaveCount(before.length + 1);
-  const link = (await links.allTextContents()).find((l) => !before.includes(l)) ?? "";
+  await expect(page.getByText("Invite link copied")).toBeVisible();
+  const link = await page.evaluate(() => navigator.clipboard.readText());
   expect(link).toMatch(/\/join\/[0-9a-f]+$/);
+  await expect(page.locator("code").filter({ hasText: link })).toBeVisible();
   await shot("invite");
 
   const guest = await (await browser.newContext()).newPage();

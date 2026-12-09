@@ -8,6 +8,7 @@ import tseslint from "typescript-eslint";
 
 import {
   CLOCK_IN_TESTS,
+  EARLY_READS,
   PARTIAL_READS,
   RAW_CONTROLS,
   RERUNS,
@@ -176,6 +177,20 @@ export default tseslint.config(
     ignores: ["tests/fakes/**"],
     rules: {
       "no-restricted-syntax": banned(SLEEPS, TIMEOUTS, RERUNS, SHARED_STATE, CLOCK_IN_TESTS),
+    },
+  },
+  {
+    // A journey waits for what it expects. It never reads the page once and goes by what it saw.
+    files: ["tests/e2e/**/*.ts"],
+    rules: {
+      "no-restricted-syntax": banned(
+        SLEEPS,
+        TIMEOUTS,
+        RERUNS,
+        SHARED_STATE,
+        CLOCK_IN_TESTS,
+        EARLY_READS,
+      ),
     },
   },
   {

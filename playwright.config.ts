@@ -34,6 +34,8 @@ export default defineConfig({
     baseURL: app,
     ...devices["Desktop Chrome"],
     viewport: { width: 1440, height: 900 },
+    // A journey pastes what the app copied, as the person who clicked "copy" would.
+    permissions: ["clipboard-read", "clipboard-write"],
     video: proof ? "on" : "retain-on-failure",
     screenshot: "only-on-failure",
     trace: "retain-on-failure",

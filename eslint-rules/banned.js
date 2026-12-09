@@ -66,6 +66,19 @@ export const SHARED_STATE = each(
   "Each test makes what it uses, inside the test: its own data, its own fake's state. Nothing is set up once for many tests or kept between them.",
 );
 
+const ONE_LOOK =
+  "/^(allTextContents|allInnerTexts|textContent|innerText|innerHTML|inputValue|count|all|isVisible|isHidden|isEnabled|isDisabled|isChecked|isEditable)$/";
+const POLLED = ":not(CallExpression[callee.object.name='expect'][callee.property.name='poll'] *)";
+
+/** A read of the page that doesn't wait answers with whatever has loaded so far. */
+export const EARLY_READS = each(
+  [
+    `CallExpression[arguments.length=0][callee.property.name=${ONE_LOOK}]${POLLED}`,
+    `CallExpression[callee.property.name='getAttribute']${POLLED}`,
+  ],
+  "A journey doesn't read the page once: the read doesn't wait, so it answers with whatever has loaded so far. Say what you expect with expect(locator), which waits (toHaveText, toHaveCount, toHaveValue, toHaveAttribute, toBeVisible), or ask again with expect.poll. Find a thing by what the journey made, never by what was on the page before it.",
+);
+
 /** The current time, however it is asked for. A dated `new Date("2026-01-01")` is not a clock read. */
 export const CLOCK_READS = [
   "CallExpression[callee.object.name=/^(Date|performance)$/][callee.property.name='now']",
