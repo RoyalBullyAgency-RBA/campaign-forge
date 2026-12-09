@@ -1,0 +1,20 @@
+{
+  "ci": "check",
+  "check": "bun install --frozen-lockfile && bun run check",
+  "test": ["node", "tests/run-one.mjs", "{file}", "{junit}"],
+  "journeys": "tests/e2e",
+  "proof": "proof",
+  "show": "Start Docker, then `bun install` and `bun run db:start` once. A change someone could see is shown by a journey in tests/e2e that walks it and calls shot() at each step: `bun run test:e2e` starts the app and the fake ElevenLabs itself, and stops them. GitHub's check takes the screenshots that count and uploads them as the `proof` artifact, so take none by hand. See .claude/skills/verify-campaign-forge/SKILL.md.",
+  "owned": [
+    ".orchestrator.json",
+    ".github/**",
+    "AGENTS.md",
+    "eslint.config.js",
+    "eslint-rules/**",
+    "tsconfig.json",
+    "playwright.config.ts",
+    "vitest.config.ts",
+    "tests/proof/**",
+    "tests/run-one.mjs"
+  ]
+}
