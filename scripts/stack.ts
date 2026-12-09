@@ -105,10 +105,19 @@ function build() {
   }
 }
 
-/** Deletes this checkout's stack and its data. Nothing happens when there is none. */
+/**
+ * Deletes this checkout's stack and its data. Nothing happens when there is none. When the CLI
+ * can't delete it, the folder stays, so the next run here, which deletes it first, tries again:
+ * without the folder, nothing would point at the stack any more.
+ */
 export function destroy() {
   if (!existsSync(BUILT)) return;
-  supabaseSays(["stack", "destroy", "--yes"]);
+  if (!supabaseSays(["stack", "destroy", "--yes"]).ok) {
+    console.error(
+      `This checkout's database wasn't deleted. The next run here deletes it first, or run: bun x supabase --workdir ${BUILT} stack destroy --yes`,
+    );
+    return;
+  }
   rmSync(BUILT, { recursive: true, force: true });
 }
 
