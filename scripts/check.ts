@@ -3,7 +3,7 @@
 // It installs, then runs each step in order and stops at the first that fails, naming it. It starts
 // this checkout's own database on its own ports and deletes it at the end, pass or fail, so two
 // checkouts can run it at once. Each tool runs as itself: nothing is cached, skipped or counted here.
-import { destroy, Failed, run, start, supabase, testEnv } from "./stack.ts";
+import { destroy, Failed, rowsOwed, run, start, supabase, testEnv } from "./stack.ts";
 
 const node = (script: string, args: string[], env?: Record<string, string>) =>
   run(process.execPath, [script, ...args], env);
@@ -23,8 +23,11 @@ const steps: [name: string, passes: () => boolean | Promise<boolean>][] = [
     // Every migration over the rows before it, then the database's own tests (supabase/tests).
     "database",
     async () => {
+      const owed = rowsOwed();
       env = await testEnv(start());
-      return supabase(["test", "db"]);
+      const tested = supabase(["test", "db"]);
+      for (const line of owed) console.error(line);
+      return tested && owed.length === 0;
     },
   ],
   ["unit tests", () => node("node_modules/vitest/vitest.mjs", ["run"], tests())],

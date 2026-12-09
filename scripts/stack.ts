@@ -74,10 +74,15 @@ function migrations(): Migration[] {
     });
 }
 
+/**
+ * One line for each table a migration makes without rows for later migrations to run over. The
+ * check fails on any, after it has built the database and run its tests, so one run says this and
+ * whatever else is wrong with the same migration.
+ */
+export const rowsOwed = (): string[] => rowsMissing(migrations());
+
 function build() {
   const all = migrations();
-  const missing = rowsMissing(all);
-  if (missing.length > 0) throw new Failed(missing.join("\n"));
 
   rmSync(BUILT, { recursive: true, force: true });
   mkdirSync(`${BUILT}/supabase/migrations`, { recursive: true });
