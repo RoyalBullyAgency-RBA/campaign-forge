@@ -26,6 +26,7 @@
     "tests/unit/doors.test.ts",
     "tests/unit/banned.test.ts",
     "tests/unit/rows.test.ts",
+    "tests/unit/stack.test.ts",
     "tests/unit/every-row.test.ts",
     "src/data/supabase.ts",
     "src/components/ui/action.tsx",

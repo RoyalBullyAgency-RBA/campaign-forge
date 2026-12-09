@@ -48,8 +48,11 @@ const cli = (args: string[]) => ["x", "supabase", "--workdir", BUILT, ...args];
 /** Runs the Supabase CLI on this checkout's stack and shows what it prints. */
 export const supabase = (args: string[]) => run("bun", cli(args));
 
+/** Whether a CLI command succeeded, and what it printed. */
+export type Said = { ok: boolean; out: string };
+
 /** The same, keeping what it prints for the caller to read. */
-export function supabaseSays(args: string[]): { ok: boolean; out: string } {
+export function supabaseSays(args: string[]): Said {
   const result = spawnSync("bun", cli(args), {
     stdio: ["ignore", "pipe", "inherit"],
     encoding: "utf8",
@@ -117,21 +120,44 @@ export function destroy() {
   rmSync(BUILT, { recursive: true, force: true });
 }
 
+// The CLI's words when it loses touch with the process that runs a stack while asking it to start.
+const LOST_TOUCH = "the request outcome is uncertain";
+
+/**
+ * Starts a stack, and once more when the CLI lost touch with it on the way. That failure is the
+ * CLI's own: seen once in about 130 starts, with a second check running beside this one, and not
+ * since. Nothing of the change has run by then, so it's the one thing the check tries twice, and it
+ * says so. Any other failure, such as a migration's, stands.
+ */
+export function startedOrOnceMore(startOnce: () => Said, say: (line: string) => void): Said {
+  const first = startOnce();
+  if (first.ok || !first.out.includes(LOST_TOUCH)) return first;
+  say(
+    "The database tool lost touch with its own stack while starting it. Nothing of the change has run yet, so the stack is started once more.",
+  );
+  return startOnce();
+}
+
+/** What the process that ran a stack logged. The CLI's error names the file, and deleting the stack deletes it. */
+function ownerLog(said: string): string {
+  const file = /owner log: (.+?owner\.log)/.exec(said)?.[1]?.replaceAll("\\\\", "\\");
+  if (file === undefined || !existsSync(file)) return "";
+  return readFileSync(file, "utf8").trim().split("\n").slice(-40).join("\n");
+}
+
 /**
  * A fresh stack whose database was built the way production's was: each migration in order, over
  * the rows that were there when it ran.
  */
 export function start(): Stack {
-  destroy();
-  build();
-  const started = supabaseSays([
-    "start",
-    "--exclude",
-    UNUSED,
-    "--eager",
-    "--output-format",
-    "json",
-  ]);
+  const started = startedOrOnceMore(() => {
+    destroy();
+    build();
+    const said = supabaseSays(["start", "--exclude", UNUSED, "--eager", "--output-format", "json"]);
+    const log = said.ok ? "" : ownerLog(said.out);
+    if (log !== "") console.error(log);
+    return said;
+  }, console.error);
   if (!started.ok) {
     throw new Failed(
       [
