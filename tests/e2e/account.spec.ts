@@ -45,6 +45,11 @@ test("A teammate changes their name and their password in Account", async ({ pag
   await expect(change).toBeDisabled();
   await shot("password-changed");
 
+  // Still signed in after the change: the page comes back as it was.
+  await page.reload();
+  await expect(pageHeading(page)).toHaveText("Settings");
+  await expect(sidebar.getByRole("link", { name: /Stefan Marsh/ })).toBeVisible();
+
   // The next sign-in takes the new password, and no longer the old one.
   await page.getByRole("button", { name: "Sign out" }).click();
   await signIn(page, me, "old-password-1");

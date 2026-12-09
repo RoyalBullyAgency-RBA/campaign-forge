@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { failure, success, type Result } from "@/lib/result";
 import { maybe } from "@/server/db";
-import { nobody, refused, signedIn, type Person } from "@/server/session";
+import { nobody, refused, signedIn, startSession, type Person } from "@/server/session";
 
 /** The fewest characters a new password has. */
 export const PASSWORD_LENGTH = 8;
@@ -43,8 +43,9 @@ export const changePassword = createServerFn({ method: "POST" })
   .validator(z.object({ current: z.string().min(1), next: z.string().min(PASSWORD_LENGTH) }))
   .handler(async ({ data }): Promise<Result<null>> => {
     const person = await someone();
-    // A session of its own, from the current password, proves it and makes the change. It's ended
-    // after, and the one this page signed in with carries on.
+    // A session of its own, from the current password, proves it and makes the change. The auth
+    // server then ends every other session of the account, this page's included, so the session
+    // that made the change becomes this page's.
     const proof = nobody();
     const check = await proof.auth.signInWithPassword({
       email: person.email,
@@ -57,11 +58,10 @@ export const changePassword = createServerFn({ method: "POST" })
       throw new Error(check.error.message);
     }
     const changed = await proof.auth.updateUser({ password: data.next });
-    const ended = await proof.auth.signOut({ scope: "local" });
     if (changed.error) {
       if (refused(changed.error)) return failure(changed.error.message);
       throw new Error(changed.error.message);
     }
-    if (ended.error) throw new Error(ended.error.message);
+    startSession(check.data.session);
     return success(null);
   });
