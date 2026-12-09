@@ -53,6 +53,8 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -74,6 +76,8 @@
 
 :root {
   --radius: 0.625rem;
+  --warning: oklch(0.666 0.157 58.3);
+  --warning-foreground: oklch(0.985 0 0);
   --background: oklch(1 0 0);
   --foreground: oklch(0.129 0.042 264.695);
   --card: oklch(1 0 0);
@@ -109,39 +113,43 @@
 }
 
 .dark {
+  /* Campaign Forge is dark only: the sidebar darker than the page, cards a step lighter.
+     The only colors with meaning are destructive red and amber for "needs" and "not sure". */
   color-scheme: dark;
-  --background: oklch(0.129 0.042 264.695);
-  --foreground: oklch(0.984 0.003 247.858);
-  --card: oklch(0.208 0.042 265.755);
-  --card-foreground: oklch(0.984 0.003 247.858);
-  --popover: oklch(0.208 0.042 265.755);
-  --popover-foreground: oklch(0.984 0.003 247.858);
-  --primary: oklch(0.929 0.013 255.508);
-  --primary-foreground: oklch(0.208 0.042 265.755);
-  --secondary: oklch(0.279 0.041 260.031);
-  --secondary-foreground: oklch(0.984 0.003 247.858);
-  --muted: oklch(0.279 0.041 260.031);
-  --muted-foreground: oklch(0.704 0.04 256.788);
-  --accent: oklch(0.279 0.041 260.031);
-  --accent-foreground: oklch(0.984 0.003 247.858);
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.551 0.027 264.364);
+  --background: oklch(0.178 0.004 285.9);
+  --foreground: oklch(0.962 0 0);
+  --card: oklch(0.211 0.005 286);
+  --card-foreground: oklch(0.962 0 0);
+  --popover: oklch(0.211 0.005 286);
+  --popover-foreground: oklch(0.962 0 0);
+  --primary: oklch(0.97 0 0);
+  --primary-foreground: oklch(0.21 0.006 285.9);
+  --secondary: oklch(0.275 0.006 286);
+  --secondary-foreground: oklch(0.908 0 0);
+  --muted: oklch(0.254 0.005 286);
+  --muted-foreground: oklch(0.655 0.013 286);
+  --accent: oklch(0.295 0.007 286);
+  --accent-foreground: oklch(0.97 0 0);
+  --destructive: oklch(0.579 0.214 27.2);
+  --destructive-foreground: oklch(0.961 0.004 247.9);
+  --border: oklch(0.295 0.007 286);
+  --input: oklch(0.295 0.007 286);
+  --ring: oklch(0.713 0.013 286.1);
+  --warning: oklch(0.77 0.165 70.6);
+  --warning-foreground: oklch(0.163 0.012 266.8);
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.208 0.042 265.755);
-  --sidebar-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: oklch(0.279 0.041 260.031);
-  --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.551 0.027 264.364);
+  --sidebar: oklch(0.155 0.003 286);
+  --sidebar-foreground: oklch(0.689 0.011 286.1);
+  --sidebar-primary: oklch(0.97 0 0);
+  --sidebar-primary-foreground: oklch(0.21 0.006 285.9);
+  --sidebar-accent: oklch(0.233 0.005 286);
+  --sidebar-accent-foreground: oklch(0.939 0 0);
+  --sidebar-border: oklch(0.254 0.005 286);
+  --sidebar-ring: oklch(0.713 0.013 286.1);
 }
 
 @layer base {
@@ -152,5 +160,34 @@
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
+    font-family:
+      "Inter",
+      system-ui,
+      -apple-system,
+      "Segoe UI",
+      sans-serif;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+
+  /* Text grows with the screen, so a 2560px monitor at 100% scaling doesn't get laptop-sized text. */
+  @media (min-width: 1680px) {
+    html {
+      font-size: 17px;
+    }
+  }
+  @media (min-width: 2200px) {
+    html {
+      font-size: 18px;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
   }
 }

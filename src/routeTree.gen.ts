@@ -10,33 +10,169 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AppRouteImport } from './routes/_app'
+import { Route as SignInRouteImport } from './routes/sign-in'
+import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
+import { Route as JoinTokenRouteImport } from './routes/join.$token'
+import { Route as AppClientsIndexRouteImport } from './routes/_app/clients.index'
+import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings.index'
+import { Route as AppSettingsAccountRouteImport } from './routes/_app/settings.account'
+import { Route as AppSettingsTeamRouteImport } from './routes/_app/settings.team'
+import { Route as AppClientsClientIdIndexRouteImport } from './routes/_app/clients.$clientId.index'
+import { Route as AppClientsClientIdProfileRouteImport } from './routes/_app/clients.$clientId.profile'
+import { Route as AppClientsClientIdSettingsRouteImport } from './routes/_app/clients.$clientId.settings'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppRoute = AppRouteImport.update({
+  id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignInRoute = SignInRouteImport.update({
+  id: '/sign-in',
+  path: '/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppDashboardRoute = AppDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => AppRoute,
+} as any)
+const JoinTokenRoute = JoinTokenRouteImport.update({
+  id: '/join/$token',
+  path: '/join/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppClientsIndexRoute = AppClientsIndexRouteImport.update({
+  id: '/clients/',
+  path: '/clients/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsIndexRoute = AppSettingsIndexRouteImport.update({
+  id: '/settings/',
+  path: '/settings/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsAccountRoute = AppSettingsAccountRouteImport.update({
+  id: '/settings/account',
+  path: '/settings/account',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsTeamRoute = AppSettingsTeamRouteImport.update({
+  id: '/settings/team',
+  path: '/settings/team',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppClientsClientIdIndexRoute = AppClientsClientIdIndexRouteImport.update({
+  id: '/clients/$clientId/',
+  path: '/clients/$clientId/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppClientsClientIdProfileRoute =
+  AppClientsClientIdProfileRouteImport.update({
+    id: '/clients/$clientId/profile',
+    path: '/clients/$clientId/profile',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppClientsClientIdSettingsRoute =
+  AppClientsClientIdSettingsRouteImport.update({
+    id: '/clients/$clientId/settings',
+    path: '/clients/$clientId/settings',
+    getParentRoute: () => AppRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/sign-in': typeof SignInRoute
+  '/dashboard': typeof AppDashboardRoute
+  '/join/$token': typeof JoinTokenRoute
+  '/settings/account': typeof AppSettingsAccountRoute
+  '/settings/team': typeof AppSettingsTeamRoute
+  '/clients/': typeof AppClientsIndexRoute
+  '/settings/': typeof AppSettingsIndexRoute
+  '/clients/$clientId/profile': typeof AppClientsClientIdProfileRoute
+  '/clients/$clientId/settings': typeof AppClientsClientIdSettingsRoute
+  '/clients/$clientId/': typeof AppClientsClientIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/sign-in': typeof SignInRoute
+  '/dashboard': typeof AppDashboardRoute
+  '/join/$token': typeof JoinTokenRoute
+  '/settings/account': typeof AppSettingsAccountRoute
+  '/settings/team': typeof AppSettingsTeamRoute
+  '/clients': typeof AppClientsIndexRoute
+  '/settings': typeof AppSettingsIndexRoute
+  '/clients/$clientId/profile': typeof AppClientsClientIdProfileRoute
+  '/clients/$clientId/settings': typeof AppClientsClientIdSettingsRoute
+  '/clients/$clientId': typeof AppClientsClientIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_app': typeof AppRouteWithChildren
+  '/sign-in': typeof SignInRoute
+  '/_app/dashboard': typeof AppDashboardRoute
+  '/join/$token': typeof JoinTokenRoute
+  '/_app/settings/account': typeof AppSettingsAccountRoute
+  '/_app/settings/team': typeof AppSettingsTeamRoute
+  '/_app/clients/': typeof AppClientsIndexRoute
+  '/_app/settings/': typeof AppSettingsIndexRoute
+  '/_app/clients/$clientId/profile': typeof AppClientsClientIdProfileRoute
+  '/_app/clients/$clientId/settings': typeof AppClientsClientIdSettingsRoute
+  '/_app/clients/$clientId/': typeof AppClientsClientIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/sign-in'
+    | '/dashboard'
+    | '/join/$token'
+    | '/settings/account'
+    | '/settings/team'
+    | '/clients/'
+    | '/settings/'
+    | '/clients/$clientId/profile'
+    | '/clients/$clientId/settings'
+    | '/clients/$clientId/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/sign-in'
+    | '/dashboard'
+    | '/join/$token'
+    | '/settings/account'
+    | '/settings/team'
+    | '/clients'
+    | '/settings'
+    | '/clients/$clientId/profile'
+    | '/clients/$clientId/settings'
+    | '/clients/$clientId'
+  id:
+    | '__root__'
+    | '/'
+    | '/_app'
+    | '/sign-in'
+    | '/_app/dashboard'
+    | '/join/$token'
+    | '/_app/settings/account'
+    | '/_app/settings/team'
+    | '/_app/clients/'
+    | '/_app/settings/'
+    | '/_app/clients/$clientId/profile'
+    | '/_app/clients/$clientId/settings'
+    | '/_app/clients/$clientId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AppRoute: typeof AppRouteWithChildren
+  SignInRoute: typeof SignInRoute
+  JoinTokenRoute: typeof JoinTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +184,115 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app': {
+      id: '/_app'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sign-in': {
+      id: '/sign-in'
+      path: '/sign-in'
+      fullPath: '/sign-in'
+      preLoaderRoute: typeof SignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_app/dashboard': {
+      id: '/_app/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof AppDashboardRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/join/$token': {
+      id: '/join/$token'
+      path: '/join/$token'
+      fullPath: '/join/$token'
+      preLoaderRoute: typeof JoinTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_app/clients/': {
+      id: '/_app/clients/'
+      path: '/clients'
+      fullPath: '/clients/'
+      preLoaderRoute: typeof AppClientsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/': {
+      id: '/_app/settings/'
+      path: '/settings'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof AppSettingsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/account': {
+      id: '/_app/settings/account'
+      path: '/settings/account'
+      fullPath: '/settings/account'
+      preLoaderRoute: typeof AppSettingsAccountRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/team': {
+      id: '/_app/settings/team'
+      path: '/settings/team'
+      fullPath: '/settings/team'
+      preLoaderRoute: typeof AppSettingsTeamRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/clients/$clientId/': {
+      id: '/_app/clients/$clientId/'
+      path: '/clients/$clientId'
+      fullPath: '/clients/$clientId/'
+      preLoaderRoute: typeof AppClientsClientIdIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/clients/$clientId/profile': {
+      id: '/_app/clients/$clientId/profile'
+      path: '/clients/$clientId/profile'
+      fullPath: '/clients/$clientId/profile'
+      preLoaderRoute: typeof AppClientsClientIdProfileRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/clients/$clientId/settings': {
+      id: '/_app/clients/$clientId/settings'
+      path: '/clients/$clientId/settings'
+      fullPath: '/clients/$clientId/settings'
+      preLoaderRoute: typeof AppClientsClientIdSettingsRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
+interface AppRouteChildren {
+  AppDashboardRoute: typeof AppDashboardRoute
+  AppSettingsAccountRoute: typeof AppSettingsAccountRoute
+  AppSettingsTeamRoute: typeof AppSettingsTeamRoute
+  AppClientsIndexRoute: typeof AppClientsIndexRoute
+  AppSettingsIndexRoute: typeof AppSettingsIndexRoute
+  AppClientsClientIdProfileRoute: typeof AppClientsClientIdProfileRoute
+  AppClientsClientIdSettingsRoute: typeof AppClientsClientIdSettingsRoute
+  AppClientsClientIdIndexRoute: typeof AppClientsClientIdIndexRoute
+}
+
+const AppRouteChildren: AppRouteChildren = {
+  AppDashboardRoute: AppDashboardRoute,
+  AppSettingsAccountRoute: AppSettingsAccountRoute,
+  AppSettingsTeamRoute: AppSettingsTeamRoute,
+  AppClientsIndexRoute: AppClientsIndexRoute,
+  AppSettingsIndexRoute: AppSettingsIndexRoute,
+  AppClientsClientIdProfileRoute: AppClientsClientIdProfileRoute,
+  AppClientsClientIdSettingsRoute: AppClientsClientIdSettingsRoute,
+  AppClientsClientIdIndexRoute: AppClientsClientIdIndexRoute,
+}
+
+const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AppRoute: AppRouteWithChildren,
+  SignInRoute: SignInRoute,
+  JoinTokenRoute: JoinTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
