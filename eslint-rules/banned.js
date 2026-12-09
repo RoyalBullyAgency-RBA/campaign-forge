@@ -109,3 +109,42 @@ export const UNCHECKED_INPUT = [
       "Write a server function's handler in place, as .handler(({ data }) => …), so lint can see whether it takes data.",
   },
 ];
+
+const UPDATE =
+  "CallExpression[callee.property.name='update'][callee.object.callee.property.name='from']";
+
+/** A save that doesn't check the version its editor read silently undoes whoever saved in between. */
+export const UNVERSIONED_UPDATES = each(
+  [
+    `${UPDATE}:not(CallExpression[callee.property.name='eq'][arguments.0.value='version'] CallExpression)`,
+    `${UPDATE}:not(:has(.arguments > Property[key.name='version']))`,
+  ],
+  'A save of what a person read and changed checks the version they read: .update({ …, version: read + 1 }).eq("version", read), and no row back means someone else saved first. A write that reads nothing first goes through a database function (.rpc).',
+);
+
+/** How many calls after .from() or .rpc() a query's chain is followed back through. */
+export const CHAIN = 10;
+
+const UNWRAPPED_ANSWER =
+  "A database answer goes through must(), maybe() or ok() from src/data/supabase.ts, which throw when the call failed, and a list through everyRow(), which reads all of it.";
+
+/** The data API cuts a list at its row limit and doesn't say so. */
+export const PARTIAL_READS = [
+  {
+    selector: "CallExpression[callee.property.name=/^(limit|range)$/]",
+    message:
+      "The data API cuts a list at its row limit without saying so. Read a list with everyRow() from src/data/supabase.ts, which keeps asking until it has every row, and leave .limit() and .range() to it.",
+  },
+  ...Array.from({ length: CHAIN }, (_, calls) => ({
+    selector: `AwaitExpression[argument${".callee.object".repeat(calls)}.callee.property.name=/^(from|rpc)$/]:not(CallExpression[callee.name=/^(must|maybe|ok|fromStorage)$/] > AwaitExpression)`,
+    message: UNWRAPPED_ANSWER,
+  })),
+];
+
+/** A page the server rendered shows its controls before they work. */
+export const RAW_CONTROLS = each(
+  [
+    "JSXOpeningElement[name.name=/^(button|form)$/]:has(JSXAttribute[name.name=/^(onClick|onSubmit)$/])",
+  ],
+  "A button or form that does something is an ActionButton, a Button or an ActionForm (src/components/ui/action.tsx). They stay off until the page is ready and while their own work runs, and show the error when it fails.",
+);

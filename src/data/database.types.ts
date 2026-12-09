@@ -73,26 +73,35 @@ export type Database = {
       };
       clients: {
         Row: {
+          brand_version: number;
+          business_version: number;
           created_at: string;
           id: string;
           name: string;
           updated_at: string;
           updated_by_name: string;
+          version: number;
         };
         ComputedFields: never;
         Insert: {
+          brand_version?: number;
+          business_version?: number;
           created_at?: string;
           id?: string;
           name: string;
           updated_at?: string;
           updated_by_name?: string;
+          version?: number;
         };
         Update: {
+          brand_version?: number;
+          business_version?: number;
           created_at?: string;
           id?: string;
           name?: string;
           updated_at?: string;
           updated_by_name?: string;
+          version?: number;
         };
         Relationships: [];
       };
@@ -152,6 +161,7 @@ export type Database = {
           name: string;
           sounds_like: string | null;
           title: string | null;
+          version: number;
           voice_id: string | null;
         };
         ComputedFields: never;
@@ -163,6 +173,7 @@ export type Database = {
           name: string;
           sounds_like?: string | null;
           title?: string | null;
+          version?: number;
           voice_id?: string | null;
         };
         Update: {
@@ -173,6 +184,7 @@ export type Database = {
           name?: string;
           sounds_like?: string | null;
           title?: string | null;
+          version?: number;
           voice_id?: string | null;
         };
         Relationships: [
@@ -244,6 +256,7 @@ export type Database = {
           created_at: string;
           id: string;
           name: string;
+          version: number;
         };
         ComputedFields: never;
         Insert: {
@@ -251,12 +264,14 @@ export type Database = {
           created_at?: string;
           id?: string;
           name: string;
+          version?: number;
         };
         Update: {
           client_id?: string;
           created_at?: string;
           id?: string;
           name?: string;
+          version?: number;
         };
         Relationships: [
           {
@@ -282,10 +297,11 @@ export type Database = {
       invite_role: { Args: { invite_token: string }; Returns: Database["public"]["Enums"]["role"] };
       is_member: { Args: Record<PropertyKey, never>; Returns: boolean };
       my_role: { Args: Record<PropertyKey, never>; Returns: Database["public"]["Enums"]["role"] };
+      refuse_stale_save: { Args: Record<PropertyKey, never>; Returns: undefined };
       remove_member: { Args: { member_id: string }; Returns: undefined };
       rename_me: { Args: { new_name: string }; Returns: undefined };
       save_facts: {
-        Args: { card: string; facts: Json; target_client: string };
+        Args: { card: string; facts: Json; read_version: number; target_client: string };
         Returns: undefined;
       };
       save_object: {
@@ -293,6 +309,7 @@ export type Database = {
           existing_object?: string;
           object_name: string;
           object_photos: Json;
+          read_version?: number;
           target_client: string;
         };
         Returns: string;
@@ -305,6 +322,7 @@ export type Database = {
         Args: { member_id: string; new_role: Database["public"]["Enums"]["role"] };
         Returns: undefined;
       };
+      set_voice: { Args: { new_voice: string; target_person: string }; Returns: undefined };
       team: {
         Args: Record<PropertyKey, never>;
         Returns: {

@@ -23,7 +23,7 @@ export default defineConfig({
         },
       },
       {
-        // Needs the local database: bunx supabase start.
+        // Runs against the database the check starts: scripts/check.ts, or scripts/test.ts for one file.
         extends: true,
         test: { name: "db", environment: "node", include: ["tests/db/**/*.test.ts"] },
       },

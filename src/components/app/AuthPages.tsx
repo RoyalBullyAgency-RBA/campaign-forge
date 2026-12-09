@@ -2,8 +2,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ShieldOff } from "lucide-react";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
+import { ActionButton, ActionForm } from "@/components/ui/action";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -45,12 +46,11 @@ function SignInForm({ onDone, submitLabel }: { onDone: () => void; submitLabel: 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const signIn = useWrite(team.signIn, () => [keys.me]);
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    signIn.mutate([email, password], { onSuccess: onDone });
-  };
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <ActionForm
+      onSubmit={() => signIn.mutate([email, password], { onSuccess: onDone })}
+      className="space-y-4"
+    >
       <Field
         id="email"
         label="Email"
@@ -72,7 +72,7 @@ function SignInForm({ onDone, submitLabel }: { onDone: () => void; submitLabel: 
       <Button type="submit" className="w-full" disabled={signIn.isPending}>
         {submitLabel}
       </Button>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -136,13 +136,7 @@ export function JoinPage({ token }: { token: string }) {
       <Centered>
         <h1 className="text-xl font-semibold tracking-tight">Join as {role}</h1>
         <Hint className="mb-6 mt-1">Signed in as {me.data.email}.</Hint>
-        <form
-          className="space-y-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            join(name);
-          }}
-        >
+        <ActionForm className="space-y-4" onSubmit={() => join(name)}>
           <Field
             id="join-name"
             label="Your name"
@@ -153,7 +147,7 @@ export function JoinPage({ token }: { token: string }) {
           <Button type="submit" className="w-full" disabled={!name.trim() || accept.isPending}>
             Join the team
           </Button>
-        </form>
+        </ActionForm>
       </Centered>
     );
 
@@ -167,12 +161,9 @@ export function JoinPage({ token }: { token: string }) {
           <TabsTrigger value="existing">I have an account</TabsTrigger>
         </TabsList>
         <TabsContent value="new">
-          <form
+          <ActionForm
             className="space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              signUp.mutate([email, password, name], { onSuccess: () => join(name) });
-            }}
+            onSubmit={() => signUp.mutate([email, password, name], { onSuccess: () => join(name) })}
           >
             <Field
               id="new-name"
@@ -207,7 +198,7 @@ export function JoinPage({ token }: { token: string }) {
             >
               Create account and join
             </Button>
-          </form>
+          </ActionForm>
         </TabsContent>
         <TabsContent value="existing">
           <SignInForm submitLabel="Sign in" onDone={() => undefined} />
@@ -229,13 +220,13 @@ export function NotStaff({ email }: { email: string }) {
           {email} is signed in, but Campaign Forge is for agency staff. Ask an owner or admin for an
           invite link, then open it while signed in.
         </p>
-        <button
+        <ActionButton
           type="button"
           onClick={() => out.mutate([])}
           className="mt-5 text-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           Sign out
-        </button>
+        </ActionButton>
       </div>
     </div>
   );

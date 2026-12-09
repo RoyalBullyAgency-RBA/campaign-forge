@@ -57,6 +57,53 @@ test("an owner adds a client and makes it ready with its name and a phone", asyn
   await expect(page.locator("#business").getByText("Springfield")).toBeVisible();
 });
 
+test("two people edit the same card: the second is told, and the first one's change stays", async ({
+  page,
+  browser,
+  shot,
+}) => {
+  const name = unique("Twin Pines Dental");
+  await signIn(page, "owner");
+  await newClient(page, name);
+
+  // A teammate opens the same client in a browser of their own.
+  const teammate = await (await browser.newContext()).newPage();
+  await signIn(teammate, "member");
+  await teammate.goto(new URL(page.url()).pathname);
+  await expect(teammate.getByRole("heading", { name, level: 1 })).toBeVisible();
+
+  // Both open Business and type a different name.
+  const mine = page.locator("#business");
+  const theirs = teammate.locator("#business");
+  await mine.getByRole("button", { name: "Edit" }).click();
+  await theirs.getByRole("button", { name: "Edit" }).click();
+  await mine.getByLabel("Name in content", { exact: true }).fill("Twin Pines Dental");
+  await theirs.getByLabel("Name in content", { exact: true }).fill("Twin Pines Family Dentistry");
+
+  // The owner saves first.
+  await mine.getByRole("button", { name: "Save business" }).click();
+  await toasted(page, "Business saved");
+  await shot("first-save");
+
+  // The teammate's save is refused, with what they typed still in front of them.
+  await theirs.getByRole("button", { name: "Save business" }).click();
+  await toasted(teammate, /Someone else changed this while you were editing/);
+  await expect(theirs.getByLabel("Name in content", { exact: true })).toHaveValue(
+    "Twin Pines Family Dentistry",
+  );
+  await shot("second-save-refused", teammate);
+
+  // After a reload they see the owner's change, and can make theirs on top of it.
+  await teammate.reload();
+  await expect(theirs.getByText("Twin Pines Dental", { exact: true })).toBeVisible();
+  await theirs.getByRole("button", { name: "Edit" }).click();
+  await theirs.getByLabel("Name in content", { exact: true }).fill("Twin Pines Family Dentistry");
+  await theirs.getByRole("button", { name: "Save business" }).click();
+  await toasted(teammate, "Business saved");
+  await expect(theirs.getByText("Twin Pines Family Dentistry", { exact: true })).toBeVisible();
+  await shot("saved-after-reload", teammate);
+});
+
 test("a logo and a color show on the client's brand", async ({ page, shot }) => {
   await signIn(page, "owner");
   await newClient(page, unique("Brand Test"));

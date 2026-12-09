@@ -276,14 +276,15 @@ export function AccountPage() {
   const changePassword = useWrite(team.changePassword, () => []);
   const dirty = name.trim() !== me.name || email.trim() !== me.email;
 
-  const save = () => {
-    if (name.trim() !== me.name)
-      rename.mutate([name], { onSuccess: () => toast.success("Name saved") });
-    if (email.trim() !== me.email)
-      changeEmail.mutate([email], {
-        onSuccess: () => toast.success(`Confirmation link sent to ${email.trim()}`),
-      });
-  };
+  const save = () =>
+    Promise.all([
+      name.trim() !== me.name &&
+        rename.mutate([name], { onSuccess: () => toast.success("Name saved") }),
+      email.trim() !== me.email &&
+        changeEmail.mutate([email], {
+          onSuccess: () => toast.success(`Confirmation link sent to ${email.trim()}`),
+        }),
+    ]);
 
   return (
     <SettingsFrame>
@@ -528,7 +529,7 @@ export function TeamPage() {
                             roles={roles}
                             label={`Role for ${m.name}`}
                             onChange={(r) =>
-                              setRole.mutate([m.userId, r], {
+                              void setRole.mutate([m.userId, r], {
                                 onSuccess: () => toast.success(`${m.name} is now ${ROLE_LABEL[r]}`),
                               })
                             }

@@ -61,12 +61,16 @@ export function useWrite<A extends unknown[], R>(
       await Promise.all(refresh(...args).map((queryKey) => qc.invalidateQueries({ queryKey })));
     },
   });
-  const mutate = (args: A, then?: { onSuccess?: (result: R) => void }) => {
+  // The promise settles when the write and its refresh are over, so a button that returns it
+  // from onClick stays off until then. It never rejects: the error toast already showed why.
+  // `onSuccess` may itself return a promise, such as a second write: that one is waited for too.
+  const mutate = (args: A, then?: { onSuccess?: (result: R) => unknown }): Promise<void> =>
     m.mutateAsync(args).then(
-      (result) => then?.onSuccess?.(result),
-      () => undefined, // already shown by the error toast
+      async (result) => {
+        await then?.onSuccess?.(result);
+      },
+      () => undefined,
     );
-  };
   return { isPending: m.isPending, mutate };
 }
 

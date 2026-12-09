@@ -8,6 +8,8 @@ import tseslint from "typescript-eslint";
 
 import {
   CLOCK_IN_TESTS,
+  PARTIAL_READS,
+  RAW_CONTROLS,
   RERUNS,
   SHARED_STATE,
   SLEEPS,
@@ -15,6 +17,7 @@ import {
   TIMEOUTS,
   TIMERS_IN_FAKES,
   UNCHECKED_INPUT,
+  UNVERSIONED_UPDATES,
 } from "./eslint-rules/banned.js";
 import comments from "./eslint-rules/comments.js";
 import doors from "./eslint-rules/doors.js";
@@ -133,7 +136,37 @@ export default tseslint.config(
     plugins: { doors },
     rules: {
       "doors/only-through-door": "error",
-      "no-restricted-syntax": banned(SWALLOWED_ERRORS, UNCHECKED_INPUT),
+      "no-restricted-syntax": banned(
+        SWALLOWED_ERRORS,
+        UNCHECKED_INPUT,
+        UNVERSIONED_UPDATES,
+        PARTIAL_READS,
+        RAW_CONTROLS,
+      ),
+    },
+  },
+  {
+    // The one file that unwraps a database answer and pages a list, so it may do both itself.
+    files: ["src/data/supabase.ts"],
+    rules: {
+      "no-restricted-syntax": banned(
+        SWALLOWED_ERRORS,
+        UNCHECKED_INPUT,
+        UNVERSIONED_UPDATES,
+        RAW_CONTROLS,
+      ),
+    },
+  },
+  {
+    // The one file that holds the real button and form, which every other control goes through.
+    files: ["src/components/ui/action.tsx"],
+    rules: {
+      "no-restricted-syntax": banned(
+        SWALLOWED_ERRORS,
+        UNCHECKED_INPUT,
+        UNVERSIONED_UPDATES,
+        PARTIAL_READS,
+      ),
     },
   },
   {

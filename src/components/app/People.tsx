@@ -14,6 +14,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { ActionButton } from "@/components/ui/action";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -41,7 +42,7 @@ import { cn } from "@/lib/utils";
 
 import { EditButton } from "./ClientPages";
 import { storedPhotos, useClientWrite, useEditLock, useLoaded } from "./client-context";
-import { showError } from "./errors";
+import { showError } from "@/lib/show-error";
 import { Loading, QueryError } from "./status";
 import { Badge, Card, Hint, PhotoEditor, PhotoTile, Section, SettingRow, ValueBox } from "./ui";
 import { useQueryClient } from "@tanstack/react-query";
@@ -148,6 +149,7 @@ function PersonCard({ p }: { p: Person }) {
 function PersonEditor({ p, onDone }: { p: Person | null; onDone: () => void }) {
   const { stop } = useEditLock();
   const { client: c, urls } = useLoaded();
+  const [opened] = useState(p && { id: p.id, version: p.version });
   const [name, setName] = useState(p?.name ?? "");
   const [title, setTitle] = useState(p?.title ?? "");
   const [soundsLike, setSoundsLike] = useState(p?.soundsLike ?? "");
@@ -164,6 +166,7 @@ function PersonEditor({ p, onDone }: { p: Person | null; onDone: () => void }) {
   const live = c.people.find((x) => x.id === p?.id);
   const draft: Person = {
     id: p?.id ?? "new",
+    version: p?.version ?? 0,
     name: name || "this person",
     title: title || null,
     voiceId: live?.voiceId ?? null,
@@ -189,7 +192,7 @@ function PersonEditor({ p, onDone }: { p: Person | null; onDone: () => void }) {
                   [
                     c,
                     {
-                      id: p?.id ?? null,
+                      opened,
                       name,
                       title,
                       soundsLike,
@@ -288,7 +291,7 @@ function PersonEditor({ p, onDone }: { p: Person | null; onDone: () => void }) {
               <AlertDialogCancel>Keep {p.name.split(" ")[0]}</AlertDialogCancel>
               <AlertDialogAction
                 className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                onClick={() => remove.mutate([p], { onSuccess: finish })}
+                onClick={() => void remove.mutate([p], { onSuccess: finish })}
               >
                 Remove person
               </AlertDialogAction>
@@ -435,7 +438,7 @@ function PickVoice({ p, onPicked }: { p: Person; onPicked: () => void }) {
       </div>
       <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Filter by kind">
         {FILTERS.map((f) => (
-          <button
+          <ActionButton
             key={f.key}
             type="button"
             aria-pressed={filter === f.key}
@@ -448,7 +451,7 @@ function PickVoice({ p, onPicked }: { p: Person; onPicked: () => void }) {
             )}
           >
             {f.label}
-          </button>
+          </ActionButton>
         ))}
       </div>
       <ul className="mt-4 divide-y rounded-md border">
@@ -537,7 +540,7 @@ function CloneVoice({ p, onDone }: { p: Person; onDone: () => void }) {
     void qc.invalidateQueries({ queryKey: keys.voices });
     switch (result.kind) {
       case "cloned":
-        setVoice.mutate([p.id, result.voiceId], {
+        void setVoice.mutate([p.id, result.voiceId], {
           onSuccess: () => {
             toast.success(`Voice cloned and selected for ${p.name}`);
             onDone();
@@ -643,14 +646,14 @@ function CloneVoice({ p, onDone }: { p: Person; onDone: () => void }) {
                   <span className="tabular-nums text-muted-foreground">
                     {(f.size / 1_048_576).toFixed(1)} MB
                   </span>
-                  <button
+                  <ActionButton
                     type="button"
                     onClick={() => setFiles(files.filter((_, j) => j !== i))}
                     aria-label={`Remove ${f.name}`}
                     className="rounded p-1 text-muted-foreground outline-none hover:text-destructive-text focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <X className="h-4 w-4" />
-                  </button>
+                  </ActionButton>
                 </li>
               ))}
             </ul>

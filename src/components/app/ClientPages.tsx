@@ -584,6 +584,7 @@ function FieldsCard<K extends FactField>({
   defs,
   view,
   draft,
+  version,
   onSave,
   saving,
 }: {
@@ -593,7 +594,9 @@ function FieldsCard<K extends FactField>({
   defs: FieldDef<K>[];
   view: Record<K, ViewEntry[]>;
   draft: () => Draft<K>;
-  onSave: (d: Draft<K>, done: () => void) => void;
+  /** The card's version, which the editor reads when it opens and hands back on save. */
+  version: number;
+  onSave: (d: Draft<K>, read: number, done: () => void) => unknown;
   saving: boolean;
 }) {
   const { editing } = useEditLock();
@@ -604,6 +607,7 @@ function FieldsCard<K extends FactField>({
         description={description}
         defs={defs}
         initial={draft}
+        version={version}
         onSave={onSave}
         saving={saving}
       />
@@ -625,6 +629,7 @@ function FieldsEditor<K extends FactField>({
   description,
   defs,
   initial,
+  version,
   onSave,
   saving,
 }: {
@@ -632,11 +637,14 @@ function FieldsEditor<K extends FactField>({
   description: string;
   defs: FieldDef<K>[];
   initial: () => Draft<K>;
-  onSave: (d: Draft<K>, done: () => void) => void;
+  /** The card's version, which the editor reads when it opens and hands back on save. */
+  version: number;
+  onSave: (d: Draft<K>, read: number, done: () => void) => unknown;
   saving: boolean;
 }) {
   const { stop } = useEditLock();
   const [draft, setDraft] = useState(initial);
+  const [read] = useState(version);
   return (
     <Panel
       title={title}
@@ -648,7 +656,7 @@ function FieldsEditor<K extends FactField>({
           <Button variant="ghost" size="sm" onClick={stop} disabled={saving}>
             Cancel
           </Button>
-          <Button size="sm" disabled={saving} onClick={() => onSave(draft, stop)}>
+          <Button size="sm" disabled={saving} onClick={() => onSave(draft, read, stop)}>
             Save {title.toLowerCase()}
           </Button>
         </>
@@ -672,13 +680,18 @@ function useSaveCard(card: "business" | "brand", title: string) {
   const save = useClientWrite(clients.saveCard);
   return {
     saving: save.isPending,
-    onSave: <K extends FactField>(fields: readonly K[], draft: Draft<K>, done: () => void) => {
+    onSave: <K extends FactField>(
+      fields: readonly K[],
+      draft: Draft<K>,
+      read: number,
+      done: () => void,
+    ) => {
       const { facts, problems } = toFacts(fields, draft);
       if (problems.length) {
         toast.error(problems.join(" "));
         return;
       }
-      save.mutate([client, card, facts], {
+      return save.mutate([client, card, facts, read], {
         onSuccess: () => {
           done();
           toast.success(`${title} saved`);
@@ -699,7 +712,8 @@ function BusinessCard() {
       defs={BUSINESS_DEFS}
       view={c.business}
       draft={() => businessDraft(c.business)}
-      onSave={(d, done) => onSave(BUSINESS_FIELDS, d, done)}
+      version={c.cardVersions.business}
+      onSave={(d, read, done) => onSave(BUSINESS_FIELDS, d, read, done)}
       saving={saving}
     />
   );
@@ -720,7 +734,8 @@ function BrandCard() {
         tagline: c.brand.tagline,
       }}
       draft={() => brandDraft(c.brand, urls)}
-      onSave={(d, done) => onSave(BRAND_FIELDS, d, done)}
+      version={c.cardVersions.brand}
+      onSave={(d, read, done) => onSave(BRAND_FIELDS, d, read, done)}
       saving={saving}
     />
   );
@@ -795,6 +810,7 @@ function ObjectRow({ o }: { o: RefObject }) {
 function ObjectEditor({ o, onDone }: { o: RefObject | null; onDone: () => void }) {
   const { stop } = useEditLock();
   const { client, urls } = useLoaded();
+  const [opened] = useState(o && { id: o.id, version: o.version });
   const [name, setName] = useState(o?.name ?? "");
   const [photos, setPhotos] = useState(() => storedPhotos(o?.photos ?? [], urls));
   const [confirm, setConfirm] = useState(false);
@@ -817,15 +833,12 @@ function ObjectEditor({ o, onDone }: { o: RefObject | null; onDone: () => void }
             size="sm"
             disabled={!name.trim() || save.isPending}
             onClick={() =>
-              save.mutate(
-                [client, { id: o?.id ?? null, name, photos: photos.map((p) => p.input) }],
-                {
-                  onSuccess: () => {
-                    finish();
-                    toast.success(o ? "Object saved" : "Object added");
-                  },
+              save.mutate([client, { opened, name, photos: photos.map((p) => p.input) }], {
+                onSuccess: () => {
+                  finish();
+                  toast.success(o ? "Object saved" : "Object added");
                 },
-              )
+              })
             }
           >
             {o ? "Save object" : "Add object"}
@@ -874,7 +887,7 @@ function ObjectEditor({ o, onDone }: { o: RefObject | null; onDone: () => void }
               <AlertDialogCancel>Keep it</AlertDialogCancel>
               <AlertDialogAction
                 className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                onClick={() => remove.mutate([o], { onSuccess: finish })}
+                onClick={() => void remove.mutate([o], { onSuccess: finish })}
               >
                 Delete object
               </AlertDialogAction>
@@ -900,6 +913,8 @@ function ClientSettings() {
   const { client: c } = useLoaded();
   const me = useMember();
   const [name, setName] = useState(c.name);
+  // The name was read at this version. A rename by someone else since then refuses ours.
+  const [opened, setOpened] = useState({ id: c.id, version: c.version });
   const [confirm, setConfirm] = useState(false);
   const navigate = useNavigate();
   const rename = useClientWrite(clients.renameClient);
@@ -921,7 +936,12 @@ function ClientSettings() {
               size="sm"
               disabled={!name.trim() || name.trim() === c.name || rename.isPending}
               onClick={() =>
-                rename.mutate([c.id, name], { onSuccess: () => toast.success("Client renamed") })
+                rename.mutate([opened, name], {
+                  onSuccess: (version) => {
+                    setOpened({ id: c.id, version });
+                    toast.success("Client renamed");
+                  },
+                })
               }
             >
               Rename client
@@ -992,7 +1012,7 @@ function ClientSettings() {
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() =>
-                remove.mutate([c], {
+                void remove.mutate([c], {
                   onSuccess: () => {
                     toast.success(`${c.name} deleted`);
                     void navigate({ to: "/clients" });

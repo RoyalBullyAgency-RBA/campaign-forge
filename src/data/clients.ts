@@ -9,6 +9,7 @@ import {
   type ClientSummary,
   type Fact,
   type FactField,
+  type Opened,
   type Person,
   type Photo,
   type RefObject,
@@ -17,7 +18,7 @@ import {
 import { parseTimestamp } from "@/lib/clock";
 
 import type { Json } from "./database.types";
-import { FILES_BUCKET, db, maybe, must, ok } from "./supabase";
+import { FILES_BUCKET, db, everyRow, fromStorage, maybe, must, ok } from "./supabase";
 
 // ---------------------------------------------------------------- reading
 
@@ -72,11 +73,12 @@ function summary(row: {
 }
 
 export async function listClients(): Promise<ClientSummary[]> {
-  const rows = must(
-    await db()
+  const rows = await everyRow(() =>
+    db()
       .from("clients")
       .select("id, name, created_at, updated_at, updated_by_name, client_facts(field, unsure)")
-      .order("name"),
+      .order("name")
+      .order("id"),
   );
   return rows.map(summary);
 }
@@ -87,10 +89,10 @@ export async function getClient(id: string): Promise<Client | null> {
     await db()
       .from("clients")
       .select(
-        `id, name, created_at, updated_at, updated_by_name,
+        `id, name, created_at, updated_at, updated_by_name, version, business_version, brand_version,
          client_facts(id, field, position, value, label, storage_path, unsure, unsure_note, unsure_source),
-         people(id, name, title, voice_id, sounds_like, ipa, created_at, photos(id, storage_path, file_name, position)),
-         reference_objects(id, name, created_at, photos(id, storage_path, file_name, position))`,
+         people(id, version, name, title, voice_id, sounds_like, ipa, created_at, photos(id, storage_path, file_name, position)),
+         reference_objects(id, version, name, created_at, photos(id, storage_path, file_name, position))`,
       )
       .eq("id", id)
       .maybeSingle(),
@@ -112,6 +114,7 @@ export async function getClient(id: string): Promise<Client | null> {
 
   const people: Person[] = [...row.people].sort(byCreated).map((p) => ({
     id: p.id,
+    version: p.version,
     name: p.name,
     title: p.title,
     voiceId: p.voice_id,
@@ -122,11 +125,20 @@ export async function getClient(id: string): Promise<Client | null> {
 
   const objects: RefObject[] = [...row.reference_objects].sort(byCreated).map((o) => ({
     id: o.id,
+    version: o.version,
     name: o.name,
     photos: toPhotos(o.photos),
   }));
 
-  return { ...summary(row), business, brand, people, objects };
+  return {
+    ...summary(row),
+    version: row.version,
+    cardVersions: { business: row.business_version, brand: row.brand_version },
+    business,
+    brand,
+    people,
+    objects,
+  };
 }
 
 // ---------------------------------------------------------------- files
@@ -185,7 +197,7 @@ async function withFiles<T>(
 /** Short-lived links for showing stored images. */
 export async function fileUrls(paths: string[]): Promise<Record<string, string>> {
   if (paths.length === 0) return {};
-  const rows = must(
+  const rows = fromStorage(
     await db()
       .storage.from(FILES_BUCKET)
       .createSignedUrls(paths, 60 * 60),
@@ -202,8 +214,23 @@ export async function createClient(name: string): Promise<string> {
   return row.id;
 }
 
-export async function renameClient(id: string, name: string) {
-  ok(await db().from("clients").update({ name: name.trim() }).eq("id", id));
+/** Shown when a save is refused because someone else saved the same thing first. */
+const STALE =
+  "Someone else changed this while you were editing. Reload the page to see their change, then make yours again.";
+
+/** Renames the client its editor opened, and returns the version the rename left. */
+export async function renameClient(opened: Opened, name: string): Promise<number> {
+  const renamed = maybe(
+    await db()
+      .from("clients")
+      .update({ name: name.trim(), version: opened.version + 1 })
+      .eq("id", opened.id)
+      .eq("version", opened.version)
+      .select("version")
+      .maybeSingle(),
+  );
+  if (!renamed) throw new Error(STALE);
+  return renamed.version;
 }
 
 /** Deletes the client, everything it holds, and its files. */
@@ -213,8 +240,10 @@ export async function deleteClient(client: Client) {
     ...client.people.flatMap((p) => p.photos.map((ph) => ph.storagePath)),
     ...client.objects.flatMap((o) => o.photos.map((ph) => ph.storagePath)),
   ];
-  const deleted = must(await db().from("clients").delete().eq("id", client.id).select("id"));
-  if (deleted.length === 0) throw new Error("Only an owner or admin can delete a client");
+  const deleted = maybe(
+    await db().from("clients").delete().eq("id", client.id).select("id").maybeSingle(),
+  );
+  if (!deleted) throw new Error("Only an owner or admin can delete a client");
   await removeFiles(paths);
 }
 
@@ -228,8 +257,11 @@ export type FactInput =
     }
   | { field: "logo"; file: FileInput; label: string | null; unsure: Unsure | null };
 
-/** Replaces everything on one card (business or brand) with `facts`, in order. */
-export async function saveCard(client: Client, card: Card, facts: FactInput[]) {
+/**
+ * Replaces everything on one card (business or brand) with `facts`, in order. `read` is the
+ * card's version when its editor opened it.
+ */
+export async function saveCard(client: Client, card: Card, facts: FactInput[], read: number) {
   const files = facts.flatMap((f) => (f.field === "logo" ? [f.file] : []));
   const before = card === "brand" ? client.brand.logo.map((l) => l.storagePath) : [];
   await withFiles(client.id, files, before, async (paths) => {
@@ -240,12 +272,20 @@ export async function saveCard(client: Client, card: Card, facts: FactInput[]) {
       ...(f.field === "logo" ? { storage_path: paths.get(f.file) ?? null } : {}),
       ...(f.unsure ? { unsure: { note: f.unsure.note, source: f.unsure.source } } : {}),
     }));
-    ok(await db().rpc("save_facts", { target_client: client.id, card, facts: payload }));
+    ok(
+      await db().rpc("save_facts", {
+        target_client: client.id,
+        card,
+        facts: payload,
+        read_version: read,
+      }),
+    );
   });
 }
 
 export type PersonInput = {
-  id: string | null;
+  /** The person the editor opened, or null for a new one. */
+  opened: Opened | null;
   name: string;
   title: string;
   soundsLike: string;
@@ -255,13 +295,13 @@ export type PersonInput = {
 
 export async function savePerson(client: Client, person: PersonInput): Promise<string> {
   const before =
-    client.people.find((p) => p.id === person.id)?.photos.map((p) => p.storagePath) ?? [];
+    client.people.find((p) => p.id === person.opened?.id)?.photos.map((p) => p.storagePath) ?? [];
   return withFiles(client.id, person.photos, before, async (paths) =>
     must(
       await db().rpc("save_person", {
         target_client: client.id,
         person: {
-          ...(person.id ? { id: person.id } : {}),
+          ...(person.opened ?? {}),
           name: person.name,
           title: person.title,
           sounds_like: person.soundsLike,
@@ -282,19 +322,26 @@ export async function removePerson(person: Person) {
 }
 
 export async function setVoice(personId: string, voiceId: string) {
-  ok(await db().from("people").update({ voice_id: voiceId }).eq("id", personId));
+  ok(await db().rpc("set_voice", { target_person: personId, new_voice: voiceId }));
 }
 
-export type ObjectInput = { id: string | null; name: string; photos: FileInput[] };
+export type ObjectInput = {
+  /** The object the editor opened, or null for a new one. */
+  opened: Opened | null;
+  name: string;
+  photos: FileInput[];
+};
 
 export async function saveObject(client: Client, object: ObjectInput): Promise<string> {
   const before =
-    client.objects.find((o) => o.id === object.id)?.photos.map((p) => p.storagePath) ?? [];
+    client.objects.find((o) => o.id === object.opened?.id)?.photos.map((p) => p.storagePath) ?? [];
   return withFiles(client.id, object.photos, before, async (paths) =>
     must(
       await db().rpc("save_object", {
         target_client: client.id,
-        ...(object.id ? { existing_object: object.id } : {}),
+        ...(object.opened
+          ? { existing_object: object.opened.id, read_version: object.opened.version }
+          : {}),
         object_name: object.name,
         object_photos: object.photos.map((f) => ({
           storage_path: paths.get(f) ?? null,

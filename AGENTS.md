@@ -50,6 +50,21 @@ use the editor.
   production's rows will meet it. A table has row level security on, or the check fails. Then
   `node scripts/types.ts`. Production gets the same SQL through the Lovable MCP's `query_database`,
   recorded in `supabase_migrations.schema_migrations`.
+- **Saves.** Each thing a person opens, changes and saves has a version: a client's name, each of
+  its two cards, each person and each reference object. A save says which version its editor read
+  (`Opened` in `src/domain/clients.ts`), and the database refuses it when someone else saved first,
+  so nobody's change is undone without a word. A row's own fields are saved with
+  `.update({ …, version: read + 1 }).eq("version", read)`; a save that replaces several rows goes
+  through a database function that takes the version (`supabase/migrations/20261209130000_versions.sql`).
+  A new thing people edit gets a `version` column and a test in `tests/db/` that the second save
+  of one version is refused.
+- **Lists.** The data API cuts a list at its row limit and doesn't say so. Read a list with
+  `everyRow()`, one row with `must()` or `maybe()`, and a call with no answer with `ok()`, all from
+  `src/data/supabase.ts`. No `.limit()` or `.range()` anywhere else.
+- **Controls.** A button is a `Button` or an `ActionButton` and a form is an `ActionForm`
+  (`src/components/ui/action.tsx`). They stay off until the page is ready and while their own work
+  runs. Give `onClick` the write's promise, as in `onClick={() => save.mutate([…])}`, so the button
+  knows when the work ends.
 - **Doors.** Each outside contact (database, server functions, secrets, network, clock, writing a
   time) has one module it must go through. `eslint-rules/doors.js` lists them, and lint names the door to use.
 - **Proof.** Every change someone could see gets a journey in `tests/e2e/`: a browser test that

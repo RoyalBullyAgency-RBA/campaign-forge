@@ -6,7 +6,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   type Banned,
+  CHAIN,
   CLOCK_IN_TESTS,
+  PARTIAL_READS,
+  RAW_CONTROLS,
   RERUNS,
   SHARED_STATE,
   SLEEPS,
@@ -14,9 +17,10 @@ import {
   TIMEOUTS,
   TIMERS_IN_FAKES,
   UNCHECKED_INPUT,
+  UNVERSIONED_UPDATES,
 } from "../../eslint-rules/banned.js";
 
-async function failures(list: Banned[], code: string) {
+async function failures(list: Banned[], code: string, file = "tests/e2e/example.spec.ts") {
   const eslint = new ESLint({
     overrideConfigFile: true,
     overrideConfig: [
@@ -27,11 +31,13 @@ async function failures(list: Banned[], code: string) {
       },
     ],
   });
-  const [result] = await eslint.lintText(code, { filePath: "tests/e2e/example.spec.ts" });
+  const [result] = await eslint.lintText(code, { filePath: file });
   return result?.messages.map((m) => m.message) ?? [];
 }
 
-const lists: { name: string; list: Banned[]; fails: string[]; passes: string[] }[] = [
+type Case = { name: string; list: Banned[]; fails: string[]; passes: string[]; file?: string };
+
+const lists: Case[] = [
   {
     name: "sleeps",
     list: SLEEPS,
@@ -139,29 +145,80 @@ const lists: { name: string; list: Banned[]; fails: string[]; passes: string[] }
       "export const list = createServerFn({ method: 'GET' }).handler(async () => all());",
     ],
   },
+  {
+    name: "a save that doesn't check the version it read",
+    list: UNVERSIONED_UPDATES,
+    fails: [
+      'ok(await db().from("clients").update({ name }).eq("id", id));',
+      'ok(await db().from("clients").update({ name, version: read + 1 }).eq("id", id));',
+      'ok(await db().from("clients").update({ name }).eq("id", id).eq("version", read));',
+      'ok(await db().from("clients").update(fields).eq("id", id).eq("version", read));',
+    ],
+    passes: [
+      'maybe(await db().from("clients").update({ name, version: read + 1 }).eq("id", id).eq("version", read).select("version").maybeSingle());',
+      'ok(await db().rpc("set_voice", { target_person: id, new_voice: voice }));',
+      "const route = Route.update({ id: '/' });",
+    ],
+  },
+  {
+    name: "a list that can stop short",
+    list: PARTIAL_READS,
+    fails: [
+      'const rows = await everyRow(() => db().from("clients").select("id").limit(200));',
+      'const rows = must(await db().from("clients").select("id").range(0, 99));',
+      // A query awaited bare, however many calls it chains: its error and its row limit go unseen.
+      ...Array.from(
+        { length: CHAIN },
+        (_, calls) => `const { data } = await db().from("clients")${'.eq("a", 1)'.repeat(calls)};`,
+      ),
+      'const { data } = await db().rpc("team");',
+    ],
+    passes: [
+      'const rows = await everyRow(() => db().from("clients").select("id").order("id"));',
+      'const row = maybe(await db().from("clients").select("id").eq("id", id).maybeSingle());',
+      'ok(await db().rpc("rename_me", { new_name: name }));',
+      "const { data } = await db().auth.getSession();",
+      "await withFiles(id, files, before, async (paths) => ok(await db().rpc('save', { paths })));",
+    ],
+  },
+  {
+    name: "a control outside the one action",
+    list: RAW_CONTROLS,
+    file: "src/example.tsx",
+    fails: [
+      "export const Save = () => <button onClick={save}>Save</button>;",
+      "export const Join = () => <form onSubmit={join}><input name='name' /></form>;",
+    ],
+    passes: [
+      "export const Save = () => <ActionButton onClick={save}>Save</ActionButton>;",
+      "export const Save = () => <Button onClick={save}>Save</Button>;",
+      "export const Join = () => <ActionForm onSubmit={join}><input name='name' /></ActionForm>;",
+      "export const Trigger = () => <PopoverTrigger asChild><button>Open</button></PopoverTrigger>;",
+    ],
+  },
 ];
 
 describe("banned shapes", () => {
-  for (const { name, list, fails, passes } of lists) {
+  for (const { name, list, fails, passes, file } of lists) {
     const fixes = new Set(list.map((entry) => entry.message));
     for (const code of fails) {
       it(`${name}: fails ${code.split("\n").join(" ")}`, async () => {
-        const found = await failures(list, code);
+        const found = await failures(list, code, file);
         expect(found.length).toBeGreaterThan(0);
         for (const message of found) expect(fixes).toContain(message);
       });
     }
     for (const code of passes) {
       it(`${name}: passes ${code.split("\n").join(" ")}`, async () => {
-        expect(await failures(list, code)).toEqual([]);
+        expect(await failures(list, code, file)).toEqual([]);
       });
     }
   }
 
   it("has a mistake here for every shape in every list", async () => {
-    for (const { list, fails } of lists) {
+    for (const { list, fails, file } of lists) {
       for (const entry of list) {
-        const caught = await Promise.all(fails.map((code) => failures([entry], code)));
+        const caught = await Promise.all(fails.map((code) => failures([entry], code, file)));
         expect(
           caught.some((found) => found.length > 0),
           entry.selector,

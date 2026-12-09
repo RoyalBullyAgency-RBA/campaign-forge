@@ -48,18 +48,26 @@ describe("deleting a client", () => {
 describe("facts", () => {
   it("save_facts replaces one card and keeps the order given", async () => {
     const { db, client } = await newClient();
-    const save = (facts: Json[]) =>
-      db.rpc("save_facts", { target_client: client.id, card: "business", facts });
+    const save = (facts: Json[], read: number) =>
+      db.rpc("save_facts", {
+        target_client: client.id,
+        card: "business",
+        facts,
+        read_version: read,
+      });
     expect(
       (
-        await save([
-          { field: "name_in_content", value: "Riverside Roofing" },
-          { field: "phone", value: "555-0101", label: "Google" },
-          { field: "phone", value: "555-0102", unsure: { note: "Old", source: "Facebook" } },
-        ])
+        await save(
+          [
+            { field: "name_in_content", value: "Riverside Roofing" },
+            { field: "phone", value: "555-0101", label: "Google" },
+            { field: "phone", value: "555-0102", unsure: { note: "Old", source: "Facebook" } },
+          ],
+          1,
+        )
       ).error,
     ).toBeNull();
-    expect((await save([{ field: "phone", value: "555-0199" }])).error).toBeNull();
+    expect((await save([{ field: "phone", value: "555-0199" }], 2)).error).toBeNull();
     const { data } = await db
       .from("client_facts")
       .select("field, value, position")
@@ -70,7 +78,7 @@ describe("facts", () => {
   it("refuses a fact from another card, a bad color, a label on an email, and two names", async () => {
     const { db, client } = await newClient();
     const save = (card: string, facts: Json[]) =>
-      db.rpc("save_facts", { target_client: client.id, card, facts });
+      db.rpc("save_facts", { target_client: client.id, card, facts, read_version: 1 });
     expect((await save("business", [{ field: "color", value: "#FFFFFF" }])).error?.message).toMatch(
       /can only be one of/,
     );
@@ -105,6 +113,79 @@ describe("facts", () => {
       .from("client_facts")
       .insert({ client_id: client.id, field: "logo", position: 0, value: "logo.png" });
     expect(logo.error?.message).toMatch(/logos_and_only_logos_have_files/);
+  });
+});
+
+describe("two people saving the same thing", () => {
+  const STALE = /Someone else changed this while you were editing/;
+
+  it("a card: the second save of the version both read is refused, and the first one stands", async () => {
+    const { db: first, client } = await newClient();
+    const second = await as("owner");
+    const save = (db: typeof first, card: string, value: string) =>
+      db.rpc("save_facts", {
+        target_client: client.id,
+        card,
+        facts: [card === "brand" ? { field: "tagline", value } : { field: "phone", value }],
+        read_version: 1,
+      });
+    expect((await save(first, "business", "555-0101")).error).toBeNull();
+    expect((await save(second, "business", "555-0202")).error?.message).toMatch(STALE);
+    const { data } = await first.from("client_facts").select("value").eq("client_id", client.id);
+    expect(data).toEqual([{ value: "555-0101" }]);
+    // The other card wasn't touched, so its version is still the one both read.
+    expect((await save(second, "brand", "Built to last")).error).toBeNull();
+  });
+
+  it("a client's name: the second rename from the version both read changes nothing", async () => {
+    const { db, client } = await newClient();
+    const rename = (name: string) =>
+      db
+        .from("clients")
+        .update({ name, version: client.version + 1 })
+        .eq("id", client.id)
+        .eq("version", client.version)
+        .select("name");
+    expect((await rename("First")).data).toEqual([{ name: "First" }]);
+    expect((await rename("Second")).data).toEqual([]);
+  });
+
+  it("a person: saved only with the version that was read, and picking a voice doesn't use one up", async () => {
+    const { db, client } = await newClient();
+    const save = (person: Json) =>
+      db.rpc("save_person", { target_client: client.id, person, person_photos: [] });
+    const id = (await save({ name: "Dale" })).data;
+    expect(id).toEqual(expect.any(String));
+    expect(
+      (await db.rpc("set_voice", { target_person: id ?? "", new_voice: "voice1" })).error,
+    ).toBe(null);
+    expect((await save({ id, version: 1, name: "Dale W" })).error).toBeNull();
+    expect((await save({ id, version: 1, name: "Dayl" })).error?.message).toMatch(STALE);
+    expect((await save({ id, name: "No version" })).error?.message).toMatch(STALE);
+    const { data } = await db
+      .from("people")
+      .select("name, voice_id, version")
+      .eq("id", id ?? "");
+    expect(data).toEqual([{ name: "Dale W", voice_id: "voice1", version: 2 }]);
+  });
+
+  it("a reference object: saved only with the version that was read", async () => {
+    const { db, client } = await newClient();
+    const save = (name: string, existing?: { existing_object: string; read_version?: number }) =>
+      db.rpc("save_object", {
+        target_client: client.id,
+        object_name: name,
+        object_photos: [],
+        ...existing,
+      });
+    const id = (await save("Truck")).data ?? "";
+    expect((await save("Red truck", { existing_object: id, read_version: 1 })).error).toBeNull();
+    expect(
+      (await save("Blue truck", { existing_object: id, read_version: 1 })).error?.message,
+    ).toMatch(STALE);
+    expect((await save("No version", { existing_object: id })).error?.message).toMatch(STALE);
+    const { data } = await db.from("reference_objects").select("name, version").eq("id", id);
+    expect(data).toEqual([{ name: "Red truck", version: 2 }]);
   });
 });
 

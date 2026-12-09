@@ -26,8 +26,12 @@ export type Brand = { logo: LogoFact[]; color: Fact[]; tagline: Fact[] };
 
 export type Photo = { id: string; storagePath: string; fileName: string };
 
+/** What an editor opened: the thing's id, and the version of it the editor read. */
+export type Opened = { id: string; version: number };
+
 export type Person = {
   id: string;
+  version: number;
   name: string;
   title: string | null;
   voiceId: string | null;
@@ -36,7 +40,7 @@ export type Person = {
   photos: Photo[];
 };
 
-export type RefObject = { id: string; name: string; photos: Photo[] };
+export type RefObject = { id: string; version: number; name: string; photos: Photo[] };
 
 export type Requirement = "name_in_content" | "phone";
 
@@ -51,6 +55,9 @@ export type ClientSummary = {
 };
 
 export type Client = ClientSummary & {
+  /** The version of the client's own name, and of each of its cards. */
+  version: number;
+  cardVersions: Record<Card, number>;
   business: Business;
   brand: Brand;
   people: Person[];

@@ -9,3 +9,7 @@ export const CLOCK_READS: string[];
 export const CLOCK_IN_TESTS: Banned[];
 export const SWALLOWED_ERRORS: Banned[];
 export const UNCHECKED_INPUT: Banned[];
+export const UNVERSIONED_UPDATES: Banned[];
+export const CHAIN: number;
+export const PARTIAL_READS: Banned[];
+export const RAW_CONTROLS: Banned[];

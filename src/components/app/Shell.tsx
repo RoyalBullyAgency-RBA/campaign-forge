@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
+import { ActionButton, ActionForm } from "@/components/ui/action";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -145,16 +146,16 @@ function Switcher() {
           </div>
           <div className="max-h-80 overflow-auto p-1">
             {!q && (
-              <button
+              <ActionButton
                 onClick={() => go(() => navigate({ to: "/dashboard" }))}
                 className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
               >
                 <AgencyMark />
                 Agency
-              </button>
+              </ActionButton>
             )}
             {shown.map((c) => (
-              <button
+              <ActionButton
                 key={c.id}
                 onClick={() =>
                   go(() =>
@@ -171,7 +172,7 @@ function Switcher() {
                 <span className="text-xs text-muted-foreground">
                   {c.missing.length === 0 ? "Ready" : "Not ready"}
                 </span>
-              </button>
+              </ActionButton>
             ))}
             {shown.length === 0 && (
               <p className="px-2 py-3 text-sm text-muted-foreground">
@@ -180,7 +181,7 @@ function Switcher() {
             )}
           </div>
           <div className="border-t p-1">
-            <button
+            <ActionButton
               onClick={() => {
                 setOpen(false);
                 setCreating(true);
@@ -188,7 +189,7 @@ function Switcher() {
               className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
             >
               <Plus className="h-4 w-4" aria-hidden /> New client
-            </button>
+            </ActionButton>
           </div>
         </PopoverContent>
       </Popover>
@@ -209,7 +210,7 @@ export function NewClientDialog({
   const create = useWrite(clients.createClient, () => [keys.clients]);
   const submit = () => {
     if (!name.trim() || create.isPending) return;
-    create.mutate([name], {
+    return create.mutate([name], {
       onSuccess: (id) => {
         setName("");
         onOpenChange(false);
@@ -230,13 +231,7 @@ export function NewClientDialog({
             Only a name is needed now. You add the rest on the client's profile.
           </DialogDescription>
         </DialogHeader>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            submit();
-          }}
-          className="space-y-2"
-        >
+        <ActionForm onSubmit={submit} className="space-y-2">
           <Label htmlFor="new-client-name">Client name</Label>
           <Input
             id="new-client-name"
@@ -245,7 +240,7 @@ export function NewClientDialog({
             onChange={(e) => setName(e.target.value)}
             placeholder="Lakeview Plumbing"
           />
-        </form>
+        </ActionForm>
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel

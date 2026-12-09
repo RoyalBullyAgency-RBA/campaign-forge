@@ -2,7 +2,7 @@
 import { isRole, type Invite, type Me, type Member, type Role } from "@/domain/team";
 import { parseTimestamp } from "@/lib/clock";
 
-import { db, maybe, must, ok } from "./supabase";
+import { db, everyRow, maybe, must, ok } from "./supabase";
 
 function role(value: string): Role {
   if (!isRole(value)) throw new Error(`Unknown role ${value}`);
@@ -57,7 +57,7 @@ export async function signOut() {
 }
 
 export async function getTeam(): Promise<Member[]> {
-  const rows = must(await db().rpc("team"));
+  const rows = await everyRow(() => db().rpc("team"));
   return rows.map((r) => ({
     userId: r.user_id,
     name: r.name,
@@ -68,11 +68,12 @@ export async function getTeam(): Promise<Member[]> {
 }
 
 export async function getInvites(): Promise<Invite[]> {
-  const rows = must(
-    await db()
+  const rows = await everyRow(() =>
+    db()
       .from("invites")
       .select("id, token, role, created_at")
-      .order("created_at", { ascending: false }),
+      .order("created_at", { ascending: false })
+      .order("id"),
   );
   return rows.map((r) => ({
     id: r.id,

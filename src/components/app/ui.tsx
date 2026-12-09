@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useRef, type ReactNode } from "react";
 
+import { ActionButton } from "@/components/ui/action";
 import { needsLabel, type Requirement, type Unsure } from "@/domain/clients";
 import { cn } from "@/lib/utils";
 
@@ -467,7 +468,7 @@ export function PhotoTile({
         </figcaption>
       )}
       {onRemove && (
-        <button
+        <ActionButton
           type="button"
           onClick={onRemove}
           className="absolute right-1 top-1 inline-flex h-6 w-6 items-center justify-center rounded border bg-background text-foreground outline-none hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring"
@@ -475,7 +476,7 @@ export function PhotoTile({
           title="Remove"
         >
           <X className="h-3.5 w-3.5" aria-hidden />
-        </button>
+        </ActionButton>
       )}
     </figure>
   );
@@ -502,14 +503,14 @@ export function PhotoEditor({
           onRemove={() => onChange(photos.filter((x) => x.key !== p.key))}
         />
       ))}
-      <button
+      <ActionButton
         type="button"
         onClick={() => input.current?.click()}
         className="flex h-20 w-20 flex-col items-center justify-center gap-1 rounded-md border border-dashed text-xs text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
         <ImagePlus className="h-4 w-4" aria-hidden />
         Add photos
-      </button>
+      </ActionButton>
       <input
         ref={input}
         type="file"
