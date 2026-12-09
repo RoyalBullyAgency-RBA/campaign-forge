@@ -218,7 +218,12 @@ export function ClientsPage() {
             {list.map((c) => (
               <TableRow key={c.id} className="cursor-pointer" onClick={() => open(c)}>
                 <TableCell className="py-2.5 pl-4">
-                  <span className="flex items-center gap-2.5" onClick={(e) => e.stopPropagation()}>
+                  {/* Only keeps a click on the link from also opening the row. */}
+                  <span
+                    role="presentation"
+                    className="flex items-center gap-2.5"
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     <ClientBadge name={c.name} />
                     <ProfileLink c={c} />
                   </span>
@@ -473,7 +478,7 @@ export function TeamPage() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="text-destructive hover:text-destructive"
+                  className="text-destructive-text hover:text-destructive-text"
                   disabled={revoke.isPending}
                   onClick={() => revoke.mutate([i.id])}
                 >
@@ -540,7 +545,7 @@ export function TeamPage() {
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="text-destructive hover:text-destructive"
+                            className="text-destructive-text hover:text-destructive-text"
                             disabled={remove.isPending}
                             onClick={() =>
                               remove.mutate([m.userId], {

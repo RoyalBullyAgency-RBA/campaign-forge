@@ -15,10 +15,8 @@ const local = parseEnv(readFileSync(".env.local-db", "utf8"));
 export default defineConfig({
   testDir: "tests/e2e",
   outputDir: ".proof/runs",
-  fullyParallel: false,
   workers: 1,
   forbidOnly: Boolean(process.env["CI"]),
-  retries: 0,
   reporter: process.env["CI"]
     ? [
         ["list"],
@@ -26,8 +24,6 @@ export default defineConfig({
         ["./tests/proof/reporter.ts"],
       ]
     : [["list"], ["./tests/proof/reporter.ts"]],
-  timeout: 60_000,
-  expect: { timeout: 10_000 },
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,
     ...devices["Desktop Chrome"],
@@ -53,7 +49,6 @@ export default defineConfig({
         ELEVENLABS_BASE_URL: `http://127.0.0.1:${FAKE}`,
       },
       reuseExistingServer: !process.env["CI"],
-      timeout: 120_000,
     },
   ],
 });

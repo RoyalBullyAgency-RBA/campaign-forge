@@ -53,6 +53,7 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-text: var(--destructive-text);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
   --color-border: var(--border);
@@ -94,6 +95,7 @@
   --accent-foreground: oklch(0.208 0.042 265.755);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.984 0.003 247.858);
+  --destructive-text: oklch(0.577 0.245 27.325);
   --border: oklch(0.929 0.013 255.508);
   --input: oklch(0.929 0.013 255.508);
   --ring: oklch(0.704 0.04 256.788);
@@ -131,7 +133,10 @@
   --accent: oklch(0.295 0.007 286);
   --accent-foreground: oklch(0.97 0 0);
   --destructive: oklch(0.579 0.214 27.2);
-  --destructive-foreground: oklch(0.961 0.004 247.9);
+  /* White, not off-white: the words on a red button need all of it to be readable. */
+  --destructive-foreground: oklch(1 0 0);
+  /* Red as words. --destructive is a button's background, and too dim to read on the dark page. */
+  --destructive-text: oklch(0.704 0.191 22.216);
   --border: oklch(0.295 0.007 286);
   --input: oklch(0.295 0.007 286);
   --ring: oklch(0.713 0.013 286.1);

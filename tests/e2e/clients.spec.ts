@@ -3,6 +3,7 @@ import {
   expect,
   expectLoaded,
   fakeRequests,
+  newClient,
   resetFake,
   signIn,
   test,
@@ -12,11 +13,10 @@ import {
 
 const fixture = (name: string) => `tests/fixtures/${name}`;
 
-test("an owner sets up a client: business, brand, a person with a voice, objects, rename, delete", async ({
+test("an owner adds a client and makes it ready with its name and a phone", async ({
   page,
   shot,
 }) => {
-  await resetFake();
   const name = unique("Riverside Roofing");
 
   await signIn(page, "owner");
@@ -52,7 +52,15 @@ test("an owner sets up a client: business, brand, a person with a voice, objects
   await expect(business.getByText("(555) 010-0101")).toBeVisible();
   await shot("ready");
 
-  // Brand: a logo file and a color.
+  // It survives a reload.
+  await page.reload();
+  await expect(page.locator("#business").getByText("Springfield")).toBeVisible();
+});
+
+test("a logo and a color show on the client's brand", async ({ page, shot }) => {
+  await signIn(page, "owner");
+  await newClient(page, unique("Brand Test"));
+
   const brand = page.locator("#brand");
   await brand.getByRole("button", { name: "Edit" }).click();
   await brand.getByLabel("Add logo").setInputFiles(fixture("logo.png"));
@@ -64,6 +72,16 @@ test("an owner sets up a client: business, brand, a person with a voice, objects
   await expect(brand.getByRole("listitem").filter({ hasText: "logo.png" })).toContainText("Dark");
   await expectLoaded(brand.locator("img").first());
   await shot("brand");
+});
+
+test("a person gets a photo and a voice: one picked, heard, then cloned from a recording", async ({
+  page,
+  shot,
+}) => {
+  await resetFake();
+  const name = unique("Voice Test");
+  await signIn(page, "owner");
+  await newClient(page, name);
 
   // A person with a photo.
   const people = page.locator("#people");
@@ -103,7 +121,18 @@ test("an owner sets up a client: business, brand, a person with a voice, objects
   await expect(people.getByText(`Dale Whitaker (${name})`)).toBeVisible();
   await shot("person");
 
-  // A reference object with photos.
+  // They survive a reload.
+  await page.reload();
+  await expect(page.locator("#people").getByText("Dale Whitaker", { exact: true })).toBeVisible();
+});
+
+test("a reference object keeps its photos, and the section list follows the page", async ({
+  page,
+  shot,
+}) => {
+  await signIn(page, "owner");
+  await newClient(page, unique("Objects Test"));
+
   const objects = page.locator("#objects");
   await objects.getByRole("button", { name: "Add object" }).click();
   await objects.getByLabel("Name", { exact: true }).fill("Roof cricket");
@@ -114,12 +143,45 @@ test("an owner sets up a client: business, brand, a person with a voice, objects
   await expectLoaded(objects.getByRole("img", { name: "photo.jpg" }));
   await shot("objects");
 
-  // Everything survives a reload.
-  await page.reload();
-  await expect(page.locator("#business").getByText("Springfield")).toBeVisible();
-  await expect(page.locator("#people").getByText("Dale Whitaker", { exact: true })).toBeVisible();
+  // The section list follows the page: a click jumps there and stays, scrolling moves it along.
+  const sections = page.getByRole("navigation", { name: "Profile sections" });
+  await sections.getByRole("link", { name: /^Business/ }).click();
+  await expect(sections.getByRole("link", { name: /^Business/ })).toHaveAttribute(
+    "aria-current",
+    "location",
+  );
+  await sections.getByRole("link", { name: /^Reference objects/ }).click();
+  await expect(sections.getByRole("link", { name: /^Reference objects/ })).toHaveAttribute(
+    "aria-current",
+    "location",
+  );
+  await expect(page).toHaveURL(/#objects$/);
+  await shot("jumped-to-objects");
+  await page.locator("[data-profile-scroll]").hover();
+  await page.mouse.wheel(0, -20_000);
+  await expect(sections.getByRole("link", { name: /^Business/ })).toHaveAttribute(
+    "aria-current",
+    "location",
+  );
+  await expect(page).toHaveURL(/#business$/);
+});
 
-  // Rename, then delete.
+test("an owner renames a client, then deletes it and what it holds", async ({ page, shot }) => {
+  const name = unique("Delete Test");
+  await signIn(page, "owner");
+  await newClient(page, name);
+
+  const people = page.locator("#people");
+  await people.getByRole("button", { name: "Add person" }).click();
+  await people.getByLabel("Name", { exact: true }).fill("Dale Whitaker");
+  await people.getByRole("button", { name: "Add person" }).last().click();
+  await toasted(page, "Person added");
+  const objects = page.locator("#objects");
+  await objects.getByRole("button", { name: "Add object" }).click();
+  await objects.getByLabel("Name", { exact: true }).fill("Roof cricket");
+  await objects.getByRole("button", { name: "Add object" }).last().click();
+  await toasted(page, "Object added");
+
   await page
     .getByRole("navigation", { name: "Main" })
     .getByRole("link", { name: "Settings" })

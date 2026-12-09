@@ -1,11 +1,27 @@
 import js from "@eslint/js";
 import eslintPluginPrettier from "eslint-plugin-prettier/recommended";
 import globals from "globals";
+import jsxA11y from "eslint-plugin-jsx-a11y";
 import reactHooks from "eslint-plugin-react-hooks";
 import reactRefresh from "eslint-plugin-react-refresh";
 import tseslint from "typescript-eslint";
 
+import {
+  CLOCK_IN_TESTS,
+  RERUNS,
+  SHARED_STATE,
+  SLEEPS,
+  SWALLOWED_ERRORS,
+  TIMEOUTS,
+  TIMERS_IN_FAKES,
+  UNCHECKED_INPUT,
+} from "./eslint-rules/banned.js";
+import comments from "./eslint-rules/comments.js";
 import doors from "./eslint-rules/doors.js";
+
+// A later block's `no-restricted-syntax` replaces an earlier block's, so each group of files gets
+// its whole list here. The lists and what each catches are in eslint-rules/banned.js.
+const banned = (...lists) => ["error", ...lists.flat()];
 
 export default tseslint.config(
   {
@@ -23,21 +39,42 @@ export default tseslint.config(
   {
     // A comment can't switch a rule off: the only way past a check is to change this file.
     linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: "error" },
+    plugins: { comments },
+    rules: { "comments/no-switching-off": "error" },
   },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommendedTypeChecked],
     files: ["**/*.{ts,tsx}"],
+    // shadcn's wrappers are the elements they wrap, so the rules for a button hold for a Button.
+    settings: {
+      "jsx-a11y": {
+        components: { Button: "button", Input: "input", Label: "label", Textarea: "textarea" },
+      },
+    },
     languageOptions: {
       ecmaVersion: 2022,
       globals: globals.browser,
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
     plugins: {
+      "jsx-a11y": jsxA11y,
       "react-hooks": reactHooks,
       "react-refresh": reactRefresh,
     },
     rules: {
       ...reactHooks.configs.recommended.rules,
+      // Pages a keyboard and a screen reader can use. The browser journeys check the rest with axe.
+      ...jsxA11y.flatConfigs.recommended.rules,
+      // False alarm: the rule is about a page that moves focus as it loads. Every autoFocus here is
+      // on the first field of something the person just opened, which is where focus belongs.
+      "jsx-a11y/no-autofocus": "off",
+      // shadcn's Checkbox and Switch are controls, which the rule can't tell from their names.
+      "jsx-a11y/label-has-associated-control": [
+        "error",
+        { controlComponents: ["Checkbox", "Switch"], depth: 3 },
+      ],
+      // A group that shows its note when focused takes the Tab key, so a keyboard reaches the note.
+      "jsx-a11y/no-noninteractive-tabindex": ["error", { tags: [], roles: ["tabpanel", "group"] }],
       "no-restricted-imports": [
         "error",
         {
@@ -84,6 +121,8 @@ export default tseslint.config(
         { considerDefaultExhaustiveForUnions: false, requireDefaultForNonUnion: true },
       ],
       "@typescript-eslint/no-floating-promises": "error",
+      // What a promise rejects with is unknown: `.catch((e: Error) => …)` only claims otherwise.
+      "@typescript-eslint/use-unknown-in-catch-callback-variable": "error",
       "@typescript-eslint/consistent-type-assertions": ["error", { assertionStyle: "never" }],
       "@typescript-eslint/no-non-null-assertion": "error",
     },
@@ -91,7 +130,29 @@ export default tseslint.config(
   {
     files: ["src/**/*.{ts,tsx}"],
     plugins: { doors },
-    rules: { "doors/only-through-door": "error" },
+    rules: {
+      "doors/only-through-door": "error",
+      "no-restricted-syntax": banned(SWALLOWED_ERRORS, UNCHECKED_INPUT),
+    },
+  },
+  {
+    // Tests own their world: none waits a fixed time, raises a limit, runs again until it passes,
+    // leans on another test's leftovers, or reads the clock.
+    files: ["tests/**/*.{ts,tsx}", "src/test/**", "src/**/*.{test,spec}.{ts,tsx}"],
+    ignores: ["tests/fakes/**"],
+    rules: {
+      "no-restricted-syntax": banned(SLEEPS, TIMEOUTS, RERUNS, SHARED_STATE, CLOCK_IN_TESTS),
+    },
+  },
+  {
+    // A fake is a server of its own, so it keeps state between calls. It changes only when called.
+    files: ["tests/fakes/**"],
+    rules: { "no-restricted-syntax": banned(TIMERS_IN_FAKES, CLOCK_IN_TESTS) },
+  },
+  {
+    // The runners keep their own limits and run each test once.
+    files: ["playwright.config.ts", "vitest.config.ts"],
+    rules: { "no-restricted-syntax": banned(TIMEOUTS, RERUNS) },
   },
   {
     // TanStack Router splits route files itself, so a route file may export Route beside its components.
@@ -108,6 +169,12 @@ export default tseslint.config(
       "src/server.ts",
     ],
     rules: { "@typescript-eslint/consistent-type-assertions": "off" },
+  },
+  {
+    // False alarm: shadcn's wrappers are given their content by whoever uses them, as props the
+    // rule can't see into. The pages they end up on are checked by axe in the browser journeys.
+    files: ["src/components/ui/**"],
+    rules: { "jsx-a11y/heading-has-content": "off", "jsx-a11y/anchor-has-content": "off" },
   },
   eslintPluginPrettier,
 );

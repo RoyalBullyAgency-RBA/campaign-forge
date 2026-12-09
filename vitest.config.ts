@@ -8,8 +8,9 @@ export default defineConfig({
     alias: { "@": path.resolve(__dirname, "./src") },
   },
   test: {
-    // One file at a time, so a failure never depends on what ran beside it.
+    // One file at a time and in a shuffled order, so a test that leans on another one fails.
     fileParallelism: false,
+    sequence: { shuffle: true },
     projects: [
       {
         extends: true,

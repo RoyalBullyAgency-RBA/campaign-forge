@@ -184,6 +184,9 @@ export function ClientHeader() {
 // A section counts as "in view" once its top passes this line, measured from the top of the scroll area.
 const SPY_LINE = 48;
 
+// What a person does to scroll the page themselves: the wheel, a finger, the scrollbar, a key.
+const OWN_SCROLLS = ["wheel", "touchmove", "pointerdown", "keydown"] as const;
+
 // Keep the address in step with the section in view, without a router navigation.
 function setHash(key: SectionKey) {
   const { pathname, search, hash } = window.location;
@@ -206,14 +209,15 @@ function Profile({ edit }: { edit: boolean }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [active, setActive] = useState<SectionKey>("business");
   const scroller = useRef<HTMLDivElement>(null);
-  // Right after a jump, the clicked item stays highlighted even if its section can't reach the top.
-  const lockUntil = useRef(0);
+  // After a jump, the clicked item stays highlighted, even if its section can't reach the top,
+  // until the person scrolls the page themselves.
+  const jumped = useRef(false);
 
   const scrollTo = useCallback((key: SectionKey) => {
     const area = scroller.current;
     const el = document.getElementById(key);
     if (!area || !el) return;
-    lockUntil.current = performance.now() + 150;
+    jumped.current = true;
     setActive(key);
     setHash(key);
     const top =
@@ -237,8 +241,11 @@ function Profile({ edit }: { edit: boolean }) {
   useEffect(() => {
     const area = scroller.current;
     if (!area) return;
+    const release = () => {
+      jumped.current = false;
+    };
     const onScroll = () => {
-      if (performance.now() < lockUntil.current) return;
+      if (jumped.current) return;
       const areaTop = area.getBoundingClientRect().top;
       let current: SectionKey = "business";
       if (area.scrollTop > 0 && area.scrollTop + area.clientHeight >= area.scrollHeight - 2)
@@ -252,7 +259,11 @@ function Profile({ edit }: { edit: boolean }) {
       setActive(current);
     };
     area.addEventListener("scroll", onScroll, { passive: true });
-    return () => area.removeEventListener("scroll", onScroll);
+    for (const type of OWN_SCROLLS) area.addEventListener(type, release, { passive: true });
+    return () => {
+      area.removeEventListener("scroll", onScroll);
+      for (const type of OWN_SCROLLS) area.removeEventListener(type, release);
+    };
   }, []);
 
   const bizUnsure = businessUnsure(c);
@@ -490,7 +501,7 @@ function EntryEditor({
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="h-9 w-9 text-muted-foreground hover:text-destructive"
+                className="h-9 w-9 text-muted-foreground hover:text-destructive-text"
                 aria-label={`Remove ${x.value || x.logo?.name || "entry"}`}
                 onClick={() => onChange(entries.filter((y) => y.key !== x.key))}
               >
@@ -843,7 +854,7 @@ function ObjectEditor({ o, onDone }: { o: RefObject | null; onDone: () => void }
           <Button
             variant="ghost"
             size="sm"
-            className="-ml-2 mt-4 text-destructive hover:text-destructive"
+            className="-ml-2 mt-4 text-destructive-text hover:text-destructive-text"
             onClick={() => setConfirm(true)}
           >
             <Trash2 aria-hidden /> Delete object

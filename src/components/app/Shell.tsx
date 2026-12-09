@@ -116,10 +116,9 @@ function Switcher() {
     <>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <button
-            aria-label={`Switch (now ${current ? current.name : "Agency"})`}
-            className="flex min-w-[14rem] max-w-full items-center gap-2.5 rounded-lg border bg-card py-1.5 pl-1.5 pr-3 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-accent"
-          >
+          <button className="flex min-w-[14rem] max-w-full items-center gap-2.5 rounded-lg border bg-card py-1.5 pl-1.5 pr-3 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-accent">
+            {/* Said before what the button shows, so its spoken name holds the words on it. */}
+            <span className="sr-only">Switch from</span>
             {current ? <ClientBadge name={current.name} size="md" /> : <AgencyMark size="md" />}
             <span className="min-w-0 flex-1 leading-tight">
               <span className="block truncate text-sm font-semibold">

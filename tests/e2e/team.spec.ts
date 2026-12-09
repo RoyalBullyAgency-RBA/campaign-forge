@@ -1,5 +1,5 @@
 // Who gets in, and what each role can do.
-import { expect, signIn, test, toasted, unique } from "./helpers";
+import { expect, signIn, test, unique } from "./helpers";
 
 test("an invite link brings a new teammate in as a member, who can't manage the team or delete clients", async ({
   page,
@@ -75,5 +75,4 @@ test("a revoked or mistyped invite link says so", async ({ page, shot }) => {
   await page.goto("/join/0000deadbeef");
   await expect(page.getByRole("heading", { name: "This invite link doesn't work" })).toBeVisible();
   await shot("invite-refused");
-  void toasted;
 });

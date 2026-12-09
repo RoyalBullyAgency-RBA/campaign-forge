@@ -41,6 +41,7 @@ import { cn } from "@/lib/utils";
 
 import { EditButton } from "./ClientPages";
 import { storedPhotos, useClientWrite, useEditLock, useLoaded } from "./client-context";
+import { showError } from "./errors";
 import { Loading, QueryError } from "./status";
 import { Badge, Card, Hint, PhotoEditor, PhotoTile, Section, SettingRow, ValueBox } from "./ui";
 import { useQueryClient } from "@tanstack/react-query";
@@ -216,7 +217,7 @@ function PersonEditor({ p, onDone }: { p: Person | null; onDone: () => void }) {
           <Button
             variant="ghost"
             size="sm"
-            className="-ml-2 mr-auto text-destructive hover:text-destructive"
+            className="-ml-2 mr-auto text-destructive-text hover:text-destructive-text"
             onClick={() => setConfirm(true)}
           >
             <Trash2 aria-hidden /> Remove person
@@ -314,7 +315,7 @@ function PlayPreview({ v, compact }: { v: Voice; compact?: boolean }) {
       variant="outline"
       className="shrink-0"
       size="sm"
-      onClick={() => void voiceApi.play(url).catch((e: Error) => toast.error(e.message))}
+      onClick={() => void voiceApi.play(url).catch(showError)}
       aria-label={`Play preview of ${v.name}`}
     >
       <Play aria-hidden /> {compact ? "Preview" : "Play preview"}
@@ -554,9 +555,9 @@ function CloneVoice({ p, onDone }: { p: Person; onDone: () => void }) {
 
   const start = () => {
     setState({ step: "cloning" });
-    voiceApi.clone(name.trim(), files, denoise).then(finish, (e: Error) => {
+    voiceApi.clone(name.trim(), files, denoise).then(finish, (error: unknown) => {
       setState({ step: "form" });
-      toast.error(e.message);
+      showError(error);
     });
   };
 
@@ -646,7 +647,7 @@ function CloneVoice({ p, onDone }: { p: Person; onDone: () => void }) {
                     type="button"
                     onClick={() => setFiles(files.filter((_, j) => j !== i))}
                     aria-label={`Remove ${f.name}`}
-                    className="rounded p-1 text-muted-foreground outline-none hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring"
+                    className="rounded p-1 text-muted-foreground outline-none hover:text-destructive-text focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -732,7 +733,7 @@ function HearIt({ p, tried, onTry }: { p: Person; tried?: boolean; onTry?: () =>
             name: p.soundsLike ?? p.name,
             ipa: p.ipa,
           })
-          .catch((e: Error) => toast.error(e.message))
+          .catch(showError)
           .finally(() => setBusy(false));
       }}
     >

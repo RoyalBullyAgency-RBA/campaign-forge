@@ -13,7 +13,7 @@ export function Loading({ label = "Loading" }: { label?: string }) {
 export function QueryError({ error }: { error: Error }) {
   return (
     <div role="alert" className="flex items-start gap-2 px-4 py-6 text-sm">
-      <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden />
+      <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-destructive-text" aria-hidden />
       <div>
         <p className="font-medium">This didn't load.</p>
         <p className="text-muted-foreground">{error.message}</p>

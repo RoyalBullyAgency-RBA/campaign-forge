@@ -72,8 +72,12 @@ export function SectionLayout({ items, children }: { items: SideNavItem[]; child
           <Link
             key={it.key}
             to={it.to}
-            className="flex h-8 shrink-0 items-center justify-between gap-3 rounded-md px-2.5 text-sm text-muted-foreground outline-none transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex h-8 shrink-0 items-center justify-between gap-3 rounded-md px-2.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring"
             activeProps={{ className: "bg-accent font-medium text-accent-foreground" }}
+            // Not on the link itself: beside the active colour, the dimmer one won.
+            inactiveProps={{
+              className: "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+            }}
           >
             <span>{it.label}</span>
             {it.hint}
@@ -411,6 +415,7 @@ export function UnsureHover({
   return (
     <Tip label={<UnsureNote unsure={unsure} />}>
       <div
+        role="group"
         tabIndex={0}
         className={cn(
           "cursor-default rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring",
