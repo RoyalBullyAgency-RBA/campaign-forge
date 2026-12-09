@@ -1,0 +1,48 @@
+// Journeys: browser tests against the built app, served by Node on this run's own port, and this
+// run's own database. Every run leaves each journey's screenshots in .proof/runs/ and lists them
+// in .proof/proof.json, which the check holds to the proof rules (tests/proof/). On CI it also
+// records a video of each journey.
+import { defineConfig, devices } from "@playwright/test";
+
+// The check and scripts/test.ts start the database, build the app and pick the port.
+function given(name: string): string {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(
+      `${name} isn't set. Journeys run through the check, which starts their database: node scripts/check.ts, or node scripts/test.ts <file> <junit report> for one file.`,
+    );
+  }
+  return value;
+}
+
+const app = `http://127.0.0.1:${given("APP_PORT")}`;
+const ci = Boolean(process.env["CI"]);
+
+export default defineConfig({
+  testDir: "tests/e2e",
+  outputDir: ".proof/runs",
+  workers: 1,
+  forbidOnly: true,
+  reporter: [["list"], ["./tests/proof/reporter.ts"]],
+  use: {
+    baseURL: app,
+    ...devices["Desktop Chrome"],
+    viewport: { width: 1440, height: 900 },
+    // A journey pastes what the app copied, as the person who clicked "copy" would.
+    permissions: ["clipboard-read", "clipboard-write"],
+    video: ci ? "on" : "retain-on-failure",
+    screenshot: "only-on-failure",
+    trace: "retain-on-failure",
+  },
+  webServer: {
+    command: "node .output/server/index.mjs",
+    url: `${app}/`,
+    // Set outright, so nothing from the machine or a .env file points the app elsewhere.
+    env: {
+      HOST: "127.0.0.1",
+      PORT: given("APP_PORT"),
+      SUPABASE_URL: given("LOCAL_SUPABASE_URL"),
+      SUPABASE_PUBLISHABLE_KEY: given("LOCAL_SUPABASE_PUBLISHABLE_KEY"),
+    },
+  },
+});

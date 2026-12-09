@@ -1,0 +1,39 @@
+// The app on this machine, against this checkout's own fresh database: node scripts/dev.ts
+// It prints the app's address. Stop it with Ctrl+C, which deletes the database it started.
+// `bun run dev` is Lovable's and reads whatever .env points at: try things out here instead.
+import { spawn } from "node:child_process";
+
+import { destroy, start, testEnv } from "./stack.ts";
+
+const env = await testEnv(start());
+const app = spawn(
+  process.execPath,
+  [
+    "node_modules/vite/bin/vite.js",
+    "dev",
+    "--port",
+    env["APP_PORT"] ?? "",
+    "--strictPort",
+    "--host",
+    "127.0.0.1",
+  ],
+  {
+    stdio: "inherit",
+    env: {
+      ...process.env,
+      SUPABASE_URL: env["LOCAL_SUPABASE_URL"],
+      SUPABASE_PUBLISHABLE_KEY: env["LOCAL_SUPABASE_PUBLISHABLE_KEY"],
+    },
+  },
+);
+
+let stopped = false;
+const stop = () => {
+  if (stopped) return;
+  stopped = true;
+  app.kill();
+  destroy();
+};
+process.on("SIGINT", stop);
+process.on("SIGTERM", stop);
+app.on("exit", stop);

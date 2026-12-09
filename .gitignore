@@ -30,3 +30,9 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# The check's own: this checkout's database folder, and what the journeys leave
+.stack
+.proof
+test-results
+playwright-report
