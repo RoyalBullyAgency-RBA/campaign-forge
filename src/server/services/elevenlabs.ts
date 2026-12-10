@@ -1,15 +1,21 @@
-// The one door to ElevenLabs: the agency account's voices, every one of them or one by its id, and
-// a line read aloud in one of them. Reading voices costs no credits; reading a line aloud costs a
-// credit a character. Tests and `node scripts/dev.ts` send it to the fake in
+// The one door to ElevenLabs: the agency account's voices, every one of them or one by its id, a
+// line read aloud in one of them, the account's plan and its voice slots, and a voice cloned from
+// recordings. Reading voices costs no credits; reading a line aloud costs a credit a character; a
+// clone takes one of the plan's voice slots. Tests and `node scripts/dev.ts` send it to the fake in
 // tests/fakes/elevenlabs.ts.
 import { z } from "zod";
 
+import type { Slots } from "@/lib/clones";
+import { failure, success, type Result } from "@/lib/result";
 import { aboutOf, kindOf, type Voice } from "@/lib/voices";
 
 import { elevenLabsEnv } from "../env";
 
 /** How long ElevenLabs has to answer one call. */
 const WAIT_MS = 20_000;
+
+/** How long ElevenLabs has to take recordings and clone a voice from them. */
+const CLONE_WAIT_MS = 120_000;
 
 /** The most voices ElevenLabs lists in one answer. */
 const PAGE_SIZE = 100;
@@ -122,4 +128,83 @@ export async function speech(
   }
   const type = answer.headers.get("content-type")?.split(";")[0]?.trim() || "audio/mpeg";
   return { type, bytes: await answer.arrayBuffer() };
+}
+
+const SUBSCRIPTION = z.object({
+  tier: z.string(),
+  voice_limit: z.number().int(),
+  voice_slots_used: z.number().int().nullish(),
+  can_use_instant_voice_cloning: z.boolean(),
+});
+
+/** The account's plan, and how many of its voice slots are used. */
+export async function voiceSlots(): Promise<Slots> {
+  const read = SUBSCRIPTION.parse(await get("/v1/user/subscription"));
+  return {
+    tier: read.tier,
+    limit: read.voice_limit,
+    used: read.voice_slots_used ?? null,
+    canClone: read.can_use_instant_voice_cloning,
+  };
+}
+
+/** Why ElevenLabs refused a call, in any of the shapes it answers with. */
+const REFUSAL = z.object({
+  detail: z.union([
+    z.object({ message: z.string() }).transform((detail) => detail.message),
+    z.string(),
+    z
+      .array(z.object({ msg: z.string() }))
+      .transform((details) => details.map((detail) => detail.msg).join(" ")),
+  ]),
+});
+
+/** A voice to clone: its name and description in ElevenLabs, and what it's cloned from. */
+export type Cloning = {
+  name: string;
+  description: string;
+  removeNoise: boolean;
+  recordings: File[];
+};
+
+/**
+ * A voice cloned from recordings, now in the agency's account, or what ElevenLabs said when it
+ * refused them. Throws on any other failure.
+ */
+export async function clonedVoice(cloning: Cloning): Promise<Result<Voice>> {
+  const { ELEVENLABS_URL, ELEVENLABS_API_KEY } = elevenLabsEnv();
+  const form = new FormData();
+  form.set("name", cloning.name);
+  form.set("description", cloning.description);
+  form.set("remove_background_noise", String(cloning.removeNoise));
+  for (const recording of cloning.recordings) form.append("files", recording, recording.name);
+  const answer = await fetch(new URL("/v1/voices/add", ELEVENLABS_URL), {
+    method: "POST",
+    headers: { "xi-api-key": ELEVENLABS_API_KEY, accept: "application/json" },
+    body: form,
+    // Recordings take longer to send and read than a call without them.
+    signal: AbortSignal.timeout(CLONE_WAIT_MS),
+  });
+  if (answer.status === 400 || answer.status === 422) {
+    const said = await answer.text();
+    const refusal = REFUSAL.safeParse(safeJson(said));
+    return failure(refusal.success ? refusal.data.detail : said.slice(0, 200));
+  }
+  if (!answer.ok) {
+    const said = await answer.text();
+    throw new Error(`ElevenLabs answered ${answer.status}: ${said.slice(0, 200)}`);
+  }
+  const made = z.object({ voice_id: VOICE_ID }).parse(await answer.json());
+  const voice = await voiceOf(made.voice_id);
+  if (voice === null) throw new Error(`ElevenLabs has no voice ${made.voice_id} it just cloned.`);
+  return success(voice);
+}
+
+/** Text as JSON, or null when it isn't any. */
+function safeJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
 }

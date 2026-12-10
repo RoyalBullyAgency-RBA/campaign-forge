@@ -2,9 +2,10 @@
 // has a card with their photos, their voice, picked from the agency's ElevenLabs account, and how
 // their name is said. Add person and Edit open a card to change: its name, title, photos, voice
 // and how the name is said wait for Save, and Cancel leaves the person as they were. Change on a
-// card that isn't open saves a new voice at once. Hear it reads the name aloud in the person's
-// voice with the client's voice model; when it's said wrong, the name typed the way it sounds is
-// read in its place. Remove person asks first.
+// card that isn't open saves a new voice at once. A voice is picked from the account, or cloned
+// from a recording once the person's consent is on file. Hear it reads the name aloud in the
+// person's voice with the client's voice model; when it's said wrong, the name typed the way it
+// sounds is read in its place. Remove person asks first.
 import { useRouter } from "@tanstack/react-router";
 import { AudioLines, ImagePlus, Pencil, Play, Plus, Search, Trash2, X } from "lucide-react";
 import {
@@ -29,6 +30,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -37,21 +39,37 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { VOICE_MODEL_NAMES, type VoiceModel } from "@/functions/clients";
 import {
   addPerson,
   changeVoice,
+  cloneVoice,
   hearName,
   removePerson,
   savePerson,
   voiceLibrary,
   voicePreview,
+  voiceSlots,
   type Person,
 } from "@/functions/people";
 import { headOf } from "@/lib/brand";
+import {
+  asRecording,
+  cloneForm,
+  cloneName,
+  megabytes,
+  RECORDING_ACCEPT,
+  RECORDINGS_MAX,
+  slotFree,
+  slotsLine,
+  TOO_MANY_RECORDINGS,
+  VOICE_NAME_LENGTH,
+} from "@/lib/clones";
 import { PERSON_NAME_LENGTH, personForm, SAY_AS_LENGTH, TITLE_LENGTH } from "@/lib/client-people";
 import { asPhoto, PHOTO_ACCEPT, PHOTOS_MAX, TOO_MANY_PHOTOS } from "@/lib/photos";
-import type { Result } from "@/lib/result";
+import { success, type Result } from "@/lib/result";
 import { showError } from "@/lib/show-error";
 import { cn } from "@/lib/utils";
 import {
@@ -93,21 +111,20 @@ async function play(src: string): Promise<void> {
   }
 }
 
-/** Where ElevenLabs keeps a voice's preview, asked of it when the card doesn't know. */
-async function previewOf(voice: HeldVoice): Promise<Result<string | null>> {
-  if (voice.preview !== undefined) return { ok: true, value: voice.preview };
-  return voicePreview({ data: { voice: voice.id } });
+/**
+ * How a voice sounds, as an address to play: ElevenLabs' own preview when the card knows it, or
+ * asked of the server, which reads a line in a voice that has none, such as a clone just made.
+ */
+async function previewOf(client: string, voice: HeldVoice): Promise<Result<string>> {
+  if (typeof voice.preview === "string") return success(voice.preview);
+  return voicePreview({ data: { client, voice: voice.id } });
 }
 
-function PreviewButton({ voice }: { voice: HeldVoice }) {
+function PreviewButton({ client, voice }: { client: string; voice: HeldVoice }) {
   const hear = async () => {
-    const preview = await previewOf(voice);
+    const preview = await previewOf(client, voice);
     if (!preview.ok) {
       showError(preview.error);
-      return;
-    }
-    if (preview.value === null) {
-      showError(`ElevenLabs has no preview of ${voice.name}.`);
       return;
     }
     await play(preview.value);
@@ -119,7 +136,11 @@ function PreviewButton({ voice }: { voice: HeldVoice }) {
       size="sm"
       className="shrink-0"
       aria-label={`Play preview of ${voice.name}`}
-      title="ElevenLabs' own preview of this voice. Free."
+      title={
+        voice.preview === null
+          ? "ElevenLabs has no preview of this voice yet, so this reads a line in it. Uses a few credits."
+          : "ElevenLabs' own preview of this voice. Free."
+      }
       onClick={hear}
     >
       <Play aria-hidden />
@@ -138,11 +159,13 @@ function KindBadge({ kind }: { kind: VoiceKind }) {
 
 /** A person's voice, with Preview, and the button that opens the voices to pick another. */
 function VoiceRow({
+  client,
   voice,
   pickFor,
   choose,
   onPick,
 }: {
+  client: ClientRef;
   voice: HeldVoice | null;
   /** Who the voice is for, as the list of voices names them. */
   pickFor: string;
@@ -166,7 +189,7 @@ function VoiceRow({
               <KindBadge kind={voice.kind} />
             </span>
           </div>
-          <PreviewButton voice={voice} />
+          <PreviewButton client={client.id} voice={voice} />
         </>
       ) : (
         <p className={cn(BOX, "min-w-0 flex-1 border-dashed text-muted-foreground")}>
@@ -184,6 +207,7 @@ function VoiceRow({
       </Button>
       {open && (
         <VoiceDialog
+          client={client}
           pickFor={pickFor}
           current={voice?.id ?? null}
           close={() => setOpen(false)}
@@ -202,24 +226,28 @@ const FILTERS: { kind: KindFilter; label: string }[] = [
   ...VOICE_KINDS.map((kind) => ({ kind, label: KIND_LABEL[kind] })),
 ];
 
-type Library =
-  { state: "loading" } | { state: "failed"; error: string } | { state: "ready"; voices: Voice[] };
+/** What ElevenLabs was asked, as it's being read. */
+type Asked<T> =
+  { state: "loading" } | { state: "failed"; error: string } | { state: "ready"; value: T };
 
-/** The agency's voices, read from ElevenLabs once the list opens. */
-function useLibrary(): Library {
-  const [library, setLibrary] = useState<Library>({ state: "loading" });
+/**
+ * What ElevenLabs is asked once the part of the page that shows it opens. `ask` is a server
+ * function, the same one each time, so it's asked once.
+ */
+function useAsked<T>(ask: () => Promise<Result<T>>): Asked<T> {
+  const [asked, setAsked] = useState<Asked<T>>({ state: "loading" });
   useEffect(() => {
     let open = true;
-    voiceLibrary().then(
+    ask().then(
       (read) => {
         if (!open) return;
-        setLibrary(
-          read.ok ? { state: "ready", voices: read.value } : { state: "failed", error: read.error },
+        setAsked(
+          read.ok ? { state: "ready", value: read.value } : { state: "failed", error: read.error },
         );
       },
       (error: unknown) => {
         if (!open) return;
-        setLibrary({
+        setAsked({
           state: "failed",
           error: error instanceof Error ? error.message : String(error),
         });
@@ -228,26 +256,33 @@ function useLibrary(): Library {
     return () => {
       open = false;
     };
-  }, []);
-  return library;
+  }, [ask]);
+  return asked;
 }
 
-/** The agency's ElevenLabs voices, to search, filter by kind, preview and pick one from. */
+/** The voices to pick from, and the form that clones one from a recording. */
+type VoiceTab = "pick" | "clone";
+
+const isVoiceTab = (tab: string): tab is VoiceTab => tab === "pick" || tab === "clone";
+
+/**
+ * The agency's ElevenLabs voices, to search, filter by kind, preview and pick one from, or a new
+ * one to clone from a recording.
+ */
 function VoiceDialog({
+  client,
   pickFor,
   current,
   close,
   onPick,
 }: {
+  client: ClientRef;
   pickFor: string;
   current: string | null;
   close: () => void;
   onPick: (voice: Voice) => Promise<void> | void;
 }) {
-  const library = useLibrary();
-  const [search, setSearch] = useState("");
-  const [kind, setKind] = useState<KindFilter>("all");
-  const found = library.state === "ready" ? voicesFound(library.voices, search, kind) : [];
+  const [tab, setTab] = useState<VoiceTab>("pick");
   return (
     <Dialog open onOpenChange={(open) => !open && close()}>
       <DialogContent className="flex max-h-[calc(100vh-5rem)] max-w-3xl flex-col gap-0 p-0">
@@ -257,95 +292,336 @@ function VoiceDialog({
             Voices come from the agency&apos;s ElevenLabs account.
           </DialogDescription>
         </DialogHeader>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-4">
-          <div className="relative">
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden
-            />
-            <Input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search voices"
-              aria-label="Search voices"
-              autoComplete="off"
-              className="h-9 pl-9"
-            />
+        <Tabs
+          value={tab}
+          onValueChange={(value) => isVoiceTab(value) && setTab(value)}
+          className="flex min-h-0 flex-1 flex-col"
+        >
+          <div className="px-5 pt-4">
+            <TabsList>
+              <TabsTrigger value="pick">Pick a voice</TabsTrigger>
+              <TabsTrigger value="clone">Clone from a recording</TabsTrigger>
+            </TabsList>
           </div>
-          <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Filter by kind">
-            {FILTERS.map((filter) => (
-              <Button
-                key={filter.kind}
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-pressed={kind === filter.kind}
-                className={cn(
-                  "h-7 px-2.5 text-[0.8125rem]",
-                  kind === filter.kind
-                    ? "bg-accent text-accent-foreground"
-                    : "font-normal text-muted-foreground",
-                )}
-                onClick={() => setKind(filter.kind)}
-              >
-                {filter.label}
-              </Button>
-            ))}
-          </div>
-          {library.state === "loading" && (
-            <p role="status" className={cn(HELP, "mt-4")}>
-              Reading the agency&apos;s voices from ElevenLabs.
-            </p>
-          )}
-          {library.state === "failed" && (
-            <p role="alert" className="mt-4 text-sm text-red-400">
-              {library.error}
-            </p>
-          )}
-          {library.state === "ready" && found.length === 0 && (
-            <p className={cn(HELP, "mt-4 rounded-md border px-4 py-6 text-center")}>
-              No voices match.
-            </p>
-          )}
-          {found.length > 0 && (
-            <ul aria-label="Voices" className="mt-4 divide-y rounded-md border">
-              {found.map((voice) => (
-                <li
-                  key={voice.id}
-                  className={cn(
-                    "flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5",
-                    voice.id === current && "bg-muted/50",
-                  )}
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap items-center gap-2 text-sm">
-                      <span className="font-medium">{voice.name}</span>
-                      <KindBadge kind={voice.kind} />
-                    </p>
-                    {voice.about && <p className={HELP}>{voice.about}</p>}
-                  </div>
-                  {voice.preview !== null && <PreviewButton voice={voice} />}
-                  {voice.id === current ? (
-                    <span className="w-[4.5rem] text-center text-sm font-medium text-muted-foreground">
-                      Current
-                    </span>
-                  ) : (
-                    <Button
-                      type="button"
-                      size="sm"
-                      className="w-[4.5rem]"
-                      onClick={() => onPick(voice)}
-                    >
-                      Select
-                    </Button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+          <TabsContent value="pick" className="mt-0 min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-4">
+            <VoicePicker client={client} current={current} onPick={onPick} />
+          </TabsContent>
+          <TabsContent value="clone" className="mt-0 min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-4">
+            <CloneForm client={client} pickFor={pickFor} onPick={onPick} />
+          </TabsContent>
+        </Tabs>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** The agency's voices, read from ElevenLabs once the list opens, to search, filter and pick from. */
+function VoicePicker({
+  client,
+  current,
+  onPick,
+}: {
+  client: ClientRef;
+  current: string | null;
+  onPick: (voice: Voice) => Promise<void> | void;
+}) {
+  const library = useAsked(voiceLibrary);
+  const [search, setSearch] = useState("");
+  const [kind, setKind] = useState<KindFilter>("all");
+  const found = library.state === "ready" ? voicesFound(library.value, search, kind) : [];
+  return (
+    <>
+      <div className="relative">
+        <Search
+          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+          aria-hidden
+        />
+        <Input
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Search voices"
+          aria-label="Search voices"
+          autoComplete="off"
+          className="h-9 pl-9"
+        />
+      </div>
+      <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Filter by kind">
+        {FILTERS.map((filter) => (
+          <Button
+            key={filter.kind}
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-pressed={kind === filter.kind}
+            className={cn(
+              "h-7 px-2.5 text-[0.8125rem]",
+              kind === filter.kind
+                ? "bg-accent text-accent-foreground"
+                : "font-normal text-muted-foreground",
+            )}
+            onClick={() => setKind(filter.kind)}
+          >
+            {filter.label}
+          </Button>
+        ))}
+      </div>
+      {library.state === "loading" && (
+        <p role="status" className={cn(HELP, "mt-4")}>
+          Reading the agency&apos;s voices from ElevenLabs.
+        </p>
+      )}
+      {library.state === "failed" && (
+        <p role="alert" className="mt-4 text-sm text-red-400">
+          {library.error}
+        </p>
+      )}
+      {library.state === "ready" && found.length === 0 && (
+        <p className={cn(HELP, "mt-4 rounded-md border px-4 py-6 text-center")}>No voices match.</p>
+      )}
+      {found.length > 0 && (
+        <ul aria-label="Voices" className="mt-4 divide-y rounded-md border">
+          {found.map((voice) => (
+            <li
+              key={voice.id}
+              className={cn(
+                "flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5",
+                voice.id === current && "bg-muted/50",
+              )}
+            >
+              <div className="min-w-0 flex-1">
+                <p className="flex flex-wrap items-center gap-2 text-sm">
+                  <span className="font-medium">{voice.name}</span>
+                  <KindBadge kind={voice.kind} />
+                </p>
+                {voice.about && <p className={HELP}>{voice.about}</p>}
+              </div>
+              <PreviewButton client={client.id} voice={voice} />
+              {voice.id === current ? (
+                <span className="w-[4.5rem] text-center text-sm font-medium text-muted-foreground">
+                  Current
+                </span>
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  className="w-[4.5rem]"
+                  onClick={() => onPick(voice)}
+                >
+                  Select
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+/**
+ * A voice cloned from a recording in the agency's ElevenLabs account. It can't start until the
+ * person's consent is on file. When ElevenLabs refuses the recording, the form says why, and the
+ * person keeps the voice they had.
+ */
+function CloneForm({
+  client,
+  pickFor,
+  onPick,
+}: {
+  client: ClientRef;
+  pickFor: string;
+  onPick: (voice: Voice) => Promise<void> | void;
+}) {
+  const field = useId();
+  const slots = useAsked(voiceSlots);
+  const [consent, setConsent] = useState(false);
+  const [recordings, setRecordings] = useState<File[]>([]);
+  const [removeNoise, setRemoveNoise] = useState(false);
+  const [name, setName] = useState(() => cloneName(pickFor, client.name));
+  const [refused, setRefused] = useState<string | null>(null);
+  const chooser = useRef<HTMLInputElement>(null);
+
+  const full = slots.state === "ready" && !slotFree(slots.value);
+  const ready = consent && recordings.length > 0 && name.trim() !== "" && !full;
+
+  const onFiles = (event: ChangeEvent<HTMLInputElement>) => {
+    const files = [...(event.target.files ?? [])];
+    // The same file can be picked again once it's removed.
+    event.target.value = "";
+    setRefused(null);
+    const picked: File[] = [];
+    for (const file of files) {
+      const checked = asRecording(file.name, file.size);
+      if (!checked.ok) {
+        setRefused(checked.error);
+        continue;
+      }
+      if (recordings.length + picked.length >= RECORDINGS_MAX) {
+        setRefused(TOO_MANY_RECORDINGS);
+        break;
+      }
+      picked.push(file);
+    }
+    setRecordings([...recordings, ...picked]);
+  };
+
+  const { run: clone, busy: cloning } = useAction(async () => {
+    if (!ready) return;
+    setRefused(null);
+    const made = await cloneVoice({
+      data: cloneForm({ name: name.trim(), removeNoise, recordings }),
+    });
+    if (!made.ok) {
+      setRefused(made.error);
+      return;
+    }
+    await onPick(made.value);
+  });
+
+  return (
+    <div className="space-y-5">
+      {slots.state === "loading" && (
+        <p role="status" className={HELP}>
+          Reading the plan&apos;s voice slots from ElevenLabs.
+        </p>
+      )}
+      {slots.state === "failed" && (
+        <p role="alert" className="text-sm text-red-400">
+          {slots.error}
+        </p>
+      )}
+      {slots.state === "ready" && <p className={HELP}>{slotsLine(slots.value)}</p>}
+
+      <div className="flex items-start gap-3 rounded-md border px-4 py-3">
+        <Checkbox
+          id={`${field}-consent`}
+          className="mt-0.5"
+          checked={consent}
+          onCheckedChange={(checked) => setConsent(checked === true)}
+          aria-labelledby={`${field}-consent-label`}
+          aria-describedby={`${field}-consent-help`}
+        />
+        <div>
+          <label
+            id={`${field}-consent-label`}
+            htmlFor={`${field}-consent`}
+            className="block cursor-pointer text-sm font-medium"
+          >
+            {pickFor} agreed to have their voice cloned
+          </label>
+          <p id={`${field}-consent-help`} className={HELP}>
+            Required. Keep their written or recorded consent on file.
+          </p>
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <div>
+          <h3 className="text-sm font-medium">Recording</h3>
+          <p className={HELP}>1–2 minutes of one person talking. No music or background noise.</p>
+        </div>
+        {recordings.length > 0 && (
+          <ul aria-label="Recordings" className="divide-y rounded-md border">
+            {recordings.map((recording, at) => (
+              <li
+                key={`${at}-${recording.name}`}
+                className="flex items-center gap-3 px-3 py-2 text-sm"
+              >
+                <AudioLines className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                <span className="min-w-0 flex-1 truncate font-medium">{recording.name}</span>
+                <span className="shrink-0 text-muted-foreground">{megabytes(recording.size)}</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 shrink-0"
+                  aria-label={`Remove ${recording.name}`}
+                  title="Remove recording"
+                  onClick={() => {
+                    setRefused(null);
+                    setRecordings(recordings.filter((_, other) => other !== at));
+                  }}
+                >
+                  <X aria-hidden />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {recordings.length < RECORDINGS_MAX && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => chooser.current?.click()}
+          >
+            <Plus aria-hidden />
+            {recordings.length === 0 ? "Choose audio files" : "Add more files"}
+          </Button>
+        )}
+        <input
+          ref={chooser}
+          type="file"
+          accept={RECORDING_ACCEPT}
+          multiple
+          hidden
+          tabIndex={-1}
+          aria-hidden
+          onChange={onFiles}
+        />
+      </div>
+
+      <div className="flex items-start justify-between gap-6">
+        <div>
+          <label htmlFor={`${field}-noise`} className="text-sm font-medium">
+            Remove background noise
+          </label>
+          <p id={`${field}-noise-help`} className={HELP}>
+            Only if the recording is noisy. It can make clean recordings worse.
+          </p>
+        </div>
+        <Switch
+          id={`${field}-noise`}
+          checked={removeNoise}
+          onCheckedChange={setRemoveNoise}
+          aria-describedby={`${field}-noise-help`}
+        />
+      </div>
+
+      <div className="grid gap-1.5">
+        <label htmlFor={`${field}-name`} className="text-sm font-medium">
+          Voice name in ElevenLabs
+        </label>
+        <Input
+          id={`${field}-name`}
+          className="h-9 w-full md:max-w-md"
+          autoComplete="off"
+          maxLength={VOICE_NAME_LENGTH}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        />
+      </div>
+
+      {refused !== null && (
+        <p role="alert" className="text-sm text-red-400">
+          {refused}
+        </p>
+      )}
+      {cloning && (
+        <p role="status" className={HELP}>
+          Cloning {pickFor}&apos;s voice. This can take a minute.
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+        <p className={HELP}>
+          The recording goes to ElevenLabs. Campaign Companion doesn&apos;t keep it.
+        </p>
+        <Button type="button" size="sm" disabled={!ready || cloning} onClick={clone}>
+          Clone voice
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -503,7 +779,13 @@ function PersonCard({
         </div>
       </SettingRow>
       <SettingRow label="Voice">
-        <VoiceRow voice={person.voice} pickFor={person.name} choose="Change" onPick={changeTo} />
+        <VoiceRow
+          client={client}
+          voice={person.voice}
+          pickFor={person.name}
+          choose="Change"
+          onPick={changeTo}
+        />
       </SettingRow>
       <SettingRow label="Pronunciation" description="How the voice says their name.">
         <div className="w-full space-y-2 md:max-w-[32rem]">
@@ -766,6 +1048,7 @@ function PersonEditor({
           ) : (
             <div className="w-full space-y-1.5 md:max-w-[32rem]">
               <VoiceRow
+                client={client}
                 voice={voice}
                 pickFor={pickFor}
                 choose={voice ? "Change" : "Choose voice"}

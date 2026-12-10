@@ -68,3 +68,6 @@ export function voicesFound(voices: Voice[], search: string, kind: KindFilter): 
     return words.every((word) => text.includes(word));
   });
 }
+
+/** What Preview reads in a voice ElevenLabs has no preview of, such as a clone just made. */
+export const SAMPLE_LINE = "Hello! This is how this voice sounds.";

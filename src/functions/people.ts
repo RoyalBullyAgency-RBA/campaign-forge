@@ -1,19 +1,36 @@
 // A client's People: everyone who speaks in its content, a mascot included, each with photos, a
 // voice from the agency's ElevenLabs account, and how their name is said. Any teammate reads them,
 // adds one, changes one (all of it in the editor, or only the voice from their card) over the
-// version they read, removes one, and hears a name read aloud in a voice with the client's model. The database holds who may (supabase/migrations/); ElevenLabs is reached through
-// its door, src/server/services/elevenlabs.ts.
+// version they read, removes one, and hears a name read aloud in a voice with the client's model.
+// A teammate clones a voice from recordings once the person's consent is on file. The database
+// holds who may (supabase/migrations/); ElevenLabs is reached through its door,
+// src/server/services/elevenlabs.ts.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { nameLine, PERSON_NAME_LENGTH, SAY_AS_LENGTH, TITLE_LENGTH } from "@/lib/client-people";
 import { headOf } from "@/lib/brand";
+import {
+  asRecording,
+  CLONE_DESCRIPTION,
+  RECORDINGS_MAX,
+  TOO_MANY_RECORDINGS,
+  VOICE_NAME_LENGTH,
+  type Slots,
+} from "@/lib/clones";
 import { asPhoto, photoName, PHOTOS_MAX, TOO_MANY_PHOTOS } from "@/lib/photos";
 import { failure, success, type Result } from "@/lib/result";
-import type { Voice, VoiceKind } from "@/lib/voices";
+import { SAMPLE_LINE, type Voice, type VoiceKind } from "@/lib/voices";
 import { everyRow, maybe, must, type Db } from "@/server/db";
 import { keepPhoto, photoLinks, removePhotos, type PhotoRow } from "@/server/photos";
-import { accountVoices, speech, VOICE_ID, voiceOf } from "@/server/services/elevenlabs";
+import {
+  accountVoices,
+  clonedVoice,
+  speech,
+  VOICE_ID,
+  voiceOf,
+  voiceSlots as planSlots,
+} from "@/server/services/elevenlabs";
 import { someone, type Person as SignedIn } from "@/server/session";
 
 /** A person's photo: where it's kept, the name it was picked with, and a link to it. */
@@ -131,13 +148,97 @@ export const voiceLibrary = createServerFn({ method: "GET" }).handler(
   },
 );
 
-/** Where ElevenLabs keeps its own recording of a voice, or null when it has none. */
-export const voicePreview = createServerFn({ method: "GET" })
-  .validator(z.object({ voice: VOICE_ID }))
-  .handler(async ({ data }): Promise<Result<string | null>> => {
-    await teammate();
+/**
+ * A line read aloud in this voice with the client's voice model, as an address the browser plays,
+ * or what the person is told when it can't be.
+ */
+async function readAloud(
+  db: Db,
+  client: string,
+  voice: string,
+  line: string,
+): Promise<Result<string>> {
+  const { voice_model } = must(
+    await db.from("clients").select("voice_model").eq("id", client).single(),
+  );
+  try {
+    const recording = await speech(voice, voice_model, line);
+    if (recording === null) return failure(NO_SUCH_VOICE);
+    return success(
+      `data:${recording.type};base64,${Buffer.from(recording.bytes).toString("base64")}`,
+    );
+  } catch (error) {
+    return failure(unreachable(error));
+  }
+}
+
+/**
+ * How a voice sounds, as an address the browser plays: ElevenLabs' own preview of it, which costs
+ * nothing, or, when it has none, as a clone just made doesn't, a line read in it with the client's
+ * voice model.
+ */
+export const voicePreview = createServerFn({ method: "POST" })
+  .validator(z.object({ client: z.uuid(), voice: VOICE_ID }))
+  .handler(async ({ data }): Promise<Result<string>> => {
+    const person = await teammate();
     const voice = await pickedVoice(data.voice);
-    return voice.ok ? success(voice.value.preview) : voice;
+    if (!voice.ok) return voice;
+    if (voice.value.preview !== null) return success(voice.value.preview);
+    return readAloud(person.db, data.client, voice.value.id, SAMPLE_LINE);
+  });
+
+/** The agency's ElevenLabs plan and how many of its voice slots are used, before a clone. */
+export const voiceSlots = createServerFn({ method: "GET" }).handler(
+  async (): Promise<Result<Slots>> => {
+    await teammate();
+    try {
+      return success(await planSlots());
+    } catch (error) {
+      return failure(unreachable(error));
+    }
+  },
+);
+
+/** A clone as cloneForm() in src/lib/clones.ts sends it. */
+const CLONE_FORM = z.instanceof(FormData).transform((form) => ({
+  ...Object.fromEntries([...form.entries()].filter(([name]) => name !== "recording")),
+  recordings: form.getAll("recording"),
+}));
+
+/**
+ * A voice cloned from recordings in the agency's ElevenLabs account, to be a person's. Only a
+ * clone whose person's consent is on file is sent. What ElevenLabs says when it refuses the
+ * recordings is what the person is told, and nothing is cloned.
+ */
+export const cloneVoice = createServerFn({ method: "POST" })
+  .validator(
+    CLONE_FORM.pipe(
+      z.object({
+        consent: z.literal("on file"),
+        name: z.string().trim().min(1).max(VOICE_NAME_LENGTH),
+        removeNoise: z.enum(["yes", "no"]),
+        recordings: z.array(z.instanceof(File)).min(1),
+      }),
+    ),
+  )
+  .handler(async ({ data }): Promise<Result<Voice>> => {
+    await teammate();
+    if (data.recordings.length > RECORDINGS_MAX) return failure(TOO_MANY_RECORDINGS);
+    for (const recording of data.recordings) {
+      const checked = asRecording(recording.name, recording.size);
+      if (!checked.ok) return checked;
+    }
+    try {
+      const cloned = await clonedVoice({
+        name: data.name,
+        description: CLONE_DESCRIPTION,
+        removeNoise: data.removeNoise === "yes",
+        recordings: data.recordings,
+      });
+      return cloned.ok ? cloned : failure(`ElevenLabs didn't clone the voice: ${cloned.error}`);
+    } catch (error) {
+      return failure(unreachable(error));
+    }
   });
 
 /** A name read aloud: the line that was read, and the recording, as an address the browser plays. */
@@ -158,18 +259,9 @@ export const hearName = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }): Promise<Result<Heard>> => {
     const person = await teammate();
-    const client = must(
-      await person.db.from("clients").select("voice_model").eq("id", data.client).single(),
-    );
     const line = nameLine(data.name, data.sayAs);
-    try {
-      const recording = await speech(data.voice, client.voice_model, line);
-      if (recording === null) return failure(NO_SUCH_VOICE);
-      const audio = `data:${recording.type};base64,${Buffer.from(recording.bytes).toString("base64")}`;
-      return success({ line, audio });
-    } catch (error) {
-      return failure(unreachable(error));
-    }
+    const audio = await readAloud(person.db, data.client, data.voice, line);
+    return audio.ok ? success({ line, audio: audio.value }) : audio;
   });
 
 /** A person's save, as personForm() in src/lib/client-people.ts sends it. */
