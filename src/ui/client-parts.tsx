@@ -52,7 +52,18 @@ export function ReadyBadge({ client }: { client: ReadyFacts }) {
   );
 }
 
-/** What's marked Not sure, in amber: "1 not sure", or "2 to check" as the agency's pages count. */
+/** How many of a client's facts are marked Not sure, as the Clients list's To check column says it: an amber mark and the number, or None. */
+export function ToCheck({ count }: { count: number }) {
+  if (count === 0) return <span className="text-muted-foreground">None</span>;
+  return (
+    <span className="inline-flex items-center gap-1 font-medium text-amber-300">
+      <AlertCircle className="h-3.5 w-3.5" aria-hidden />
+      <span className="tabular-nums">{count}</span>
+    </span>
+  );
+}
+
+/** What's marked Not sure, in amber: "1 not sure", or "2 to check" as the dashboard counts. */
 export function DoubtsBadge({ count, counted }: { count: number; counted: string }) {
   return (
     <span className="inline-flex items-center gap-1 rounded-md border border-amber-400/60 bg-amber-400/10 px-1.5 py-0.5 text-xs font-medium text-amber-300">

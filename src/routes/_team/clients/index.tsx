@@ -14,7 +14,7 @@ import {
 import { APP_NAME } from "@/lib/app-name";
 import { editedAgo, isReady, needs } from "@/lib/clients";
 import { formatDay } from "@/lib/time";
-import { ClientMark, DoubtsBadge } from "@/ui/client-parts";
+import { ClientMark, ToCheck } from "@/ui/client-parts";
 import { useClients } from "@/ui/clients-context";
 import { useTimeZone } from "@/ui/me-context";
 import { NewClientDialog } from "@/ui/new-client";
@@ -85,15 +85,8 @@ function Clients() {
                     <span className="text-muted-foreground">{needs(client)}</span>
                   )}
                 </TableCell>
-                <TableCell className="py-3 text-muted-foreground">
-                  {client.doubts.length === 0 ? (
-                    "None"
-                  ) : (
-                    <DoubtsBadge
-                      count={client.doubts.length}
-                      counted={client.doubts.length === 1 ? "fact" : "facts"}
-                    />
-                  )}
+                <TableCell className="py-3">
+                  <ToCheck count={client.doubts.length} />
                 </TableCell>
                 <TableCell className="py-3 text-muted-foreground">
                   {formatDay(new Date(client.addedAt), timeZone)}

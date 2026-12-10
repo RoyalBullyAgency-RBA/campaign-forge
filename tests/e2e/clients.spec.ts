@@ -202,10 +202,13 @@ test("A fact marked not sure with a note and a source shows on the dashboard und
   await business.getByRole("button", { name: "Save business" }).click();
   await toasted(page, "Business saved");
   await expect(pageHeading(page)).toContainText("1 not sure");
-  const marked = business.getByLabel(
-    "Not sure: Might be the old office line. Source: 2019 flyer on the office wall",
-  );
-  await marked.hover();
+  await expect(
+    business.getByLabel(
+      "Not sure: Might be the old office line. Source: 2019 flyer on the office wall",
+    ),
+  ).toBeVisible();
+  // Hovering anywhere on the fact's box shows its note, not only on its mark.
+  await business.getByText("(217) 555-0148", { exact: true }).hover();
   const note = page.getByRole("tooltip");
   await expect(note).toContainText("Might be the old office line");
   await expect(note).toContainText("Source: 2019 flyer on the office wall");
@@ -232,7 +235,8 @@ test("A fact marked not sure with a note and a source shows on the dashboard und
     .click();
   await expect(pageHeading(page)).toHaveText("Clients");
   const row = page.getByRole("row").filter({ hasText: name });
-  await expect(row.getByRole("cell").nth(2)).toHaveText("1 fact");
+  // An amber mark and the number, as the prototype's To check column shows it.
+  await expect(row.getByRole("cell").nth(2)).toHaveText("1");
   await row.scrollIntoViewIfNeeded();
   await shot("clients-to-check");
 });
@@ -513,4 +517,68 @@ test("An owner can add a phone without changing a valid saved business email", a
   await expect(business.getByText(email, { exact: true })).toBeVisible();
   await expect(business.getByText("(217) 555-0148", { exact: true })).toBeVisible();
   await shot("business-saved");
+});
+
+test("A mark with no note or no source says so, and a blank fact can't be marked not sure", async ({
+  page,
+  shot,
+}) => {
+  const owner = await newTeammate("Stefan", "owner");
+  const name = ownName("Summit Pest Control");
+  const id = await newClient(owner, name, {
+    businessName: "Summit Pest Control",
+    phone: "(217) 555-0110",
+    email: "hello@summitpest.test",
+    doubts: {
+      phone: { note: "Two numbers on their site", source: "" },
+      email: { note: "", source: "A business card" },
+    },
+  });
+  await page.goto(`/clients/${id}/profile`);
+  await signIn(page, owner);
+  await expect(pageHeading(page)).toHaveText(new RegExp(`${name}\\s*Ready\\s*2 not sure$`));
+  const business = section(page, "Business");
+
+  // Hovering anywhere on a marked fact's box shows its note, and says when no source was given.
+  await business.getByText("(217) 555-0110", { exact: true }).hover();
+  const phoneNote = page.getByRole("tooltip").filter({ hasText: "Two numbers on their site" });
+  await expect(phoneNote).toContainText("Source: not given");
+  await shot("note-without-source");
+
+  // Focusing one from the keyboard shows it too, and says when no note was added.
+  await page.keyboard.press("Escape");
+  await expect(phoneNote).toHaveCount(0);
+  await business.getByRole("button", { name: /^hello@summitpest\.test\. Not sure/ }).focus();
+  const emailNote = page.getByRole("tooltip").filter({ hasText: "A business card" });
+  await expect(emailNote).toContainText("No note added.");
+  await expect(emailNote).toContainText("Source: A business card");
+  await shot("source-without-note");
+
+  await business.getByRole("button", { name: "Edit" }).click();
+  // An optional fact's field is named with it: "Website optional".
+  const field = (fact: string) => business.getByRole("textbox", { name: new RegExp(`^${fact}`) });
+  const row = (fact: string) => field(fact).locator("xpath=..");
+  // A fact with no value can't be marked not sure: there's nothing to be unsure of.
+  await expect(row("Website").getByRole("button", { name: "Mark not sure" })).toBeDisabled();
+  await expect(row("Address").getByRole("button", { name: "Mark not sure" })).toBeDisabled();
+  await expect(row("Email").getByRole("button", { name: /^Not sure/ })).toBeVisible();
+  await field("Website").scrollIntoViewIfNeeded();
+  await shot("blank-fact-not-markable");
+
+  // Clearing a marked fact says its mark goes with it on save, rather than dropping it unsaid.
+  await business.getByRole("textbox", { name: "Phone", exact: true }).fill("");
+  const phoneMark = business.getByRole("group", { name: "Phone: not sure" });
+  await expect(phoneMark).toContainText(
+    "A fact needs a value to be marked not sure. Without one, this mark goes when you save.",
+  );
+  await expect(business.getByRole("group", { name: "Email: not sure" })).not.toContainText(
+    "A fact needs a value",
+  );
+  await phoneMark.scrollIntoViewIfNeeded();
+  await shot("mark-on-blank-fact");
+
+  await business.getByRole("button", { name: "Save business" }).click();
+  await toasted(page, "Business saved");
+  await expect(pageHeading(page)).toContainText("1 not sure");
+  await expect(business.getByLabel(/Two numbers/)).toHaveCount(0);
 });

@@ -138,17 +138,11 @@ function Fact({
   doubt?: Doubt | undefined;
 }) {
   const box = "w-full rounded-md border px-3 py-1.5 text-sm";
+  if (value && doubt) return <DoubtedFact value={value} doubt={doubt} className={box} />;
   if (value) {
     return (
-      <div
-        className={cn(
-          box,
-          "flex items-center gap-2 bg-background font-medium",
-          doubt && "border-amber-400/70",
-        )}
-      >
+      <div className={cn(box, "flex items-center gap-2 bg-background font-medium")}>
         <p className="min-w-0 flex-1 break-words">{value}</p>
-        {doubt && <DoubtMark doubt={doubt} />}
       </div>
     );
   }
@@ -162,18 +156,33 @@ function Fact({
   return <p className={cn(box, "border-dashed text-muted-foreground")}>Not added</p>;
 }
 
-/** A fact's Not sure mark: hovered or focused, it shows its note and its source. */
-function DoubtMark({ doubt }: { doubt: Doubt }) {
+/**
+ * A fact marked Not sure: hovering or focusing anywhere on its box shows its note and its source,
+ * and says when either wasn't given.
+ */
+function DoubtedFact({
+  value,
+  doubt,
+  className,
+}: {
+  value: string;
+  doubt: Doubt;
+  className: string;
+}) {
   return (
     <TooltipProvider delayDuration={150}>
       <Tooltip>
         <TooltipTrigger asChild>
           <button
             type="button"
-            aria-label={doubtText(doubt)}
-            className="-my-1 shrink-0 rounded-sm p-0.5 text-amber-300 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label={`${value}. ${doubtText(doubt)}`}
+            className={cn(
+              className,
+              "flex cursor-default items-center gap-2 border-amber-400/70 bg-background text-left font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            )}
           >
-            <AlertCircle className="h-4 w-4" aria-hidden />
+            <span className="min-w-0 flex-1 break-words">{value}</span>
+            <AlertCircle className="h-4 w-4 shrink-0 text-amber-300" aria-hidden />
           </button>
         </TooltipTrigger>
         <TooltipContent
@@ -182,12 +191,11 @@ function DoubtMark({ doubt }: { doubt: Doubt }) {
           className="max-w-xs space-y-0.5 border bg-popover px-3 py-2 text-sm text-popover-foreground"
         >
           <p className="text-xs font-medium text-amber-300">Not sure</p>
-          {doubt.note && <p className="font-medium">{doubt.note}</p>}
-          {doubt.source && (
-            <p>
-              <span className="text-muted-foreground">Source:</span> {doubt.source}
-            </p>
-          )}
+          <p className="font-medium">{doubt.note.trim() || "No note added."}</p>
+          <p>
+            <span className="text-muted-foreground">Source:</span>{" "}
+            {doubt.source.trim() || "not given"}
+          </p>
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>
@@ -370,6 +378,8 @@ function BusinessForm({ client, close }: { client: ClientProfile; close: () => u
         {FACTS.map((fact) => {
           const id = `business-${fact.key}`;
           const marked = doubts[fact.key];
+          // A blank fact can't be in doubt: a mark is only kept on a fact with a value.
+          const blank = facts[fact.key].trim() === "";
           return (
             <SettingRow
               key={fact.key}
@@ -410,9 +420,9 @@ function BusinessForm({ client, close }: { client: ClientProfile; close: () => u
                       variant="ghost"
                       size="icon"
                       aria-label="Mark not sure"
-                      title="Mark not sure"
+                      title={blank ? "Add it first to mark it not sure" : "Mark not sure"}
                       className="h-9 w-9 shrink-0 text-muted-foreground"
-                      disabled={!ready}
+                      disabled={!ready || blank}
                       onClick={() => doubt(fact.key, { note: "", source: "" })}
                     >
                       <AlertCircle aria-hidden />
@@ -447,6 +457,12 @@ function BusinessForm({ client, close }: { client: ClientProfile; close: () => u
                         doubt(fact.key, { ...marked, source: event.target.value })
                       }
                     />
+                    {blank && (
+                      <p className="text-[0.8125rem] leading-5 text-amber-300 sm:col-span-2">
+                        A fact needs a value to be marked not sure. Without one, this mark goes when
+                        you save.
+                      </p>
+                    )}
                   </div>
                 )}
               </div>
