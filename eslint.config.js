@@ -9,11 +9,9 @@ import tseslint from "typescript-eslint";
 import {
   CLOCK_IN_TESTS,
   EARLY_READS,
-  MOTION_IN_JOURNEYS,
   PARTIAL_READS,
   RAW_CONTROLS,
   RERUNS,
-  SCRIPTED_MOTION,
   SHARED_STATE,
   SLEEPS,
   STALE_REFRESHES,
@@ -38,7 +36,6 @@ const APP = [
   PARTIAL_READS,
   RAW_CONTROLS,
   STALE_REFRESHES,
-  SCRIPTED_MOTION,
 ];
 const appExcept = (...lists) => banned(APP.filter((list) => !lists.includes(list)));
 
@@ -180,8 +177,7 @@ export default tseslint.config(
     },
   },
   {
-    // A journey waits for what it expects. It never reads the page once and goes by what it saw, and
-    // never turns motion back on, so no page it reads is halfway through a fade.
+    // A journey waits for what it expects. It never reads the page once and goes by what it saw.
     files: ["tests/e2e/**/*.ts"],
     rules: {
       "no-restricted-syntax": banned(
@@ -191,7 +187,6 @@ export default tseslint.config(
         SHARED_STATE,
         CLOCK_IN_TESTS,
         EARLY_READS,
-        MOTION_IN_JOURNEYS,
       ),
     },
   },

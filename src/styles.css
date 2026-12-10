@@ -131,21 +131,3 @@
     -webkit-font-smoothing: antialiased;
   }
 }
-
-/*
- * A person who asks for less motion gets none: every fade and slide ends where it was going at
- * once, and a spinner stands still. The journeys ask for it too (playwright.config.ts), so the page
- * a screenshot or the accessibility check reads is never caught halfway through a fade.
- */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-delay: 0s !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    transition-delay: 0s !important;
-    scroll-behavior: auto !important;
-  }
-}

@@ -169,19 +169,3 @@ export const RAW_CONTROLS = each(
   ],
   "A button or form that does something is a Button, an ActionButton or an ActionForm (src/ui/action.tsx). They stay off until the page is ready and while their own work runs, and show the error when it fails. Return the work's promise from onClick so the button knows when it ends.",
 );
-
-/** A page in the middle of a fade is one no person stops to look at, and no check should read. */
-export const MOTION_IN_JOURNEYS = each(
-  [
-    "Property[key.name='reducedMotion']",
-    "Property[key.value='reducedMotion']",
-    "CallExpression[callee.property.name='emulateMedia']",
-  ],
-  "Journeys run with reduced motion (playwright.config.ts), so the app ends every fade and slide at once and nothing a screenshot or the accessibility check reads is halfway through one. Keep the config's media for every page, a second person's too.",
-);
-
-/** A script's animation runs whether or not the person asked for less motion. */
-export const SCRIPTED_MOTION = each(
-  ["CallExpression[callee.property.name='animate']"],
-  "Animate with CSS, a transition or an animate-* class: src/styles.css ends it at once for a person who asks for less motion, and for the journeys. A script's element.animate() runs regardless.",
-);
