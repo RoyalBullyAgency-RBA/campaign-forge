@@ -10,6 +10,7 @@
 // says, the account holds a few of ElevenLabs' own stock voices, so `node scripts/dev.ts` has some
 // to pick.
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { text } from "node:stream/consumers";
 import { z } from "zod";
 
 import type { Fake } from "../support/fakes.ts";
@@ -88,13 +89,6 @@ const PREVIEW = tone();
 
 /** What ElevenLabs is asked to read aloud. */
 const SPEECH = z.object({ text: z.string().min(1), model_id: z.string().min(1) });
-
-/** A request's body, read whole. */
-async function bodyOf(request: IncomingMessage): Promise<string> {
-  const chunks: Buffer[] = [];
-  for await (const chunk of request) chunks.push(Buffer.from(chunk as Uint8Array));
-  return Buffer.concat(chunks).toString("utf8");
-}
 
 /** A voice as ElevenLabs answers with it, its preview at this fake's own address. */
 const asAnswered = (voice: FakeVoice, here: string) => ({
@@ -175,7 +169,7 @@ async function answer(request: IncomingMessage, response: ServerResponse) {
       });
       return;
     }
-    const asked = SPEECH.safeParse(JSON.parse(await bodyOf(request)));
+    const asked = SPEECH.safeParse(JSON.parse(await text(request)));
     if (!asked.success) {
       json(response, 422, { detail: { status: "invalid_request", message: asked.error.message } });
       return;

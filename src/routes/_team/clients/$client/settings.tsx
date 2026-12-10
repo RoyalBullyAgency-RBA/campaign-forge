@@ -19,6 +19,7 @@ import {
   deleteClient,
   pickVoiceModel,
   renameClient,
+  VOICE_MODEL_NAMES,
   VOICE_MODELS,
   type ClientProfile,
   type VoiceModel,
@@ -122,12 +123,6 @@ function General({ client }: { client: ClientProfile }) {
     </ActionForm>
   );
 }
-
-const VOICE_MODEL_NAMES: Record<VoiceModel, string> = {
-  eleven_v4: "Eleven v4",
-  eleven_v4_turbo: "Eleven v4 Turbo",
-  eleven_v3: "Eleven v3",
-};
 
 const VOICE_CHOICES: Choice<VoiceModel>[] = VOICE_MODELS.map((model) => ({
   value: model,

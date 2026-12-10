@@ -116,6 +116,50 @@ describe("a client's people", () => {
     expect(late.data).toEqual([]);
   });
 
+  it("lets a member type how a person's name sounds, and put it back to being read as written", async () => {
+    const owner = await teammate("Stefan", "owner");
+    const member = await teammate("Jordan Reyes", "member");
+    const client = await add(owner, "Riverside Roofing");
+    const added = await member.db
+      .from("people")
+      .insert({ ...person(client), say_as: "NOR-uh LIND-kvist" })
+      .select("id, say_as")
+      .single();
+    expect(added.error).toBeNull();
+    expect(added.data?.say_as).toBe("NOR-uh LIND-kvist");
+    const id = added.data?.id ?? "";
+
+    const respelled = await member.db
+      .from("people")
+      .update({ say_as: "NOR-ah LIND-kvist", version: 2 })
+      .eq("id", id)
+      .eq("version", 1)
+      .select("say_as");
+    expect(respelled.error).toBeNull();
+    expect(respelled.data).toEqual([{ say_as: "NOR-ah LIND-kvist" }]);
+
+    const asWritten = await owner.db
+      .from("people")
+      .update({ say_as: null, version: 3 })
+      .eq("id", id)
+      .eq("version", 2)
+      .select("say_as");
+    expect(asWritten.error).toBeNull();
+    expect(asWritten.data).toEqual([{ say_as: null }]);
+  });
+
+  it("refuses a blank or long way a name sounds", async () => {
+    const owner = await teammate("Stefan", "owner");
+    const client = await add(owner, "Riverside Roofing");
+    for (const sayAs of ["   ", "a".repeat(121)]) {
+      const refused = await owner.db
+        .from("people")
+        .insert({ ...person(client), say_as: sayAs })
+        .select("id");
+      expect(refused.error).not.toBeNull();
+    }
+  });
+
   it("lets a member remove a person", async () => {
     const owner = await teammate("Stefan", "owner");
     const member = await teammate("Jordan Reyes", "member");

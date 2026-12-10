@@ -120,6 +120,7 @@ export type Database = {
           id: string;
           name: string;
           photos: NonNullable<Json>;
+          say_as: string | null;
           title: string | null;
           version: number;
           voice_id: string;
@@ -133,6 +134,7 @@ export type Database = {
           id?: string;
           name: string;
           photos?: NonNullable<Json>;
+          say_as?: string | null;
           title?: string | null;
           version?: number;
           voice_id: string;
@@ -145,6 +147,7 @@ export type Database = {
           id?: string;
           name?: string;
           photos?: NonNullable<Json>;
+          say_as?: string | null;
           title?: string | null;
           version?: number;
           voice_id?: string;

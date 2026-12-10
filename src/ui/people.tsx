@@ -1,11 +1,21 @@
 // A client's People on its Profile: everyone who speaks in its content, a mascot included. Each
-// has a card with their photos and their voice, picked from the agency's ElevenLabs account. Add
-// person and Edit open a card to change: its name, title, photos and voice wait for Save, and
-// Cancel leaves the person as they were. Change on a card that isn't open saves a new voice at
-// once. Remove person asks first.
+// has a card with their photos, their voice, picked from the agency's ElevenLabs account, and how
+// their name is said. Add person and Edit open a card to change: its name, title, photos, voice
+// and how the name is said wait for Save, and Cancel leaves the person as they were. Change on a
+// card that isn't open saves a new voice at once. Hear it reads the name aloud in the person's
+// voice with the client's voice model; when it's said wrong, the name typed the way it sounds is
+// read in its place. Remove person asks first.
 import { useRouter } from "@tanstack/react-router";
 import { AudioLines, ImagePlus, Pencil, Play, Plus, Search, Trash2, X } from "lucide-react";
-import { useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ReactNode,
+  type Ref,
+} from "react";
 import { toast } from "sonner";
 
 import {
@@ -27,9 +37,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { VOICE_MODEL_NAMES, type VoiceModel } from "@/functions/clients";
 import {
   addPerson,
   changeVoice,
+  hearName,
   removePerson,
   savePerson,
   voiceLibrary,
@@ -37,7 +49,7 @@ import {
   type Person,
 } from "@/functions/people";
 import { headOf } from "@/lib/brand";
-import { PERSON_NAME_LENGTH, personForm, TITLE_LENGTH } from "@/lib/client-people";
+import { PERSON_NAME_LENGTH, personForm, SAY_AS_LENGTH, TITLE_LENGTH } from "@/lib/client-people";
 import { asPhoto, PHOTO_ACCEPT, PHOTOS_MAX, TOO_MANY_PHOTOS } from "@/lib/photos";
 import type { Result } from "@/lib/result";
 import { showError } from "@/lib/show-error";
@@ -56,6 +68,9 @@ import { useAction } from "@/ui/use-action";
 
 /** The card that's open on the Profile: a card's name, a person's id, or a new person's. */
 export const NEW_PERSON = "new-person";
+
+/** The client the People are on, as their cards need it. */
+type ClientRef = { id: string; name: string; voiceModel: VoiceModel };
 
 /** A voice as a card holds it. Its preview is asked of ElevenLabs when it isn't known. */
 type HeldVoice = { id: string; name: string; kind: VoiceKind; preview?: string | null };
@@ -334,6 +349,67 @@ function VoiceDialog({
   );
 }
 
+/**
+ * Hear it: the person's name read aloud in their voice with the client's voice model, as it's typed
+ * to sound when it is. Says the model before, and what was read once it has been.
+ */
+function HearIt({
+  client,
+  voice,
+  name,
+  sayAs,
+  button,
+  onHeard,
+}: {
+  client: ClientRef;
+  voice: HeldVoice | null;
+  name: string;
+  sayAs: string;
+  /** The button, so Enter in the field for how it sounds plays it as a click would. */
+  button?: Ref<HTMLButtonElement>;
+  /** Called with how the name was typed to sound, once it's been heard. */
+  onHeard?: (sayAs: string) => void;
+}) {
+  const [heard, setHeard] = useState<string | null>(null);
+  const hear = async () => {
+    if (voice === null || name.trim() === "") return;
+    const read = await hearName({
+      data: { client: client.id, voice: voice.id, name: name.trim(), sayAs: sayAs.trim() },
+    });
+    if (!read.ok) {
+      showError(read.error);
+      return;
+    }
+    await play(read.value.audio);
+    setHeard(read.value.line);
+    onHeard?.(sayAs.trim());
+  };
+  return (
+    <div className="space-y-1">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <Button
+          ref={button}
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={voice === null || name.trim() === ""}
+          title="Reads the name in this voice with ElevenLabs. Uses a few credits."
+          onClick={hear}
+        >
+          <Play aria-hidden />
+          Hear it
+        </Button>
+        <p className={HELP}>{VOICE_MODEL_NAMES[client.voiceModel]}.</p>
+      </div>
+      {heard !== null && (
+        <p role="status" className={HELP}>
+          Heard: {heard}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** A photo's tile: the photo, square, with its name for a screen reader. */
 function PhotoTile({
   src,
@@ -378,7 +454,7 @@ function PersonCard({
   show,
 }: {
   person: Person;
-  client: { id: string; name: string };
+  client: ClientRef;
   open: string | null;
   show: (card: string | null) => unknown;
 }) {
@@ -429,6 +505,28 @@ function PersonCard({
       <SettingRow label="Voice">
         <VoiceRow voice={person.voice} pickFor={person.name} choose="Change" onPick={changeTo} />
       </SettingRow>
+      <SettingRow label="Pronunciation" description="How the voice says their name.">
+        <div className="w-full space-y-2 md:max-w-[32rem]">
+          <p
+            className={cn(
+              BOX,
+              "flex max-w-sm items-center gap-3",
+              person.sayAs === null ? "border-dashed text-muted-foreground" : "bg-background",
+            )}
+          >
+            <span className="w-16 shrink-0 text-muted-foreground">Said as</span>
+            <span className={cn("min-w-0 truncate", person.sayAs !== null && "font-medium")}>
+              {person.sayAs ?? "Read as written."}
+            </span>
+          </p>
+          <HearIt
+            client={client}
+            voice={person.voice}
+            name={person.name}
+            sayAs={person.sayAs ?? ""}
+          />
+        </div>
+      </SettingRow>
     </article>
   );
 }
@@ -442,7 +540,7 @@ function PersonEditor({
   person,
   close,
 }: {
-  client: { id: string; name: string };
+  client: ClientRef;
   /** The person as they are, or undefined for a new one. */
   person?: Person;
   close: () => unknown;
@@ -453,6 +551,7 @@ function PersonEditor({
   const [name, setName] = useState(person?.name ?? "");
   const [title, setTitle] = useState(person?.title ?? "");
   const [voice, setVoice] = useState<HeldVoice | null>(person?.voice ?? null);
+  const [sayAs, setSayAs] = useState(person?.sayAs ?? "");
   const [photos, setPhotos] = useState<PhotoDraft[]>(
     () =>
       person?.photos.map((photo) => ({
@@ -485,6 +584,7 @@ function PersonEditor({
     named !== person.name ||
     title.trim() !== (person.title ?? "") ||
     voiceChanged ||
+    sayAs.trim() !== (person.sayAs ?? "") ||
     added.length > 0 ||
     kept.join("\n") !== person.photos.map((photo) => photo.file).join("\n");
   const ready = named !== "" && voice !== null && changed;
@@ -519,7 +619,14 @@ function PersonEditor({
 
   const save = async () => {
     if (!ready || voice === null) return;
-    const draft = { name: named, title: title.trim(), voice: voice.id, kept, added };
+    const draft = {
+      name: named,
+      title: title.trim(),
+      voice: voice.id,
+      sayAs: sayAs.trim(),
+      kept,
+      added,
+    };
     if (person === undefined) {
       const saved = await addPerson({ data: personForm({ client: client.id }, draft) });
       if (!saved.ok) {
@@ -676,6 +783,9 @@ function PersonEditor({
             </div>
           )}
         </SettingRow>
+        <SettingRow label="Pronunciation" description="Only needed if the voice says it wrong.">
+          <Pronunciation client={client} voice={voice} name={named} sayAs={sayAs} set={setSayAs} />
+        </SettingRow>
         {person !== undefined && (
           <div className="border-t px-4 py-3">
             <AlertDialog open={asking} onOpenChange={setAsking}>
@@ -722,6 +832,120 @@ function PersonEditor({
   );
 }
 
+/**
+ * How a name is said, on an open card: Hear it, and, once it's said wrong, the name typed the way
+ * it sounds, heard again until it's right, or put back to being read as written.
+ */
+function Pronunciation({
+  client,
+  voice,
+  name,
+  sayAs,
+  set,
+}: {
+  client: ClientRef;
+  voice: HeldVoice | null;
+  name: string;
+  sayAs: string;
+  set: (sayAs: string) => void;
+}) {
+  const field = useId();
+  const [typing, setTyping] = useState(sayAs !== "");
+  // Each way the name was typed to sound and heard, so the ones that were wrong aren't tried again.
+  const [tried, setTried] = useState<string[]>([]);
+  const hearButton = useRef<HTMLButtonElement>(null);
+  const focusField = useRef(false);
+  const earlier = tried.filter((each) => each !== sayAs.trim());
+  return (
+    <div className="w-full space-y-3 md:max-w-[32rem]">
+      <HearIt
+        client={client}
+        voice={voice}
+        name={name}
+        sayAs={sayAs}
+        button={hearButton}
+        onHeard={(said) => {
+          if (said === "") return;
+          setTried((had) => (had.includes(said) ? had : [...had, said]));
+        }}
+      />
+      {!typing ? (
+        <p className={HELP}>
+          Said wrong?{" "}
+          <Button
+            type="button"
+            variant="link"
+            className="h-auto p-0 text-[0.8125rem] font-medium text-foreground underline underline-offset-2"
+            onClick={() => {
+              focusField.current = true;
+              setTyping(true);
+            }}
+          >
+            Type it the way it sounds
+          </Button>
+        </p>
+      ) : (
+        <div className="grid gap-1.5">
+          <label htmlFor={field} className="text-sm font-medium">
+            Say it like <span className="font-normal text-muted-foreground">optional</span>
+          </label>
+          <Input
+            id={field}
+            ref={(input) => {
+              if (input && focusField.current) {
+                focusField.current = false;
+                input.focus();
+              }
+            }}
+            className="h-9 w-full md:max-w-xs"
+            autoComplete="off"
+            maxLength={SAY_AS_LENGTH}
+            placeholder="dayl WIT-uh-ker"
+            aria-describedby={`${field}-help`}
+            value={sayAs}
+            onChange={(event) => set(event.target.value)}
+            onKeyDown={(event) => {
+              // Enter plays it, and leaves the card open.
+              if (event.key !== "Enter") return;
+              event.preventDefault();
+              hearButton.current?.click();
+            }}
+          />
+          <p id={`${field}-help`} className={HELP}>
+            The whole name, typed the way it sounds: hyphens between parts,{" "}
+            <strong className="font-semibold text-foreground">CAPITALS</strong> for the loud part.
+            Hear it again until it&apos;s right; Enter plays it.
+          </p>
+          {earlier.length > 0 && (
+            <p className={HELP}>
+              Tried:{" "}
+              {earlier.map((each, at) => (
+                <span key={each}>
+                  {at > 0 && " · "}
+                  <s>{each}</s>
+                </span>
+              ))}
+            </p>
+          )}
+          {sayAs.trim() !== "" && (
+            <Button
+              type="button"
+              variant="link"
+              className="h-auto w-fit p-0 text-[0.8125rem] font-normal text-muted-foreground underline underline-offset-2 hover:text-foreground"
+              onClick={() => {
+                set("");
+                setTyping(false);
+              }}
+            >
+              Read it as written instead
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** The People section of a client's Profile. */
 export function PeopleSection({
   client,
@@ -729,7 +953,7 @@ export function PeopleSection({
   open,
   show,
 }: {
-  client: { id: string; name: string };
+  client: ClientRef;
   people: Person[];
   /** The Profile's card that's open, if any. One is open at a time. */
   open: string | null;

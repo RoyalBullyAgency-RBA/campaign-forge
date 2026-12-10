@@ -363,6 +363,7 @@ test("An owner hears how a name is said and types how it sounds when it is said 
     );
   await expect(card.getByText(/Tried:\s*dayl WIT-ih-ker/)).toBeVisible();
   await expect(card.getByRole("button", { name: "Save person" })).toBeEnabled();
+  await card.getByRole("button", { name: "Read it as written instead" }).scrollIntoViewIfNeeded();
   await shot("typed-how-it-sounds");
 
   await card.getByRole("button", { name: "Save person" }).click();

@@ -79,6 +79,13 @@ export type VoiceModel = Database["public"]["Enums"]["voice_model"];
 /** Every voice model, as a client's Settings offers them. */
 export const VOICE_MODELS: readonly VoiceModel[] = ["eleven_v4", "eleven_v4_turbo", "eleven_v3"];
 
+/** A voice model's name, as the app shows it. */
+export const VOICE_MODEL_NAMES: Record<VoiceModel, string> = {
+  eleven_v4: "Eleven v4",
+  eleven_v4_turbo: "Eleven v4 Turbo",
+  eleven_v3: "Eleven v3",
+};
+
 /** A client as their Profile and Settings show them. */
 export type ClientProfile = ClientSummary & {
   email: string | null;

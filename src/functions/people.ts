@@ -1,19 +1,19 @@
-// A client's People: everyone who speaks in its content, a mascot included, each with photos and
-// a voice from the agency's ElevenLabs account. Any teammate reads them, adds one, changes one
-// (all of it in the editor, or only the voice from their card) over the version they read, and
-// removes one. The database holds who may (supabase/migrations/); ElevenLabs is reached through
+// A client's People: everyone who speaks in its content, a mascot included, each with photos, a
+// voice from the agency's ElevenLabs account, and how their name is said. Any teammate reads them,
+// adds one, changes one (all of it in the editor, or only the voice from their card) over the
+// version they read, removes one, and hears a name read aloud in a voice with the client's model. The database holds who may (supabase/migrations/); ElevenLabs is reached through
 // its door, src/server/services/elevenlabs.ts.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { PERSON_NAME_LENGTH, TITLE_LENGTH } from "@/lib/client-people";
+import { nameLine, PERSON_NAME_LENGTH, SAY_AS_LENGTH, TITLE_LENGTH } from "@/lib/client-people";
 import { headOf } from "@/lib/brand";
 import { asPhoto, photoName, PHOTOS_MAX, TOO_MANY_PHOTOS } from "@/lib/photos";
 import { failure, success, type Result } from "@/lib/result";
 import type { Voice, VoiceKind } from "@/lib/voices";
 import { everyRow, maybe, must, type Db } from "@/server/db";
 import { keepPhoto, photoLinks, removePhotos, type PhotoRow } from "@/server/photos";
-import { accountVoices, VOICE_ID, voiceOf } from "@/server/services/elevenlabs";
+import { accountVoices, speech, VOICE_ID, voiceOf } from "@/server/services/elevenlabs";
 import { someone, type Person as SignedIn } from "@/server/session";
 
 /** A person's photo: where it's kept, the name it was picked with, and a link to it. */
@@ -26,13 +26,15 @@ export type Person = {
   title: string | null;
   /** Their voice: ElevenLabs' id for it, and its name and kind as they were when it was picked. */
   voice: { id: string; name: string; kind: VoiceKind };
+  /** Their name typed the way it sounds, which the voice reads in its place, or null to read it as written. */
+  sayAs: string | null;
   photos: PersonPhoto[];
   version: number;
 };
 
 const PHOTO_ROWS = z.array(z.object({ file: z.string(), name: z.string() }));
 
-const COLUMNS = "id, name, title, voice_id, voice_name, voice_kind, photos, version";
+const COLUMNS = "id, name, title, voice_id, voice_name, voice_kind, say_as, photos, version";
 
 /** What a save made over a version someone else has already saved over is told. */
 const SAVED_FIRST = "Someone else saved this person first. Reload the page to see their changes.";
@@ -111,6 +113,7 @@ export const clientPeople = createServerFn({ method: "GET" })
       name: row.name,
       title: row.title,
       voice: { id: row.voice_id, name: row.voice_name, kind: row.voice_kind },
+      sayAs: row.say_as,
       photos: photos.map((photo) => ({ ...photo, url: links.get(photo.file) ?? "" })),
       version: row.version,
     }));
@@ -137,6 +140,38 @@ export const voicePreview = createServerFn({ method: "GET" })
     return voice.ok ? success(voice.value.preview) : voice;
   });
 
+/** A name read aloud: the line that was read, and the recording, as an address the browser plays. */
+export type Heard = { line: string; audio: string };
+
+/**
+ * A person's name read aloud in this voice, with the client's voice model: as it's typed to sound
+ * when it is, or as written. What's heard is the name as the card holds it now, saved or not.
+ */
+export const hearName = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      client: z.uuid(),
+      voice: VOICE_ID,
+      name: z.string().trim().min(1).max(PERSON_NAME_LENGTH),
+      sayAs: z.string().trim().max(SAY_AS_LENGTH),
+    }),
+  )
+  .handler(async ({ data }): Promise<Result<Heard>> => {
+    const person = await teammate();
+    const client = must(
+      await person.db.from("clients").select("voice_model").eq("id", data.client).single(),
+    );
+    const line = nameLine(data.name, data.sayAs);
+    try {
+      const recording = await speech(data.voice, client.voice_model, line);
+      if (recording === null) return failure(NO_SUCH_VOICE);
+      const audio = `data:${recording.type};base64,${Buffer.from(recording.bytes).toString("base64")}`;
+      return success({ line, audio });
+    } catch (error) {
+      return failure(unreachable(error));
+    }
+  });
+
 /** A person's save, as personForm() in src/lib/client-people.ts sends it. */
 const PERSON_FORM = z.instanceof(FormData).transform((form) => ({
   ...Object.fromEntries([...form.entries()].filter(([name]) => name !== "photo")),
@@ -159,6 +194,7 @@ const PERSON = {
   name: z.string().trim().min(1).max(PERSON_NAME_LENGTH),
   title: z.string().trim().max(TITLE_LENGTH),
   voice: VOICE_ID,
+  sayAs: z.string().trim().max(SAY_AS_LENGTH),
   kept: KEPT,
   photos: z.array(z.instanceof(File)),
 };
@@ -181,6 +217,7 @@ export const addPerson = createServerFn({ method: "POST" })
             name: data.name,
             title: data.title || null,
             ...voiceColumns(voice.value),
+            say_as: data.sayAs || null,
             photos: photos.value,
           })
           .select("id")
@@ -241,6 +278,7 @@ export const savePerson = createServerFn({ method: "POST" })
           name: data.name,
           title: data.title || null,
           ...(voice && voiceColumns(voice)),
+          say_as: data.sayAs || null,
           photos: [...kept, ...added.value],
           version: data.version + 1,
         })

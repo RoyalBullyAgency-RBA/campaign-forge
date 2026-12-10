@@ -1,5 +1,6 @@
-// The one door to ElevenLabs: the agency account's voices, every one of them or one by its id.
-// Reading voices costs no credits. Tests and `node scripts/dev.ts` send it to the fake in
+// The one door to ElevenLabs: the agency account's voices, every one of them or one by its id, and
+// a line read aloud in one of them. Reading voices costs no credits; reading a line aloud costs a
+// credit a character. Tests and `node scripts/dev.ts` send it to the fake in
 // tests/fakes/elevenlabs.ts.
 import { z } from "zod";
 
@@ -78,4 +79,47 @@ export async function accountVoices(): Promise<Voice[]> {
 export async function voiceOf(id: string): Promise<Voice | null> {
   const read = await get(`/v1/voices/${encodeURIComponent(VOICE_ID.parse(id))}`);
   return read === null ? null : asVoice(VOICE.parse(read));
+}
+
+/** The longest line read aloud: a few words, so a mistake can't spend many credits. */
+export const SPOKEN_LENGTH = 200;
+
+/** A recording ElevenLabs made: its bytes, and their type, such as audio/mpeg. */
+export type Recording = { type: string; bytes: ArrayBuffer };
+
+/**
+ * The line read aloud in this voice with this model, or null when the account holds no voice with
+ * this id. Throws on any other failure.
+ */
+export async function speech(
+  voice: string,
+  model: string,
+  text: string,
+): Promise<Recording | null> {
+  if (text.length > SPOKEN_LENGTH) {
+    throw new Error(`A line read aloud is at most ${SPOKEN_LENGTH} characters.`);
+  }
+  const { ELEVENLABS_URL, ELEVENLABS_API_KEY } = elevenLabsEnv();
+  const url = new URL(
+    `/v1/text-to-speech/${encodeURIComponent(VOICE_ID.parse(voice))}`,
+    ELEVENLABS_URL,
+  );
+  url.searchParams.set("output_format", "mp3_44100_128");
+  const answer = await fetch(url, {
+    method: "POST",
+    headers: {
+      "xi-api-key": ELEVENLABS_API_KEY,
+      "content-type": "application/json",
+      accept: "audio/mpeg",
+    },
+    body: JSON.stringify({ text, model_id: model }),
+    signal: AbortSignal.timeout(WAIT_MS),
+  });
+  if (answer.status === 404) return null;
+  if (!answer.ok) {
+    const said = await answer.text();
+    throw new Error(`ElevenLabs answered ${answer.status}: ${said.slice(0, 200)}`);
+  }
+  const type = answer.headers.get("content-type")?.split(";")[0]?.trim() || "audio/mpeg";
+  return { type, bytes: await answer.arrayBuffer() };
 }
