@@ -5,19 +5,13 @@ import { z } from "zod";
 
 import { failure, success, type Result } from "@/lib/result";
 import { maybe } from "@/server/db";
-import { nobody, ownAccount, refused, signedIn, startSession, type Person } from "@/server/session";
+import { nobody, ownAccount, refused, someone, startSession } from "@/server/session";
 
 /** The fewest characters a new password has. */
 export const PASSWORD_LENGTH = 8;
 
 /** The longest a name is, as the database holds it. */
 export const NAME_LENGTH = 80;
-
-async function someone(): Promise<Person> {
-  const person = await signedIn();
-  if (!person) throw new Error("You're signed out. Sign in again.");
-  return person;
-}
 
 export const saveName = createServerFn({ method: "POST" })
   .validator(

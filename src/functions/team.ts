@@ -7,7 +7,7 @@ import { z } from "zod";
 
 import { failure, success, type Result } from "@/lib/result";
 import { dbAs, everyRow, maybe, must, ok } from "@/server/db";
-import { nobody, refused, signedIn, startSession, type Person } from "@/server/session";
+import { nobody, refused, signedIn, someone, startSession, type Person } from "@/server/session";
 
 import { NAME_LENGTH, PASSWORD_LENGTH } from "./account";
 import type { Role } from "./session";
@@ -30,12 +30,6 @@ export type Teammate = {
 
 /** What Team shows: the invite links the person may see, and everyone on the team. */
 export type TeamPage = { invites: Invite[]; teammates: Teammate[] };
-
-async function someone(): Promise<Person> {
-  const person = await signedIn();
-  if (!person) throw new Error("You're signed out. Sign in again.");
-  return person;
-}
 
 /** The address a link's token opens, on the site this request came to. */
 function linkTo(token: string): string {

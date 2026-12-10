@@ -9,11 +9,23 @@ import type { FileRouteTypes } from "@/routeTree.gen";
 /** A field's or a section's few words of help. */
 export const HELP = "text-[0.8125rem] leading-5 text-muted-foreground";
 
-export function PageHeader({ title, description }: { title: ReactNode; description?: ReactNode }) {
+export function PageHeader({
+  title,
+  description,
+  actions,
+}: {
+  title: ReactNode;
+  description?: ReactNode;
+  /** The page's own buttons, on the right. */
+  actions?: ReactNode;
+}) {
   return (
-    <div className="pb-6">
-      <h1 className="text-xl font-semibold leading-7 tracking-tight">{title}</h1>
-      {description && <p className={cn(HELP, "mt-0.5 max-w-[70ch]")}>{description}</p>}
+    <div className="flex flex-wrap items-start justify-between gap-4 pb-6">
+      <div className="min-w-0">
+        <h1 className="text-xl font-semibold leading-7 tracking-tight">{title}</h1>
+        {description && <p className={cn(HELP, "mt-0.5 max-w-[70ch]")}>{description}</p>}
+      </div>
+      {actions && <div className="flex shrink-0 gap-2">{actions}</div>}
     </div>
   );
 }
@@ -51,7 +63,7 @@ export function SettingRow({
   htmlFor,
   children,
 }: {
-  label: string;
+  label: ReactNode;
   description?: ReactNode;
   htmlFor?: string;
   children: ReactNode;

@@ -23,6 +23,50 @@ export type Database = {
   };
   public: {
     Tables: {
+      clients: {
+        Row: {
+          added_at: string;
+          address: string | null;
+          business_name: string | null;
+          edited_at: string;
+          edited_by: string | null;
+          email: string | null;
+          id: string;
+          name: string;
+          phone: string | null;
+          version: number;
+          website: string | null;
+          edited_by_name: string | null;
+        };
+        ComputedFields: "edited_by_name";
+        Insert: {
+          added_at?: string;
+          address?: string | null;
+          business_name?: string | null;
+          edited_at?: string;
+          edited_by?: string | null;
+          email?: string | null;
+          id?: string;
+          name: string;
+          phone?: string | null;
+          version?: number;
+          website?: string | null;
+        };
+        Update: {
+          added_at?: string;
+          address?: string | null;
+          business_name?: string | null;
+          edited_at?: string;
+          edited_by?: string | null;
+          email?: string | null;
+          id?: string;
+          name?: string;
+          phone?: string | null;
+          version?: number;
+          website?: string | null;
+        };
+        Relationships: [];
+      };
       invites: {
         Row: {
           id: string;
@@ -78,6 +122,15 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      edited_by_name: {
+        Args: {
+          client: Omit<
+            Database["public"]["Tables"]["clients"]["Row"],
+            Database["public"]["Tables"]["clients"]["ComputedFields"]
+          >;
+        };
+        Returns: string;
+      };
       invite_role: { Args: { link: string }; Returns: Database["public"]["Enums"]["team_role"] };
       join_team: {
         Args: { link: string; name: string };

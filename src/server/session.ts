@@ -100,6 +100,13 @@ export async function signedIn(): Promise<Person | null> {
   return person(data.user, data.session);
 }
 
+/** Whoever holds this request's session. Throws when nobody does, so the page asks them to sign in again. */
+export async function someone(): Promise<Person> {
+  const person = await signedIn();
+  if (!person) throw new Error("You're signed out. Sign in again.");
+  return person;
+}
+
 /**
  * The auth server's client acting as this person, for a change to their own account that only
  * they may ask for. Their session stays as it was: the access token is the one just checked, so

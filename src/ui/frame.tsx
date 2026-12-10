@@ -1,22 +1,25 @@
 // The app's frame around every page a teammate sees: the sidebar with the app's name, its pages and
-// who's signed in, and the top bar. One toggle in the top-left corner, or Ctrl+B (⌘B on a Mac),
+// who's signed in, and the top bar with the switcher between the agency and each client. On a
+// client's pages the sidebar holds that client's pages instead of the agency's. One toggle in the top-left corner, or Ctrl+B (⌘B on a Mac),
 // hides the sidebar. On a wide screen it slides away and stays as it was left, in a cookie the
 // server reads, so the page arrives as it was. Below 768 px it opens over the page instead, and
 // closes once a page is picked.
-import { Link, useRouter, useRouterState } from "@tanstack/react-router";
+import { Link, useMatch, useRouter, useRouterState } from "@tanstack/react-router";
 import {
-  Building2,
+  IdCard,
   LayoutGrid,
   PanelLeft,
   PanelLeftClose,
   Settings,
   ShieldOff,
+  Users,
   type LucideIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import type { ClientList, ClientSummary } from "@/functions/clients";
 import { SIDEBAR_COOKIE, TIME_ZONE_COOKIE, type Me } from "@/functions/session";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { APP_NAME } from "@/lib/app-name";
@@ -26,11 +29,24 @@ import { browserTimeZone } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import type { FileRouteTypes } from "@/routeTree.gen";
 
+import { ClientsContext } from "./clients-context";
 import { MeContext, TimeZoneContext } from "./me-context";
+import { Switcher } from "./switcher";
 import { useSignOut } from "./use-sign-out";
 
 /** How long the browser keeps the frame's cookies, in seconds: the most a browser allows. */
 const KEPT = 400 * 24 * 60 * 60;
+
+/** How a page's link in the sidebar looks, and how it looks while that page is open. */
+const RAIL = {
+  className:
+    "flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+  activeProps: { className: "bg-primary text-primary-foreground shadow-sm" },
+  inactiveProps: {
+    className:
+      "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+  },
+};
 
 function RailLink({
   to,
@@ -42,22 +58,44 @@ function RailLink({
   children: ReactNode;
 }) {
   return (
-    <Link
-      to={to}
-      className="flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-      activeProps={{ className: "bg-primary text-primary-foreground shadow-sm" }}
-      inactiveProps={{
-        className:
-          "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-      }}
-    >
+    <Link to={to} {...RAIL}>
       <Icon className="h-4 w-4 shrink-0" aria-hidden />
       {children}
     </Link>
   );
 }
 
-function SidebarContent({ me }: { me: Me }) {
+/** The agency's pages, or the pages of the client the page is for. */
+function Pages({ client }: { client: ClientSummary | null }) {
+  if (!client) {
+    return (
+      <>
+        <RailLink to="/dashboard" icon={LayoutGrid}>
+          Dashboard
+        </RailLink>
+        <RailLink to="/clients" icon={Users}>
+          Clients
+        </RailLink>
+        <RailLink to="/settings" icon={Settings}>
+          Settings
+        </RailLink>
+      </>
+    );
+  }
+  return (
+    <>
+      <p className="truncate px-2.5 pb-1 pt-2 text-xs font-medium text-sidebar-foreground">
+        {client.name}
+      </p>
+      <Link to="/clients/$client/profile" params={{ client: client.id }} {...RAIL}>
+        <IdCard className="h-4 w-4 shrink-0" aria-hidden />
+        Profile
+      </Link>
+    </>
+  );
+}
+
+function SidebarContent({ me, client }: { me: Me; client: ClientSummary | null }) {
   return (
     <>
       <Link
@@ -69,12 +107,7 @@ function SidebarContent({ me }: { me: Me }) {
         </span>
       </Link>
       <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 pt-1" aria-label="Main">
-        <RailLink to="/dashboard" icon={LayoutGrid}>
-          Dashboard
-        </RailLink>
-        <RailLink to="/settings" icon={Settings}>
-          Settings
-        </RailLink>
+        <Pages client={client} />
       </nav>
       <Link
         to="/settings/account"
@@ -121,24 +154,11 @@ function SidebarToggle({
   );
 }
 
-/** Who the top bar says the page is for. Clients join it once there are some. */
-function Workspace() {
-  return (
-    <div className="flex min-w-[14rem] max-w-full items-center gap-2.5 rounded-lg border bg-card py-1.5 pl-1.5 pr-3">
-      <span
-        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground"
-        aria-hidden
-      >
-        <Building2 className="h-4 w-4" />
-      </span>
-      <span className="min-w-0 flex-1 leading-tight">
-        <span className="block truncate text-sm font-semibold">Agency</span>
-        <span className="block truncate text-xs text-muted-foreground">
-          All clients and settings
-        </span>
-      </span>
-    </div>
-  );
+/** The client the page is for, from its address, or null on the agency's pages. */
+function useClientOnPage(clients: ClientSummary[]): ClientSummary | null {
+  const match = useMatch({ from: "/_team/clients/$client", shouldThrow: false });
+  const id = match?.params.client;
+  return clients.find((client) => client.id === id) ?? null;
 }
 
 /**
@@ -157,16 +177,19 @@ function useBrowserTimeZone(written: string) {
 
 export function Frame({
   me,
+  clients,
   sidebarShown,
   timeZone,
   children,
 }: {
   me: Me;
+  clients: ClientList;
   sidebarShown: boolean;
   timeZone: string;
   children: ReactNode;
 }) {
   useBrowserTimeZone(timeZone);
+  const client = useClientOnPage(clients.clients);
   const phone = useIsMobile();
   const [shown, setShown] = useState(sidebarShown);
   const [openOnPhone, setOpenOnPhone] = useState(false);
@@ -200,53 +223,57 @@ export function Frame({
   const wide = shown && !phone;
   return (
     <MeContext.Provider value={me}>
-      <TimeZoneContext.Provider value={timeZone}>
-        <div className="flex min-h-screen">
-          <aside
-            className={cn(
-              "sticky top-0 hidden h-screen shrink-0 overflow-hidden bg-sidebar transition-[width] duration-200 ease-out md:block",
-              shown ? "w-60 border-r border-sidebar-border" : "invisible w-0",
-            )}
-          >
-            <div className="flex h-full w-60 flex-col">
-              <SidebarContent me={me} />
-            </div>
-          </aside>
-          <Sheet open={phone && openOnPhone} onOpenChange={setOpenOnPhone}>
-            <SheetContent
-              side="left"
-              aria-describedby={undefined}
-              className="flex w-72 max-w-[85vw] flex-col gap-0 border-sidebar-border bg-sidebar p-0 [&>button:last-child]:hidden"
-            >
-              <SheetTitle className="sr-only">Menu</SheetTitle>
-              <SidebarToggle
-                shown
-                className="absolute left-3 top-[1.125rem]"
-                onToggle={() => setOpenOnPhone(false)}
-              />
-              <SidebarContent me={me} />
-            </SheetContent>
-          </Sheet>
-          {!(phone && openOnPhone) && (
-            <SidebarToggle
-              shown={phone ? openOnPhone : shown}
-              onToggle={toggle}
-              className="fixed left-3 top-[1.125rem] z-50"
-            />
-          )}
-          <div className="flex min-w-0 flex-1 flex-col">
-            <header
+      <ClientsContext.Provider value={clients}>
+        <TimeZoneContext.Provider value={timeZone}>
+          <div className="flex min-h-screen">
+            <aside
               className={cn(
-                "sticky top-0 z-40 flex h-[4.5rem] w-full shrink-0 items-center gap-3 border-b bg-background px-4 md:px-8",
-                !wide && "pl-14 md:pl-16",
+                "sticky top-0 hidden h-screen shrink-0 overflow-hidden bg-sidebar transition-[width] duration-200 ease-out md:block",
+                shown ? "w-60 border-r border-sidebar-border" : "invisible w-0",
               )}
             >
-              <Workspace />
-            </header>
-            <main className="w-full max-w-[90rem] flex-1 px-4 pb-24 pt-6 md:px-8">{children}</main>
+              <div className="flex h-full w-60 flex-col">
+                <SidebarContent me={me} client={client} />
+              </div>
+            </aside>
+            <Sheet open={phone && openOnPhone} onOpenChange={setOpenOnPhone}>
+              <SheetContent
+                side="left"
+                aria-describedby={undefined}
+                className="flex w-72 max-w-[85vw] flex-col gap-0 border-sidebar-border bg-sidebar p-0 [&>button:last-child]:hidden"
+              >
+                <SheetTitle className="sr-only">Menu</SheetTitle>
+                <SidebarToggle
+                  shown
+                  className="absolute left-3 top-[1.125rem]"
+                  onToggle={() => setOpenOnPhone(false)}
+                />
+                <SidebarContent me={me} client={client} />
+              </SheetContent>
+            </Sheet>
+            {!(phone && openOnPhone) && (
+              <SidebarToggle
+                shown={phone ? openOnPhone : shown}
+                onToggle={toggle}
+                className="fixed left-3 top-[1.125rem] z-50"
+              />
+            )}
+            <div className="flex min-w-0 flex-1 flex-col">
+              <header
+                className={cn(
+                  "sticky top-0 z-40 flex h-[4.5rem] w-full shrink-0 items-center gap-3 border-b bg-background px-4 md:px-8",
+                  !wide && "pl-14 md:pl-16",
+                )}
+              >
+                <Switcher clients={clients.clients} current={client} />
+              </header>
+              <main className="w-full max-w-[90rem] flex-1 px-4 pb-24 pt-6 md:px-8">
+                {children}
+              </main>
+            </div>
           </div>
-        </div>
-      </TimeZoneContext.Provider>
+        </TimeZoneContext.Provider>
+      </ClientsContext.Provider>
     </MeContext.Provider>
   );
 }

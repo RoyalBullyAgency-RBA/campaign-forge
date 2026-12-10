@@ -38,6 +38,39 @@ export function formatDay(at: Date, timeZone: string): string {
   }).format(at);
 }
 
+const MINUTE_MS = 60 * 1000;
+const HOUR_MS = 60 * MINUTE_MS;
+
+/** The calendar day a moment falls on in the time zone given, as a count of days. */
+function dayNumber(at: Date, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat(LANGUAGE, {
+    timeZone,
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+  }).formatToParts(at);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    Number(parts.find((each) => each.type === type)?.value);
+  return Date.UTC(part("year"), part("month") - 1, part("day")) / DAY_MS;
+}
+
+/**
+ * How long before `now` a moment was: "just now", "35 min ago", "2 hours ago" the same day,
+ * "yesterday", and before that its day, as in "Dec 2, 2026". Days are the time zone's own.
+ */
+export function formatAgo(at: Date, now: Date, timeZone: string): string {
+  const since = now.getTime() - at.getTime();
+  if (since < MINUTE_MS) return "just now";
+  if (since < HOUR_MS) return `${Math.floor(since / MINUTE_MS)} min ago`;
+  const days = dayNumber(now, timeZone) - dayNumber(at, timeZone);
+  if (days === 0) {
+    const hours = Math.floor(since / HOUR_MS);
+    return hours === 1 ? "1 hour ago" : `${hours} hours ago`;
+  }
+  if (days === 1) return "yesterday";
+  return formatDay(at, timeZone);
+}
+
 /** The time zone a page is written in until the browser has said its own. */
 export const FIRST_TIME_ZONE = "UTC";
 
