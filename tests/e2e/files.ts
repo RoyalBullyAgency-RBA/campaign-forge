@@ -86,3 +86,37 @@ export async function pickFiles(page: Page, opener: Locator, files: Picked[]): P
   await opener.click();
   await (await chooser).setFiles(files);
 }
+
+/** A WAV of a third of a second of a quiet tone, as a recording a person would pick. */
+function wav(): Buffer {
+  const rate = 8000;
+  const samples = Math.round(rate / 3);
+  const data = Buffer.alloc(44 + samples);
+  data.write("RIFF", 0, "ascii");
+  data.writeUInt32LE(36 + samples, 4);
+  data.write("WAVEfmt ", 8, "ascii");
+  data.writeUInt32LE(16, 16);
+  data.writeUInt16LE(1, 20); // PCM
+  data.writeUInt16LE(1, 22); // mono
+  data.writeUInt32LE(rate, 24);
+  data.writeUInt32LE(rate, 28);
+  data.writeUInt16LE(1, 32);
+  data.writeUInt16LE(8, 34); // bits per sample
+  data.write("data", 36, "ascii");
+  data.writeUInt32LE(samples, 40);
+  for (let at = 0; at < samples; at += 1) {
+    data.writeUInt8(128 + Math.round(20 * Math.sin((2 * Math.PI * 220 * at) / rate)), 44 + at);
+  }
+  return data;
+}
+
+/** Recordings with these names, each a short WAV of a tone. */
+export const recordings = (...names: string[]): Picked[] =>
+  names.map((name) => ({ name, mimeType: "audio/wav", buffer: wav() }));
+
+/** A file that's called a recording but holds no sound, whatever its name says. */
+export const notAudio = (name: string): Picked => ({
+  name,
+  mimeType: "audio/mpeg",
+  buffer: Buffer.from("Notes from the call with Marisol, not a recording of it.\n"),
+});

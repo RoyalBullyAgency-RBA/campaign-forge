@@ -1,7 +1,7 @@
 // One client's Profile, past its business facts: its Brand, a logo for light backgrounds and one
 // for dark, and its colours, each with its role; and its People, each with photos, a voice from
 // the agency's ElevenLabs account, which is its fake here (tests/fakes/elevenlabs.ts), and how
-// their name is said.
+// their name is said, or cloned from a recording once their consent is on file.
 import type { Locator } from "@playwright/test";
 
 import { newClient, ownName, setVoiceModel } from "../clients";
@@ -10,7 +10,7 @@ import { newPerson } from "../people";
 import { newTeammate, type Account } from "../team";
 import { ACCOUNT, CALLUM, ERIC, SARAH, SOUTHERN } from "../voices";
 import { expect, test } from "./fixtures";
-import { logos, notAnImage, photos, pickFiles } from "./files";
+import { logos, notAnImage, notAudio, photos, pickFiles, recordings } from "./files";
 import { pageHeading, personCard, section, signIn, toasted } from "./steps";
 
 /** What the Brand card lists once the journey below has saved it. */
@@ -263,6 +263,143 @@ test("An owner changes a person's voice from their card without opening the edit
   await expect(personCard(page, "Dale Whitaker")).toContainText(
     /Eric - Smooth, Trustworthy\s*Default/,
   );
+});
+
+/** A card's voice is this one, its name followed by its kind: "Bea (Riverside Roofing) Cloned". */
+const voiceIs = (card: Locator, name: string, kind: string) =>
+  expect(card).toContainText(
+    new RegExp(`${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*${kind}`),
+  );
+
+test("An owner clones a person's voice from a recording once their consent is on file", async ({
+  page,
+  shot,
+}) => {
+  elevenLabs.holds(ACCOUNT);
+  const owner = await newTeammate("Stefan", "owner");
+  const { id, name } = await riverside(owner);
+  const voice = `Marisol Vega (${name})`;
+  await page.goto(`/clients/${id}/profile`);
+  await signIn(page, owner);
+  await personCard(page, "Marisol Vega").getByRole("button", { name: "Edit" }).click();
+  const card = personCard(page, "Editing Marisol Vega");
+  await card.getByRole("button", { name: "Change" }).click();
+  const dialog = page.getByRole("dialog", { name: "Choose a voice for Marisol Vega" });
+  await dialog.getByRole("tab", { name: "Clone from a recording" }).click();
+  const clone = dialog.getByRole("button", { name: "Clone voice" });
+  // The account's own voices, its clones, designed and library voices, each take a slot.
+  await expect(dialog.getByText("4 of 30 voice slots used on the Creator plan.")).toBeVisible();
+  await expect(clone).toBeDisabled();
+  await shot("clone-form");
+
+  await pickFiles(
+    page,
+    dialog.getByRole("button", { name: "Choose audio files" }),
+    recordings("marisol-phone-call.wav"),
+  );
+  await expect(dialog.getByRole("list", { name: "Recordings" }).getByRole("listitem")).toHaveText([
+    /^marisol-phone-call\.wav\s*0\.0 MB/,
+  ]);
+  // No consent on file yet: nothing is cloned.
+  await expect(clone).toBeDisabled();
+  await shot("recording-no-consent");
+
+  await dialog
+    .getByRole("checkbox", { name: "Marisol Vega agreed to have their voice cloned" })
+    .check();
+  await expect(dialog.getByRole("textbox", { name: "Voice name in ElevenLabs" })).toHaveValue(
+    voice,
+  );
+  await expect(clone).toBeEnabled();
+  await shot("consent-on-file");
+
+  await clone.click();
+  await expect(dialog).toBeHidden();
+  await toasted(page, `${voice} chosen. Save Marisol Vega to keep it.`);
+  // ElevenLabs made the clone from the recording picked, under the name given.
+  const made = elevenLabs.cloned();
+  expect(made).toEqual([
+    {
+      voice_id: expect.any(String),
+      name: voice,
+      files: ["marisol-phone-call.wav"],
+      removeBackgroundNoise: false,
+    },
+  ]);
+  await voiceIs(card, voice, "Cloned");
+  await expect(
+    card.getByText("Changed. It's linked to Marisol Vega when you save. Cancel drops it."),
+  ).toBeVisible();
+  // A new clone has no preview of ElevenLabs' own, so Preview reads a line in it.
+  await card.getByRole("button", { name: `Play preview of ${voice}` }).click();
+  await expect
+    .poll(() => elevenLabs.spoken())
+    .toEqual([
+      {
+        voice: made[0]?.voice_id,
+        model: "eleven_v4",
+        text: "Hello! This is how this voice sounds.",
+      },
+    ]);
+  await card.getByText(voice).scrollIntoViewIfNeeded();
+  await shot("clone-chosen");
+
+  await card.getByRole("button", { name: "Save person" }).click();
+  await toasted(page, "Person saved");
+  const marisol = personCard(page, "Marisol Vega");
+  await voiceIs(marisol, voice, "Cloned");
+  await marisol.scrollIntoViewIfNeeded();
+  await shot("cloned-voice-saved");
+
+  // The clone is her voice once the Profile is loaded again, and it reads her name.
+  await page.reload();
+  await voiceIs(marisol, voice, "Cloned");
+  await marisol.getByRole("button", { name: "Hear it" }).click();
+  await expect(marisol.getByText("Heard: This is mar-ee-SOLE VAY-guh.")).toBeVisible();
+  await expect
+    .poll(() => elevenLabs.spoken().at(-1))
+    .toEqual({
+      voice: made[0]?.voice_id,
+      model: "eleven_v4",
+      text: "This is mar-ee-SOLE VAY-guh.",
+    });
+});
+
+test("An owner whose recording ElevenLabs refuses is told why and keeps the voice they had", async ({
+  page,
+  shot,
+}) => {
+  elevenLabs.holds(ACCOUNT);
+  const owner = await newTeammate("Stefan", "owner");
+  const { id } = await riverside(owner);
+  await page.goto(`/clients/${id}/profile`);
+  await signIn(page, owner);
+  await personCard(page, "Marisol Vega").getByRole("button", { name: "Edit" }).click();
+  const card = personCard(page, "Editing Marisol Vega");
+  await card.getByRole("button", { name: "Change" }).click();
+  const dialog = page.getByRole("dialog", { name: "Choose a voice for Marisol Vega" });
+  await dialog.getByRole("tab", { name: "Clone from a recording" }).click();
+  await pickFiles(page, dialog.getByRole("button", { name: "Choose audio files" }), [
+    notAudio("marisol-call-notes.mp3"),
+  ]);
+  await dialog
+    .getByRole("checkbox", { name: "Marisol Vega agreed to have their voice cloned" })
+    .check();
+  await dialog.getByRole("button", { name: "Clone voice" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText(
+    "ElevenLabs didn't clone the voice: marisol-call-notes.mp3 couldn't be read as audio.",
+  );
+  expect(elevenLabs.cloned()).toEqual([]);
+  await shot("recording-refused");
+
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toBeHidden();
+  // She keeps the voice she had, and there's nothing new to save.
+  await expect(card).toContainText(/Sarah - Mature, Reassuring, Confident\s*Default/);
+  await expect(card.getByText(/It's linked to Marisol Vega when you save/)).toHaveCount(0);
+  await expect(card.getByRole("button", { name: "Save person" })).toBeDisabled();
+  await card.getByText("Sarah - Mature, Reassuring, Confident").scrollIntoViewIfNeeded();
+  await shot("voice-kept");
 });
 
 test("An owner removes a person from a client after being asked first", async ({ page, shot }) => {

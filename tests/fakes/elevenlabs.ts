@@ -1,16 +1,21 @@
 // ElevenLabs, as the app's door (src/server/services/elevenlabs.ts) calls it: the agency
 // account's voices, listed a page at a time (GET /v2/voices) or one by its id (GET /v1/voices/:id),
 // each voice's preview, which the browser plays from the address the voice names, and text read
-// aloud in one of the account's voices with a model (POST /v1/text-to-speech/:voice_id). Every
-// call but a preview needs the key the app was started with. Nothing here is billed or leaves
-// this machine.
+// aloud in one of the account's voices with a model (POST /v1/text-to-speech/:voice_id). The
+// account's plan and how many of its voice slots are used (GET /v1/user/subscription), and a voice
+// cloned from recordings (POST /v1/voices/add), which takes a slot and has no preview until
+// ElevenLabs makes one. The fake reads WAV recordings only, and refuses any other file as
+// ElevenLabs refuses one it can't read. Every call but a preview needs the key the app was started
+// with. Nothing here is billed or leaves this machine.
 //
 // A journey says which voices the account holds with `holds()`, asks which previews the browser
-// played with `previewsPlayed()`, and what the app had read aloud with `spoken()`. Until a journey
+// played with `previewsPlayed()`, what the app had read aloud with `spoken()`, and which voices it
+// had cloned with `cloned()`. Until a journey
 // says, the account holds a few of ElevenLabs' own stock voices, so `node scripts/dev.ts` has some
 // to pick.
+import { randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { text } from "node:stream/consumers";
+import { buffer, text } from "node:stream/consumers";
 import { z } from "zod";
 
 import type { Fake } from "../support/fakes.ts";
@@ -28,7 +33,12 @@ export type FakeVoice = {
   category: Category;
   labels?: Record<string, string>;
   description?: string | null;
+  /** Whether ElevenLabs has a preview of it. Every voice does but a clone just made. */
+  preview?: boolean;
 };
+
+/** The account's plan: its name, and how many voices beyond ElevenLabs' own it can hold. */
+const PLAN = { tier: "creator", voiceLimit: 30 };
 
 /** ElevenLabs' own stock voices, which every account holds. */
 const STOCK: FakeVoice[] = [
@@ -55,12 +65,24 @@ const STOCK: FakeVoice[] = [
 /** Text the app had read aloud: in which voice, with which model, and the words. */
 export type Spoken = { voice: string; model: string; text: string };
 
+/** A voice the app had cloned: its id and name, the recordings' names, and whether noise was removed. */
+export type Clone = {
+  voice_id: string;
+  name: string;
+  files: string[];
+  removeBackgroundNoise: boolean;
+};
+
 /** The account as it is now, changed only by a journey's or the app's call. */
-const account: { voices: FakeVoice[]; played: string[]; spoken: Spoken[] } = {
+const account: { voices: FakeVoice[]; played: string[]; spoken: Spoken[]; cloned: Clone[] } = {
   voices: STOCK,
   played: [],
   spoken: [],
+  cloned: [],
 };
+
+/** The voice slots taken: every voice but ElevenLabs' own stock ones takes one. */
+const slotsUsed = () => account.voices.filter((voice) => voice.category !== "premade").length;
 
 /** A third of a second of a quiet tone, as a WAV: what every preview plays. */
 function tone(): Buffer {
@@ -97,8 +119,70 @@ const asAnswered = (voice: FakeVoice, here: string) => ({
   category: voice.category,
   labels: voice.labels ?? {},
   description: voice.description ?? null,
-  preview_url: `${here}/previews/${voice.voice_id}.wav`,
+  preview_url: voice.preview === false ? null : `${here}/previews/${voice.voice_id}.wav`,
 });
+
+/** What ElevenLabs says when it refuses a call: 400, with why. */
+const refuse = (response: ServerResponse, status: string, message: string) =>
+  json(response, 400, { detail: { status, message } });
+
+/** Whether these bytes are a WAV recording, the only kind the fake reads. */
+const isWav = (bytes: Buffer) =>
+  bytes.length > 44 &&
+  bytes.toString("ascii", 0, 4) === "RIFF" &&
+  bytes.toString("ascii", 8, 12) === "WAVE";
+
+/** A voice cloned from the recordings sent, added to the account with no preview yet. */
+async function clone(request: IncomingMessage, response: ServerResponse) {
+  const form = await new Request("http://fake/v1/voices/add", {
+    method: "POST",
+    headers: { "content-type": request.headers["content-type"] ?? "" },
+    body: await buffer(request),
+  }).formData();
+  const name = form.get("name");
+  const files = form.getAll("files").filter((file) => file instanceof File);
+  if (typeof name !== "string" || name.trim() === "") {
+    json(response, 422, { detail: [{ loc: ["body", "name"], msg: "Field required" }] });
+    return;
+  }
+  if (files.length === 0) {
+    json(response, 422, { detail: [{ loc: ["body", "files"], msg: "Field required" }] });
+    return;
+  }
+  for (const file of files) {
+    if (!isWav(Buffer.from(await file.arrayBuffer()))) {
+      refuse(response, "invalid_audio", `${file.name} couldn't be read as audio.`);
+      return;
+    }
+  }
+  if (slotsUsed() >= PLAN.voiceLimit) {
+    refuse(
+      response,
+      "voice_limit_reached",
+      `You have reached your maximum amount of custom voices (${PLAN.voiceLimit}).`,
+    );
+    return;
+  }
+  const voice_id = randomUUID().replaceAll("-", "").slice(0, 20);
+  const description = form.get("description");
+  account.voices = [
+    ...account.voices,
+    {
+      voice_id,
+      name: name.trim(),
+      category: "cloned",
+      description: typeof description === "string" ? description : null,
+      preview: false,
+    },
+  ];
+  account.cloned.push({
+    voice_id,
+    name: name.trim(),
+    files: files.map((file) => file.name),
+    removeBackgroundNoise: form.get("remove_background_noise") === "true",
+  });
+  json(response, 200, { voice_id, requires_verification: false });
+}
 
 function json(response: ServerResponse, status: number, body: unknown) {
   response.writeHead(status, { "content-type": "application/json" });
@@ -111,7 +195,7 @@ async function answer(request: IncomingMessage, response: ServerResponse) {
 
   const preview = /^\/previews\/([^/]+)\.wav$/.exec(url.pathname)?.[1];
   if (request.method === "GET" && preview !== undefined) {
-    if (!account.voices.some((voice) => voice.voice_id === preview)) {
+    if (!account.voices.some((voice) => voice.voice_id === preview && voice.preview !== false)) {
       response.writeHead(404).end();
       return;
     }
@@ -124,6 +208,22 @@ async function answer(request: IncomingMessage, response: ServerResponse) {
 
   if (request.headers["xi-api-key"] !== KEY) {
     json(response, 401, { detail: { status: "invalid_api_key", message: "Invalid API key" } });
+    return;
+  }
+
+  if (request.method === "GET" && url.pathname === "/v1/user/subscription") {
+    json(response, 200, {
+      tier: PLAN.tier,
+      status: "active",
+      voice_limit: PLAN.voiceLimit,
+      voice_slots_used: slotsUsed(),
+      can_use_instant_voice_cloning: true,
+    });
+    return;
+  }
+
+  if (request.method === "POST" && url.pathname === "/v1/voices/add") {
+    await clone(request, response);
     return;
   }
 
@@ -188,6 +288,7 @@ type ElevenLabs = Fake & {
   holds: (voices: FakeVoice[]) => void;
   previewsPlayed: () => string[];
   spoken: () => Spoken[];
+  cloned: () => Clone[];
 };
 
 export const elevenLabs: ElevenLabs = {
@@ -211,12 +312,13 @@ export const elevenLabs: ElevenLabs = {
 
   /**
    * The account holds these voices, in this order, and no others. No preview has been played and
-   * nothing has been read aloud.
+   * nothing has been read aloud or cloned.
    */
   holds(voices: FakeVoice[]): void {
     account.voices = voices;
     account.played = [];
     account.spoken = [];
+    account.cloned = [];
   },
 
   /** Each voice whose preview the browser played since the account was last given its voices. */
@@ -227,5 +329,10 @@ export const elevenLabs: ElevenLabs = {
   /** What the app had read aloud since the account was last given its voices, in order. */
   spoken(): Spoken[] {
     return [...account.spoken];
+  },
+
+  /** The voices the app had cloned since the account was last given its voices, in order. */
+  cloned(): Clone[] {
+    return [...account.cloned];
   },
 };
