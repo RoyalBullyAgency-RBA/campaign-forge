@@ -51,12 +51,18 @@ test("An owner adds a light and a dark logo and colours with their roles to a cl
   await expect(brand.getByRole("combobox", { name: "Role for lakeview-logo-dark.png" })).toHaveText(
     "Dark",
   );
+  // Each colour's fields are named by its place in the list, so two rows of the same colour
+  // are still told apart.
   await brand.getByRole("button", { name: "Add color" }).click();
   await brand.getByRole("textbox", { name: "Color 1", exact: true }).fill("#0E7490");
-  await brand.getByRole("textbox", { name: "Role for #0E7490", exact: true }).fill("Main");
   await brand.getByRole("button", { name: "Add color" }).click();
+  await brand.getByRole("textbox", { name: "Color 2", exact: true }).fill("#0E7490");
+  for (const role of ["Role for color 1", "Role for color 2"]) {
+    await expect(brand.getByRole("textbox", { name: role, exact: true })).toHaveCount(1);
+  }
+  await brand.getByRole("textbox", { name: "Role for color 1", exact: true }).fill("Main");
   await brand.getByRole("textbox", { name: "Color 2", exact: true }).fill("#F97316");
-  await brand.getByRole("textbox", { name: "Role for #F97316", exact: true }).fill("Accent");
+  await brand.getByRole("textbox", { name: "Role for color 2", exact: true }).fill("Accent");
   await brand.getByRole("heading", { name: "Brand" }).scrollIntoViewIfNeeded();
   await shot("brand-filled");
 
@@ -356,9 +362,14 @@ test("An owner clones a person's voice from a recording once their consent is on
   await marisol.scrollIntoViewIfNeeded();
   await shot("cloned-voice-saved");
 
-  // The clone is her voice once the Profile is loaded again, and it reads her name.
+  // The clone is her voice once the Profile is loaded again, and it reads her name. Whether
+  // ElevenLabs has made a preview of it since isn't known here, so Preview doesn't say it's free.
   await page.reload();
   await voiceIs(marisol, voice, "Cloned");
+  await expect(marisol.getByRole("button", { name: `Play preview of ${voice}` })).toHaveAttribute(
+    "title",
+    "Plays ElevenLabs' own preview of this voice, which is free, or reads a line in it if it has none, which uses a few credits.",
+  );
   await marisol.getByRole("button", { name: "Hear it" }).click();
   await expect(marisol.getByText("Heard: This is mar-ee-SOLE VAY-guh.")).toBeVisible();
   await expect
@@ -405,6 +416,103 @@ test("An owner whose recording ElevenLabs refuses is told why and keeps the voic
   await expect(card.getByRole("button", { name: "Save person" })).toBeDisabled();
   await card.getByText("Sarah - Mature, Reassuring, Confident").scrollIntoViewIfNeeded();
   await shot("voice-kept");
+});
+
+test("An owner whose clone ElevenLabs wants to verify is told it isn't usable yet and keeps the voice they had", async ({
+  page,
+  shot,
+}) => {
+  elevenLabs.holds(ACCOUNT);
+  elevenLabs.verifiesClones();
+  const owner = await newTeammate("Stefan", "owner");
+  const { id } = await riverside(owner);
+  const voice = "Marisol Vega, office line";
+  await page.goto(`/clients/${id}/profile`);
+  await signIn(page, owner);
+  await personCard(page, "Marisol Vega").getByRole("button", { name: "Edit" }).click();
+  const card = personCard(page, "Editing Marisol Vega");
+  await card.getByRole("button", { name: "Change" }).click();
+  const dialog = page.getByRole("dialog", { name: "Choose a voice for Marisol Vega" });
+  await dialog.getByRole("tab", { name: "Clone from a recording" }).click();
+  await pickFiles(
+    page,
+    dialog.getByRole("button", { name: "Choose audio files" }),
+    recordings("marisol-phone-call.wav"),
+  );
+  const consent = dialog.getByRole("checkbox", {
+    name: "Marisol Vega agreed to have their voice cloned",
+  });
+  await consent.check();
+  const name = dialog.getByRole("textbox", { name: "Voice name in ElevenLabs" });
+  await name.fill(voice);
+
+  // Looking at the voices to pick from and coming back leaves the form as it was filled in.
+  await dialog.getByRole("tab", { name: "Pick a voice" }).click();
+  await expect(dialog.getByRole("list", { name: "Voices" }).getByRole("listitem")).toHaveCount(
+    ACCOUNT.length,
+  );
+  await dialog.getByRole("tab", { name: "Clone from a recording" }).click();
+  await expect(consent).toBeChecked();
+  await expect(dialog.getByRole("list", { name: "Recordings" }).getByRole("listitem")).toHaveText([
+    /^marisol-phone-call\.wav/,
+  ]);
+  await expect(name).toHaveValue(voice);
+  await expect(dialog.getByRole("button", { name: "Clone voice" })).toBeEnabled();
+  await shot("clone-form-kept");
+
+  await dialog.getByRole("button", { name: "Clone voice" }).click();
+  await expect(dialog.getByRole("heading", { name: "Saved, but not usable yet" })).toBeFocused();
+  await expect(dialog).toContainText(
+    `ElevenLabs wants to verify “${voice}” before it can be used. It's in the account now. Once it's verified in ElevenLabs, you can select it here.`,
+  );
+  await expect(dialog.getByRole("link", { name: "Open ElevenLabs" })).toHaveAttribute(
+    "href",
+    "https://elevenlabs.io/app/voice-lab",
+  );
+  // ElevenLabs made the clone, and it takes a slot in the account.
+  expect(elevenLabs.cloned().map((made) => made.name)).toEqual([voice]);
+  await shot("clone-needs-verification");
+
+  // It's listed with the account's voices, and can't be picked until it's verified.
+  await dialog.getByRole("tab", { name: "Pick a voice" }).click();
+  const clone = dialog.getByRole("listitem").filter({ hasText: voice });
+  await expect(clone).toContainText("Needs verification");
+  await expect(clone.getByRole("button", { name: "Select" })).toBeDisabled();
+  await clone.scrollIntoViewIfNeeded();
+  await shot("clone-awaiting-verification");
+
+  await dialog.getByRole("tab", { name: "Clone from a recording" }).click();
+  await dialog
+    .getByRole("tabpanel", { name: "Clone from a recording" })
+    .getByRole("button", { name: "Close" })
+    .click();
+  await expect(dialog).toBeHidden();
+  // She keeps the voice she had, and there's nothing new to save.
+  await expect(card).toContainText(/Sarah - Mature, Reassuring, Confident\s*Default/);
+  await expect(card.getByText(/It's linked to Marisol Vega when you save/)).toHaveCount(0);
+  await expect(card.getByRole("button", { name: "Save person" })).toBeDisabled();
+  await card.getByText("Sarah - Mature, Reassuring, Confident").scrollIntoViewIfNeeded();
+  await shot("voice-kept-while-verifying");
+});
+
+test("An owner whose person's voice is gone from ElevenLabs is told so when they preview it", async ({
+  page,
+  shot,
+}) => {
+  // Dale's voice was deleted from the agency's ElevenLabs account after it was picked.
+  elevenLabs.holds(ACCOUNT.filter((each) => each.voice_id !== ERIC.voice_id));
+  const owner = await newTeammate("Stefan", "owner");
+  const { id } = await riverside(owner);
+  await page.goto(`/clients/${id}/profile`);
+  await signIn(page, owner);
+  const dale = personCard(page, "Dale Whitaker");
+  await expect(dale).toContainText(/Eric - Smooth, Trustworthy\s*Default/);
+  await dale.getByRole("button", { name: "Play preview of Eric - Smooth, Trustworthy" }).click();
+  await toasted(page, "ElevenLabs no longer has this voice. Choose another.");
+  await expect(page.getByText(/couldn't be reached/)).toHaveCount(0);
+  expect(elevenLabs.spoken()).toEqual([]);
+  await dale.scrollIntoViewIfNeeded();
+  await shot("voice-gone-from-elevenlabs");
 });
 
 test("An owner removes a person from a client after being asked first", async ({ page, shot }) => {
@@ -473,6 +581,9 @@ test("An owner hears how a name is said and types how it sounds when it is said 
   const hear = card.getByRole("button", { name: "Hear it" });
   await expect(card.getByText("Eleven v4.", { exact: true })).toBeVisible();
   await expect(card.getByText("Said wrong?")).toBeVisible();
+  // Where what's heard is said is on the page, empty, before anything is heard, so a screen
+  // reader says the first line heard too.
+  await expect(card.getByRole("status")).toHaveText("");
   await photosShown(card, 3);
   await hear.scrollIntoViewIfNeeded();
   await shot("before-hearing");
@@ -482,7 +593,7 @@ test("An owner hears how a name is said and types how it sounds when it is said 
   await expect
     .poll(() => elevenLabs.spoken())
     .toEqual([{ voice: ERIC.voice_id, model: "eleven_v4", text: "This is Dale Whitaker." }]);
-  await expect(card.getByText("Heard: This is Dale Whitaker.")).toBeVisible();
+  await expect(card.getByRole("status")).toHaveText("Heard: This is Dale Whitaker.");
   await expect(card.getByText("Said wrong?")).toBeVisible();
   await shot("heard-said-wrong");
 
@@ -504,6 +615,15 @@ test("An owner hears how a name is said and types how it sounds when it is said 
       ),
     );
   await expect(card.getByText(/Tried:\s*dayl WIT-ih-ker/)).toBeVisible();
+  // The same name in the same voice with the same model again is the take already read, played
+  // again: ElevenLabs isn't asked, and no more credits are spent.
+  await hear.click();
+  await expect(card.getByRole("status")).toHaveText(
+    "Heard: This is dayl WIT-uh-ker. Saved take, played again. No credits.",
+  );
+  expect(elevenLabs.spoken()).toHaveLength(3);
+  await card.getByRole("status").scrollIntoViewIfNeeded();
+  await shot("take-played-again");
   await expect(card.getByRole("button", { name: "Save person" })).toBeEnabled();
   await card.getByRole("button", { name: "Read it as written instead" }).scrollIntoViewIfNeeded();
   await shot("typed-how-it-sounds");
@@ -622,6 +742,23 @@ test("An owner adds a reference object with photos and no voice", async ({ page,
   await photosShown(rack, 2);
   await expect(rack.getByRole("img", { name: "ladder-rack-front.png" })).toBeVisible();
   await expect(rack.getByRole("img", { name: "ladder-rack-top.png" })).toBeVisible();
+});
+
+test("A reference object with no photos says 0 photos, and No photos yet where its photos go", async ({
+  page,
+  shot,
+}) => {
+  const owner = await newTeammate("Stefan", "owner");
+  const name = ownName("Lakeview Plumbing");
+  const id = await newClient(owner, name);
+  await newObject(id, "Yard sign", []);
+  await page.goto(`/clients/${id}/profile`);
+  await signIn(page, owner);
+  const sign = objectRow(page, "Yard sign");
+  await expect(sign).toHaveText(/^Yard sign\s*0 photos\s*No photos yet\.\s*Edit$/);
+  await expect(sign.getByRole("figure")).toHaveCount(0);
+  await sign.scrollIntoViewIfNeeded();
+  await shot("object-without-photos");
 });
 
 test("An owner renames a reference object and removes one of its photos", async ({

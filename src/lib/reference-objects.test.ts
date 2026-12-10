@@ -28,7 +28,7 @@ describe("objectForm", () => {
 });
 
 describe("photoCount", () => {
-  it("says how many photos, or that there are none yet", () => {
-    expect([0, 1, 2].map(photoCount)).toEqual(["No photos yet.", "1 photo", "2 photos"]);
+  it("says how many photos, none as 0", () => {
+    expect([0, 1, 2].map(photoCount)).toEqual(["0 photos", "1 photo", "2 photos"]);
   });
 });

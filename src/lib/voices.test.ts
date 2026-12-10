@@ -2,7 +2,7 @@
 // its line about how it sounds, and the list cut by words searched for and by kind.
 import { describe, expect, it } from "vitest";
 
-import { aboutOf, kindOf, voicesFound, type Voice } from "./voices";
+import { aboutOf, kindOf, previewTitle, voicesFound, type Voice } from "./voices";
 
 const voice = (name: string, kind: Voice["kind"], about = ""): Voice => ({
   id: name.replaceAll(" ", ""),
@@ -10,6 +10,7 @@ const voice = (name: string, kind: Voice["kind"], about = ""): Voice => ({
   kind,
   about,
   preview: null,
+  needsVerification: false,
 });
 
 const ACCOUNT = [
@@ -54,5 +55,16 @@ describe("a voice in the ElevenLabs account", () => {
     ]);
     expect(names(voicesFound(ACCOUNT, "  ", "designed"))).toEqual(["Gruff contractor"]);
     expect(voicesFound(ACCOUNT, "", "all")).toEqual(ACCOUNT);
+  });
+
+  it("says Preview is free only when ElevenLabs is known to have a preview of it", () => {
+    expect(previewTitle("https://example.test/preview.mp3")).toBe(
+      "ElevenLabs' own preview of this voice. Free.",
+    );
+    // A clone just made: ElevenLabs has none, so a line is read in it.
+    expect(previewTitle(null)).toMatch(/reads a line in it\. Uses a few credits\.$/);
+    // A person's saved voice, known by its id only: it may have one or not.
+    expect(previewTitle(undefined)).not.toMatch(/Free\./);
+    expect(previewTitle(undefined)).toMatch(/uses a few credits\.$/);
   });
 });

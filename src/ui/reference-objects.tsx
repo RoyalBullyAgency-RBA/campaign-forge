@@ -109,9 +109,13 @@ function ObjectRow({
         <p className={HELP}>{photoCount(object.photos.length)}</p>
       </div>
       <div className="flex min-w-0 flex-1 flex-wrap gap-2">
-        {object.photos.map((photo) => (
-          <PhotoTile key={photo.file} src={photo.url} name={photo.name} size="sm" />
-        ))}
+        {object.photos.length === 0 ? (
+          <p className={HELP}>No photos yet.</p>
+        ) : (
+          object.photos.map((photo) => (
+            <PhotoTile key={photo.file} src={photo.url} name={photo.name} size="sm" />
+          ))
+        )}
       </div>
       {edit && (
         <Button variant="outline" size="sm" onClick={edit}>

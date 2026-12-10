@@ -1,8 +1,8 @@
 // The one door to ElevenLabs: the agency account's voices, every one of them or one by its id, a
 // line read aloud in one of them, the account's plan and its voice slots, and a voice cloned from
 // recordings. Reading voices costs no credits; reading a line aloud costs a credit a character; a
-// clone takes one of the plan's voice slots. Tests and `node scripts/dev.ts` send it to the fake in
-// tests/fakes/elevenlabs.ts.
+// clone takes one of the plan's voice slots, and may need verifying in ElevenLabs before it can be
+// used. Tests and `node scripts/dev.ts` send it to the fake in tests/fakes/elevenlabs.ts.
 import { z } from "zod";
 
 import type { Slots } from "@/lib/clones";
@@ -33,6 +33,10 @@ const VOICE = z.object({
   labels: z.record(z.string(), z.string()).nullish().catch(null),
   description: z.string().nullish(),
   preview_url: z.url().nullish().catch(null),
+  voice_verification: z
+    .object({ requires_verification: z.boolean(), is_verified: z.boolean() })
+    .nullish()
+    .catch(null),
 });
 
 const PAGE = z.object({
@@ -47,9 +51,31 @@ const asVoice = (voice: z.infer<typeof VOICE>): Voice => ({
   kind: kindOf(voice.category ?? ""),
   about: aboutOf(voice.labels ?? {}, voice.description ?? null),
   preview: voice.preview_url ?? null,
+  needsVerification:
+    voice.voice_verification?.requires_verification === true &&
+    !voice.voice_verification.is_verified,
 });
 
-/** ElevenLabs' answer to a GET, or null when it says there's no such thing. Throws on any other failure. */
+/** Why ElevenLabs refused a call, as its code and status say it: "voice_not_found". */
+const REFUSAL_CODE = z.object({
+  detail: z.object({ code: z.string().nullish(), status: z.string().nullish() }),
+});
+
+/**
+ * Whether ElevenLabs' answer says the account holds no voice with the id asked for. It answers a
+ * voice read for a missing one with 400 and `voice_not_found`, and other calls with 404.
+ */
+export function saysNoSuchVoice(status: number, said: string): boolean {
+  if (status === 404) return true;
+  if (status !== 400) return false;
+  const read = REFUSAL_CODE.safeParse(safeJson(said));
+  return (
+    read.success &&
+    (read.data.detail.code === "voice_not_found" || read.data.detail.status === "voice_not_found")
+  );
+}
+
+/** ElevenLabs' answer to a GET, or null when it says there's no such voice. Throws on any other failure. */
 async function get(path: string, query: Record<string, string> = {}): Promise<unknown> {
   const { ELEVENLABS_URL, ELEVENLABS_API_KEY } = elevenLabsEnv();
   const url = new URL(path, ELEVENLABS_URL);
@@ -58,12 +84,10 @@ async function get(path: string, query: Record<string, string> = {}): Promise<un
     headers: { "xi-api-key": ELEVENLABS_API_KEY, accept: "application/json" },
     signal: AbortSignal.timeout(WAIT_MS),
   });
-  if (answer.status === 404) return null;
-  if (!answer.ok) {
-    const said = await answer.text();
-    throw new Error(`ElevenLabs answered ${answer.status}: ${said.slice(0, 200)}`);
-  }
-  return answer.json();
+  if (answer.ok) return answer.json();
+  const said = await answer.text();
+  if (saysNoSuchVoice(answer.status, said)) return null;
+  throw new Error(`ElevenLabs answered ${answer.status}: ${said.slice(0, 200)}`);
 }
 
 /** Every voice in the agency's account, in ElevenLabs' order. */
@@ -167,9 +191,16 @@ export type Cloning = {
   recordings: File[];
 };
 
+/** ElevenLabs' answer to a clone: the voice's id, and whether it must verify the voice before use. */
+const CLONED = z.object({
+  voice_id: VOICE_ID,
+  requires_verification: z.boolean().nullish(),
+});
+
 /**
  * A voice cloned from recordings, now in the agency's account, or what ElevenLabs said when it
- * refused them. Throws on any other failure.
+ * refused them. A clone ElevenLabs wants to verify first is in the account, and says it needs
+ * verifying: nothing can be read in it until it's verified. Throws on any other failure.
  */
 export async function clonedVoice(cloning: Cloning): Promise<Result<Voice>> {
   const { ELEVENLABS_URL, ELEVENLABS_API_KEY } = elevenLabsEnv();
@@ -194,10 +225,13 @@ export async function clonedVoice(cloning: Cloning): Promise<Result<Voice>> {
     const said = await answer.text();
     throw new Error(`ElevenLabs answered ${answer.status}: ${said.slice(0, 200)}`);
   }
-  const made = z.object({ voice_id: VOICE_ID }).parse(await answer.json());
+  const made = CLONED.parse(await answer.json());
   const voice = await voiceOf(made.voice_id);
   if (voice === null) throw new Error(`ElevenLabs has no voice ${made.voice_id} it just cloned.`);
-  return success(voice);
+  return success({
+    ...voice,
+    needsVerification: voice.needsVerification || made.requires_verification === true,
+  });
 }
 
 /** Text as JSON, or null when it isn't any. */

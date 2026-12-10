@@ -6,13 +6,14 @@
 // cloned from recordings (POST /v1/voices/add), which takes a slot and has no preview until
 // ElevenLabs makes one. The fake reads WAV recordings only, and refuses any other file as
 // ElevenLabs refuses one it can't read. Every call but a preview needs the key the app was started
-// with. Nothing here is billed or leaves this machine.
+// with. A voice the account doesn't hold is answered as ElevenLabs answers it: 400 when it's read,
+// 404 when a line is read aloud in it. Nothing here is billed or leaves this machine.
 //
 // A journey says which voices the account holds with `holds()`, asks which previews the browser
 // played with `previewsPlayed()`, what the app had read aloud with `spoken()`, and which voices it
-// had cloned with `cloned()`. Until a journey
-// says, the account holds a few of ElevenLabs' own stock voices, so `node scripts/dev.ts` has some
-// to pick.
+// had cloned with `cloned()`. `verifiesClones()` has ElevenLabs want to verify each clone before
+// it can be used, as it does some. Until a journey says, the account holds a few of ElevenLabs' own
+// stock voices, so `node scripts/dev.ts` has some to pick.
 import { randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { buffer, text } from "node:stream/consumers";
@@ -35,6 +36,8 @@ export type FakeVoice = {
   description?: string | null;
   /** Whether ElevenLabs has a preview of it. Every voice does but a clone just made. */
   preview?: boolean;
+  /** Whether ElevenLabs wants to verify it before it can be used. Only a clone may. */
+  needsVerification?: boolean;
 };
 
 /** The account's plan: its name, and how many voices beyond ElevenLabs' own it can hold. */
@@ -74,11 +77,19 @@ export type Clone = {
 };
 
 /** The account as it is now, changed only by a journey's or the app's call. */
-const account: { voices: FakeVoice[]; played: string[]; spoken: Spoken[]; cloned: Clone[] } = {
+const account: {
+  voices: FakeVoice[];
+  played: string[];
+  spoken: Spoken[];
+  cloned: Clone[];
+  /** Whether ElevenLabs wants to verify each clone it makes before it can be used. */
+  verifiesClones: boolean;
+} = {
   voices: STOCK,
   played: [],
   spoken: [],
   cloned: [],
+  verifiesClones: false,
 };
 
 /** The voice slots taken: every voice but ElevenLabs' own stock ones takes one. */
@@ -120,6 +131,25 @@ const asAnswered = (voice: FakeVoice, here: string) => ({
   labels: voice.labels ?? {},
   description: voice.description ?? null,
   preview_url: voice.preview === false ? null : `${here}/previews/${voice.voice_id}.wav`,
+  voice_verification: {
+    requires_verification: voice.needsVerification === true,
+    is_verified: false,
+    verification_failures: [],
+    verification_attempts_count: 0,
+    language: null,
+    verification_attempts: null,
+  },
+});
+
+/** What ElevenLabs says of a voice it doesn't hold. */
+const noSuchVoice = (id: string) => ({
+  detail: {
+    type: "not_found",
+    code: "voice_not_found",
+    message: `A voice with ID '${id}' was not found.`,
+    status: "voice_not_found",
+    request_id: randomUUID(),
+  },
 });
 
 /** What ElevenLabs says when it refuses a call: 400, with why. */
@@ -173,6 +203,7 @@ async function clone(request: IncomingMessage, response: ServerResponse) {
       category: "cloned",
       description: typeof description === "string" ? description : null,
       preview: false,
+      needsVerification: account.verifiesClones,
     },
   ];
   account.cloned.push({
@@ -181,7 +212,7 @@ async function clone(request: IncomingMessage, response: ServerResponse) {
     files: files.map((file) => file.name),
     removeBackgroundNoise: form.get("remove_background_noise") === "true",
   });
-  json(response, 200, { voice_id, requires_verification: false });
+  json(response, 200, { voice_id, requires_verification: account.verifiesClones });
 }
 
 function json(response: ServerResponse, status: number, body: unknown) {
@@ -246,12 +277,8 @@ async function answer(request: IncomingMessage, response: ServerResponse) {
   if (request.method === "GET" && one !== undefined) {
     const voice = account.voices.find((each) => each.voice_id === one);
     if (!voice) {
-      json(response, 404, {
-        detail: {
-          status: "voice_not_found",
-          message: `A voice with the voice_id ${one} was not found.`,
-        },
-      });
+      // ElevenLabs answers a read of a voice it doesn't hold with 400, not 404.
+      json(response, 400, noSuchVoice(one));
       return;
     }
     json(response, 200, asAnswered(voice, here));
@@ -289,6 +316,7 @@ type ElevenLabs = Fake & {
   previewsPlayed: () => string[];
   spoken: () => Spoken[];
   cloned: () => Clone[];
+  verifiesClones: () => void;
 };
 
 export const elevenLabs: ElevenLabs = {
@@ -319,6 +347,7 @@ export const elevenLabs: ElevenLabs = {
     account.played = [];
     account.spoken = [];
     account.cloned = [];
+    account.verifiesClones = false;
   },
 
   /** Each voice whose preview the browser played since the account was last given its voices. */
@@ -334,5 +363,13 @@ export const elevenLabs: ElevenLabs = {
   /** The voices the app had cloned since the account was last given its voices, in order. */
   cloned(): Clone[] {
     return [...account.cloned];
+  },
+
+  /**
+   * ElevenLabs wants to verify each voice cloned from now on before it can be used: it's in the
+   * account, and says so, until the account is next given its voices.
+   */
+  verifiesClones(): void {
+    account.verifiesClones = true;
   },
 };

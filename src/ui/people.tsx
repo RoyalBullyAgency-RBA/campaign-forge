@@ -3,11 +3,12 @@
 // their name is said. Add person and Edit open a card to change: its name, title, photos, voice
 // and how the name is said wait for Save, and Cancel leaves the person as they were. Change on a
 // card that isn't open saves a new voice at once. A voice is picked from the account, or cloned
-// from a recording once the person's consent is on file. Hear it reads the name aloud in the
-// person's voice with the client's voice model; when it's said wrong, the name typed the way it
-// sounds is read in its place. Remove person asks first.
+// from a recording once the person's consent is on file; a clone ElevenLabs wants to verify first
+// isn't picked, and says so. Hear it reads the name aloud in the person's voice with the client's
+// voice model, and plays the take again, for no credits, when nothing it's read from changed; when
+// it's said wrong, the name typed the way it sounds is read in its place. Remove person asks first.
 import { useRouter } from "@tanstack/react-router";
-import { AudioLines, Pencil, Play, Plus, Search, Trash2, X } from "lucide-react";
+import { AudioLines, ExternalLink, Pencil, Play, Plus, Search, Trash2, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ChangeEvent, type Ref } from "react";
 import { toast } from "sonner";
 
@@ -58,14 +59,22 @@ import {
   TOO_MANY_RECORDINGS,
   VOICE_NAME_LENGTH,
 } from "@/lib/clones";
-import { PERSON_NAME_LENGTH, personForm, SAY_AS_LENGTH, TITLE_LENGTH } from "@/lib/client-people";
+import {
+  nameLine,
+  PERSON_NAME_LENGTH,
+  personForm,
+  SAY_AS_LENGTH,
+  TITLE_LENGTH,
+} from "@/lib/client-people";
 import { tooManyPhotos } from "@/lib/photos";
 import { success, type Result } from "@/lib/result";
 import { addedOf, draftsOf, keptOf, photosChanged } from "@/lib/photo-drafts";
 import { showError } from "@/lib/show-error";
+import { takes } from "@/lib/takes";
 import { cn } from "@/lib/utils";
 import {
   KIND_LABEL,
+  previewTitle,
   VOICE_KINDS,
   voicesFound,
   type KindFilter,
@@ -129,11 +138,7 @@ function PreviewButton({ client, voice }: { client: string; voice: HeldVoice }) 
       size="sm"
       className="shrink-0"
       aria-label={`Play preview of ${voice.name}`}
-      title={
-        voice.preview === null
-          ? "ElevenLabs has no preview of this voice yet, so this reads a line in it. Uses a few credits."
-          : "ElevenLabs' own preview of this voice. Free."
-      }
+      title={previewTitle(voice.preview)}
       onClick={hear}
     >
       <Play aria-hidden />
@@ -259,6 +264,19 @@ type VoiceTab = "pick" | "clone";
 const isVoiceTab = (tab: string): tab is VoiceTab => tab === "pick" || tab === "clone";
 
 /**
+ * The clone form as it's filled in. The dialog holds it, so it's as it was left when the person
+ * looks at the voices to pick from and comes back. `verifying` is a clone ElevenLabs wants to
+ * verify before it can be used.
+ */
+type CloneDraft = {
+  consent: boolean;
+  recordings: File[];
+  removeNoise: boolean;
+  name: string;
+  verifying: Voice | null;
+};
+
+/**
  * The agency's ElevenLabs voices, to search, filter by kind, preview and pick one from, or a new
  * one to clone from a recording.
  */
@@ -276,6 +294,13 @@ function VoiceDialog({
   onPick: (voice: Voice) => Promise<void> | void;
 }) {
   const [tab, setTab] = useState<VoiceTab>("pick");
+  const [draft, setDraft] = useState<CloneDraft>(() => ({
+    consent: false,
+    recordings: [],
+    removeNoise: false,
+    name: cloneName(pickFor, client.name),
+    verifying: null,
+  }));
   return (
     <Dialog open onOpenChange={(open) => !open && close()}>
       <DialogContent className="flex max-h-[calc(100vh-5rem)] max-w-3xl flex-col gap-0 p-0">
@@ -300,7 +325,13 @@ function VoiceDialog({
             <VoicePicker client={client} current={current} onPick={onPick} />
           </TabsContent>
           <TabsContent value="clone" className="mt-0 min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-4">
-            <CloneForm client={client} pickFor={pickFor} onPick={onPick} />
+            <CloneForm
+              pickFor={pickFor}
+              draft={draft}
+              setDraft={setDraft}
+              close={close}
+              onPick={onPick}
+            />
           </TabsContent>
         </Tabs>
       </DialogContent>
@@ -385,6 +416,11 @@ function VoicePicker({
                 <p className="flex flex-wrap items-center gap-2 text-sm">
                   <span className="font-medium">{voice.name}</span>
                   <KindBadge kind={voice.kind} />
+                  {voice.needsVerification && (
+                    <span className="shrink-0 rounded-md border border-amber-400/60 px-1.5 py-0.5 text-xs font-medium text-amber-300">
+                      Needs verification
+                    </span>
+                  )}
                 </p>
                 {voice.about && <p className={HELP}>{voice.about}</p>}
               </div>
@@ -398,6 +434,8 @@ function VoicePicker({
                   type="button"
                   size="sm"
                   className="w-[4.5rem]"
+                  disabled={voice.needsVerification}
+                  title={voice.needsVerification ? "Verify it in ElevenLabs first" : undefined}
                   onClick={() => onPick(voice)}
                 >
                   Select
@@ -411,26 +449,36 @@ function VoicePicker({
   );
 }
 
+/** Where the agency's voices are in ElevenLabs, to verify a clone. */
+const ELEVENLABS_VOICES = "https://elevenlabs.io/app/voice-lab";
+
 /**
  * A voice cloned from a recording in the agency's ElevenLabs account. It can't start until the
  * person's consent is on file. When ElevenLabs refuses the recording, the form says why, and the
- * person keeps the voice they had.
+ * person keeps the voice they had. A clone ElevenLabs wants to verify first is in the account, but
+ * isn't the person's: the form says it isn't usable yet, and the person keeps the voice they had.
  */
 function CloneForm({
-  client,
   pickFor,
+  draft,
+  setDraft,
+  close,
   onPick,
 }: {
-  client: ClientRef;
   pickFor: string;
+  draft: CloneDraft;
+  setDraft: (change: (draft: CloneDraft) => CloneDraft) => void;
+  close: () => void;
   onPick: (voice: Voice) => Promise<void> | void;
 }) {
   const field = useId();
   const slots = useAsked(voiceSlots);
-  const [consent, setConsent] = useState(false);
-  const [recordings, setRecordings] = useState<File[]>([]);
-  const [removeNoise, setRemoveNoise] = useState(false);
-  const [name, setName] = useState(() => cloneName(pickFor, client.name));
+  const { consent, recordings, removeNoise, name, verifying } = draft;
+  const set = (change: Partial<CloneDraft>) => setDraft((had) => ({ ...had, ...change }));
+  const setConsent = (to: boolean) => set({ consent: to });
+  const setRecordings = (to: File[]) => set({ recordings: to });
+  const setRemoveNoise = (to: boolean) => set({ removeNoise: to });
+  const setName = (to: string) => set({ name: to });
   const [refused, setRefused] = useState<string | null>(null);
   const chooser = useRef<HTMLInputElement>(null);
 
@@ -468,8 +516,14 @@ function CloneForm({
       setRefused(made.error);
       return;
     }
+    if (made.value.needsVerification) {
+      set({ verifying: made.value });
+      return;
+    }
     await onPick(made.value);
   });
+
+  if (verifying !== null) return <NotUsableYet voice={verifying} close={close} />;
 
   return (
     <div className="space-y-5">
@@ -619,8 +673,46 @@ function CloneForm({
 }
 
 /**
+ * A clone ElevenLabs wants to verify before it can be used: it's in the account, and can be picked
+ * once it's verified there. Focus moves to what it says, as the form it took the place of is gone.
+ */
+function NotUsableYet({ voice, close }: { voice: Voice; close: () => void }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
+  return (
+    <div className="space-y-4 py-4">
+      <h3 ref={heading} tabIndex={-1} className="text-base font-semibold outline-none">
+        Saved, but not usable yet
+      </h3>
+      <p className="max-w-[60ch] text-sm">
+        ElevenLabs wants to verify &ldquo;{voice.name}&rdquo; before it can be used. It&apos;s in
+        the account now. Once it&apos;s verified in ElevenLabs, you can select it here.
+      </p>
+      <div className="flex gap-2">
+        <Button variant="outline" asChild>
+          <a href={ELEVENLABS_VOICES} target="_blank" rel="noreferrer">
+            Open ElevenLabs
+            <ExternalLink aria-hidden />
+          </a>
+        </Button>
+        <Button type="button" variant="ghost" onClick={close}>
+          Close
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Every take Hear it has had read on this page, so hearing the same name in the same voice with the
+ * same model plays it again for no credits.
+ */
+const heardTakes = takes<string>();
+
+/**
  * Hear it: the person's name read aloud in their voice with the client's voice model, as it's typed
- * to sound when it is. Says the model before, and what was read once it has been.
+ * to sound when it is. Says the model before, and what was read once it has been. The same take
+ * again is played from the one kept, and says so.
  */
 function HearIt({
   client,
@@ -639,9 +731,21 @@ function HearIt({
   /** Called with how the name was typed to sound, once it's been heard. */
   onHeard?: (sayAs: string) => void;
 }) {
-  const [heard, setHeard] = useState<string | null>(null);
+  const [heard, setHeard] = useState<{ line: string; again: boolean } | null>(null);
   const hear = async () => {
     if (voice === null || name.trim() === "") return;
+    const take = {
+      voice: voice.id,
+      model: client.voiceModel,
+      line: nameLine(name.trim(), sayAs.trim()),
+    };
+    const kept = heardTakes.find(take);
+    if (kept !== undefined) {
+      await play(kept);
+      setHeard({ line: take.line, again: true });
+      onHeard?.(sayAs.trim());
+      return;
+    }
     const read = await hearName({
       data: { client: client.id, voice: voice.id, name: name.trim(), sayAs: sayAs.trim() },
     });
@@ -649,8 +753,9 @@ function HearIt({
       showError(read.error);
       return;
     }
+    heardTakes.keep({ ...take, line: read.value.line }, read.value.audio);
     await play(read.value.audio);
-    setHeard(read.value.line);
+    setHeard({ line: read.value.line, again: false });
     onHeard?.(sayAs.trim());
   };
   return (
@@ -670,11 +775,11 @@ function HearIt({
         </Button>
         <p className={HELP}>{VOICE_MODEL_NAMES[client.voiceModel]}.</p>
       </div>
-      {heard !== null && (
-        <p role="status" className={HELP}>
-          Heard: {heard}
-        </p>
-      )}
+      {/* On the page before anything is heard, so a screen reader says the first line heard too. */}
+      <p role="status" className={HELP}>
+        {heard !== null &&
+          `Heard: ${heard.line}${heard.again ? " Saved take, played again. No credits." : ""}`}
+      </p>
     </div>
   );
 }

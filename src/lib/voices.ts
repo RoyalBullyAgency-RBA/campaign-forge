@@ -1,6 +1,6 @@
 // A voice in the agency's ElevenLabs account, as the app shows one: its name, what kind it is, a
-// line about how it sounds, and where ElevenLabs keeps its preview. Finding one in the account's
-// list, by words in it and by its kind.
+// line about how it sounds, where ElevenLabs keeps its preview, and whether ElevenLabs must verify
+// it before it can be used. Finding one in the account's list, by words in it and by its kind.
 
 /** What kind a voice is, by how it came to be in the account. */
 export const VOICE_KINDS = ["cloned", "default", "designed", "library"] as const;
@@ -40,7 +40,22 @@ export type Voice = {
   about: string;
   /** ElevenLabs' own recording of it, which costs nothing to play, or null when it has none. */
   preview: string | null;
+  /** Whether ElevenLabs wants to verify it, as it may a clone, before anything is read in it. */
+  needsVerification: boolean;
 };
+
+/**
+ * What Preview says it does, as its tooltip: plays ElevenLabs' own preview when the voice is known
+ * to have one, which is free, or reads a line in it, which uses credits. A voice the page knows only
+ * by its id, as a person's saved voice is, may have either.
+ */
+export function previewTitle(preview: string | null | undefined): string {
+  if (typeof preview === "string") return "ElevenLabs' own preview of this voice. Free.";
+  if (preview === null) {
+    return "ElevenLabs has no preview of this voice yet, so this reads a line in it. Uses a few credits.";
+  }
+  return "Plays ElevenLabs' own preview of this voice, which is free, or reads a line in it if it has none, which uses a few credits.";
+}
 
 /**
  * A line about how a voice sounds, from its accent, gender and age as ElevenLabs labels them

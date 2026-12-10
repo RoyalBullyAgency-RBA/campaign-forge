@@ -30,8 +30,7 @@ export function objectForm(
   return form;
 }
 
-/** How many photos something has, as its row says: "No photos yet.", "1 photo", "2 photos". */
+/** How many photos something has, as its row says: "0 photos", "1 photo", "2 photos". */
 export function photoCount(count: number): string {
-  if (count === 0) return "No photos yet.";
   return `${count} photo${count === 1 ? "" : "s"}`;
 }
