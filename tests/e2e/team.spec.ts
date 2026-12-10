@@ -2,6 +2,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
+import { newClient, ownName } from "../clients";
 import { newAccount, newTeammate, type Account } from "../team";
 import { expect, test } from "./another";
 import { choices, pageHeading, pasted, section, signIn, toasted } from "./steps";
@@ -282,4 +283,58 @@ test("An account that isn't on the team joins by opening an invite link while si
     page.getByRole("complementary").getByRole("link", { name: /Sam Ortiz.*Admin/ }),
   ).toBeVisible();
   await shot("joined-as-admin");
+});
+
+test("A member sees the clients but cannot manage the team or delete a client", async ({
+  page,
+  shot,
+}) => {
+  const owner = await newTeammate("Priya Nair", "owner");
+  const me = await newTeammate("Stefan", "member");
+  const name = ownName("Riverside Roofing");
+  const other = ownName("Lakeview Plumbing");
+  const id = await newClient(owner, name, {
+    businessName: "Riverside Roofing",
+    phone: "(217) 555-0148",
+  });
+  await newClient(owner, other);
+  await page.goto("/dashboard");
+  await signIn(page, me);
+  const sidebar = page.getByRole("navigation", { name: "Main" });
+  await expect(page.getByRole("link", { name: /Stefan\s*Member/ })).toBeVisible();
+
+  await sidebar.getByRole("link", { name: "Clients" }).click();
+  await expect(pageHeading(page)).toHaveText("Clients");
+  await expect(page.getByRole("row").filter({ hasText: name })).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: other })).toBeVisible();
+  await shot("clients");
+
+  await sidebar.getByRole("link", { name: "Settings" }).click();
+  await expect(page).toHaveURL(/\/settings\/account$/);
+  const sections = page.getByRole("navigation", { name: "Sections" });
+  await expect(sections.getByRole("link")).toHaveText(["Account"]);
+  await expect(page.getByRole("heading", { name: "Invite links" })).toHaveCount(0);
+  await shot("settings-without-team");
+
+  await page
+    .getByRole("banner")
+    .getByRole("button", { name: /^Switch/ })
+    .click();
+  await page.getByRole("dialog").getByRole("textbox", { name: "Find a client" }).fill(name);
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: new RegExp(name) })
+    .click();
+  await expect(pageHeading(page)).toHaveText(new RegExp(`${name}\\s*Ready`));
+  await sidebar.getByRole("link", { name: "Settings" }).click();
+  await expect(page).toHaveURL(new RegExp(`/clients/${id}/settings$`));
+  await expect(page.getByRole("textbox", { name: "Internal name" })).toHaveValue(name);
+  await expect(page.getByRole("textbox", { name: "Internal name" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Rename client" })).toBeDisabled();
+  await expect(page.getByRole("combobox", { name: "Voice model" })).toBeDisabled();
+  const remove = page.getByRole("button", { name: "Delete client" });
+  await remove.scrollIntoViewIfNeeded();
+  await expect(remove).toBeDisabled();
+  await expect(page.getByText("Only an owner or admin can delete a client.")).toBeVisible();
+  await shot("cannot-delete-client");
 });

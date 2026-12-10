@@ -91,6 +91,10 @@ function Pages({ client }: { client: ClientSummary | null }) {
         <IdCard className="h-4 w-4 shrink-0" aria-hidden />
         Profile
       </Link>
+      <Link to="/clients/$client/settings" params={{ client: client.id }} {...RAIL}>
+        <Settings className="h-4 w-4 shrink-0" aria-hidden />
+        Settings
+      </Link>
     </>
   );
 }

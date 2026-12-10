@@ -39,6 +39,7 @@ export function Panel({
   description,
   actions,
   footer,
+  danger,
   children,
 }: {
   title: string;
@@ -46,6 +47,8 @@ export function Panel({
   /** The section's own buttons, on the right of its heading: Edit, or Cancel and Save. */
   actions?: ReactNode;
   footer?: ReactNode;
+  /** What it holds can't be undone, as deleting a client: its card is edged in red. */
+  danger?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -57,7 +60,9 @@ export function Panel({
         </div>
         {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
       </header>
-      <div className="overflow-hidden rounded-lg border bg-card">
+      <div
+        className={cn("overflow-hidden rounded-lg border bg-card", danger && "border-red-500/50")}
+      >
         {children}
         {footer && <div className="flex justify-end gap-2 border-t px-4 py-3">{footer}</div>}
       </div>

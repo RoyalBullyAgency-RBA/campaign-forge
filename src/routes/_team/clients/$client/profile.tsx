@@ -1,4 +1,4 @@
-import { createFileRoute, notFound, useHydrated, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useHydrated, useRouter } from "@tanstack/react-router";
 import { Pencil } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -8,14 +8,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { clientProfile, FACT_LENGTH, saveBusiness, type ClientProfile } from "@/functions/clients";
 import { APP_NAME } from "@/lib/app-name";
-import { editedAgo } from "@/lib/clients";
 import { showError } from "@/lib/show-error";
-import { formatDay } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { ActionForm } from "@/ui/action";
-import { ClientMark, ReadyBadge } from "@/ui/client-parts";
-import { useTimeZone } from "@/ui/me-context";
-import { HELP, Panel, SettingRow } from "@/ui/page";
+import { ClientHeading } from "@/ui/client-parts";
+import { noSuchClient } from "@/ui/no-such-client";
+import { Panel, SettingRow } from "@/ui/page";
 
 /** The Profile's cards a person opens to change. One is open at a time. */
 const CARDS = ["business"] as const;
@@ -36,12 +34,6 @@ export const Route = createFileRoute("/_team/clients/$client/profile")({
   component: Profile,
 });
 
-/** Shows the page for an address with nothing at it, in place of this one. */
-function noSuchClient(): never {
-  notFound({ throw: true });
-  throw new Error("notFound() throws when it's asked to.");
-}
-
 /** Which card is open, and opening or closing one. The address holds it, so a link opens one. */
 function useOpenCard() {
   const open = Route.useSearch().edit ?? null;
@@ -53,22 +45,9 @@ function useOpenCard() {
 
 function Profile() {
   const { client, readAt } = Route.useLoaderData();
-  const timeZone = useTimeZone();
   return (
     <>
-      <div className="flex items-start gap-3 pb-6">
-        <ClientMark client={client} size="lg" />
-        <div className="min-w-0">
-          <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xl font-semibold leading-7 tracking-tight">
-            <span className="min-w-0 truncate">{client.name}</span>
-            <ReadyBadge client={client} />
-          </h1>
-          <p className={cn(HELP, "mt-0.5")}>
-            Added {formatDay(new Date(client.addedAt), timeZone)} · Last edited{" "}
-            {editedAgo(client, readAt, timeZone)}
-          </p>
-        </div>
-      </div>
+      <ClientHeading client={client} readAt={readAt} />
       <div className="max-w-[56rem]">
         <Business client={client} />
       </div>

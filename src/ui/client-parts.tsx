@@ -1,10 +1,15 @@
-// The small parts every page shows a client with: its letters and whether it's ready.
+// The small parts every page shows a client with: its letters, whether it's ready, and the
+// heading of each of its own pages.
 import { AlertTriangle, Check } from "lucide-react";
 
 import type { ClientSummary } from "@/functions/clients";
-import { isReady, needsInShort, type ReadyFacts } from "@/lib/clients";
+import { editedAgo, isReady, needsInShort, type ReadyFacts } from "@/lib/clients";
 import { initials } from "@/lib/people";
+import { formatDay } from "@/lib/time";
 import { cn } from "@/lib/utils";
+
+import { useTimeZone } from "./me-context";
+import { HELP } from "./page";
 
 /** The client's letters on a plain square, never its brand's colour. */
 export function ClientMark({
@@ -44,5 +49,28 @@ export function ReadyBadge({ client }: { client: ReadyFacts }) {
       <AlertTriangle className="h-3 w-3" aria-hidden />
       {needsInShort(client)}
     </span>
+  );
+}
+
+/**
+ * The title of each of a client's own pages: its letters, its name and whether it's ready, and
+ * when it was added and last edited, counted from `readAt`.
+ */
+export function ClientHeading({ client, readAt }: { client: ClientSummary; readAt: string }) {
+  const timeZone = useTimeZone();
+  return (
+    <div className="flex items-start gap-3 pb-6">
+      <ClientMark client={client} size="lg" />
+      <div className="min-w-0">
+        <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xl font-semibold leading-7 tracking-tight">
+          <span className="min-w-0 truncate">{client.name}</span>
+          <ReadyBadge client={client} />
+        </h1>
+        <p className={cn(HELP, "mt-0.5")}>
+          Added {formatDay(new Date(client.addedAt), timeZone)} · Last edited{" "}
+          {editedAgo(client, readAt, timeZone)}
+        </p>
+      </div>
+    </div>
   );
 }

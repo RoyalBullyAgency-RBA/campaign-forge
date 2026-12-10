@@ -1,9 +1,11 @@
 // The agency's clients: adding one by its name, every client for the frame and the agency's
-// pages, and one client's profile and saving its business facts. Anyone on the team does each;
-// the database holds who may (supabase/migrations/).
+// pages, one client's profile and saving its business facts, which anyone on the team does, and
+// its Settings: renaming it, picking its voice model and deleting it, which only an Owner or Admin
+// does. The database holds who may (supabase/migrations/).
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+import type { Database } from "@/database.types";
 import { now } from "@/lib/clock";
 import { failure, success, type Result } from "@/lib/result";
 import { everyRow, maybe, must } from "@/server/db";
@@ -11,6 +13,11 @@ import { someone } from "@/server/session";
 
 /** The longest a client's name is, as the database holds it. */
 export const CLIENT_NAME_LENGTH = 80;
+
+const CLIENT_NAME = z.string().trim().min(1).max(CLIENT_NAME_LENGTH);
+
+/** What a save made over a version someone else has already saved over is told. */
+const SAVED_FIRST = "Someone else saved this client first. Reload the page to see their changes.";
 
 /** A client as the switcher and the agency's pages list it. */
 export type ClientSummary = {
@@ -27,11 +34,18 @@ export type ClientSummary = {
 /** Every client, and the time it was read at, which "just now" and "2 hours ago" count from. */
 export type ClientList = { readAt: string; clients: ClientSummary[] };
 
-/** A client as their Profile shows them. */
+/** The ElevenLabs model every voice-over and Hear it for a client uses. */
+export type VoiceModel = Database["public"]["Enums"]["voice_model"];
+
+/** Every voice model, as a client's Settings offers them. */
+export const VOICE_MODELS: readonly VoiceModel[] = ["eleven_v4", "eleven_v4_turbo", "eleven_v3"];
+
+/** A client as their Profile and Settings show them. */
 export type ClientProfile = ClientSummary & {
   email: string | null;
   website: string | null;
   address: string | null;
+  voiceModel: VoiceModel;
   version: number;
 };
 
@@ -81,7 +95,7 @@ export const clientProfile = createServerFn({ method: "GET" })
     const row = maybe(
       await person.db
         .from("clients")
-        .select(`${SUMMARY}, email, website, address, version`)
+        .select(`${SUMMARY}, email, website, address, voice_model, version`)
         .eq("id", data.id)
         .maybeSingle(),
     );
@@ -93,13 +107,14 @@ export const clientProfile = createServerFn({ method: "GET" })
         email: row.email,
         website: row.website,
         address: row.address,
+        voiceModel: row.voice_model,
         version: row.version,
       },
     };
   });
 
 export const addClient = createServerFn({ method: "POST" })
-  .validator(z.object({ name: z.string().trim().min(1).max(CLIENT_NAME_LENGTH) }))
+  .validator(z.object({ name: CLIENT_NAME }))
   .handler(async ({ data }): Promise<string> => {
     const person = await someone();
     const added = must(
@@ -161,8 +176,57 @@ export const saveBusiness = createServerFn({ method: "POST" })
         .select("id")
         .maybeSingle(),
     );
-    if (!saved) {
-      return failure("Someone else saved this client first. Reload the page to see their changes.");
-    }
+    if (!saved) return failure(SAVED_FIRST);
     return success(null);
+  });
+
+export const renameClient = createServerFn({ method: "POST" })
+  .validator(z.object({ id: z.uuid(), version: z.number().int(), name: CLIENT_NAME }))
+  .handler(async ({ data }): Promise<Result<null>> => {
+    const person = await someone();
+    const saved = maybe(
+      await person.db
+        .from("clients")
+        .update({ name: data.name, version: data.version + 1 })
+        .eq("id", data.id)
+        .eq("version", data.version)
+        .select("id")
+        .maybeSingle(),
+    );
+    if (!saved) return failure(SAVED_FIRST);
+    return success(null);
+  });
+
+export const pickVoiceModel = createServerFn({ method: "POST" })
+  .validator(
+    z.object({ id: z.uuid(), version: z.number().int(), voiceModel: z.enum(VOICE_MODELS) }),
+  )
+  .handler(async ({ data }): Promise<Result<null>> => {
+    const person = await someone();
+    const saved = maybe(
+      await person.db
+        .from("clients")
+        .update({ voice_model: data.voiceModel, version: data.version + 1 })
+        .eq("id", data.id)
+        .eq("version", data.version)
+        .select("id")
+        .maybeSingle(),
+    );
+    if (!saved) return failure(SAVED_FIRST);
+    return success(null);
+  });
+
+export const deleteClient = createServerFn({ method: "POST" })
+  .validator(z.object({ id: z.uuid() }))
+  .handler(async ({ data }): Promise<Result<null>> => {
+    const person = await someone();
+    const gone = maybe(
+      await person.db.from("clients").delete().eq("id", data.id).select("id").maybeSingle(),
+    );
+    if (gone) return success(null);
+    // Row level security deletes nothing for a Member, as it finds nothing once a client is gone.
+    if (!must(await person.db.rpc("runs_clients"))) {
+      return failure("Only an owner or admin can delete a client.");
+    }
+    return failure("Someone else deleted this client first.");
   });

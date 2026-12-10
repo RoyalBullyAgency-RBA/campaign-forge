@@ -185,3 +185,116 @@ test("An owner takes a client's phone number away and the client is not ready ag
   await waiting.scrollIntoViewIfNeeded();
   await shot("dashboard-not-ready-again");
 });
+
+test("An owner renames a client and picks its voice model in the client's settings", async ({
+  page,
+  shot,
+  another,
+}) => {
+  const owner = await newTeammate("Stefan", "owner");
+  const jordan = await newTeammate("Jordan Reyes", "member");
+  const name = ownName("Riverside Roofing");
+  const renamed = `${name} and Gutters`;
+  const id = await newClient(jordan, name, {
+    businessName: "Riverside Roofing",
+    phone: "(217) 555-0148",
+  });
+  await page.goto(`/clients/${id}/profile`);
+  await signIn(page, owner);
+  const sidebar = page.getByRole("navigation", { name: "Main" });
+  await sidebar.getByRole("link", { name: "Settings" }).click();
+  await expect(page).toHaveURL(new RegExp(`/clients/${id}/settings$`));
+  await expect(pageHeading(page)).toHaveText(new RegExp(`${name}\\s*Ready`));
+  const internalName = page.getByRole("textbox", { name: "Internal name" });
+  await expect(internalName).toHaveValue(name);
+  await expect(page.getByRole("button", { name: "Rename client" })).toBeDisabled();
+  await shot("client-settings");
+
+  await internalName.fill(renamed);
+  await expect(page.getByRole("button", { name: "Rename client" })).toBeEnabled();
+  await shot("new-name-typed");
+  await page.getByRole("button", { name: "Rename client" }).click();
+  await toasted(page, "Client renamed");
+  await expect(pageHeading(page)).toHaveText(new RegExp(`${renamed}\\s*Ready`));
+  const switcher = page.getByRole("banner").getByRole("button", { name: /^Switch/ });
+  await expect(switcher).toHaveAccessibleName(`Switch from ${renamed} Client`);
+  await expect(page.getByText(/Last edited just now by Stefan/)).toBeVisible();
+
+  const model = page.getByRole("combobox", { name: "Voice model" });
+  await expect(model).toHaveText("Eleven v4");
+  await model.click();
+  await expect(page.getByRole("option")).toHaveText(["Eleven v4", "Eleven v4 Turbo", "Eleven v3"]);
+  await shot("voice-models");
+  await page.getByRole("option", { name: "Eleven v3", exact: true }).click();
+  await toasted(page, "Voice model set to Eleven v3");
+  await expect(model).toHaveText("Eleven v3");
+  await shot("renamed-and-v3");
+
+  // Both are saved: the page reads them again as they were saved, and so does another teammate.
+  await page.reload();
+  await expect(internalName).toHaveValue(renamed);
+  await expect(model).toHaveText("Eleven v3");
+  const jordansPage = await another();
+  await jordansPage.goto(`/clients/${id}/settings`);
+  await signIn(jordansPage, jordan);
+  await expect(jordansPage.getByRole("textbox", { name: "Internal name" })).toHaveValue(renamed);
+  await expect(jordansPage.getByRole("combobox", { name: "Voice model" })).toHaveText("Eleven v3");
+
+  // The new name is what the agency's pages list.
+  await switcher.click();
+  await page.getByRole("dialog").getByRole("button", { name: "Agency", exact: true }).click();
+  await expect(pageHeading(page)).toHaveText("Dashboard");
+  const edited = section(page, "Recently edited").getByRole("listitem").filter({ hasText: name });
+  await expect(edited).toHaveText(new RegExp(`${renamed}\\s*just now by Stefan`));
+  await sidebar.getByRole("link", { name: "Clients" }).click();
+  await expect(pageHeading(page)).toHaveText("Clients");
+  const listed = page.getByRole("row").filter({ hasText: name });
+  await expect(listed.getByRole("link")).toHaveText(new RegExp(`${renamed}$`));
+  await listed.scrollIntoViewIfNeeded();
+  await shot("renamed-in-clients");
+});
+
+test("An owner deletes a client after being asked first", async ({ page, shot, another }) => {
+  const owner = await newTeammate("Stefan", "owner");
+  const priya = await newTeammate("Priya Nair", "admin");
+  const name = ownName("Riverside Roofing");
+  const id = await newClient(owner, name, {
+    businessName: "Riverside Roofing",
+    phone: "(217) 555-0148",
+  });
+  await page.goto(`/clients/${id}/settings`);
+  await signIn(page, owner);
+  await expect(pageHeading(page)).toHaveText(new RegExp(`${name}\\s*Ready`));
+  const remove = page.getByRole("button", { name: "Delete client" });
+  await expect(remove).toBeEnabled();
+  await remove.scrollIntoViewIfNeeded();
+  await shot("danger-zone");
+
+  await remove.click();
+  const ask = page.getByRole("alertdialog", { name: `Delete ${name}?` });
+  await expect(ask).toContainText("business details");
+  await expect(ask).toContainText("You can't undo this.");
+  await shot("asked-first");
+
+  await ask.getByRole("button", { name: "Keep client" }).click();
+  await expect(ask).toBeHidden();
+  await expect(pageHeading(page)).toHaveText(new RegExp(`${name}\\s*Ready`));
+
+  await remove.click();
+  await ask.getByRole("button", { name: `Delete ${name}` }).click();
+  await toasted(page, `${name} deleted`);
+  await expect(page).toHaveURL(/\/clients$/);
+  await expect(pageHeading(page)).toHaveText("Clients");
+  await expect(page.getByRole("row").filter({ hasText: name })).toHaveCount(0);
+  await shot("client-gone");
+
+  // It's gone for the whole team: nobody finds it in the switcher, and its pages are gone.
+  const switcher = page.getByRole("banner").getByRole("button", { name: /^Switch/ });
+  await switcher.click();
+  await page.getByRole("dialog").getByRole("textbox", { name: "Find a client" }).fill(name);
+  await expect(page.getByRole("dialog")).toContainText(`No client called “${name}”.`);
+  const priyasPage = await another();
+  await priyasPage.goto(`/clients/${id}/profile`);
+  await signIn(priyasPage, priya);
+  await expect(priyasPage.getByRole("heading", { name: "Page not found" })).toBeVisible();
+});
