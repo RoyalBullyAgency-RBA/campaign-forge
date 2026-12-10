@@ -6,7 +6,12 @@ import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { FACT_LENGTH, saveBusiness, type ClientProfile } from "@/functions/clients";
+import {
+  FACT_LENGTH,
+  saveBusiness,
+  type BusinessChanges,
+  type ClientProfile,
+} from "@/functions/clients";
 import { APP_NAME } from "@/lib/app-name";
 import { showError } from "@/lib/show-error";
 import { cn } from "@/lib/utils";
@@ -178,11 +183,18 @@ function BusinessForm({ client, close }: { client: ClientProfile; close: () => u
   // What was held when the card opened: a save is made over it, and Cancel goes back to it.
   const [opened] = useState(() => ({ facts: held(client), version: client.version }));
   const [facts, setFacts] = useState(opened.facts);
-  const changed = FACTS.some((fact) => facts[fact.key].trim() !== opened.facts[fact.key]);
+  // Only what was changed is saved, so a fact left alone stays exactly as it was saved.
+  const changes: BusinessChanges = Object.fromEntries(
+    FACTS.filter((fact) => facts[fact.key].trim() !== opened.facts[fact.key]).map((fact) => [
+      fact.key,
+      facts[fact.key],
+    ]),
+  );
+  const changed = Object.keys(changes).length > 0;
 
   const save = async () => {
     const saved = await saveBusiness({
-      data: { id: client.id, version: opened.version, ...facts },
+      data: { id: client.id, version: opened.version, changes },
     });
     if (!saved.ok) {
       showError(saved.error);

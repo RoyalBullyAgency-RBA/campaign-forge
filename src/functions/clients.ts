@@ -140,35 +140,41 @@ const fact = (longest: number) =>
     .max(longest)
     .transform((typed) => (typed === "" ? null : typed));
 
+// Any address the form's email field takes, which the browser checks with HTML's own pattern: a
+// narrower one here would refuse a save the form allowed, and keep the client from being saved.
 const email = z
   .string()
   .trim()
-  .pipe(z.union([z.literal(""), z.email().max(FACT_LENGTH.email)]))
+  .pipe(z.union([z.literal(""), z.email({ pattern: z.regexes.html5Email }).max(FACT_LENGTH.email)]))
   .transform((typed) => (typed === "" ? null : typed));
 
+/** The business facts a save changes: one it leaves out stays as it was saved. */
+const BUSINESS_CHANGES = z
+  .object({
+    businessName: fact(FACT_LENGTH.businessName),
+    phone: fact(FACT_LENGTH.phone),
+    email,
+    website: fact(FACT_LENGTH.website),
+    address: fact(FACT_LENGTH.address),
+  })
+  .partial();
+
+export type BusinessChanges = z.input<typeof BUSINESS_CHANGES>;
+
 export const saveBusiness = createServerFn({ method: "POST" })
-  .validator(
-    z.object({
-      id: z.uuid(),
-      version: z.number().int(),
-      businessName: fact(FACT_LENGTH.businessName),
-      phone: fact(FACT_LENGTH.phone),
-      email,
-      website: fact(FACT_LENGTH.website),
-      address: fact(FACT_LENGTH.address),
-    }),
-  )
+  .validator(z.object({ id: z.uuid(), version: z.number().int(), changes: BUSINESS_CHANGES }))
   .handler(async ({ data }): Promise<Result<null>> => {
     const person = await someone();
+    const { changes } = data;
     const saved = maybe(
       await person.db
         .from("clients")
         .update({
-          business_name: data.businessName,
-          phone: data.phone,
-          email: data.email,
-          website: data.website,
-          address: data.address,
+          ...(changes.businessName !== undefined && { business_name: changes.businessName }),
+          ...(changes.phone !== undefined && { phone: changes.phone }),
+          ...(changes.email !== undefined && { email: changes.email }),
+          ...(changes.website !== undefined && { website: changes.website }),
+          ...(changes.address !== undefined && { address: changes.address }),
           version: data.version + 1,
         })
         .eq("id", data.id)

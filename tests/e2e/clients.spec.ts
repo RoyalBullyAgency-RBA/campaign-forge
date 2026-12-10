@@ -82,6 +82,14 @@ test("A teammate can read every missing detail on a phone", async ({ page, shot 
     .toBe(true);
 });
 
+const SAVED_FACTS = [
+  "Lakeview Plumbing & Drain",
+  "(217) 555-0173",
+  "office@lakeviewplumbing.com",
+  "lakeviewplumbing.com",
+  "310 Lake Shore Dr, Springfield, IL 62712",
+];
+
 test("An owner fills in a client's business name and phone and the client becomes ready", async ({
   page,
   shot,
@@ -107,13 +115,19 @@ test("An owner fills in a client's business name and phone and the client become
 
   await business.getByRole("textbox", { name: "Business name" }).fill("Lakeview Plumbing & Drain");
   await business.getByRole("textbox", { name: "Phone" }).fill("(217) 555-0173");
+  await business.getByRole("textbox", { name: /^Email/ }).fill("office@lakeviewplumbing.com");
+  await business.getByRole("textbox", { name: /^Website/ }).fill("lakeviewplumbing.com");
+  await business
+    .getByRole("textbox", { name: /^Address/ })
+    .fill("310 Lake Shore Dr, Springfield, IL 62712");
   await shot("business-filled");
   await business.getByRole("button", { name: "Save business" }).click();
   await toasted(page, "Business saved");
   await expect(pageHeading(page)).toHaveText(new RegExp(`${name}\\s*Ready`));
   await expect(business.getByRole("textbox")).toHaveCount(0);
-  await expect(business.getByText("Lakeview Plumbing & Drain", { exact: true })).toBeVisible();
-  await expect(business.getByText("(217) 555-0173", { exact: true })).toBeVisible();
+  for (const fact of SAVED_FACTS) {
+    await expect(business.getByText(fact, { exact: true })).toBeVisible();
+  }
   await expect(page.getByText(/Last edited just now by Stefan/)).toBeVisible();
   await shot("client-ready");
   const profile = page.url();
@@ -130,15 +144,17 @@ test("An owner fills in a client's business name and phone and the client become
   // What was saved is there when the Profile is loaded again, and for another teammate.
   await page.goto(profile);
   await expect(pageHeading(page)).toHaveText(new RegExp(`${name}\\s*Ready`));
-  await expect(business.getByText("Lakeview Plumbing & Drain", { exact: true })).toBeVisible();
-  await expect(business.getByText("(217) 555-0173", { exact: true })).toBeVisible();
+  for (const fact of SAVED_FACTS) {
+    await expect(business.getByText(fact, { exact: true })).toBeVisible();
+  }
   const jordansPage = await another();
   await jordansPage.goto(profile);
   await signIn(jordansPage, jordan);
   await expect(pageHeading(jordansPage)).toHaveText(new RegExp(`${name}\\s*Ready`));
   const theirs = section(jordansPage, "Business");
-  await expect(theirs.getByText("Lakeview Plumbing & Drain", { exact: true })).toBeVisible();
-  await expect(theirs.getByText("(217) 555-0173", { exact: true })).toBeVisible();
+  for (const fact of SAVED_FACTS) {
+    await expect(theirs.getByText(fact, { exact: true })).toBeVisible();
+  }
 });
 
 test("An owner edits one card at a time and Cancel leaves it as it was", async ({ page, shot }) => {
@@ -329,4 +345,28 @@ test("An owner deletes a client after being asked first", async ({ page, shot, a
   await priyasPage.goto(`/clients/${id}/profile`);
   await signIn(priyasPage, priya);
   await expect(priyasPage.getByRole("heading", { name: "Page not found" })).toBeVisible();
+});
+
+test("An owner can add a phone without changing a valid saved business email", async ({
+  page,
+  shot,
+}) => {
+  const owner = await newTeammate("Stefan", "owner");
+  const email = "dispatch=roof@example.com";
+  const id = await newClient(owner, ownName("Riverside Roofing"), {
+    businessName: "Riverside Roofing",
+    email,
+  });
+  await page.goto(`/clients/${id}/profile`);
+  await signIn(page, owner);
+  const business = section(page, "Business");
+  await business.getByRole("button", { name: "Edit" }).click();
+  await expect(business.getByRole("textbox", { name: /^Email/ })).toHaveValue(email);
+  await business.getByRole("textbox", { name: "Phone" }).fill("(217) 555-0148");
+  await shot("phone-filled");
+  await business.getByRole("button", { name: "Save business" }).click();
+  await toasted(page, "Business saved");
+  await expect(business.getByText(email, { exact: true })).toBeVisible();
+  await expect(business.getByText("(217) 555-0148", { exact: true })).toBeVisible();
+  await shot("business-saved");
 });
