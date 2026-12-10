@@ -1,7 +1,8 @@
 // When a client is ready for content, and how the app says what it still needs, which facts are
 // marked Not sure, and when it was last edited. A client is ready once it has its name as content
 // writes it and a phone number.
-import type { ClientSummary, Doubt, FactKey } from "@/functions/clients";
+import type { ClientSummary } from "@/functions/clients";
+import type { Doubt, FactKey } from "@/lib/business-facts";
 
 import { formatAgo } from "./time";
 

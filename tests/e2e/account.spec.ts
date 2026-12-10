@@ -1,7 +1,8 @@
 // A teammate's own account: agency Settings, Account.
 import { randomUUID } from "node:crypto";
 
-import { linkToNewEmail, newTeammate } from "../team";
+import { onlyEmailTo } from "../support/mailbox";
+import { newTeammate } from "../team";
 import { expect, test } from "./fixtures";
 import { pageHeading, section, signIn, toasted } from "./steps";
 
@@ -67,7 +68,6 @@ test("A teammate changes their name and their password in Account", async ({ pag
 test("A teammate changes their email in Account and the team list shows the new one", async ({
   page,
   shot,
-  baseURL,
 }) => {
   const me = await newTeammate("Stefan", "owner");
   const next = `${randomUUID()}@test.local`;
@@ -105,8 +105,12 @@ test("A teammate changes their email in Account and the team list shows the new 
   await signIn(page, me);
   await expect(pageHeading(page)).toHaveText("Dashboard");
 
-  // Opening the link sent to the new address lands back on Account.
-  await page.goto(await linkToNewEmail(me, next, new URL("/settings/account", baseURL).href));
+  // The email the auth server sent to the new address, opened and its link followed as the person
+  // would in their mail: where the app asked the link to land is where it lands, back on Account.
+  const sent = await onlyEmailTo(next);
+  expect(sent.subject).toBe("Confirm your new email address");
+  await page.setContent(sent.html);
+  await page.getByRole("link").click();
   await expect(page).toHaveURL(/\/settings\/account$/);
   await expect(email).toHaveValue(next);
   await expect(account).toContainText(
@@ -127,4 +131,25 @@ test("A teammate changes their email in Account and the team list shows the new 
   await expect(page.getByRole("alert")).toHaveText("That email and password don't match.");
   await signIn(page, { ...me, email: next });
   await expect(pageHeading(page)).toHaveText("Dashboard");
+});
+
+test("Saving an email with capital letters leaves no unsaved account changes", async ({
+  page,
+  shot,
+}) => {
+  const me = await newTeammate("Stefan", "owner");
+  const next = `stefan-${randomUUID()}@test.local`;
+  await page.goto("/settings/account");
+  await signIn(page, me);
+
+  const account = section(page, "Account");
+  await account.getByRole("textbox", { name: "Email" }).fill(next.toUpperCase());
+  const save = account.getByRole("button", { name: "Save account" });
+  await expect(save).toBeEnabled();
+  await shot("email-typed-in-capitals");
+  await save.click();
+  await toasted(page, "Account saved");
+  await expect(account).toContainText(`We sent a link to ${next}.`);
+  await expect(save).toBeDisabled();
+  await shot("email-saved-as-kept");
 });

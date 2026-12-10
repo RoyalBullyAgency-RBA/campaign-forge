@@ -7,24 +7,22 @@ import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { saveBusiness, type ClientProfile } from "@/functions/clients";
 import {
-  clientProfile,
   DOUBT_LENGTH,
   FACT_KEYS,
   FACT_LENGTH,
-  saveBusiness,
-  type ClientProfile,
+  type BusinessChanges,
   type Doubt,
   type Doubts,
   type FactKey,
-} from "@/functions/clients";
+} from "@/lib/business-facts";
 import { APP_NAME } from "@/lib/app-name";
 import { doubtText, FACT_LABEL } from "@/lib/clients";
 import { showError } from "@/lib/show-error";
 import { cn } from "@/lib/utils";
 import { ActionForm } from "@/ui/action";
 import { ClientHeading } from "@/ui/client-parts";
-import { noSuchClient } from "@/ui/no-such-client";
 import { Panel, SettingRow } from "@/ui/page";
 
 /** The Profile's cards a person opens to change. One is open at a time. */
@@ -36,13 +34,10 @@ type Card = (typeof CARDS)[number];
 // Dashboard's "Add details" does.
 export const Route = createFileRoute("/_team/clients/$client/profile")({
   validateSearch: z.object({ edit: z.enum(CARDS).optional().catch(undefined) }),
-  loader: async ({ params }) => {
-    const page = await clientProfile({ data: { id: params.client } });
-    if (!page) noSuchClient();
-    return page;
-  },
-  head: ({ loaderData }) => ({
-    meta: [{ title: `${loaderData ? `${loaderData.client.name} · ` : ""}${APP_NAME}` }],
+  head: ({ match }) => ({
+    meta: [
+      { title: `${match.context.page ? `${match.context.page.client.name} · ` : ""}${APP_NAME}` },
+    ],
   }),
   component: Profile,
 });
@@ -57,7 +52,10 @@ function useOpenCard() {
 }
 
 function Profile() {
-  const { client, readAt } = Route.useLoaderData();
+  const { page } = Route.useRouteContext();
+  // Only a teammate sees a client's page, and the client's route found it for them.
+  if (!page) return null;
+  const { client, readAt } = page;
   return (
     <>
       <ClientHeading client={client} readAt={readAt} />
@@ -264,9 +262,22 @@ function BusinessForm({ client, close }: { client: ClientProfile; close: () => u
   }));
   const [facts, setFacts] = useState(opened.facts);
   const [doubts, setDoubts] = useState(opened.doubts);
-  const changed =
-    FACTS.some((fact) => facts[fact.key].trim() !== opened.facts[fact.key]) ||
-    !sameDoubts(doubts, opened.doubts);
+  // Only what was changed is saved, so a fact left alone stays exactly as it was saved.
+  const changes: BusinessChanges = Object.fromEntries(
+    FACTS.filter((fact) => facts[fact.key].trim() !== opened.facts[fact.key]).map((fact) => [
+      fact.key,
+      facts[fact.key],
+    ]),
+  );
+  // Only a fact the client has can be in doubt: a mark on one left blank goes with it.
+  const kept: Doubts = Object.fromEntries(
+    FACT_KEYS.flatMap((fact) => {
+      const marked = doubts[fact];
+      return marked && facts[fact].trim() !== "" ? [[fact, marked]] : [];
+    }),
+  );
+  const doubtsChanged = !sameDoubts(kept, opened.doubts);
+  const changed = Object.keys(changes).length > 0 || doubtsChanged;
 
   const doubt = (key: FactKey, to: Doubt | undefined) => {
     const { [key]: _was, ...rest } = doubts;
@@ -275,7 +286,12 @@ function BusinessForm({ client, close }: { client: ClientProfile; close: () => u
 
   const save = async () => {
     const saved = await saveBusiness({
-      data: { id: client.id, version: opened.version, ...facts, doubts },
+      data: {
+        id: client.id,
+        version: opened.version,
+        changes,
+        ...(doubtsChanged && { doubts: kept }),
+      },
     });
     if (!saved.ok) {
       showError(saved.error);

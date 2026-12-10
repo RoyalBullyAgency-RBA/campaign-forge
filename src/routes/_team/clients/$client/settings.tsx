@@ -10,12 +10,12 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   CLIENT_NAME_LENGTH,
-  clientProfile,
   deleteClient,
   pickVoiceModel,
   renameClient,
@@ -28,7 +28,6 @@ import { showError } from "@/lib/show-error";
 import { ActionForm } from "@/ui/action";
 import { ClientHeading } from "@/ui/client-parts";
 import { useMe } from "@/ui/me-context";
-import { noSuchClient } from "@/ui/no-such-client";
 import { Panel, SettingRow } from "@/ui/page";
 import { Picker, type Choice } from "@/ui/picker";
 import { useAction } from "@/ui/use-action";
@@ -37,13 +36,12 @@ import { useAction } from "@/ui/use-action";
 // deleting it. Every teammate sees them; only an Owner or Admin changes them, which the database
 // holds too (supabase/migrations/).
 export const Route = createFileRoute("/_team/clients/$client/settings")({
-  loader: async ({ params }) => {
-    const page = await clientProfile({ data: { id: params.client } });
-    if (!page) noSuchClient();
-    return page;
-  },
-  head: ({ loaderData }) => ({
-    meta: [{ title: `${loaderData ? `${loaderData.client.name} settings · ` : ""}${APP_NAME}` }],
+  head: ({ match }) => ({
+    meta: [
+      {
+        title: `${match.context.page ? `${match.context.page.client.name} settings · ` : ""}${APP_NAME}`,
+      },
+    ],
   }),
   component: Settings,
 });
@@ -54,14 +52,20 @@ function useRunsClients(): boolean {
 }
 
 function Settings() {
-  const { client, readAt } = Route.useLoaderData();
+  const { page } = Route.useRouteContext();
+  // Only a teammate sees a client's page, and the client's route found it for them.
+  if (!page) return null;
+  const { client, readAt } = page;
   return (
     <>
       <ClientHeading client={client} readAt={readAt} />
       <div className="max-w-[56rem] space-y-8">
-        {/* Each starts again from what was saved, each time the client changes. */}
-        <General key={`name-${client.version}`} client={client} />
-        <Voice key={`voice-${client.version}`} client={client} />
+        {/* Each card starts again from what was saved when its own setting is saved, and not when
+            the other card's is: the row's version changes with either, and keying a card by it
+            would throw away a name being typed when the voice model is picked. A save reads the
+            version from the client as it is now, so it never sends one another save moved past. */}
+        <General key={`${client.id}-name-${client.name}`} client={client} />
+        <Voice key={`${client.id}-voice-${client.voiceModel}`} client={client} />
         <DangerZone client={client} />
       </div>
     </>
@@ -194,23 +198,20 @@ function DangerZone({ client }: { client: ClientProfile }) {
 
   return (
     <Panel title="Danger zone" danger>
-      <SettingRow
-        label="Delete client"
-        description={`Removes this client from ${APP_NAME} for everyone on the team. ${
-          runs ? "You can't undo this." : "Only an owner or admin can delete a client."
-        }`}
-      >
-        <Button
-          variant="destructive"
-          size="sm"
-          className={DELETE}
-          disabled={!runs}
-          onClick={() => setAsking(true)}
-        >
-          Delete client
-        </Button>
-      </SettingRow>
       <AlertDialog open={asking} onOpenChange={setAsking}>
+        <SettingRow
+          label="Delete client"
+          description={`Removes this client from ${APP_NAME} for everyone on the team. ${
+            runs ? "You can't undo this." : "Only an owner or admin can delete a client."
+          }`}
+        >
+          {/* The button is the dialog's trigger, so closing the dialog puts focus back on it. */}
+          <AlertDialogTrigger asChild>
+            <Button variant="destructive" size="sm" className={DELETE} disabled={!runs}>
+              Delete client
+            </Button>
+          </AlertDialogTrigger>
+        </SettingRow>
         <AlertDialogContent className="max-w-md">
           <AlertDialogHeader>
             <AlertDialogTitle>Delete {client.name}?</AlertDialogTitle>

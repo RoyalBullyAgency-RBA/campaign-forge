@@ -7,6 +7,13 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import type { Database } from "@/database.types";
+import {
+  BUSINESS_CHANGES,
+  BUSINESS_DOUBTS,
+  FACT_KEYS,
+  type Doubt,
+  type FactKey,
+} from "@/lib/business-facts";
 import { now } from "@/lib/clock";
 import { failure, success, type Result } from "@/lib/result";
 import { everyRow, maybe, must } from "@/server/db";
@@ -20,21 +27,6 @@ const CLIENT_NAME = z.string().trim().min(1).max(CLIENT_NAME_LENGTH);
 /** What a save made over a version someone else has already saved over is told. */
 const SAVED_FIRST = "Someone else saved this client first. Reload the page to see their changes.";
 
-/** The longest each business fact is, as the database holds it. */
-export const FACT_LENGTH = {
-  businessName: 200,
-  phone: 40,
-  email: 200,
-  website: 200,
-  address: 300,
-} as const;
-
-/** A business fact, by the name the app gives it. */
-export type FactKey = keyof typeof FACT_LENGTH;
-
-/** Every business fact, in the order the Profile shows them. */
-export const FACT_KEYS = ["businessName", "phone", "email", "website", "address"] as const;
-
 /** The column each business fact is held in, which is also how its mark is held. */
 const COLUMN = {
   businessName: "business_name",
@@ -44,17 +36,8 @@ const COLUMN = {
   address: "address",
 } as const satisfies Record<FactKey, string>;
 
-/** The longest a Not sure mark's note or source is, as the database holds it. */
-export const DOUBT_LENGTH = 300;
-
-/** What someone isn't sure of about a fact, and where it came from. Either may be blank. */
-export type Doubt = { note: string; source: string };
-
 /** A fact marked Not sure. */
 export type FactDoubt = Doubt & { fact: FactKey };
-
-/** The facts marked Not sure, at most one mark each. */
-export type Doubts = Partial<Record<FactKey, Doubt>>;
 
 const DOUBT = z.object({ note: z.string(), source: z.string() });
 
@@ -175,57 +158,46 @@ export const addClient = createServerFn({ method: "POST" })
     return added.id;
   });
 
-/** A fact as typed: blank is taken away, and the rest is held without the spaces around it. */
-const fact = (longest: number) =>
-  z
-    .string()
-    .trim()
-    .max(longest)
-    .transform((typed) => (typed === "" ? null : typed));
-
-const email = z
-  .string()
-  .trim()
-  .pipe(z.union([z.literal(""), z.email().max(FACT_LENGTH.email)]))
-  .transform((typed) => (typed === "" ? null : typed));
+/**
+ * The marks a save sets, keyed by column, without those on a fact the save makes blank. A mark on
+ * a fact the save leaves alone is kept; the form sends none on a fact it holds blank.
+ */
+const heldBy = (
+  doubts: z.output<typeof BUSINESS_DOUBTS>,
+  changes: z.output<typeof BUSINESS_CHANGES>,
+): Partial<Record<(typeof COLUMN)[FactKey], Doubt>> => {
+  const held: Partial<Record<(typeof COLUMN)[FactKey], Doubt>> = {};
+  for (const fact of FACT_KEYS) {
+    const doubt = doubts[fact];
+    if (doubt && changes[fact] !== null) held[COLUMN[fact]] = doubt;
+  }
+  return held;
+};
 
 export const saveBusiness = createServerFn({ method: "POST" })
   .validator(
     z.object({
       id: z.uuid(),
       version: z.number().int(),
-      businessName: fact(FACT_LENGTH.businessName),
-      phone: fact(FACT_LENGTH.phone),
-      email,
-      website: fact(FACT_LENGTH.website),
-      address: fact(FACT_LENGTH.address),
-      doubts: z.partialRecord(
-        z.enum(FACT_KEYS),
-        z.object({
-          note: z.string().trim().max(DOUBT_LENGTH),
-          source: z.string().trim().max(DOUBT_LENGTH),
-        }),
-      ),
+      changes: BUSINESS_CHANGES,
+      doubts: BUSINESS_DOUBTS.optional(),
     }),
   )
   .handler(async ({ data }): Promise<Result<null>> => {
     const person = await someone();
+    const { changes } = data;
     // A fact saved blank takes its mark away with it: only a fact the client has is in doubt.
-    const doubts: Partial<Record<(typeof COLUMN)[FactKey], Doubt>> = {};
-    for (const fact of FACT_KEYS) {
-      const doubt = data.doubts[fact];
-      if (doubt && data[fact] !== null) doubts[COLUMN[fact]] = doubt;
-    }
+    const doubts = data.doubts && heldBy(data.doubts, changes);
     const saved = maybe(
       await person.db
         .from("clients")
         .update({
-          business_name: data.businessName,
-          phone: data.phone,
-          email: data.email,
-          website: data.website,
-          address: data.address,
-          doubts,
+          ...(changes.businessName !== undefined && { business_name: changes.businessName }),
+          ...(changes.phone !== undefined && { phone: changes.phone }),
+          ...(changes.email !== undefined && { email: changes.email }),
+          ...(changes.website !== undefined && { website: changes.website }),
+          ...(changes.address !== undefined && { address: changes.address }),
+          ...(doubts && { doubts }),
           version: data.version + 1,
         })
         .eq("id", data.id)

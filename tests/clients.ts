@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 
 import type { Database } from "@/database.types";
-import type { Doubt } from "@/functions/clients";
+import type { Doubt } from "@/lib/business-facts";
 
 import { local } from "./support/database";
 import type { Account } from "./team";

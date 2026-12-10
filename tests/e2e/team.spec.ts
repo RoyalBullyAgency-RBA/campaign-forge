@@ -192,8 +192,13 @@ test("An admin invites and manages teammates but cannot make or change an owner"
   const me = await newTeammate("Stefan", "admin");
   const priya = await newTeammate("Priya Nair", "owner");
   const jordan = await newTeammate("Jordan Reyes", "member");
-  await page.goto("/settings/team");
+  const sam = await newTeammate("Sam Ortiz", "member");
+  await page.goto("/settings");
   await signIn(page, me);
+  const sections = page.getByRole("navigation", { name: "Sections" });
+  await expect(sections.getByRole("link")).toHaveText(["Account", "Team"]);
+  await sections.getByRole("link", { name: "Team" }).click();
+  await expect(page).toHaveURL(/\/settings\/team$/);
 
   const priyasRow = teammateRow(page, priya);
   await expect(priyasRow.getByRole("cell").nth(1)).toHaveText("Owner");
@@ -230,6 +235,16 @@ test("An admin invites and manages teammates but cannot make or change an owner"
   await expect(jordansRole).toHaveText("Admin");
   await jordansRole.scrollIntoViewIfNeeded();
   await shot("jordan-admin");
+
+  await teammateRow(page, sam).getByRole("button", { name: "Remove" }).click();
+  await toasted(page, "Removed Sam Ortiz");
+  await expect(teammateRow(page, sam)).toHaveCount(0);
+  await shot("sam-removed");
+
+  // The page reads the team again as it was saved.
+  await page.reload();
+  await expect(jordansRole).toHaveText("Admin");
+  await expect(teammateRow(page, sam)).toHaveCount(0);
 });
 
 test("A member can't open Team, from Settings or by its address", async ({ page, shot }) => {

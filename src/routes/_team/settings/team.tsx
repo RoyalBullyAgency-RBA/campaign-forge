@@ -166,6 +166,19 @@ function Teammates({ teammates }: { teammates: Teammate[] }) {
   );
 }
 
+/**
+ * A save's answer, once the page has read the team again: whether the save was made or refused, as
+ * a refusal can mean someone else changed the team since this page read it, and the page should
+ * show what's saved now. A failed read is shown, and leaves the page as it was.
+ */
+async function settled<T>(router: ReturnType<typeof useRouter>, save: Promise<T>): Promise<T> {
+  try {
+    return await save;
+  } finally {
+    await router.invalidate().catch(showError);
+  }
+}
+
 function TeammateRow({ teammate }: { teammate: Teammate }) {
   const me = useMe();
   const router = useRouter();
@@ -173,25 +186,24 @@ function TeammateRow({ teammate }: { teammate: Teammate }) {
   const givable = useGivable();
   // Nobody changes their own role, and only an Owner changes an Owner's.
   const locked = teammate.you || (teammate.role === "owner" && me.role !== "owner");
-  const [role, setRole] = useState(teammate.role);
+  // The role being saved, shown until the save ends; then the row shows the role as saved.
+  const [saving, setSaving] = useState<Role | null>(null);
 
   const change = useAction(async (picked: Role) => {
-    setRole(picked);
-    const changed = await changeRole({
-      data: { teammate: teammate.id, role: picked, version: teammate.version },
-    });
+    setSaving(picked);
+    const changed = await settled(
+      router,
+      changeRole({ data: { teammate: teammate.id, role: picked, version: teammate.version } }),
+    ).finally(() => setSaving(null));
     if (!changed.ok) {
-      setRole(teammate.role);
       showError(changed.error);
       return;
     }
-    await router.invalidate();
     toast.success(`${teammate.name} is now ${aRole(picked)}`);
   });
 
   const remove = async () => {
-    await removeTeammate({ data: { teammate: teammate.id } });
-    await router.invalidate();
+    await settled(router, removeTeammate({ data: { teammate: teammate.id } }));
     toast.success(`Removed ${teammate.name}`);
   };
 
@@ -210,7 +222,7 @@ function TeammateRow({ teammate }: { teammate: Teammate }) {
         ) : (
           <Picker
             name={`Role for ${teammate.name}`}
-            value={role}
+            value={saving ?? teammate.role}
             choices={givable}
             onPick={change.run}
             disabled={change.busy}
