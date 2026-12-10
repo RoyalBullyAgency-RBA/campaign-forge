@@ -1,4 +1,4 @@
-import { newTeammate } from "../team";
+import { changedRole, newTeammate } from "../team";
 import { expect, test } from "./fixtures";
 import { choices, section, signIn, toasted } from "./steps";
 
@@ -42,4 +42,29 @@ test("An admin sees the saved role when a role change is refused", async ({
     .click();
   await expect(adminRow.getByRole("cell").nth(1)).toHaveText("Owner");
   await shot("admin-sees-saved-role");
+});
+
+test("An owner whose role change comes after someone else's is told the role as saved is shown", async ({
+  page,
+  shot,
+}) => {
+  const owner = await newTeammate("Priya", "owner");
+  const jordan = await newTeammate("Jordan", "member");
+  await page.goto("/settings/team");
+  await signIn(page, owner);
+  const row = section(page, "Teammates").getByRole("row").filter({ hasText: jordan.email });
+  const picker = row.getByRole("combobox", { name: "Role for Jordan" });
+  await expect(picker).toHaveText("Member");
+
+  // Someone else makes Jordan an Admin while this page still shows Member.
+  await changedRole(jordan, "admin");
+  await picker.click();
+  await choices(page)
+    .filter({ hasText: /^Owner$/ })
+    .click();
+  // The page has read the team again and shows the role as saved, so the toast says so rather
+  // than asking for a reload.
+  await toasted(page, "Someone else changed this teammate first. Their role as saved is shown.");
+  await expect(picker).toHaveText("Admin");
+  await shot("teammate-changed-first");
 });

@@ -99,7 +99,8 @@ export const changeRole = createServerFn({ method: "POST" })
       }),
     );
     if (!changed) {
-      return failure("Someone else changed this teammate first. Reload the page to see it.");
+      // The page reads the team again after any change, so it already shows the role as saved.
+      return failure("Someone else changed this teammate first. Their role as saved is shown.");
     }
     return success(null);
   });

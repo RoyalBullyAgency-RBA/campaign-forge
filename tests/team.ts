@@ -37,3 +37,15 @@ export async function newTeammate(name: string, role: Role, password?: string): 
   await onTeam(account.id, name, role);
   return account;
 }
+
+/** Gives this teammate another role, as another teammate's save does: their version moves on. */
+export async function changedRole(account: Account, role: Role): Promise<void> {
+  const db = admin();
+  const read = await db.from("teammates").select("version").eq("user_id", account.id).single();
+  if (read.error) throw new Error(read.error.message);
+  const { error } = await db
+    .from("teammates")
+    .update({ role, version: read.data.version + 1 })
+    .eq("user_id", account.id);
+  if (error) throw new Error(error.message);
+}

@@ -407,7 +407,7 @@ function BrandForm({ client, close }: { client: ClientProfile; close: () => unkn
                         onChange={(event) => changeColour(row.key, { hex: event.target.value })}
                       />
                       <Input
-                        aria-label={`Role for ${hex ?? name.toLowerCase()}`}
+                        aria-label={`Role for ${name.toLowerCase()}`}
                         aria-invalid={unfinished && row.role.trim() === ""}
                         className="h-9 min-w-0 flex-1"
                         autoComplete="off"
