@@ -1,6 +1,7 @@
-// When a client is ready for content, and how the app says what it still needs and when it was
-// last edited. A client is ready once it has its name as content writes it and a phone number.
-import type { ClientSummary } from "@/functions/clients";
+// When a client is ready for content, and how the app says what it still needs, which facts are
+// marked Not sure, and when it was last edited. A client is ready once it has its name as content
+// writes it and a phone number.
+import type { ClientSummary, Doubt, FactKey } from "@/functions/clients";
 
 import { formatAgo } from "./time";
 
@@ -46,4 +47,20 @@ export function editedAgo(
 ): string {
   const ago = formatAgo(new Date(client.editedAt), new Date(readAt), timeZone);
   return client.editedBy ? `${ago} by ${client.editedBy}` : ago;
+}
+
+/** What the Profile, the Dashboard and the rest call each business fact. */
+export const FACT_LABEL: Record<FactKey, string> = {
+  businessName: "Business name",
+  phone: "Phone",
+  email: "Email",
+  website: "Website",
+  address: "Address",
+};
+
+/** A Not sure mark in a sentence: "Not sure: Might be the old office line. Source: 2019 flyer". */
+export function doubtText(doubt: Doubt): string {
+  const said = [doubt.note && `${doubt.note}.`, doubt.source && `Source: ${doubt.source}`];
+  const told = said.filter(Boolean).join(" ");
+  return told ? `Not sure: ${told}` : "Not sure";
 }

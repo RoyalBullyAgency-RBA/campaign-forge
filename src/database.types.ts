@@ -28,6 +28,7 @@ export type Database = {
           added_at: string;
           address: string | null;
           business_name: string | null;
+          doubts: NonNullable<Json>;
           edited_at: string;
           edited_by: string | null;
           email: string | null;
@@ -44,6 +45,7 @@ export type Database = {
           added_at?: string;
           address?: string | null;
           business_name?: string | null;
+          doubts?: NonNullable<Json>;
           edited_at?: string;
           edited_by?: string | null;
           email?: string | null;
@@ -58,6 +60,7 @@ export type Database = {
           added_at?: string;
           address?: string | null;
           business_name?: string | null;
+          doubts?: NonNullable<Json>;
           edited_at?: string;
           edited_by?: string | null;
           email?: string | null;
@@ -125,6 +128,7 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      are_doubts: { Args: { doubts: Json }; Returns: boolean };
       edited_by_name: {
         Args: {
           client: Omit<

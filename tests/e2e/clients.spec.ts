@@ -109,6 +109,150 @@ test("An owner fills in a client's business name and phone and the client become
   await expect(theirs.getByText("(217) 555-0173", { exact: true })).toBeVisible();
 });
 
+test("A fact marked not sure with a note and a source shows on the dashboard under Facts to check", async ({
+  page,
+  shot,
+}) => {
+  const owner = await newTeammate("Stefan", "owner");
+  const name = ownName("Riverside Roofing");
+  await newClient(owner, name, {
+    businessName: "Riverside Roofing",
+    phone: "(217) 555-0148",
+    email: "office@riversideroofingil.com",
+    website: "riversideroofingil.com",
+    address: "1200 River Rd, Springfield, IL 62701",
+  });
+  await page.goto("/dashboard");
+  await signIn(page, owner);
+  const facts = section(page, "Facts to check");
+  await expect(facts).toContainText("Entries someone marked not sure.");
+  await expect(facts.getByRole("listitem").filter({ hasText: name })).toHaveCount(0);
+  await shot("dashboard-nothing-to-check");
+
+  await page
+    .getByRole("banner")
+    .getByRole("button", { name: /^Switch/ })
+    .click();
+  const switching = page.getByRole("dialog");
+  await switching.getByRole("textbox", { name: "Find a client" }).fill(name);
+  await switching.getByRole("button", { name: new RegExp(name) }).click();
+  await expect(pageHeading(page)).toHaveText(new RegExp(`${name}\\s*Ready$`));
+
+  const business = section(page, "Business");
+  await business.getByRole("button", { name: "Edit" }).click();
+  const phone = business.getByRole("textbox", { name: "Phone", exact: true });
+  await phone.locator("xpath=..").getByRole("button", { name: "Mark not sure" }).click();
+  await business
+    .getByRole("textbox", { name: "Not sure: note" })
+    .fill("Might be the old office line");
+  await business
+    .getByRole("textbox", { name: "Not sure: source" })
+    .fill("2019 flyer on the office wall");
+  await phone.scrollIntoViewIfNeeded();
+  await shot("phone-marked-not-sure");
+
+  await business.getByRole("button", { name: "Save business" }).click();
+  await toasted(page, "Business saved");
+  await expect(pageHeading(page)).toContainText("1 not sure");
+  const marked = business.getByLabel(
+    "Not sure: Might be the old office line. Source: 2019 flyer on the office wall",
+  );
+  await marked.hover();
+  const note = page.getByRole("tooltip");
+  await expect(note).toContainText("Might be the old office line");
+  await expect(note).toContainText("Source: 2019 flyer on the office wall");
+  await shot("note-on-hover");
+
+  await page
+    .getByRole("banner")
+    .getByRole("button", { name: /^Switch/ })
+    .click();
+  await page.getByRole("dialog").getByRole("button", { name: "Agency", exact: true }).click();
+  await expect(pageHeading(page)).toHaveText("Dashboard");
+  const listed = facts.getByRole("listitem").filter({ hasText: name });
+  await expect(listed).toHaveText(
+    new RegExp(
+      `^${name}\\s*1 to check\\s*Phone\\s*Might be the old office line\\s*Source: 2019 flyer on the office wall$`,
+    ),
+  );
+  await listed.scrollIntoViewIfNeeded();
+  await shot("dashboard-facts-to-check");
+
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Clients" })
+    .click();
+  await expect(pageHeading(page)).toHaveText("Clients");
+  const row = page.getByRole("row").filter({ hasText: name });
+  await expect(row.getByRole("cell").nth(2)).toHaveText("1 fact");
+  await row.scrollIntoViewIfNeeded();
+  await shot("clients-to-check");
+});
+
+test("An owner takes the not sure mark off a fact and the dashboard no longer lists it", async ({
+  page,
+  shot,
+}) => {
+  const owner = await newTeammate("Stefan", "owner");
+  const name = ownName("Summit Pest Control");
+  const id = await newClient(owner, name, {
+    businessName: "Summit Pest Control",
+    phone: "(217) 555-0110",
+    email: "hello@summitpest.test",
+    doubts: {
+      phone: { note: "Two numbers on their site", source: "Their website" },
+      email: { note: "", source: "A business card" },
+    },
+  });
+  await page.goto("/dashboard");
+  await signIn(page, owner);
+  const listed = section(page, "Facts to check").getByRole("listitem").filter({ hasText: name });
+  await expect(listed).toHaveText(
+    new RegExp(
+      `^${name}\\s*2 to check\\s*Phone\\s*Two numbers on their site\\s*Source: Their website\\s*Email\\s*Source: A business card$`,
+    ),
+  );
+  await listed.scrollIntoViewIfNeeded();
+  await shot("dashboard-two-to-check");
+
+  await listed.getByRole("link", { name }).click();
+  await expect(page).toHaveURL(new RegExp(`/clients/${id}/profile$`));
+  await expect(pageHeading(page)).toHaveText(new RegExp(`${name}\\s*Ready\\s*2 not sure$`));
+  const business = section(page, "Business");
+  await business.getByRole("button", { name: "Edit" }).click();
+  const phone = business.getByRole("textbox", { name: "Phone", exact: true });
+  await expect(business.getByRole("textbox", { name: "Not sure: note" }).first()).toHaveValue(
+    "Two numbers on their site",
+  );
+  await phone
+    .locator("xpath=..")
+    .getByRole("button", { name: /^Not sure/ })
+    .click();
+  await expect(
+    phone.locator("xpath=..").getByRole("button", { name: "Mark not sure" }),
+  ).toBeVisible();
+  await expect(business.getByRole("textbox", { name: "Not sure: source" })).toHaveCount(1);
+  await shot("phone-mark-taken-off");
+
+  await business.getByRole("button", { name: "Save business" }).click();
+  await toasted(page, "Business saved");
+  await expect(pageHeading(page)).toHaveText(new RegExp(`${name}\\s*Ready\\s*1 not sure$`));
+  await expect(business.getByLabel("Not sure: Source: A business card")).toBeVisible();
+  await expect(business.getByLabel(/Two numbers/)).toHaveCount(0);
+
+  await page
+    .getByRole("banner")
+    .getByRole("button", { name: /^Switch/ })
+    .click();
+  await page.getByRole("dialog").getByRole("button", { name: "Agency", exact: true }).click();
+  await expect(pageHeading(page)).toHaveText("Dashboard");
+  await expect(listed).toHaveText(
+    new RegExp(`^${name}\\s*1 to check\\s*Email\\s*Source: A business card$`),
+  );
+  await listed.scrollIntoViewIfNeeded();
+  await shot("dashboard-one-to-check");
+});
+
 test("An owner edits one card at a time and Cancel leaves it as it was", async ({ page, shot }) => {
   const owner = await newTeammate("Stefan", "owner");
   const id = await newClient(owner, ownName("Riverside Roofing"), {

@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 
 import type { Database } from "@/database.types";
+import type { Doubt } from "@/functions/clients";
 
 import { local } from "./support/database";
 import type { Account } from "./team";
@@ -26,6 +27,8 @@ export type Facts = {
   email?: string;
   website?: string;
   address?: string;
+  /** Facts marked Not sure, by the column each fact is held in. */
+  doubts?: Partial<Record<"business_name" | "phone" | "email" | "website" | "address", Doubt>>;
 };
 
 /** A client of the test's own, added and last edited by this teammate. Its id. */
@@ -39,6 +42,7 @@ export async function newClient(by: Account, name: string, facts: Facts = {}): P
       email: facts.email ?? null,
       website: facts.website ?? null,
       address: facts.address ?? null,
+      doubts: facts.doubts ?? {},
       edited_by: by.id,
     })
     .select("id")

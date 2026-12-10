@@ -342,3 +342,111 @@ describe("a client's settings", () => {
     expect(data).toEqual([{ id }]);
   });
 });
+
+describe("a client's facts marked not sure", () => {
+  async function withPhone(by: TestUser, name: string): Promise<string> {
+    const id = await add(by, name);
+    const given = await by.db
+      .from("clients")
+      .update({ phone: "(217) 555-0148", version: 2 })
+      .eq("id", id)
+      .eq("version", 1);
+    expect(given.error).toBeNull();
+    return id;
+  }
+
+  it("starts every client with nothing marked not sure", async () => {
+    const owner = await teammate("Stefan", "owner");
+    const id = await add(owner, "Riverside Roofing");
+    const { data, error } = await owner.db.from("clients").select("doubts").eq("id", id).single();
+    expect(error).toBeNull();
+    expect(data).toEqual({ doubts: {} });
+  });
+
+  it("lets any teammate mark a fact not sure, and take the mark off, with the facts' version", async () => {
+    const owner = await teammate("Stefan", "owner");
+    const member = await teammate("Jordan Reyes", "member");
+    const id = await withPhone(owner, "Riverside Roofing");
+    const doubt = { note: "Might be the old office line", source: "2019 flyer" };
+
+    const marked = await member.db
+      .from("clients")
+      .update({ doubts: { phone: doubt }, version: 3 })
+      .eq("id", id)
+      .eq("version", 2)
+      .select("doubts, edited_by_name");
+    expect(marked.error).toBeNull();
+    expect(marked.data).toEqual([{ doubts: { phone: doubt }, edited_by_name: "Jordan Reyes" }]);
+    const seen = await owner.db.from("clients").select("doubts").eq("id", id).single();
+    expect(seen.data).toEqual({ doubts: { phone: doubt } });
+
+    const late = await owner.db
+      .from("clients")
+      .update({ doubts: {}, version: 3 })
+      .eq("id", id)
+      .eq("version", 2)
+      .select("id");
+    expect(late.error).toBeNull();
+    expect(late.data).toEqual([]);
+
+    const off = await owner.db
+      .from("clients")
+      .update({ doubts: {}, version: 4 })
+      .eq("id", id)
+      .eq("version", 3)
+      .select("doubts");
+    expect(off.error).toBeNull();
+    expect(off.data).toEqual([{ doubts: {} }]);
+  });
+
+  it("lets an account that isn't on the team mark nothing", async () => {
+    const owner = await teammate("Stefan", "owner");
+    const id = await withPhone(owner, "Summit Pest Control");
+    const stranger = await newUser();
+    const marked = await stranger.db
+      .from("clients")
+      .update({ doubts: { phone: { note: "", source: "" } } })
+      .eq("id", id)
+      .select("id");
+    expect(marked.error).toBeNull();
+    expect(marked.data).toEqual([]);
+  });
+
+  it("holds a mark only on a fact the client has, with a note and a source and nothing else", async () => {
+    const owner = await teammate("Stefan", "owner");
+    const id = await withPhone(owner, "Lakeview Plumbing");
+    const doubt = { note: "", source: "" };
+    for (const doubts of [
+      { email: doubt },
+      { voice_model: doubt },
+      { phone: { note: "Old line" } },
+      { phone: { note: 3, source: "" } },
+      { phone: { ...doubt, by: "Stefan" } },
+      { phone: { note: "x".repeat(301), source: "" } },
+      { phone: "Not sure" },
+      [doubt],
+    ]) {
+      const marked = await owner.db.from("clients").update({ doubts }).eq("id", id);
+      expect(marked.error?.message, JSON.stringify(doubts)).toMatch(/check constraint/);
+    }
+  });
+
+  it("takes a fact away only with its mark", async () => {
+    const owner = await teammate("Stefan", "owner");
+    const id = await withPhone(owner, "Harbor Lane Bakery");
+    const marked = await owner.db
+      .from("clients")
+      .update({ doubts: { phone: { note: "", source: "" } } })
+      .eq("id", id);
+    expect(marked.error).toBeNull();
+    const alone = await owner.db.from("clients").update({ phone: null }).eq("id", id);
+    expect(alone.error?.message).toMatch(/check constraint/);
+    const both = await owner.db
+      .from("clients")
+      .update({ phone: null, doubts: {} })
+      .eq("id", id)
+      .select("phone, doubts");
+    expect(both.error).toBeNull();
+    expect(both.data).toEqual([{ phone: null, doubts: {} }]);
+  });
+});

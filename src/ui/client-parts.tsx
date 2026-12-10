@@ -1,6 +1,6 @@
-// The small parts every page shows a client with: its letters, whether it's ready, and the
-// heading of each of its own pages.
-import { AlertTriangle, Check } from "lucide-react";
+// The small parts every page shows a client with: its letters, whether it's ready, how many of
+// its facts are marked Not sure, and the heading of each of its own pages.
+import { AlertCircle, AlertTriangle, Check } from "lucide-react";
 
 import type { ClientSummary } from "@/functions/clients";
 import { editedAgo, isReady, needsInShort, type ReadyFacts } from "@/lib/clients";
@@ -52,9 +52,19 @@ export function ReadyBadge({ client }: { client: ReadyFacts }) {
   );
 }
 
+/** What's marked Not sure, in amber: "1 not sure", or "2 to check" as the agency's pages count. */
+export function DoubtsBadge({ count, counted }: { count: number; counted: string }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-md border border-amber-400/60 bg-amber-400/10 px-1.5 py-0.5 text-xs font-medium text-amber-300">
+      <AlertCircle className="h-3 w-3" aria-hidden />
+      {count} {counted}
+    </span>
+  );
+}
+
 /**
- * The title of each of a client's own pages: its letters, its name and whether it's ready, and
- * when it was added and last edited, counted from `readAt`.
+ * The title of each of a client's own pages: its letters, its name, whether it's ready and how many
+ * of its facts are marked Not sure, and when it was added and last edited, counted from `readAt`.
  */
 export function ClientHeading({ client, readAt }: { client: ClientSummary; readAt: string }) {
   const timeZone = useTimeZone();
@@ -65,6 +75,9 @@ export function ClientHeading({ client, readAt }: { client: ClientSummary; readA
         <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xl font-semibold leading-7 tracking-tight">
           <span className="min-w-0 truncate">{client.name}</span>
           <ReadyBadge client={client} />
+          {client.doubts.length > 0 && (
+            <DoubtsBadge count={client.doubts.length} counted="not sure" />
+          )}
         </h1>
         <p className={cn(HELP, "mt-0.5")}>
           Added {formatDay(new Date(client.addedAt), timeZone)} · Last edited{" "}

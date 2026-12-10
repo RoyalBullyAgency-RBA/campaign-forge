@@ -14,13 +14,14 @@ import {
 import { APP_NAME } from "@/lib/app-name";
 import { editedAgo, isReady, needs } from "@/lib/clients";
 import { formatDay } from "@/lib/time";
-import { ClientMark } from "@/ui/client-parts";
+import { ClientMark, DoubtsBadge } from "@/ui/client-parts";
 import { useClients } from "@/ui/clients-context";
 import { useTimeZone } from "@/ui/me-context";
 import { NewClientDialog } from "@/ui/new-client";
 import { PageHeader } from "@/ui/page";
 
-// Every client the agency has, what each still needs, and New client.
+// Every client the agency has, what each still needs, how many of its facts are marked Not sure,
+// and New client.
 export const Route = createFileRoute("/_team/clients/")({
   head: () => ({ meta: [{ title: `Clients · ${APP_NAME}` }] }),
   component: Clients,
@@ -50,6 +51,7 @@ function Clients() {
             <TableRow className="hover:bg-transparent">
               <TableHead className="h-11 pl-4">Client</TableHead>
               <TableHead className="h-11">Ready</TableHead>
+              <TableHead className="h-11">To check</TableHead>
               <TableHead className="h-11">Added</TableHead>
               <TableHead className="h-11 pr-4">Last edited</TableHead>
             </TableRow>
@@ -57,7 +59,7 @@ function Clients() {
           <TableBody>
             {clients.length === 0 && (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={4} className="px-4 py-6 text-muted-foreground">
+                <TableCell colSpan={5} className="px-4 py-6 text-muted-foreground">
                   No clients yet. Add the first with New client.
                 </TableCell>
               </TableRow>
@@ -81,6 +83,16 @@ function Clients() {
                     </span>
                   ) : (
                     <span className="text-muted-foreground">{needs(client)}</span>
+                  )}
+                </TableCell>
+                <TableCell className="py-3 text-muted-foreground">
+                  {client.doubts.length === 0 ? (
+                    "None"
+                  ) : (
+                    <DoubtsBadge
+                      count={client.doubts.length}
+                      counted={client.doubts.length === 1 ? "fact" : "facts"}
+                    />
                   )}
                 </TableCell>
                 <TableCell className="py-3 text-muted-foreground">

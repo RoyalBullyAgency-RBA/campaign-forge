@@ -1,13 +1,25 @@
 import { createFileRoute, useHydrated, useRouter } from "@tanstack/react-router";
-import { Pencil } from "lucide-react";
+import { AlertCircle, Pencil } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { clientProfile, FACT_LENGTH, saveBusiness, type ClientProfile } from "@/functions/clients";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+  clientProfile,
+  DOUBT_LENGTH,
+  FACT_KEYS,
+  FACT_LENGTH,
+  saveBusiness,
+  type ClientProfile,
+  type Doubt,
+  type Doubts,
+  type FactKey,
+} from "@/functions/clients";
 import { APP_NAME } from "@/lib/app-name";
+import { doubtText, FACT_LABEL } from "@/lib/clients";
 import { showError } from "@/lib/show-error";
 import { cn } from "@/lib/utils";
 import { ActionForm } from "@/ui/action";
@@ -19,8 +31,9 @@ import { Panel, SettingRow } from "@/ui/page";
 const CARDS = ["business"] as const;
 type Card = (typeof CARDS)[number];
 
-// One client's Profile: whether it's ready for content, and its business facts. `?edit=business`
-// opens the Business card, as the Dashboard's "Add details" does.
+// One client's Profile: whether it's ready for content, and its business facts, any of which can
+// be marked Not sure with a note and a source. `?edit=business` opens the Business card, as the
+// Dashboard's "Add details" does.
 export const Route = createFileRoute("/_team/clients/$client/profile")({
   validateSearch: z.object({ edit: z.enum(CARDS).optional().catch(undefined) }),
   loader: async ({ params }) => {
@@ -67,10 +80,31 @@ function FactLabel({ children, optional }: { children: string; optional?: boolea
   );
 }
 
-/** A fact as it's held, or that it's not added yet: marked when content needs it. */
-function Fact({ value, needed }: { value: string | null; needed?: boolean }) {
+/** A fact as it's held, or that it's not added yet: marked when content needs it, or Not sure. */
+function Fact({
+  value,
+  needed,
+  doubt,
+}: {
+  value: string | null;
+  needed?: boolean;
+  doubt?: Doubt | undefined;
+}) {
   const box = "w-full rounded-md border px-3 py-1.5 text-sm";
-  if (value) return <p className={cn(box, "bg-background font-medium")}>{value}</p>;
+  if (value) {
+    return (
+      <div
+        className={cn(
+          box,
+          "flex items-center gap-2 bg-background font-medium",
+          doubt && "border-amber-400/70",
+        )}
+      >
+        <p className="min-w-0 flex-1 break-words">{value}</p>
+        {doubt && <DoubtMark doubt={doubt} />}
+      </div>
+    );
+  }
   if (needed) {
     return (
       <p className={cn(box, "border-dashed border-amber-400/60 text-amber-300")}>
@@ -81,7 +115,37 @@ function Fact({ value, needed }: { value: string | null; needed?: boolean }) {
   return <p className={cn(box, "border-dashed text-muted-foreground")}>Not added</p>;
 }
 
-type FactKey = keyof typeof FACT_LENGTH;
+/** A fact's Not sure mark: hovered or focused, it shows its note and its source. */
+function DoubtMark({ doubt }: { doubt: Doubt }) {
+  return (
+    <TooltipProvider delayDuration={150}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            aria-label={doubtText(doubt)}
+            className="-my-1 shrink-0 rounded-sm p-0.5 text-amber-300 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <AlertCircle className="h-4 w-4" aria-hidden />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent
+          side="top"
+          align="end"
+          className="max-w-xs space-y-0.5 border bg-popover px-3 py-2 text-sm text-popover-foreground"
+        >
+          <p className="text-xs font-medium text-amber-300">Not sure</p>
+          {doubt.note && <p className="font-medium">{doubt.note}</p>}
+          {doubt.source && (
+            <p>
+              <span className="text-muted-foreground">Source:</span> {doubt.source}
+            </p>
+          )}
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+}
 
 /** The Business card's facts, in the order it shows them. */
 const FACTS: {
@@ -95,32 +159,32 @@ const FACTS: {
 }[] = [
   {
     key: "businessName",
-    label: "Business name",
+    label: FACT_LABEL.businessName,
     description: "Spelled exactly as content should write it.",
     needed: true,
     placeholder: (client) => client.name,
   },
   {
     key: "phone",
-    label: "Phone",
+    label: FACT_LABEL.phone,
     needed: true,
     type: "tel",
     placeholder: () => "(217) 555-0100",
   },
   {
     key: "email",
-    label: "Email",
+    label: FACT_LABEL.email,
     type: "email",
     placeholder: () => "office@yourbusiness.com",
   },
   {
     key: "website",
-    label: "Website",
+    label: FACT_LABEL.website,
     placeholder: () => "yourbusiness.com",
   },
   {
     key: "address",
-    label: "Address",
+    label: FACT_LABEL.address,
     placeholder: () => "1200 River Rd, Springfield, IL 62701",
   },
 ];
@@ -134,6 +198,18 @@ const held = (client: ClientProfile): Facts => ({
   website: client.website ?? "",
   address: client.address ?? "",
 });
+
+const heldDoubts = (client: ClientProfile): Doubts =>
+  Object.fromEntries(client.doubts.map(({ fact, note, source }) => [fact, { note, source }]));
+
+/** Whether two sets of marks differ, as they'd be saved: without the spaces around a note. */
+const sameDoubts = (a: Doubts, b: Doubts): boolean =>
+  FACT_KEYS.every((fact) => {
+    const one = a[fact];
+    const other = b[fact];
+    if (!one || !other) return one === other;
+    return one.note.trim() === other.note.trim() && one.source.trim() === other.source.trim();
+  });
 
 const BUSINESS = {
   title: "Business",
@@ -164,7 +240,11 @@ function Business({ client }: { client: ClientProfile }) {
           description={fact.description}
         >
           <div className="w-full md:max-w-[32rem]">
-            <Fact value={held(client)[fact.key] || null} needed={fact.needed === true} />
+            <Fact
+              value={held(client)[fact.key] || null}
+              needed={fact.needed === true}
+              doubt={heldDoubts(client)[fact.key]}
+            />
           </div>
         </SettingRow>
       ))}
@@ -177,13 +257,25 @@ function BusinessForm({ client, close }: { client: ClientProfile; close: () => u
   const router = useRouter();
   const ready = useHydrated();
   // What was held when the card opened: a save is made over it, and Cancel goes back to it.
-  const [opened] = useState(() => ({ facts: held(client), version: client.version }));
+  const [opened] = useState(() => ({
+    facts: held(client),
+    doubts: heldDoubts(client),
+    version: client.version,
+  }));
   const [facts, setFacts] = useState(opened.facts);
-  const changed = FACTS.some((fact) => facts[fact.key].trim() !== opened.facts[fact.key]);
+  const [doubts, setDoubts] = useState(opened.doubts);
+  const changed =
+    FACTS.some((fact) => facts[fact.key].trim() !== opened.facts[fact.key]) ||
+    !sameDoubts(doubts, opened.doubts);
+
+  const doubt = (key: FactKey, to: Doubt | undefined) => {
+    const { [key]: _was, ...rest } = doubts;
+    setDoubts(to ? { ...rest, [key]: to } : rest);
+  };
 
   const save = async () => {
     const saved = await saveBusiness({
-      data: { id: client.id, version: opened.version, ...facts },
+      data: { id: client.id, version: opened.version, ...facts, doubts },
     });
     if (!saved.ok) {
       showError(saved.error);
@@ -212,6 +304,7 @@ function BusinessForm({ client, close }: { client: ClientProfile; close: () => u
       >
         {FACTS.map((fact) => {
           const id = `business-${fact.key}`;
+          const marked = doubts[fact.key];
           return (
             <SettingRow
               key={fact.key}
@@ -219,18 +312,79 @@ function BusinessForm({ client, close }: { client: ClientProfile; close: () => u
               label={<FactLabel optional={!fact.needed}>{fact.label}</FactLabel>}
               description={fact.description}
             >
-              <Input
-                id={id}
-                type={fact.type ?? "text"}
-                className="h-9 w-full md:max-w-[32rem]"
-                // The client's details, not the person's own: no browser fills them in.
-                autoComplete="off"
-                maxLength={FACT_LENGTH[fact.key]}
-                placeholder={fact.placeholder(client)}
-                disabled={!ready}
-                value={facts[fact.key]}
-                onChange={(event) => setFacts({ ...facts, [fact.key]: event.target.value })}
-              />
+              <div className="w-full space-y-2 md:max-w-[32rem]">
+                <div className="flex items-center gap-2">
+                  <Input
+                    id={id}
+                    type={fact.type ?? "text"}
+                    className={cn("h-9 min-w-0 flex-1", marked && "border-amber-400/70")}
+                    // The client's details, not the person's own: no browser fills them in.
+                    autoComplete="off"
+                    maxLength={FACT_LENGTH[fact.key]}
+                    placeholder={fact.placeholder(client)}
+                    disabled={!ready}
+                    value={facts[fact.key]}
+                    onChange={(event) => setFacts({ ...facts, [fact.key]: event.target.value })}
+                  />
+                  {marked ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      aria-label="Not sure: take the mark off"
+                      className="h-9 shrink-0 border-amber-400/60 bg-amber-400/10 text-amber-300 hover:bg-amber-400/20 hover:text-amber-200"
+                      disabled={!ready}
+                      onClick={() => doubt(fact.key, undefined)}
+                    >
+                      <AlertCircle aria-hidden />
+                      Not sure
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Mark not sure"
+                      title="Mark not sure"
+                      className="h-9 w-9 shrink-0 text-muted-foreground"
+                      disabled={!ready}
+                      onClick={() => doubt(fact.key, { note: "", source: "" })}
+                    >
+                      <AlertCircle aria-hidden />
+                    </Button>
+                  )}
+                </div>
+                {marked && (
+                  <div
+                    role="group"
+                    aria-label={`${fact.label}: not sure`}
+                    className="grid gap-2 border-l-2 border-amber-400/70 pl-3 sm:grid-cols-2"
+                  >
+                    <Input
+                      aria-label="Not sure: note"
+                      className="h-9"
+                      autoComplete="off"
+                      maxLength={DOUBT_LENGTH}
+                      placeholder="What's in doubt"
+                      disabled={!ready}
+                      value={marked.note}
+                      onChange={(event) => doubt(fact.key, { ...marked, note: event.target.value })}
+                    />
+                    <Input
+                      aria-label="Not sure: source"
+                      className="h-9"
+                      autoComplete="off"
+                      maxLength={DOUBT_LENGTH}
+                      placeholder="Where it came from"
+                      disabled={!ready}
+                      value={marked.source}
+                      onChange={(event) =>
+                        doubt(fact.key, { ...marked, source: event.target.value })
+                      }
+                    />
+                  </div>
+                )}
+              </div>
             </SettingRow>
           );
         })}
