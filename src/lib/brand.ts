@@ -20,8 +20,11 @@ export const LOGO_ACCEPT = "image/png,image/jpeg,image/webp,image/svg+xml,.svg";
 /** The largest logo the logos bucket takes. */
 export const LOGO_BYTES = 5 * 1024 * 1024;
 
-/** How much of a file is read to tell what it is. */
-export const HEAD_BYTES = 1024;
+/**
+ * How much of a file is read to tell what it is: enough for what an SVG can have before its <svg>
+ * tag, such as a licence in a comment or the ENTITY declarations Adobe Illustrator writes.
+ */
+export const HEAD_BYTES = 64 * 1024;
 
 /** The longest a logo's file name is kept. */
 export const LOGO_NAME_LENGTH = 200;
@@ -31,19 +34,66 @@ const starts = (head: Uint8Array, bytes: readonly number[], at = 0): boolean =>
 
 const ascii = (text: string): number[] => [...text].map((letter) => letter.charCodeAt(0));
 
+/** Just past the first `close` at or after `from`, or -1 when the text ends before one. */
+function past(text: string, from: number, close: string): number {
+  const at = text.indexOf(close, from);
+  return at === -1 ? -1 : at + close.length;
+}
+
+/** The first place at or after `from` that isn't XML's whitespace. */
+function pastSpace(text: string, from: number): number {
+  let at = from;
+  while (at < text.length && " \t\r\n".includes(text.charAt(at))) at += 1;
+  return at;
+}
+
 /**
- * An SVG's opening, past any XML declaration, comments and doctype before its <svg> tag. The
- * decoder drops a byte order mark before it.
+ * Just past the `>` that closes the doctype opened at `from`, or -1 when the text ends first. A
+ * quoted literal, and a comment or processing instruction in its internal subset (`[ ... ]`), can
+ * hold a `>` or a `]` that closes nothing.
  */
-const SVG_OPENING =
-  /^\s*(?:<\?xml[^>]*\?>\s*)?(?:<!--[\s\S]*?-->\s*)*(?:<!DOCTYPE\s+svg[^>]*>\s*)?(?:<!--[\s\S]*?-->\s*)*<svg[\s>/]/i;
+function pastDoctype(text: string, from: number): number {
+  let at = from + "<!DOCTYPE".length;
+  let subset = false;
+  while (at !== -1 && at < text.length) {
+    const char = text.charAt(at);
+    if (char === '"' || char === "'") at = past(text, at + 1, char);
+    else if (subset && text.startsWith("<!--", at)) at = past(text, at + 4, "-->");
+    else if (subset && text.startsWith("<?", at)) at = past(text, at + 2, "?>");
+    else if (char === ">" && !subset) return at + 1;
+    else {
+      if (char === "[") subset = true;
+      if (char === "]") subset = false;
+      at += 1;
+    }
+  }
+  return -1;
+}
+
+/**
+ * Whether a text is an SVG: its first tag is <svg>, past the XML prolog before it (an XML
+ * declaration, comments, processing instructions and a doctype, with or without an internal
+ * subset). Read in one pass, so no file can make it slow. The decoder drops a byte order mark
+ * before it.
+ */
+function isSvg(text: string): boolean {
+  let at = 0;
+  while (at !== -1) {
+    at = pastSpace(text, at);
+    if (text.startsWith("<?", at)) at = past(text, at + 2, "?>");
+    else if (text.startsWith("<!--", at)) at = past(text, at + 4, "-->");
+    else if (text.slice(at, at + 9).toUpperCase() === "<!DOCTYPE") at = pastDoctype(text, at);
+    else return /^<svg[ \t\r\n/>]/i.test(text.slice(at, at + 5));
+  }
+  return false;
+}
 
 /** What kind of image a file is, from its first bytes (HEAD_BYTES of them), or null if it's none. */
 export function logoType(head: Uint8Array): LogoType | null {
   if (starts(head, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return "image/png";
   if (starts(head, [0xff, 0xd8, 0xff])) return "image/jpeg";
   if (starts(head, ascii("RIFF")) && starts(head, ascii("WEBP"), 8)) return "image/webp";
-  if (SVG_OPENING.test(new TextDecoder().decode(head))) return "image/svg+xml";
+  if (isSvg(new TextDecoder().decode(head))) return "image/svg+xml";
   return null;
 }
 
