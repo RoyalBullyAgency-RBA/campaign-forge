@@ -1,10 +1,16 @@
 import { createFileRoute, useHydrated, useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { changePassword, NAME_LENGTH, PASSWORD_LENGTH, saveName } from "@/functions/account";
+import {
+  changeEmail,
+  changePassword,
+  NAME_LENGTH,
+  PASSWORD_LENGTH,
+  saveName,
+} from "@/functions/account";
 import { showError } from "@/lib/show-error";
 import { ActionForm } from "@/ui/action";
 import { APP_NAME } from "@/lib/app-name";
@@ -12,7 +18,8 @@ import { useMe } from "@/ui/me-context";
 import { useSignOut } from "@/ui/use-sign-out";
 import { Panel, SettingRow } from "@/ui/page";
 
-// A teammate's own account: how they appear to the team, their password, and signing out.
+// A teammate's own account: how they appear to the team, their email, their password, and signing
+// out. The link sent to a new email lands here.
 export const Route = createFileRoute("/_team/settings/account")({
   head: () => ({ meta: [{ title: `Account · ${APP_NAME}` }] }),
   component: Account,
@@ -28,20 +35,57 @@ function Account() {
   );
 }
 
+/**
+ * What the auth server put after the # of the address it sent back here from an email's link: a
+ * session this page doesn't use, or why the link didn't work. It comes off the address, so the
+ * session's tokens aren't left in it, and a failure is shown.
+ */
+function useLandingFromLink() {
+  useEffect(() => {
+    const { hash, pathname, search } = window.location;
+    if (hash === "") return;
+    window.history.replaceState(window.history.state, "", pathname + search);
+    const said = new URLSearchParams(hash.slice(1));
+    const failed = said.get("error_description");
+    if (failed) showError(failed);
+    const message = said.get("message");
+    if (message) toast(message);
+  }, []);
+}
+
 function NameAndEmail() {
   const me = useMe();
   const router = useRouter();
   const ready = useHydrated();
+  useLandingFromLink();
+  // Once a link has gone to a new email, that's the one shown, until it's opened.
+  const asked = me.newEmail ?? me.email;
   const [name, setName] = useState(me.name);
+  const [email, setEmail] = useState(asked);
   const typed = name.trim();
+  const typedEmail = email.trim();
+  const nameChanged = typed !== me.name;
+  const emailChanged = typedEmail !== "" && typedEmail !== asked && typedEmail !== me.email;
 
   const save = async () => {
-    const saved = await saveName({ data: { name: typed, version: me.version } });
-    if (!saved.ok) {
-      showError(saved.error);
-      return;
+    if (nameChanged) {
+      const saved = await saveName({ data: { name: typed, version: me.version } });
+      if (!saved.ok) {
+        showError(saved.error);
+        return;
+      }
     }
-    // The frame and this page read the teammate again, so the sidebar shows the new name.
+    if (emailChanged) {
+      const sent = await changeEmail({ data: { email: typedEmail } });
+      if (!sent.ok) {
+        // A name saved first is shown as saved, and its new version is read for the next save.
+        if (nameChanged) await router.invalidate();
+        showError(sent.error);
+        return;
+      }
+    }
+    // The frame and this page read the teammate again, so the sidebar shows the new name and
+    // this page the email a link went to.
     await router.invalidate();
     toast.success("Account saved");
   };
@@ -52,7 +96,11 @@ function NameAndEmail() {
         title="Account"
         description="How you appear to the team, and where sign-in links go."
         footer={
-          <Button type="submit" size="sm" disabled={typed === "" || typed === me.name}>
+          <Button
+            type="submit"
+            size="sm"
+            disabled={typed === "" || (!nameChanged && !emailChanged)}
+          >
             Save account
           </Button>
         }
@@ -68,8 +116,26 @@ function NameAndEmail() {
             onChange={(event) => setName(event.target.value)}
           />
         </SettingRow>
-        <SettingRow label="Email">
-          <span className="truncate text-sm">{me.email}</span>
+        <SettingRow
+          label="Email"
+          htmlFor="account-email"
+          description={
+            <span className="wrap-anywhere">
+              {me.newEmail
+                ? `We sent a link to ${me.newEmail}. Until it's opened, you sign in with ${me.email}.`
+                : "If you change it, we send a confirmation link to the new address first."}
+            </span>
+          }
+        >
+          <Input
+            id="account-email"
+            type="email"
+            className="h-9 md:max-w-xs"
+            autoComplete="email"
+            disabled={!ready}
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
         </SettingRow>
       </Panel>
     </ActionForm>

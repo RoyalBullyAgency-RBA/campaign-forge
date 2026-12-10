@@ -1,10 +1,11 @@
-// A teammate's own account: their name and their password.
+// A teammate's own account: their name, their email and their password.
 import { createServerFn } from "@tanstack/react-start";
+import { getRequestHost, getRequestProtocol } from "@tanstack/react-start/server";
 import { z } from "zod";
 
 import { failure, success, type Result } from "@/lib/result";
 import { maybe } from "@/server/db";
-import { nobody, refused, signedIn, startSession, type Person } from "@/server/session";
+import { nobody, ownAccount, refused, signedIn, startSession, type Person } from "@/server/session";
 
 /** The fewest characters a new password has. */
 export const PASSWORD_LENGTH = 8;
@@ -35,6 +36,28 @@ export const saveName = createServerFn({ method: "POST" })
     );
     if (!saved) {
       return failure("Your account was changed somewhere else first. Reload the page to see it.");
+    }
+    return success(null);
+  });
+
+/** Account, on the site this request came to: where the link sent to a new email lands. */
+function accountPage(): string {
+  const protocol = getRequestProtocol({ xForwardedProto: true });
+  const host = getRequestHost({ xForwardedHost: true });
+  return `${protocol}://${host}/settings/account`;
+}
+
+export const changeEmail = createServerFn({ method: "POST" })
+  .validator(z.object({ email: z.email() }))
+  .handler(async ({ data }): Promise<Result<null>> => {
+    const person = await someone();
+    // The auth server keeps the email as it is and sends a link to the new address. The change
+    // happens when the link is opened, wherever it's opened, and then lands on Account.
+    const auth = await ownAccount(person);
+    const asked = await auth.updateUser({ email: data.email }, { emailRedirectTo: accountPage() });
+    if (asked.error) {
+      if (refused(asked.error)) return failure(asked.error.message);
+      throw new Error(asked.error.message);
     }
     return success(null);
   });

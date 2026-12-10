@@ -20,8 +20,27 @@ const KEPT = 400 * 24 * 60 * 60;
 /** A session the auth server gave: what the cookies hold. */
 export type Tokens = { access_token: string; refresh_token: string };
 
-/** Someone signed in, and a database client acting as them. */
-export type Person = { id: string; email: string; db: Db };
+/**
+ * Someone signed in, and a database client acting as them. `newEmail` is the address they asked
+ * to change to, until they open the link sent to it; their session is what the cookies hold.
+ */
+export type Person = {
+  id: string;
+  email: string;
+  newEmail: string | null;
+  db: Db;
+  session: Tokens;
+};
+
+type User = { id: string; email?: string | undefined; new_email?: string | undefined };
+
+const person = (user: User, session: Tokens): Person => ({
+  id: user.id,
+  email: user.email ?? "",
+  newEmail: user.new_email ?? null,
+  db: dbAs(session.access_token),
+  session,
+});
 
 /** What the auth server answers a call with when it fails. */
 type AuthFailure = { message: string; status?: number | undefined; code?: string | undefined };
@@ -60,9 +79,10 @@ export const startSession = keep;
 export async function signedIn(): Promise<Person | null> {
   const access = getCookie(ACCESS);
   if (access) {
-    const db = dbAs(access);
-    const { data, error } = await db.auth.getUser(access);
-    if (!error) return { id: data.user.id, email: data.user.email ?? "", db };
+    const { data, error } = await dbAs(access).auth.getUser(access);
+    if (!error) {
+      return person(data.user, { access_token: access, refresh_token: getCookie(REFRESH) ?? "" });
+    }
     if (!refused(error)) throw new Error(error.message);
   }
   const refresh = getCookie(REFRESH);
@@ -77,11 +97,19 @@ export async function signedIn(): Promise<Person | null> {
     return null;
   }
   keep(data.session);
-  return {
-    id: data.user.id,
-    email: data.user.email ?? "",
-    db: dbAs(data.session.access_token),
-  };
+  return person(data.user, data.session);
+}
+
+/**
+ * The auth server's client acting as this person, for a change to their own account that only
+ * they may ask for. Their session stays as it was: the access token is the one just checked, so
+ * nothing is refreshed.
+ */
+export async function ownAccount(who: Person): Promise<Db["auth"]> {
+  const auth = nobody().auth;
+  const { error } = await auth.setSession(who.session);
+  if (error) throw new Error(error.message);
+  return auth;
 }
 
 /** Ends this request's session, on the auth server and in the browser. */

@@ -11,8 +11,17 @@ import { endSession, nobody, refused, signedIn, startSession } from "@/server/se
 
 export type Role = Database["public"]["Enums"]["team_role"];
 
-/** A teammate as the frame and their Account show them. */
-export type Me = { name: string; email: string; role: Role; version: number };
+/**
+ * A teammate as the frame and their Account show them. `newEmail` is the address they asked to
+ * change to, until they open the link sent to it.
+ */
+export type Me = {
+  name: string;
+  email: string;
+  newEmail: string | null;
+  role: Role;
+  version: number;
+};
 
 /** Who is on this page: nobody, an account that isn't on the team, or a teammate. */
 export type Who =
@@ -43,7 +52,7 @@ export const whoAmI = createServerFn({ method: "GET" }).handler(async (): Promis
   return {
     signedIn: true,
     email: person.email,
-    me: row ? { ...row, email: person.email } : null,
+    me: row ? { ...row, email: person.email, newEmail: person.newEmail } : null,
     sidebarShown: getCookie(SIDEBAR_COOKIE) !== "hidden",
     timeZone: timeZone(),
   };
