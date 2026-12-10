@@ -9,9 +9,11 @@ import {
   CHAIN,
   CLOCK_IN_TESTS,
   EARLY_READS,
+  MOTION_IN_JOURNEYS,
   PARTIAL_READS,
   RAW_CONTROLS,
   RERUNS,
+  SCRIPTED_MOTION,
   SHARED_STATE,
   SLEEPS,
   STALE_REFRESHES,
@@ -105,6 +107,26 @@ const cases: Case[] = [
       "test('reads', async () => { let user = await newUser(); user = await newUser(); });",
       "const asked = [];",
     ],
+  },
+  {
+    name: "a journey that turns motion back on",
+    list: MOTION_IN_JOURNEYS,
+    fails: [
+      "await page.emulateMedia({ reducedMotion: 'no-preference' });",
+      "const context = await browser.newContext({ reducedMotion: 'no-preference' });",
+      "test.use({ reducedMotion: null });",
+      'test.use({ "reducedMotion": "no-preference" });',
+    ],
+    passes: ["const context = await browser.newContext();", "await page.goto('/dashboard');"],
+  },
+  {
+    name: "an animation run from a script",
+    list: SCRIPTED_MOTION,
+    fails: [
+      "element.animate([{ opacity: 0 }, { opacity: 1 }], 200);",
+      "ref.current?.animate({ transform: ['none', 'scale(1.1)'] }, { duration: 300 });",
+    ],
+    passes: ['<div className="animate-in fade-in" />;', "element.classList.add('open');"],
   },
   {
     name: "a read of the page that doesn't wait",
