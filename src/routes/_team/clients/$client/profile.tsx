@@ -1,6 +1,6 @@
 import { createFileRoute, useHydrated, useRouter } from "@tanstack/react-router";
 import { AlertCircle, Pencil } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 
@@ -28,11 +28,13 @@ import { ClientHeading } from "@/ui/client-parts";
 import { Panel, SettingRow } from "@/ui/page";
 import { NEW_PERSON, PeopleSection } from "@/ui/people";
 
+/** The Profile's cards that aren't a person's. */
+const NAMED_CARD = z.enum(["business", "brand", NEW_PERSON]);
 /**
  * The Profile's cards a person opens to change: Business, Brand, a new person's, or a person's,
  * by their id. One is open at a time.
  */
-const CARD = z.union([z.enum(["business", "brand", NEW_PERSON]), z.uuid()]);
+const CARD = z.union([NAMED_CARD, z.uuid()]);
 type Card = z.infer<typeof CARD>;
 
 // One client's Profile: whether it's ready for content, its business facts, any of which can be
@@ -51,12 +53,25 @@ export const Route = createFileRoute("/_team/clients/$client/profile")({
   component: Profile,
 });
 
-/** Which card is open, and opening or closing one. The address holds it, so a link opens one. */
+/**
+ * Which card is open, and opening or closing one. The address holds it, so a link opens one.
+ * Only a card the Profile shows can be open: an address naming a person the client doesn't have,
+ * such as one a teammate removed, opens nothing, and the address is put back to nothing open.
+ */
 function useOpenCard() {
-  const open = Route.useSearch().edit ?? null;
+  const asked = Route.useSearch().edit ?? null;
+  const people = Route.useLoaderData();
   const navigate = Route.useNavigate();
   const show = (card: Card | null) =>
     navigate({ search: card ? { edit: card } : {}, replace: true, resetScroll: false });
+  const shown =
+    asked === null ||
+    NAMED_CARD.safeParse(asked).success ||
+    people.some((person) => person.id === asked);
+  const open = shown ? asked : null;
+  useEffect(() => {
+    if (!shown) void show(null);
+  });
   return { open, show };
 }
 
