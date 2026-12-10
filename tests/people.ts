@@ -1,5 +1,6 @@
 // People a test puts on a client of its own, as a teammate would have added them on its Profile:
-// a name, a title, photos kept in the photos bucket, and a voice from the ElevenLabs account.
+// a name, a title, photos kept in the photos bucket, a voice from the ElevenLabs account, and how
+// their name is said.
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 
@@ -24,6 +25,8 @@ export type NewPerson = {
   /** Their voice, one of the fake account's. */
   voice: FakeVoice;
   photos?: Photo[];
+  /** How their name is said, typed the way it sounds, when it isn't read as written. */
+  sayAs?: string;
 };
 
 /** A person on this client, added after any it already has. Their id. */
@@ -48,6 +51,7 @@ export async function newPerson(client: string, person: NewPerson): Promise<stri
       voice_name: person.voice.name,
       voice_kind: kindOf(person.voice.category),
       photos,
+      say_as: person.sayAs ?? null,
     })
     .select("id")
     .single();

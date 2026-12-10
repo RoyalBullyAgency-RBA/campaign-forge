@@ -1,12 +1,16 @@
 // ElevenLabs, as the app's door (src/server/services/elevenlabs.ts) calls it: the agency
 // account's voices, listed a page at a time (GET /v2/voices) or one by its id (GET /v1/voices/:id),
-// and each voice's preview, which the browser plays from the address the voice names. Every call
-// needs the key the app was started with. Nothing here is billed or leaves this machine.
+// each voice's preview, which the browser plays from the address the voice names, and text read
+// aloud in one of the account's voices with a model (POST /v1/text-to-speech/:voice_id). Every
+// call but a preview needs the key the app was started with. Nothing here is billed or leaves
+// this machine.
 //
-// A journey says which voices the account holds with `holds()`, and asks which previews the
-// browser played with `previewsPlayed()`. Until a journey says, the account holds a few of
-// ElevenLabs' own stock voices, so `node scripts/dev.ts` has some to pick.
+// A journey says which voices the account holds with `holds()`, asks which previews the browser
+// played with `previewsPlayed()`, and what the app had read aloud with `spoken()`. Until a journey
+// says, the account holds a few of ElevenLabs' own stock voices, so `node scripts/dev.ts` has some
+// to pick.
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { z } from "zod";
 
 import type { Fake } from "../support/fakes.ts";
 
@@ -47,8 +51,15 @@ const STOCK: FakeVoice[] = [
   },
 ];
 
-/** The account as it is now, changed only by a journey's call. */
-const account: { voices: FakeVoice[]; played: string[] } = { voices: STOCK, played: [] };
+/** Text the app had read aloud: in which voice, with which model, and the words. */
+export type Spoken = { voice: string; model: string; text: string };
+
+/** The account as it is now, changed only by a journey's or the app's call. */
+const account: { voices: FakeVoice[]; played: string[]; spoken: Spoken[] } = {
+  voices: STOCK,
+  played: [],
+  spoken: [],
+};
 
 /** A third of a second of a quiet tone, as a WAV: what every preview plays. */
 function tone(): Buffer {
@@ -75,6 +86,16 @@ function tone(): Buffer {
 
 const PREVIEW = tone();
 
+/** What ElevenLabs is asked to read aloud. */
+const SPEECH = z.object({ text: z.string().min(1), model_id: z.string().min(1) });
+
+/** A request's body, read whole. */
+async function bodyOf(request: IncomingMessage): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of request) chunks.push(Buffer.from(chunk as Uint8Array));
+  return Buffer.concat(chunks).toString("utf8");
+}
+
 /** A voice as ElevenLabs answers with it, its preview at this fake's own address. */
 const asAnswered = (voice: FakeVoice, here: string) => ({
   voice_id: voice.voice_id,
@@ -90,7 +111,7 @@ function json(response: ServerResponse, status: number, body: unknown) {
   response.end(JSON.stringify(body));
 }
 
-function answer(request: IncomingMessage, response: ServerResponse) {
+async function answer(request: IncomingMessage, response: ServerResponse) {
   const here = `http://${request.headers.host ?? "127.0.0.1"}`;
   const url = new URL(request.url ?? "/", here);
 
@@ -143,6 +164,28 @@ function answer(request: IncomingMessage, response: ServerResponse) {
     return;
   }
 
+  const speaker = /^\/v1\/text-to-speech\/([^/]+)$/.exec(url.pathname)?.[1];
+  if (request.method === "POST" && speaker !== undefined) {
+    if (!account.voices.some((voice) => voice.voice_id === speaker)) {
+      json(response, 404, {
+        detail: {
+          status: "voice_not_found",
+          message: `A voice with the voice_id ${speaker} was not found.`,
+        },
+      });
+      return;
+    }
+    const asked = SPEECH.safeParse(JSON.parse(await bodyOf(request)));
+    if (!asked.success) {
+      json(response, 422, { detail: { status: "invalid_request", message: asked.error.message } });
+      return;
+    }
+    account.spoken.push({ voice: speaker, model: asked.data.model_id, text: asked.data.text });
+    response.writeHead(200, { "content-type": "audio/wav", "content-length": PREVIEW.length });
+    response.end(PREVIEW);
+    return;
+  }
+
   json(response, 404, { detail: { status: "not_found", message: "Not found" } });
 }
 
@@ -150,12 +193,17 @@ function answer(request: IncomingMessage, response: ServerResponse) {
 type ElevenLabs = Fake & {
   holds: (voices: FakeVoice[]) => void;
   previewsPlayed: () => string[];
+  spoken: () => Spoken[];
 };
 
 export const elevenLabs: ElevenLabs = {
   name: "ELEVENLABS",
   serve: async (port: number) => {
-    const server = createServer(answer);
+    const server = createServer((request, response) => {
+      answer(request, response).catch((error: unknown) => {
+        json(response, 500, { detail: { status: "fake_failed", message: String(error) } });
+      });
+    });
     await new Promise<void>((listening) => server.listen(port, "127.0.0.1", listening));
     return {
       close: () =>
@@ -167,14 +215,23 @@ export const elevenLabs: ElevenLabs = {
   },
   settings: (url: string) => ({ ELEVENLABS_URL: url, ELEVENLABS_API_KEY: KEY }),
 
-  /** The account holds these voices, in this order, and no others. No preview has been played. */
+  /**
+   * The account holds these voices, in this order, and no others. No preview has been played and
+   * nothing has been read aloud.
+   */
   holds(voices: FakeVoice[]): void {
     account.voices = voices;
     account.played = [];
+    account.spoken = [];
   },
 
   /** Each voice whose preview the browser played since the account was last given its voices. */
   previewsPlayed(): string[] {
     return [...account.played];
+  },
+
+  /** What the app had read aloud since the account was last given its voices, in order. */
+  spoken(): Spoken[] {
+    return [...account.spoken];
   },
 };

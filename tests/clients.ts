@@ -50,3 +50,12 @@ export async function newClient(by: Account, name: string, facts: Facts = {}): P
   if (error) throw new Error(error.message);
   return data.id;
 }
+
+/** The ElevenLabs model every voice-over and Hear it for this client uses from now on. */
+export async function setVoiceModel(
+  client: string,
+  model: Database["public"]["Enums"]["voice_model"],
+): Promise<void> {
+  const { error } = await admin().from("clients").update({ voice_model: model }).eq("id", client);
+  if (error) throw new Error(error.message);
+}

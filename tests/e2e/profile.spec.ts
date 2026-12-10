@@ -1,9 +1,10 @@
 // One client's Profile, past its business facts: its Brand, a logo for light backgrounds and one
-// for dark, and its colours, each with its role; and its People, each with photos and a voice
-// from the agency's ElevenLabs account, which is its fake here (tests/fakes/elevenlabs.ts).
+// for dark, and its colours, each with its role; and its People, each with photos, a voice from
+// the agency's ElevenLabs account, which is its fake here (tests/fakes/elevenlabs.ts), and how
+// their name is said.
 import type { Locator } from "@playwright/test";
 
-import { newClient, ownName } from "../clients";
+import { newClient, ownName, setVoiceModel } from "../clients";
 import { elevenLabs } from "../fakes/elevenlabs.ts";
 import { newPerson } from "../people";
 import { newTeammate, type Account } from "../team";
@@ -101,7 +102,10 @@ test("An owner who picks a file that isn't an image for a logo is told it isn't 
   await shot("not-an-image");
 });
 
-/** Riverside Roofing, ready for content, with Dale, Marisol and Rivet the beaver on it. */
+/**
+ * Riverside Roofing, ready for content, with Dale, Marisol and Rivet the beaver on it. Marisol's
+ * name is said the way it's typed to sound; the others' are read as written.
+ */
 async function riverside(owner: Account): Promise<{ id: string; name: string }> {
   const name = ownName("Riverside Roofing");
   const id = await newClient(owner, name, {
@@ -119,6 +123,7 @@ async function riverside(owner: Account): Promise<{ id: string; name: string }> 
     title: "Office manager",
     voice: SARAH,
     photos: photos("marisol-front.png", "marisol-three-quarter.png", "marisol-front-desk.png"),
+    sayAs: "mar-ee-SOLE VAY-guh",
   });
   await newPerson(id, {
     name: "Rivet the beaver",
@@ -310,4 +315,119 @@ test("An owner removes a person from a client after being asked first", async ({
   );
   await expect(section(page, "Business")).toContainText("Riverside Roofing & Gutters");
   await expect(section(page, "Business")).toContainText("(217) 555-0148");
+});
+
+test("An owner hears how a name is said and types how it sounds when it is said wrong", async ({
+  page,
+  shot,
+}) => {
+  elevenLabs.holds(ACCOUNT);
+  const owner = await newTeammate("Stefan", "owner");
+  const { id } = await riverside(owner);
+  await page.goto(`/clients/${id}/profile`);
+  await signIn(page, owner);
+  await personCard(page, "Dale Whitaker").getByRole("button", { name: "Edit" }).click();
+  const card = personCard(page, "Editing Dale Whitaker");
+  const hear = card.getByRole("button", { name: "Hear it" });
+  await expect(card.getByText("Eleven v4.", { exact: true })).toBeVisible();
+  await expect(card.getByText("Said wrong?")).toBeVisible();
+  await photosShown(card, 3);
+  await hear.scrollIntoViewIfNeeded();
+  await shot("before-hearing");
+
+  await hear.click();
+  // Dale's voice read his name, with the client's voice model.
+  await expect
+    .poll(() => elevenLabs.spoken())
+    .toEqual([{ voice: ERIC.voice_id, model: "eleven_v4", text: "This is Dale Whitaker." }]);
+  await expect(card.getByText("Heard: This is Dale Whitaker.")).toBeVisible();
+  await expect(card.getByText("Said wrong?")).toBeVisible();
+  await shot("heard-said-wrong");
+
+  await card.getByRole("button", { name: "Type it the way it sounds" }).click();
+  const sayAs = card.getByRole("textbox", { name: /Say it like/ });
+  await expect(sayAs).toBeFocused();
+  await sayAs.fill("dayl WIT-ih-ker");
+  // Enter plays it, and saves nothing.
+  await sayAs.press("Enter");
+  await expect(card.getByText("Heard: This is dayl WIT-ih-ker.")).toBeVisible();
+  await sayAs.fill("dayl WIT-uh-ker");
+  await hear.click();
+  await expect(card.getByText("Heard: This is dayl WIT-uh-ker.")).toBeVisible();
+  await expect
+    .poll(() => elevenLabs.spoken())
+    .toEqual(
+      ["This is Dale Whitaker.", "This is dayl WIT-ih-ker.", "This is dayl WIT-uh-ker."].map(
+        (text) => ({ voice: ERIC.voice_id, model: "eleven_v4", text }),
+      ),
+    );
+  await expect(card.getByText(/Tried:\s*dayl WIT-ih-ker/)).toBeVisible();
+  await expect(card.getByRole("button", { name: "Save person" })).toBeEnabled();
+  await shot("typed-how-it-sounds");
+
+  await card.getByRole("button", { name: "Save person" }).click();
+  await toasted(page, "Person saved");
+  const dale = personCard(page, "Dale Whitaker");
+  await expect(dale).toContainText(/Said as\s*dayl WIT-uh-ker/);
+  await expect(dale.getByText("Eleven v4.", { exact: true })).toBeVisible();
+  await dale.getByText("Said as").scrollIntoViewIfNeeded();
+  await shot("said-as-saved");
+
+  // The respelling is what Hear it plays from now on, once the Profile is loaded again too.
+  await page.reload();
+  await expect(dale).toContainText(/Said as\s*dayl WIT-uh-ker/);
+  await dale.getByRole("button", { name: "Hear it" }).click();
+  await expect(dale.getByText("Heard: This is dayl WIT-uh-ker.")).toBeVisible();
+  await expect
+    .poll(() => elevenLabs.spoken().at(-1))
+    .toEqual({ voice: ERIC.voice_id, model: "eleven_v4", text: "This is dayl WIT-uh-ker." });
+});
+
+test("An owner sets a name back to being read as written", async ({ page, shot }) => {
+  elevenLabs.holds(ACCOUNT);
+  const owner = await newTeammate("Stefan", "owner");
+  const { id } = await riverside(owner);
+  await page.goto(`/clients/${id}/profile`);
+  await signIn(page, owner);
+  const marisol = personCard(page, "Marisol Vega");
+  await expect(marisol).toContainText(/Said as\s*mar-ee-SOLE VAY-guh/);
+  await photosShown(marisol, 3);
+  await marisol.getByText("Said as").scrollIntoViewIfNeeded();
+  await shot("said-as-respelling");
+
+  await marisol.getByRole("button", { name: "Edit" }).click();
+  const card = personCard(page, "Editing Marisol Vega");
+  const sayAs = card.getByRole("textbox", { name: /Say it like/ });
+  await expect(sayAs).toHaveValue("mar-ee-SOLE VAY-guh");
+  await card.getByRole("button", { name: "Read it as written instead" }).click();
+  await expect(sayAs).toHaveCount(0);
+  const typeIt = card.getByRole("button", { name: "Type it the way it sounds" });
+  await expect(typeIt).toBeVisible();
+  await expect(card.getByRole("button", { name: "Save person" })).toBeEnabled();
+  await typeIt.scrollIntoViewIfNeeded();
+  await shot("read-as-written-chosen");
+
+  await card.getByRole("button", { name: "Save person" }).click();
+  await toasted(page, "Person saved");
+  await expect(marisol).toContainText(/Said as\s*Read as written\./);
+  await marisol.getByText("Said as").scrollIntoViewIfNeeded();
+  await shot("read-as-written-saved");
+
+  // Hear it reads her name as it's written now.
+  await marisol.getByRole("button", { name: "Hear it" }).click();
+  await expect(marisol.getByText("Heard: This is Marisol Vega.")).toBeVisible();
+  await expect
+    .poll(() => elevenLabs.spoken())
+    .toEqual([{ voice: SARAH.voice_id, model: "eleven_v4", text: "This is Marisol Vega." }]);
+
+  // Once the client's Settings pick another voice model, Hear it uses that one.
+  await setVoiceModel(id, "eleven_v3");
+  await page.reload();
+  await expect(marisol).toContainText(/Said as\s*Read as written\./);
+  await expect(marisol.getByText("Eleven v3.", { exact: true })).toBeVisible();
+  await marisol.getByRole("button", { name: "Hear it" }).click();
+  await expect(marisol.getByText("Heard: This is Marisol Vega.")).toBeVisible();
+  await expect
+    .poll(() => elevenLabs.spoken().at(-1))
+    .toEqual({ voice: SARAH.voice_id, model: "eleven_v3", text: "This is Marisol Vega." });
 });
