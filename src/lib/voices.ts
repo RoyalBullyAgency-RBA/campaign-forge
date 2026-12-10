@@ -1,0 +1,70 @@
+// A voice in the agency's ElevenLabs account, as the app shows one: its name, what kind it is, a
+// line about how it sounds, and where ElevenLabs keeps its preview. Finding one in the account's
+// list, by words in it and by its kind.
+
+/** What kind a voice is, by how it came to be in the account. */
+export const VOICE_KINDS = ["cloned", "default", "designed", "library"] as const;
+export type VoiceKind = (typeof VOICE_KINDS)[number];
+
+export const KIND_LABEL: Record<VoiceKind, string> = {
+  cloned: "Cloned",
+  default: "Default",
+  designed: "Designed",
+  library: "From library",
+};
+
+/**
+ * A voice's kind from ElevenLabs' `category`: a clone is Cloned, its own stock voices are Default,
+ * one designed from a description is Designed, and any other was added from its Voice Library.
+ */
+export function kindOf(category: string): VoiceKind {
+  switch (category) {
+    case "cloned":
+      return "cloned";
+    case "premade":
+      return "default";
+    case "generated":
+      return "designed";
+    default:
+      return "library";
+  }
+}
+
+/** A voice as the app shows it. */
+export type Voice = {
+  /** ElevenLabs' id for it. */
+  id: string;
+  name: string;
+  kind: VoiceKind;
+  /** How it sounds, in a line: "Southern US, male, old. Added from the Voice Library". */
+  about: string;
+  /** ElevenLabs' own recording of it, which costs nothing to play, or null when it has none. */
+  preview: string | null;
+};
+
+/**
+ * A line about how a voice sounds, from its accent, gender and age as ElevenLabs labels them
+ * ("middle_aged" is "middle aged"), and its description.
+ */
+export function aboutOf(labels: Record<string, string>, description: string | null): string {
+  const heard = [labels["accent"], labels["gender"], labels["age"]]
+    .flatMap((label) => (label ? [label.replaceAll("_", " ").trim()] : []))
+    .filter((label) => label !== "")
+    .join(", ");
+  const said = heard.charAt(0).toUpperCase() + heard.slice(1);
+  const described = description?.trim() ?? "";
+  return [said, described].filter((part) => part !== "").join(". ");
+}
+
+/** Which voices the list shows: those of one kind, or every one. */
+export type KindFilter = VoiceKind | "all";
+
+/** The voices whose name or line holds every word searched for, of the kind picked, in order. */
+export function voicesFound(voices: Voice[], search: string, kind: KindFilter): Voice[] {
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  return voices.filter((voice) => {
+    if (kind !== "all" && voice.kind !== kind) return false;
+    const text = `${voice.name} ${voice.about} ${KIND_LABEL[voice.kind]}`.toLowerCase();
+    return words.every((word) => text.includes(word));
+  });
+}

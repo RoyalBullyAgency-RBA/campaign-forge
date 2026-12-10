@@ -1,0 +1,56 @@
+// People a test puts on a client of its own, as a teammate would have added them on its Profile:
+// a name, a title, photos kept in the photos bucket, and a voice from the ElevenLabs account.
+import { createClient } from "@supabase/supabase-js";
+import { randomUUID } from "node:crypto";
+
+import type { Database } from "@/database.types";
+import { kindOf } from "@/lib/voices";
+
+import type { FakeVoice } from "./fakes/elevenlabs.ts";
+import { local } from "./support/database";
+
+/** A client that skips row level security, for setting a test's world up. Never the app's. */
+function admin() {
+  const { url, secretKey } = local();
+  return createClient<Database>(url, secretKey, { auth: { persistSession: false } });
+}
+
+/** A photo as a test gives it: the file's name and its bytes. */
+export type Photo = { name: string; mimeType: string; buffer: Buffer };
+
+export type NewPerson = {
+  name: string;
+  title?: string;
+  /** Their voice, one of the fake account's. */
+  voice: FakeVoice;
+  photos?: Photo[];
+};
+
+/** A person on this client, added after any it already has. Their id. */
+export async function newPerson(client: string, person: NewPerson): Promise<string> {
+  const db = admin();
+  const photos: { file: string; name: string }[] = [];
+  for (const photo of person.photos ?? []) {
+    const file = `${client}/${randomUUID()}`;
+    const { error } = await db.storage
+      .from("photos")
+      .upload(file, photo.buffer, { contentType: photo.mimeType });
+    if (error) throw new Error(error.message);
+    photos.push({ file, name: photo.name });
+  }
+  const { data, error } = await db
+    .from("people")
+    .insert({
+      client_id: client,
+      name: person.name,
+      title: person.title ?? null,
+      voice_id: person.voice.voice_id,
+      voice_name: person.voice.name,
+      voice_kind: kindOf(person.voice.category),
+      photos,
+    })
+    .select("id")
+    .single();
+  if (error) throw new Error(error.message);
+  return data.id;
+}

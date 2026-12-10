@@ -1,10 +1,16 @@
 // One client's Profile, past its business facts: its Brand, a logo for light backgrounds and one
-// for dark, and its colours, each with its role.
+// for dark, and its colours, each with its role; and its People, each with photos and a voice
+// from the agency's ElevenLabs account, which is its fake here (tests/fakes/elevenlabs.ts).
+import type { Locator } from "@playwright/test";
+
 import { newClient, ownName } from "../clients";
-import { newTeammate } from "../team";
+import { elevenLabs } from "../fakes/elevenlabs.ts";
+import { newPerson } from "../people";
+import { newTeammate, type Account } from "../team";
+import { ACCOUNT, CALLUM, ERIC, SARAH, SOUTHERN } from "../voices";
 import { expect, test } from "./fixtures";
-import { logos, notAnImage, pickFiles } from "./files";
-import { pageHeading, section, signIn, toasted } from "./steps";
+import { logos, notAnImage, photos, pickFiles } from "./files";
+import { pageHeading, personCard, section, signIn, toasted } from "./steps";
 
 /** What the Brand card lists once the journey below has saved it. */
 const SAVED = [
@@ -93,4 +99,209 @@ test("An owner who picks a file that isn't an image for a logo is told it isn't 
   await expect(brand.getByRole("combobox", { name: /^Role for/ })).toHaveCount(0);
   await brand.getByRole("heading", { name: "Brand" }).scrollIntoViewIfNeeded();
   await shot("not-an-image");
+});
+
+/** Riverside Roofing, ready for content, with Dale, Marisol and Rivet the beaver on it. */
+async function riverside(owner: Account): Promise<{ id: string; name: string }> {
+  const name = ownName("Riverside Roofing");
+  const id = await newClient(owner, name, {
+    businessName: "Riverside Roofing & Gutters",
+    phone: "(217) 555-0148",
+  });
+  await newPerson(id, {
+    name: "Dale Whitaker",
+    title: "Owner",
+    voice: ERIC,
+    photos: photos("dale-front.png", "dale-on-roof.png", "dale-profile.png"),
+  });
+  await newPerson(id, {
+    name: "Marisol Vega",
+    title: "Office manager",
+    voice: SARAH,
+    photos: photos("marisol-front.png", "marisol-three-quarter.png", "marisol-front-desk.png"),
+  });
+  await newPerson(id, {
+    name: "Rivet the beaver",
+    title: "Mascot",
+    voice: CALLUM,
+    photos: photos("rivet-front.png", "rivet-waving.png", "rivet-on-roof.png"),
+  });
+  return { id, name };
+}
+
+/** Each photo on this card has loaded, from where it's kept. */
+async function photosShown(card: Locator, count: number) {
+  await expect(card.getByRole("figure")).toHaveCount(count);
+  for (let at = 0; at < count; at += 1) {
+    await expect(card.getByRole("figure").nth(at).getByRole("img")).toHaveJSProperty(
+      "naturalWidth",
+      96,
+    );
+  }
+}
+
+test("An owner adds a person with photos and picks their voice from the library after a preview", async ({
+  page,
+  shot,
+}) => {
+  elevenLabs.holds(ACCOUNT);
+  const owner = await newTeammate("Stefan", "owner");
+  const name = ownName("Lakeview Plumbing");
+  const id = await newClient(owner, name);
+  await page.goto(`/clients/${id}/profile`);
+  await signIn(page, owner);
+  await expect(pageHeading(page)).toHaveText(new RegExp(`^${name}`));
+  const people = section(page, "People");
+  await expect(people).toContainText("Add the people who appear or speak in this client's content.");
+  await people.getByRole("heading", { name: "People" }).scrollIntoViewIfNeeded();
+  await shot("no-people-yet");
+
+  await people.getByRole("button", { name: "Add person" }).click();
+  const card = personCard(page, "New person");
+  await card.getByRole("textbox", { name: "Name" }).fill("Nora Lindqvist");
+  await card.getByRole("textbox", { name: "Title" }).fill("Owner");
+  await pickFiles(
+    page,
+    card.getByRole("button", { name: "Add photos", exact: true }),
+    photos("nora-front.png", "nora-side.png", "nora-at-work.png"),
+  );
+  await photosShown(card, 3);
+  await card.scrollIntoViewIfNeeded();
+  await shot("person-with-photos");
+
+  await card.getByRole("button", { name: "Choose voice" }).click();
+  const voices = page.getByRole("dialog", { name: "Choose a voice for Nora Lindqvist" });
+  await expect(voices.getByRole("listitem")).toHaveCount(ACCOUNT.length);
+  await voices
+    .getByRole("group", { name: "Filter by kind" })
+    .getByRole("button", { name: "From library" })
+    .click();
+  await voices.getByRole("textbox", { name: "Search voices" }).fill("southern");
+  const pick = voices.getByRole("listitem").filter({ hasText: "Southern storyteller" });
+  await expect(voices.getByRole("listitem")).toHaveCount(1);
+  await expect(pick).toContainText("Southern US, male, old. Added from the Voice Library");
+  await pick.getByRole("button", { name: "Play preview of Southern storyteller" }).click();
+  // The browser played ElevenLabs' own preview of the voice, from where ElevenLabs keeps it.
+  await expect.poll(() => elevenLabs.previewsPlayed()).toEqual([SOUTHERN.voice_id]);
+  await shot("library-voice-previewed");
+
+  await pick.getByRole("button", { name: "Select" }).click();
+  await expect(voices).toBeHidden();
+  await toasted(page, "Southern storyteller chosen. Save Nora Lindqvist to keep it.");
+  await expect(card).toContainText(/Southern storyteller\s*From library/);
+  await expect(
+    card.getByText("Chosen. It's linked to Nora Lindqvist when you save. Cancel drops it."),
+  ).toBeVisible();
+  await card.getByText("Southern storyteller").scrollIntoViewIfNeeded();
+  await shot("voice-chosen");
+
+  await card.getByRole("button", { name: "Add person" }).click();
+  await toasted(page, "Person added");
+  const nora = personCard(page, "Nora Lindqvist");
+  await expect(nora).toContainText("Owner");
+  await photosShown(nora, 3);
+  await expect(nora).toContainText(/Southern storyteller\s*From library/);
+  await expect(page.getByText(/Last edited just now by Stefan/)).toBeVisible();
+  await nora.scrollIntoViewIfNeeded();
+  await shot("person-added");
+
+  // They're there when the Profile is loaded again, with their photos and their voice.
+  await page.reload();
+  await expect(nora).toContainText("Owner");
+  await photosShown(nora, 3);
+  await expect(nora).toContainText(/Southern storyteller\s*From library/);
+});
+
+test("An owner changes a person's voice from their card without opening the editor", async ({
+  page,
+  shot,
+}) => {
+  elevenLabs.holds(ACCOUNT);
+  const owner = await newTeammate("Stefan", "owner");
+  const { id } = await riverside(owner);
+  await page.goto(`/clients/${id}/profile`);
+  await signIn(page, owner);
+  const rivet = personCard(page, "Rivet the beaver");
+  await expect(rivet).toContainText(/Callum - Husky Trickster\s*Default/);
+  await photosShown(rivet, 3);
+  await rivet.scrollIntoViewIfNeeded();
+  await shot("rivet-card");
+
+  await rivet.getByRole("button", { name: "Change" }).click();
+  const voices = page.getByRole("dialog", { name: "Choose a voice for Rivet the beaver" });
+  await expect(voices.getByRole("listitem")).toHaveCount(ACCOUNT.length);
+  await voices
+    .getByRole("group", { name: "Filter by kind" })
+    .getByRole("button", { name: "Designed" })
+    .click();
+  await expect(voices.getByRole("listitem")).toHaveCount(1);
+  await shot("designed-voices");
+  await voices
+    .getByRole("listitem")
+    .filter({ hasText: "Gruff contractor" })
+    .getByRole("button", { name: "Select" })
+    .click();
+
+  await expect(voices).toBeHidden();
+  await toasted(page, "Gruff contractor selected for Rivet the beaver");
+  await expect(rivet).toContainText(/Gruff contractor\s*Designed/);
+  // The card stayed as it was, never opened.
+  await expect(rivet.getByRole("button", { name: "Edit" })).toBeVisible();
+  await expect(page.getByText(/Last edited just now by Stefan/)).toBeVisible();
+  await shot("voice-changed");
+
+  // The voice changed from the card is the one there once the Profile is loaded again.
+  await page.reload();
+  await expect(rivet).toContainText(/Gruff contractor\s*Designed/);
+  await expect(personCard(page, "Dale Whitaker")).toContainText(/Eric - Smooth, Trustworthy\s*Default/);
+});
+
+test("An owner removes a person from a client after being asked first", async ({ page, shot }) => {
+  elevenLabs.holds(ACCOUNT);
+  const owner = await newTeammate("Stefan", "owner");
+  const { id, name } = await riverside(owner);
+  await page.goto(`/clients/${id}/profile`);
+  await signIn(page, owner);
+  await personCard(page, "Rivet the beaver").getByRole("button", { name: "Edit" }).click();
+  const card = personCard(page, "Editing Rivet the beaver");
+  const remove = card.getByRole("button", { name: "Remove person" });
+  await photosShown(card, 3);
+  await remove.scrollIntoViewIfNeeded();
+  await shot("editing-rivet");
+
+  await remove.click();
+  const ask = page.getByRole("alertdialog", { name: "Remove Rivet the beaver?" });
+  await expect(ask).toContainText(
+    `This removes them and their photos from ${name}. Their voice stays in the ElevenLabs account.`,
+  );
+  await shot("asked-first");
+
+  await ask.getByRole("button", { name: "Keep Rivet" }).click();
+  await expect(ask).toBeHidden();
+  await expect(card).toBeVisible();
+  await remove.click();
+  await ask.getByRole("button", { name: "Remove person" }).click();
+  await toasted(page, "Rivet the beaver removed");
+  await expect(personCard(page, "Rivet the beaver")).toHaveCount(0);
+  const people = section(page, "People");
+  await expect(people.getByRole("heading", { level: 3 })).toHaveText([
+    "Dale Whitaker",
+    "Marisol Vega",
+  ]);
+  const marisol = personCard(page, "Marisol Vega");
+  await photosShown(marisol, 3);
+  await marisol.scrollIntoViewIfNeeded();
+  await shot("rivet-removed");
+
+  // Gone once the Profile is loaded again, and the rest of it is as it was.
+  await page.reload();
+  await expect(people.getByRole("heading", { level: 3 })).toHaveText([
+    "Dale Whitaker",
+    "Marisol Vega",
+  ]);
+  await photosShown(personCard(page, "Dale Whitaker"), 3);
+  await photosShown(marisol, 3);
+  await expect(personCard(page, "Marisol Vega")).toContainText(/Sarah - Mature, Reassuring, Confident\s*Default/);
+  await expect(section(page, "Business")).toContainText("Riverside Roofing & Gutters");
+  await expect(section(page, "Business")).toContainText("(217) 555-0148");
 });

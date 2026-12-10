@@ -1,5 +1,5 @@
-// Files a journey picks in the browser's file chooser, made as it runs: a logo is a small PNG of
-// stripes, and a file that isn't an image is a few lines of text.
+// Files a journey picks in the browser's file chooser, made as it runs: a logo or a photo is a
+// small PNG of stripes, and a file that isn't an image is a few lines of text.
 import type { Locator, Page } from "@playwright/test";
 import { crc32, deflateSync } from "node:zlib";
 
@@ -17,6 +17,11 @@ const BLUE: Stripes = [
 const ORANGE: Stripes = [
   [196, 92, 20],
   [250, 170, 90],
+];
+
+const GREEN: Stripes = [
+  [24, 128, 64],
+  [110, 215, 150],
 ];
 
 function chunk(type: string, data: Buffer): Buffer {
@@ -58,6 +63,14 @@ export const logos = (...names: string[]): Picked[] =>
     name,
     mimeType: "image/png",
     buffer: png(at % 2 === 0 ? BLUE : ORANGE),
+  }));
+
+/** Photos with these names, each a PNG of stripes: blue, then orange, then green, and round again. */
+export const photos = (...names: string[]): Picked[] =>
+  names.map((name, at) => ({
+    name,
+    mimeType: "image/png",
+    buffer: png([BLUE, ORANGE, GREEN][at % 3] ?? BLUE),
   }));
 
 /** A file that isn't an image, whatever its name says. */

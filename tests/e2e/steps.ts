@@ -31,3 +31,9 @@ export const pasted = (page: Page): Promise<string> =>
 
 /** A role picker's choices, once it's opened. */
 export const choices = (page: Page): Locator => page.getByRole("option");
+
+/** A person's card on a client's Profile, found by its heading: "Nora Lindqvist", "New person". */
+export const personCard = (page: Page, heading: string): Locator =>
+  page
+    .getByRole("article")
+    .filter({ has: page.getByRole("heading", { level: 3, name: heading, exact: true }) });

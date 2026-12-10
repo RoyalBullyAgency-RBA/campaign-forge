@@ -1,0 +1,171 @@
+// ElevenLabs, as the app's door (src/server/services/elevenlabs.ts) calls it: the agency
+// account's voices, listed a page at a time (GET /v2/voices) or one by its id (GET /v1/voices/:id),
+// and each voice's preview, which the browser plays from the address the voice names. Every call
+// needs the key the app was started with. Nothing here is billed or leaves this machine.
+//
+// A journey says which voices the account holds with `holds()`, and asks which previews the
+// browser played with `previewsPlayed()`. Until a journey says, the account holds a few of
+// ElevenLabs' own stock voices, so `node scripts/dev.ts` has some to pick.
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+
+import type { Fake } from "../support/fakes.ts";
+
+/** The key the app is started with. Any other is refused, as ElevenLabs refuses a wrong one. */
+const KEY = "fake-elevenlabs-key";
+
+/** What ElevenLabs says a voice is: its own stock voice, designed, cloned, or from its library. */
+export type Category = "premade" | "generated" | "cloned" | "professional";
+
+/** A voice in the account, as a journey gives it. Its preview is served by the fake. */
+export type FakeVoice = {
+  voice_id: string;
+  name: string;
+  category: Category;
+  labels?: Record<string, string>;
+  description?: string | null;
+};
+
+/** ElevenLabs' own stock voices, which every account holds. */
+const STOCK: FakeVoice[] = [
+  {
+    voice_id: "cjVigY5qzO86Huf0OWal",
+    name: "Eric - Smooth, Trustworthy",
+    category: "premade",
+    labels: { accent: "american", gender: "male", age: "middle_aged" },
+  },
+  {
+    voice_id: "EXAVITQu4vr4xnSDxMaL",
+    name: "Sarah - Mature, Reassuring, Confident",
+    category: "premade",
+    labels: { accent: "american", gender: "female", age: "young" },
+  },
+  {
+    voice_id: "N2lVS1w4EtoT3dr4eOWO",
+    name: "Callum - Husky Trickster",
+    category: "premade",
+    labels: { accent: "american", gender: "male", age: "middle_aged" },
+  },
+];
+
+/** The account as it is now, changed only by a journey's call. */
+const account: { voices: FakeVoice[]; played: string[] } = { voices: STOCK, played: [] };
+
+/** A third of a second of a quiet tone, as a WAV: what every preview plays. */
+function tone(): Buffer {
+  const rate = 8000;
+  const samples = Math.round(rate / 3);
+  const wav = Buffer.alloc(44 + samples);
+  wav.write("RIFF", 0, "ascii");
+  wav.writeUInt32LE(36 + samples, 4);
+  wav.write("WAVEfmt ", 8, "ascii");
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20); // PCM
+  wav.writeUInt16LE(1, 22); // mono
+  wav.writeUInt32LE(rate, 24);
+  wav.writeUInt32LE(rate, 28);
+  wav.writeUInt16LE(1, 32);
+  wav.writeUInt16LE(8, 34); // bits per sample
+  wav.write("data", 36, "ascii");
+  wav.writeUInt32LE(samples, 40);
+  for (let at = 0; at < samples; at += 1) {
+    wav.writeUInt8(128 + Math.round(20 * Math.sin((2 * Math.PI * 440 * at) / rate)), 44 + at);
+  }
+  return wav;
+}
+
+const PREVIEW = tone();
+
+/** A voice as ElevenLabs answers with it, its preview at this fake's own address. */
+const asAnswered = (voice: FakeVoice, here: string) => ({
+  voice_id: voice.voice_id,
+  name: voice.name,
+  category: voice.category,
+  labels: voice.labels ?? {},
+  description: voice.description ?? null,
+  preview_url: `${here}/previews/${voice.voice_id}.wav`,
+});
+
+function json(response: ServerResponse, status: number, body: unknown) {
+  response.writeHead(status, { "content-type": "application/json" });
+  response.end(JSON.stringify(body));
+}
+
+function answer(request: IncomingMessage, response: ServerResponse) {
+  const here = `http://${request.headers.host ?? "127.0.0.1"}`;
+  const url = new URL(request.url ?? "/", here);
+
+  const preview = /^\/previews\/([^/]+)\.wav$/.exec(url.pathname)?.[1];
+  if (request.method === "GET" && preview !== undefined) {
+    if (!account.voices.some((voice) => voice.voice_id === preview)) {
+      response.writeHead(404).end();
+      return;
+    }
+    // A browser may ask for one preview more than once as it plays it.
+    if (!account.played.includes(preview)) account.played.push(preview);
+    response.writeHead(200, { "content-type": "audio/wav", "content-length": PREVIEW.length });
+    response.end(PREVIEW);
+    return;
+  }
+
+  if (request.headers["xi-api-key"] !== KEY) {
+    json(response, 401, { detail: { status: "invalid_api_key", message: "Invalid API key" } });
+    return;
+  }
+
+  if (request.method === "GET" && url.pathname === "/v2/voices") {
+    const size = Math.min(Number(url.searchParams.get("page_size") ?? "10"), 100);
+    const from = Number(url.searchParams.get("next_page_token") ?? "0");
+    const page = account.voices.slice(from, from + size);
+    const next = from + page.length;
+    const more = next < account.voices.length;
+    json(response, 200, {
+      voices: page.map((voice) => asAnswered(voice, here)),
+      has_more: more,
+      total_count: account.voices.length,
+      next_page_token: more ? String(next) : null,
+    });
+    return;
+  }
+
+  const one = /^\/v1\/voices\/([^/]+)$/.exec(url.pathname)?.[1];
+  if (request.method === "GET" && one !== undefined) {
+    const voice = account.voices.find((each) => each.voice_id === one);
+    if (!voice) {
+      json(response, 404, {
+        detail: { status: "voice_not_found", message: `A voice with the voice_id ${one} was not found.` },
+      });
+      return;
+    }
+    json(response, 200, asAnswered(voice, here));
+    return;
+  }
+
+  json(response, 404, { detail: { status: "not_found", message: "Not found" } });
+}
+
+export const elevenLabs = {
+  name: "ELEVENLABS",
+  serve: async (port: number) => {
+    const server = createServer(answer);
+    await new Promise<void>((listening) => server.listen(port, "127.0.0.1", listening));
+    return {
+      close: () =>
+        new Promise<void>((closed) => {
+          server.closeAllConnections();
+          server.close(() => closed());
+        }),
+    };
+  },
+  settings: (url: string) => ({ ELEVENLABS_URL: url, ELEVENLABS_API_KEY: KEY }),
+
+  /** The account holds these voices, in this order, and no others. No preview has been played. */
+  holds(voices: FakeVoice[]): void {
+    account.voices = voices;
+    account.played = [];
+  },
+
+  /** Each voice whose preview the browser played since the account was last given its voices. */
+  previewsPlayed(): string[] {
+    return [...account.played];
+  },
+} satisfies Fake;

@@ -8,5 +8,6 @@
 // is, for the scripts, so an import here, and in whatever it imports, names its file with `.ts`
 // and uses no `@/` path.
 import type { Fake } from "../support/fakes.ts";
+import { elevenLabs } from "./elevenlabs.ts";
 
-export const FAKES: Fake[] = [];
+export const FAKES: Fake[] = [elevenLabs];
