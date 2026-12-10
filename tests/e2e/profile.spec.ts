@@ -1,17 +1,19 @@
 // One client's Profile, past its business facts: its Brand, a logo for light backgrounds and one
 // for dark, and its colours, each with its role; and its People, each with photos, a voice from
 // the agency's ElevenLabs account, which is its fake here (tests/fakes/elevenlabs.ts), and how
-// their name is said, or cloned from a recording once their consent is on file.
-import type { Locator } from "@playwright/test";
+// their name is said, or cloned from a recording once their consent is on file; and its Reference
+// objects, things that appear and never speak, each with a name and photos and no voice.
+import type { Locator, Page } from "@playwright/test";
 
 import { newClient, ownName, setVoiceModel } from "../clients";
 import { elevenLabs } from "../fakes/elevenlabs.ts";
 import { newPerson } from "../people";
+import { newObject } from "../reference-objects";
 import { newTeammate, type Account } from "../team";
 import { ACCOUNT, CALLUM, ERIC, SARAH, SOUTHERN } from "../voices";
 import { expect, test } from "./fixtures";
 import { logos, notAnImage, notAudio, photos, pickFiles, recordings } from "./files";
-import { pageHeading, personCard, section, signIn, toasted } from "./steps";
+import { objectRow, pageHeading, personCard, section, signIn, toasted } from "./steps";
 
 /** What the Brand card lists once the journey below has saved it. */
 const SAVED = [
@@ -103,8 +105,9 @@ test("An owner who picks a file that isn't an image for a logo is told it isn't 
 });
 
 /**
- * Riverside Roofing, ready for content, with Dale, Marisol and Rivet the beaver on it. Marisol's
- * name is said the way it's typed to sound; the others' are read as written.
+ * Riverside Roofing, ready for content, with Dale, Marisol and Rivet the beaver on it, and its roof
+ * cricket and company truck. Marisol's name is said the way it's typed to sound; the others' are
+ * read as written.
  */
 async function riverside(owner: Account): Promise<{ id: string; name: string }> {
   const name = ownName("Riverside Roofing");
@@ -131,6 +134,8 @@ async function riverside(owner: Account): Promise<{ id: string; name: string }> 
     voice: CALLUM,
     photos: photos("rivet-front.png", "rivet-waving.png", "rivet-on-roof.png"),
   });
+  await newObject(id, "Roof cricket", photos("cricket-front.png", "cricket-side.png"));
+  await newObject(id, "Company truck", photos("truck-front.png", "truck-side.png"));
   return { id, name };
 }
 
@@ -568,4 +573,138 @@ test("An owner sets a name back to being read as written", async ({ page, shot }
   await expect
     .poll(() => elevenLabs.spoken().at(-1))
     .toEqual({ voice: SARAH.voice_id, model: "eleven_v3", text: "This is Marisol Vega." });
+});
+
+/** The names of the Reference objects a Profile shows, in order. */
+const objectNames = (page: Page): Locator =>
+  section(page, "Reference objects").getByRole("heading", { level: 3 });
+
+test("An owner adds a reference object with photos and no voice", async ({ page, shot }) => {
+  const owner = await newTeammate("Stefan", "owner");
+  const { id } = await riverside(owner);
+  await page.goto(`/clients/${id}/profile`);
+  await signIn(page, owner);
+  const objects = section(page, "Reference objects");
+  await expect(objectNames(page)).toHaveText(["Roof cricket", "Company truck"]);
+  await photosShown(objectRow(page, "Company truck"), 2);
+  await objects.getByRole("heading", { name: "Reference objects" }).scrollIntoViewIfNeeded();
+  await shot("reference-objects");
+
+  await objects.getByRole("button", { name: "Add object" }).click();
+  const editor = objectRow(page, "New object");
+  await editor.getByRole("textbox", { name: "Name" }).fill("Ladder rack");
+  await pickFiles(
+    page,
+    editor.getByRole("button", { name: "Add photos", exact: true }),
+    photos("ladder-rack-front.png", "ladder-rack-top.png"),
+  );
+  await photosShown(editor, 2);
+  // An object has a name and photos, and nothing about a voice.
+  await expect(objects.getByText(/Voice|Pronunciation/)).toHaveCount(0);
+  await expect(objects.getByRole("button", { name: /Hear it|Change|Preview/ })).toHaveCount(0);
+  await editor.scrollIntoViewIfNeeded();
+  await shot("object-filled");
+
+  await editor.getByRole("button", { name: "Add object" }).click();
+  await toasted(page, "Ladder rack added");
+  const rack = objectRow(page, "Ladder rack");
+  await expect(objectNames(page)).toHaveText(["Roof cricket", "Company truck", "Ladder rack"]);
+  await expect(rack).toContainText("2 photos");
+  await photosShown(rack, 2);
+  await expect(rack.getByRole("button")).toHaveText(["Edit"]);
+  await expect(page.getByText(/Last edited just now by Stefan/)).toBeVisible();
+  await rack.scrollIntoViewIfNeeded();
+  await shot("object-added");
+
+  // It's there once the Profile is loaded again, with the photos that were picked.
+  await page.reload();
+  await expect(objectNames(page)).toHaveText(["Roof cricket", "Company truck", "Ladder rack"]);
+  await photosShown(rack, 2);
+  await expect(rack.getByRole("img", { name: "ladder-rack-front.png" })).toBeVisible();
+  await expect(rack.getByRole("img", { name: "ladder-rack-top.png" })).toBeVisible();
+});
+
+test("An owner renames a reference object and removes one of its photos", async ({
+  page,
+  shot,
+}) => {
+  const owner = await newTeammate("Stefan", "owner");
+  const { id } = await riverside(owner);
+  await page.goto(`/clients/${id}/profile`);
+  await signIn(page, owner);
+  const cricket = objectRow(page, "Roof cricket");
+  await expect(cricket).toContainText("2 photos");
+  await photosShown(cricket, 2);
+  await section(page, "Reference objects")
+    .getByRole("heading", { name: "Reference objects" })
+    .scrollIntoViewIfNeeded();
+  await shot("objects");
+
+  await cricket.getByRole("button", { name: "Edit" }).click();
+  const editor = objectRow(page, "Editing Roof cricket");
+  await editor.getByRole("textbox", { name: "Name" }).fill("Chimney cricket");
+  await editor.getByRole("button", { name: "Remove cricket-side.png" }).click();
+  await expect(editor.getByRole("button", { name: /^Remove / })).toHaveCount(1);
+  await expect(editor.getByRole("img")).toHaveCount(1);
+  await editor.getByRole("button", { name: "Add photos", exact: true }).scrollIntoViewIfNeeded();
+  await shot("renamed-photo-removed");
+
+  await editor.getByRole("button", { name: "Save object" }).click();
+  await toasted(page, "Chimney cricket saved");
+  const renamed = objectRow(page, "Chimney cricket");
+  await expect(objectNames(page)).toHaveText(["Chimney cricket", "Company truck"]);
+  await expect(renamed).toContainText("1 photo");
+  await photosShown(renamed, 1);
+  await renamed.scrollIntoViewIfNeeded();
+  await shot("object-saved");
+
+  // The new name and the one photo kept are there once the Profile is loaded again.
+  await page.reload();
+  await expect(objectNames(page)).toHaveText(["Chimney cricket", "Company truck"]);
+  await expect(renamed).toContainText("1 photo");
+  await photosShown(renamed, 1);
+  await expect(renamed.getByRole("img", { name: "cricket-front.png" })).toBeVisible();
+  await photosShown(objectRow(page, "Company truck"), 2);
+});
+
+test("An owner deletes a reference object after being asked first", async ({ page, shot }) => {
+  const owner = await newTeammate("Stefan", "owner");
+  const { id } = await riverside(owner);
+  await page.goto(`/clients/${id}/profile`);
+  await signIn(page, owner);
+  await objectRow(page, "Company truck").getByRole("button", { name: "Edit" }).click();
+  const editor = objectRow(page, "Editing Company truck");
+  const remove = editor.getByRole("button", { name: "Delete object" });
+  await photosShown(editor, 2);
+  await remove.scrollIntoViewIfNeeded();
+  await shot("editing-truck");
+
+  await remove.click();
+  const ask = page.getByRole("alertdialog", { name: "Delete Company truck?" });
+  await expect(ask).toContainText("This removes the object and its 2 photos from this client.");
+  await shot("asked-first");
+
+  await ask.getByRole("button", { name: "Keep it" }).click();
+  await expect(ask).toBeHidden();
+  await expect(editor).toBeVisible();
+  await remove.click();
+  await ask.getByRole("button", { name: "Delete object" }).click();
+  await toasted(page, "Company truck deleted");
+  await expect(objectNames(page)).toHaveText(["Roof cricket"]);
+  await photosShown(objectRow(page, "Roof cricket"), 2);
+  await objectRow(page, "Roof cricket").scrollIntoViewIfNeeded();
+  await shot("truck-deleted");
+
+  // Gone once the Profile is loaded again, and the rest of it is as it was.
+  await page.reload();
+  await expect(objectNames(page)).toHaveText(["Roof cricket"]);
+  await photosShown(objectRow(page, "Roof cricket"), 2);
+  await expect(section(page, "People").getByRole("heading", { level: 3 })).toHaveText([
+    "Dale Whitaker",
+    "Marisol Vega",
+    "Rivet the beaver",
+  ]);
+  await photosShown(personCard(page, "Rivet the beaver"), 3);
+  await expect(section(page, "Business")).toContainText("Riverside Roofing & Gutters");
+  await expect(section(page, "Business")).toContainText("(217) 555-0148");
 });

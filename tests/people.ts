@@ -11,7 +11,7 @@ import type { FakeVoice } from "./fakes/elevenlabs.ts";
 import { local } from "./support/database";
 
 /** A client that skips row level security, for setting a test's world up. Never the app's. */
-function admin() {
+export function admin() {
   const { url, secretKey } = local();
   return createClient<Database>(url, secretKey, { auth: { persistSession: false } });
 }
@@ -29,19 +29,27 @@ export type NewPerson = {
   sayAs?: string;
 };
 
-/** A person on this client, added after any it already has. Their id. */
-export async function newPerson(client: string, person: NewPerson): Promise<string> {
-  const db = admin();
-  const photos: { file: string; name: string }[] = [];
-  for (const photo of person.photos ?? []) {
+/** These photos kept in the photos bucket under this client, as a row holds them, in order. */
+export async function keptPhotos(
+  client: string,
+  photos: Photo[],
+): Promise<{ file: string; name: string }[]> {
+  const kept: { file: string; name: string }[] = [];
+  for (const photo of photos) {
     const file = `${client}/${randomUUID()}`;
-    const { error } = await db.storage
-      .from("photos")
+    const { error } = await admin()
+      .storage.from("photos")
       .upload(file, photo.buffer, { contentType: photo.mimeType });
     if (error) throw new Error(error.message);
-    photos.push({ file, name: photo.name });
+    kept.push({ file, name: photo.name });
   }
-  const { data, error } = await db
+  return kept;
+}
+
+/** A person on this client, added after any it already has. Their id. */
+export async function newPerson(client: string, person: NewPerson): Promise<string> {
+  const photos = await keptPhotos(client, person.photos ?? []);
+  const { data, error } = await admin()
     .from("people")
     .insert({
       client_id: client,

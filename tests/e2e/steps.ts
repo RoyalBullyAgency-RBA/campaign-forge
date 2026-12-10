@@ -37,3 +37,12 @@ export const personCard = (page: Page, heading: string): Locator =>
   page
     .getByRole("article")
     .filter({ has: page.getByRole("heading", { level: 3, name: heading, exact: true }) });
+
+/**
+ * A reference object's row on a client's Profile, found by its heading: "Roof cricket", or, open,
+ * "New object" and "Editing Roof cricket".
+ */
+export const objectRow = (page: Page, heading: string): Locator =>
+  section(page, "Reference objects")
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { level: 3, name: heading, exact: true }) });

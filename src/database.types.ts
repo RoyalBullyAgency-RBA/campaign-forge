@@ -164,6 +164,42 @@ export type Database = {
           },
         ];
       };
+      reference_objects: {
+        Row: {
+          added_at: string;
+          client_id: string;
+          id: string;
+          name: string;
+          photos: NonNullable<Json>;
+          version: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          added_at?: string;
+          client_id: string;
+          id?: string;
+          name: string;
+          photos?: NonNullable<Json>;
+          version?: number;
+        };
+        Update: {
+          added_at?: string;
+          client_id?: string;
+          id?: string;
+          name?: string;
+          photos?: NonNullable<Json>;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "reference_objects_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       teammates: {
         Row: {
           joined_at: string;
