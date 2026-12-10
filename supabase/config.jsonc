@@ -245,9 +245,7 @@
       "enabled": true,
       // If enabled, a user will be required to confirm any email change on both the old, and new email
       // addresses. If disabled, only the new email is required to confirm.
-      // Off: a changed email takes effect once the link sent to the new address is opened. Production's
-      // "Secure email change" is set the same.
-      "double_confirm_changes": false,
+      "double_confirm_changes": true,
       // If enabled, users need to confirm their email address before signing in.
       "enable_confirmations": false,
       // If enabled, users will need to reauthenticate or have logged in recently to change their password.

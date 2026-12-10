@@ -17,11 +17,8 @@ import { createServer } from "node:net";
 
 import { rowsMissing, withRows, type Migration } from "./rows.ts";
 
-/**
- * What the app doesn't use stays off. Postgres, auth, the data API and mail are what's left: mail
- * is a mailbox on this machine that catches everything the auth server sends, so no email leaves.
- */
-const UNUSED = "realtime,storage,functions,studio,analytics,pooler";
+/** What the app doesn't use stays off. Postgres, auth and the data API are what's left. */
+const UNUSED = "realtime,storage,functions,studio,mail,analytics,pooler";
 
 /**
  * The folder the stack is started from: supabase/'s config, lock and tests, and its migrations
@@ -29,17 +26,8 @@ const UNUSED = "realtime,storage,functions,studio,analytics,pooler";
  */
 const BUILT = ".stack";
 
-/**
- * Where this run's database answers, the keys the app and the tests use, and the mailbox that
- * catches what the auth server sends.
- */
-export type Stack = {
-  url: string;
-  publishableKey: string;
-  secretKey: string;
-  anonKey: string;
-  mailbox: string;
-};
+/** Where this run's database answers, and the keys the app and the tests use. */
+export type Stack = { url: string; publishableKey: string; secretKey: string; anonKey: string };
 
 /** The run can't go on, for a reason the message gives. */
 export class Failed extends Error {}
@@ -201,7 +189,6 @@ export function start(): Stack {
     publishableKey: text(env, "PUBLISHABLE_KEY"),
     secretKey: text(env, "SECRET_KEY"),
     anonKey: text(env, "ANON_KEY"),
-    mailbox: text(env, "MAILPIT_URL"),
   };
 }
 
@@ -230,7 +217,6 @@ export async function testEnv(stack: Stack): Promise<Record<string, string>> {
     LOCAL_SUPABASE_PUBLISHABLE_KEY: stack.publishableKey,
     LOCAL_SUPABASE_SECRET_KEY: stack.secretKey,
     LOCAL_SUPABASE_ANON_KEY: stack.anonKey,
-    LOCAL_MAILBOX_URL: stack.mailbox,
     APP_PORT: String(await freePort()),
   };
 }

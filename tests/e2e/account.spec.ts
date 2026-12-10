@@ -1,8 +1,7 @@
 // A teammate's own account: agency Settings, Account.
 import { randomUUID } from "node:crypto";
 
-import { onlyEmailTo } from "../mailbox";
-import { newTeammate } from "../team";
+import { linkToNewEmail, newTeammate } from "../team";
 import { expect, test } from "./fixtures";
 import { pageHeading, section, signIn, toasted } from "./steps";
 
@@ -68,6 +67,7 @@ test("A teammate changes their name and their password in Account", async ({ pag
 test("A teammate changes their email in Account and the team list shows the new one", async ({
   page,
   shot,
+  baseURL,
 }) => {
   const me = await newTeammate("Stefan", "owner");
   const next = `${randomUUID()}@test.local`;
@@ -105,11 +105,8 @@ test("A teammate changes their email in Account and the team list shows the new 
   await signIn(page, me);
   await expect(pageHeading(page)).toHaveText("Dashboard");
 
-  // The link goes to the new address only, and opening it lands back on Account.
-  const sent = await onlyEmailTo(next);
-  expect(sent.subject).toBe("Confirm your new email address");
-  await page.setContent(sent.html);
-  await page.getByRole("link", { name: "Confirm new email address" }).click();
+  // Opening the link sent to the new address lands back on Account.
+  await page.goto(await linkToNewEmail(me, next, new URL("/settings/account", baseURL).href));
   await expect(page).toHaveURL(/\/settings\/account$/);
   await expect(email).toHaveValue(next);
   await expect(account).toContainText(

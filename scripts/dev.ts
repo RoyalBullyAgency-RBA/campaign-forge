@@ -1,15 +1,11 @@
 // The app on this machine, against this checkout's own fresh database: node scripts/dev.ts
-// It prints the app's address, and the mailbox's, which catches every email the auth server
-// sends. Stop it with Ctrl+C, which deletes the database it started.
+// It prints the app's address. Stop it with Ctrl+C, which deletes the database it started.
 // `bun run dev` is Lovable's and reads whatever .env points at: try things out here instead.
 import { spawn } from "node:child_process";
 
 import { destroy, start, testEnv } from "./stack.ts";
 
 const env = await testEnv(start());
-console.log(
-  `Emails the app sends, such as a link to confirm a new email: ${env["LOCAL_MAILBOX_URL"]}`,
-);
 const app = spawn(
   process.execPath,
   [
