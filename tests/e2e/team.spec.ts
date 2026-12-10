@@ -1,10 +1,26 @@
 // Who's on the team, how they join, and what each role may do in Team.
-import type { Locator, Page } from "@playwright/test";
+import type { BrowserContext, Locator, Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
 import { newAccount, newTeammate, type Account } from "../team";
-import { expect, test } from "./fixtures";
+import { expect, test as journey } from "./fixtures";
 import { choices, pageHeading, pasted, section, signIn, toasted } from "./steps";
+
+/** A page of a browser of its own, for a second person: someone opening a link they were sent. */
+type Another = () => Promise<Page>;
+
+const test = journey.extend<{ another: Another }>({
+  // Each second person's browser is closed when the journey ends.
+  another: async ({ browser }, provide) => {
+    const opened: BrowserContext[] = [];
+    await provide(async () => {
+      const context = await browser.newContext();
+      opened.push(context);
+      return context.newPage();
+    });
+    for (const context of opened) await context.close();
+  },
+});
 
 test("An account that is not on the team sees only that it is not on the team and Sign out", async ({
   page,
