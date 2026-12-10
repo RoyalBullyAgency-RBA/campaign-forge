@@ -78,9 +78,13 @@ These are the project's own. Where one differs from the block above, the owner c
   it didn't make; tests run shuffled, one at a time. No sleeps, no raised time limits, no retries.
   A journey waits for what it expects with `expect(locator)` and never reads the page once.
 - **Outside services.** A ticket that first talks to a service adds its door in
-  `src/server/services/`, its secret to `src/server/env.ts`, and a fake in `tests/fakes/` that
-  changes only when called. Tests and `scripts/dev.ts` use the fake; nothing spends real money or
-  reaches real people from a test.
+  `src/server/services/`, its address and secret to `src/server/env.ts`, and a fake in
+  `tests/fakes/` that changes only when called, added to the list in `tests/fakes/index.ts`. The
+  fake is a `Fake` (`tests/support/fakes.ts`): a name, a server, and the app's settings that send
+  it there. That list is all the wiring: the check, `scripts/test.ts` and `scripts/dev.ts` give
+  each fake a port, serve it, and start the app with its settings, so no ticket changes them. A
+  journey changes a fake's state by calling the fake's own functions. Nothing spends real money
+  or reaches real people from a test.
 - **Proof.** Every change someone could see gets a journey in `tests/e2e/`: a browser test that
   walks it and calls `shot("name")` at each step a person would look at, after waiting for what
   that step shows. Each shot, and the page each journey ends on, is checked for WCAG 2.2 A and AA.

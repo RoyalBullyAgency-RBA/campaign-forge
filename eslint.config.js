@@ -196,6 +196,12 @@ export default tseslint.config(
     },
   },
   {
+    // Playwright reads a fixture's needs from its first parameter, which has to be written as an
+    // object pattern even when the fixture needs nothing.
+    files: ["tests/e2e/fixtures.ts"],
+    rules: { "no-empty-pattern": ["error", { allowObjectPatternsAsParameters: true }] },
+  },
+  {
     // A fake is a server of its own, so it keeps state between calls. It changes only when called.
     files: ["tests/fakes/**"],
     rules: { "no-restricted-syntax": banned(TIMERS_IN_FAKES, CLOCK_IN_TESTS) },
