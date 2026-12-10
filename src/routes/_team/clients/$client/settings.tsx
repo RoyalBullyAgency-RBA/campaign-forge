@@ -10,6 +10,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -59,9 +60,12 @@ function Settings() {
     <>
       <ClientHeading client={client} readAt={readAt} />
       <div className="max-w-[56rem] space-y-8">
-        {/* Each starts again from what was saved, each time the client changes. */}
-        <General key={`name-${client.version}`} client={client} />
-        <Voice key={`voice-${client.version}`} client={client} />
+        {/* Each card starts again from what was saved when its own setting is saved, and not when
+            the other card's is: the row's version changes with either, and keying a card by it
+            would throw away a name being typed when the voice model is picked. A save reads the
+            version from the client as it is now, so it never sends one another save moved past. */}
+        <General key={`${client.id}-name-${client.name}`} client={client} />
+        <Voice key={`${client.id}-voice-${client.voiceModel}`} client={client} />
         <DangerZone client={client} />
       </div>
     </>
@@ -194,23 +198,20 @@ function DangerZone({ client }: { client: ClientProfile }) {
 
   return (
     <Panel title="Danger zone" danger>
-      <SettingRow
-        label="Delete client"
-        description={`Removes this client from ${APP_NAME} for everyone on the team. ${
-          runs ? "You can't undo this." : "Only an owner or admin can delete a client."
-        }`}
-      >
-        <Button
-          variant="destructive"
-          size="sm"
-          className={DELETE}
-          disabled={!runs}
-          onClick={() => setAsking(true)}
-        >
-          Delete client
-        </Button>
-      </SettingRow>
       <AlertDialog open={asking} onOpenChange={setAsking}>
+        <SettingRow
+          label="Delete client"
+          description={`Removes this client from ${APP_NAME} for everyone on the team. ${
+            runs ? "You can't undo this." : "Only an owner or admin can delete a client."
+          }`}
+        >
+          {/* The button is the dialog's trigger, so closing the dialog puts focus back on it. */}
+          <AlertDialogTrigger asChild>
+            <Button variant="destructive" size="sm" className={DELETE} disabled={!runs}>
+              Delete client
+            </Button>
+          </AlertDialogTrigger>
+        </SettingRow>
         <AlertDialogContent className="max-w-md">
           <AlertDialogHeader>
             <AlertDialogTitle>Delete {client.name}?</AlertDialogTitle>
