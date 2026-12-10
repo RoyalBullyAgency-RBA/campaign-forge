@@ -64,7 +64,8 @@ function NotReady({ clients }: { clients: ClientSummary[] }) {
               <ClientMark client={client} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">{client.name}</span>
-                <span className="block truncate text-[0.8125rem] text-muted-foreground">
+                {/* All of it, on as many lines as it takes: it's what the client still needs. */}
+                <span className="block text-[0.8125rem] text-pretty text-muted-foreground">
                   {needs(client)}
                 </span>
               </span>

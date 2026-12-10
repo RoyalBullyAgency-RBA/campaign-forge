@@ -15,7 +15,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   CLIENT_NAME_LENGTH,
-  clientProfile,
   deleteClient,
   pickVoiceModel,
   renameClient,
@@ -28,7 +27,6 @@ import { showError } from "@/lib/show-error";
 import { ActionForm } from "@/ui/action";
 import { ClientHeading } from "@/ui/client-parts";
 import { useMe } from "@/ui/me-context";
-import { noSuchClient } from "@/ui/no-such-client";
 import { Panel, SettingRow } from "@/ui/page";
 import { Picker, type Choice } from "@/ui/picker";
 import { useAction } from "@/ui/use-action";
@@ -37,13 +35,12 @@ import { useAction } from "@/ui/use-action";
 // deleting it. Every teammate sees them; only an Owner or Admin changes them, which the database
 // holds too (supabase/migrations/).
 export const Route = createFileRoute("/_team/clients/$client/settings")({
-  loader: async ({ params }) => {
-    const page = await clientProfile({ data: { id: params.client } });
-    if (!page) noSuchClient();
-    return page;
-  },
-  head: ({ loaderData }) => ({
-    meta: [{ title: `${loaderData ? `${loaderData.client.name} settings · ` : ""}${APP_NAME}` }],
+  head: ({ match }) => ({
+    meta: [
+      {
+        title: `${match.context.page ? `${match.context.page.client.name} settings · ` : ""}${APP_NAME}`,
+      },
+    ],
   }),
   component: Settings,
 });
@@ -54,7 +51,10 @@ function useRunsClients(): boolean {
 }
 
 function Settings() {
-  const { client, readAt } = Route.useLoaderData();
+  const { page } = Route.useRouteContext();
+  // Only a teammate sees a client's page, and the client's route found it for them.
+  if (!page) return null;
+  const { client, readAt } = page;
   return (
     <>
       <ClientHeading client={client} readAt={readAt} />

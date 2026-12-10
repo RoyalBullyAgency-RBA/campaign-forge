@@ -1,6 +1,6 @@
 // Clients: adding one, filling in its business facts, and what it still needs to be ready.
 import { newClient, ownName } from "../clients";
-import { newTeammate } from "../team";
+import { newAccount, newTeammate } from "../team";
 import { expect, test } from "./another";
 import { pageHeading, section, signIn, toasted } from "./steps";
 
@@ -48,6 +48,38 @@ test("An owner adds a client and the dashboard says what it still needs to be re
   await expect(pageHeading(page)).toHaveText("Clients");
   const listed = page.getByRole("row").filter({ hasText: name });
   await expect(listed).toContainText("Needs the name in content and a phone number");
+});
+
+test("A signed-in account outside the team gets the team notice on a Profile link", async ({
+  page,
+  shot,
+}) => {
+  const owner = await newTeammate("Stefan", "owner");
+  const id = await newClient(owner, ownName("Harbor Lane Bakery"));
+  const account = await newAccount();
+  const address = `/clients/${id}/profile`;
+  await page.goto(address);
+  await signIn(page, account);
+  await expect(pageHeading(page)).toHaveText("This account isn't on the team");
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await shot("not-on-team-from-profile");
+});
+
+test("A teammate can read every missing detail on a phone", async ({ page, shot }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const member = await newTeammate("Taylor", "member");
+  const name = ownName("Harbor Lane Bakery");
+  await newClient(member, name);
+  await page.goto("/dashboard");
+  await signIn(page, member);
+
+  const row = section(page, "Not ready yet").getByRole("listitem").filter({ hasText: name });
+  const message = row.getByText("Needs the name in content and a phone number");
+  await expect(message).toBeVisible();
+  await shot("missing-details-on-phone");
+  await expect
+    .poll(() => message.evaluate((element) => element.scrollWidth <= element.clientWidth))
+    .toBe(true);
 });
 
 test("An owner fills in a client's business name and phone and the client becomes ready", async ({

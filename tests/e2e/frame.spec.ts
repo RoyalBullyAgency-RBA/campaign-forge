@@ -68,3 +68,25 @@ test("A teammate hides the sidebar and switches between the agency and a client"
   await expect(nav).toBeVisible();
   await shot("sidebar-back");
 });
+
+test("A teammate adds a client from the switcher", async ({ page, shot }) => {
+  const me = await newTeammate("Stefan", "member");
+  const name = ownName("Harbor Lane Bakery");
+  await page.goto("/dashboard");
+  await signIn(page, me);
+  await expect(pageHeading(page)).toHaveText("Dashboard");
+
+  const switcher = page.getByRole("banner").getByRole("button", { name: /^Switch/ });
+  await switcher.click();
+  await page.getByRole("dialog").getByRole("button", { name: "New client" }).click();
+  const dialog = page.getByRole("dialog", { name: "New client" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel("Client name").fill(name);
+  await shot("switcher-new-client-named");
+  await dialog.getByRole("button", { name: "Create client" }).click();
+
+  await expect(page).toHaveURL(/\/clients\/[0-9a-f-]{36}\/profile$/);
+  await expect(pageHeading(page)).toHaveText(new RegExp(`${name}\\s*Needs name and phone`));
+  await expect(switcher).toHaveAccessibleName(new RegExp(`^Switch from ${name} Client$`));
+  await shot("switcher-new-client-profile");
+});

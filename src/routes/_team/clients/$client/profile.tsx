@@ -6,13 +6,12 @@ import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { clientProfile, FACT_LENGTH, saveBusiness, type ClientProfile } from "@/functions/clients";
+import { FACT_LENGTH, saveBusiness, type ClientProfile } from "@/functions/clients";
 import { APP_NAME } from "@/lib/app-name";
 import { showError } from "@/lib/show-error";
 import { cn } from "@/lib/utils";
 import { ActionForm } from "@/ui/action";
 import { ClientHeading } from "@/ui/client-parts";
-import { noSuchClient } from "@/ui/no-such-client";
 import { Panel, SettingRow } from "@/ui/page";
 
 /** The Profile's cards a person opens to change. One is open at a time. */
@@ -23,13 +22,10 @@ type Card = (typeof CARDS)[number];
 // opens the Business card, as the Dashboard's "Add details" does.
 export const Route = createFileRoute("/_team/clients/$client/profile")({
   validateSearch: z.object({ edit: z.enum(CARDS).optional().catch(undefined) }),
-  loader: async ({ params }) => {
-    const page = await clientProfile({ data: { id: params.client } });
-    if (!page) noSuchClient();
-    return page;
-  },
-  head: ({ loaderData }) => ({
-    meta: [{ title: `${loaderData ? `${loaderData.client.name} · ` : ""}${APP_NAME}` }],
+  head: ({ match }) => ({
+    meta: [
+      { title: `${match.context.page ? `${match.context.page.client.name} · ` : ""}${APP_NAME}` },
+    ],
   }),
   component: Profile,
 });
@@ -44,7 +40,10 @@ function useOpenCard() {
 }
 
 function Profile() {
-  const { client, readAt } = Route.useLoaderData();
+  const { page } = Route.useRouteContext();
+  // Only a teammate sees a client's page, and the client's route found it for them.
+  if (!page) return null;
+  const { client, readAt } = page;
   return (
     <>
       <ClientHeading client={client} readAt={readAt} />
