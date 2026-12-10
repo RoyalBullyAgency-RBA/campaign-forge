@@ -1,0 +1,122 @@
+// Files a journey picks in the browser's file chooser, made as it runs: a logo or a photo is a
+// small PNG of stripes, and a file that isn't an image is a few lines of text.
+import type { Locator, Page } from "@playwright/test";
+import { crc32, deflateSync } from "node:zlib";
+
+/** A file as the file chooser takes it. */
+export type Picked = { name: string; mimeType: string; buffer: Buffer };
+
+type Rgb = readonly [number, number, number];
+
+type Stripes = readonly [Rgb, Rgb];
+
+const BLUE: Stripes = [
+  [37, 56, 140],
+  [124, 150, 230],
+];
+const ORANGE: Stripes = [
+  [196, 92, 20],
+  [250, 170, 90],
+];
+
+const GREEN: Stripes = [
+  [24, 128, 64],
+  [110, 215, 150],
+];
+
+function chunk(type: string, data: Buffer): Buffer {
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length);
+  const body = Buffer.concat([Buffer.from(type, "ascii"), data]);
+  const check = Buffer.alloc(4);
+  check.writeUInt32BE(crc32(body));
+  return Buffer.concat([length, body, check]);
+}
+
+/** A 96×48 PNG of three stripes, dark, light, dark. */
+function png([dark, light]: Stripes): Buffer {
+  const width = 96;
+  const height = 48;
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.writeUInt8(8, 8); // bits per channel
+  header.writeUInt8(2, 9); // RGB
+  const rows: Buffer[] = [];
+  for (let y = 0; y < height; y += 1) {
+    const [r, g, b] = y >= height / 3 && y < (2 * height) / 3 ? light : dark;
+    const row = Buffer.alloc(1 + width * 3);
+    for (let x = 0; x < width; x += 1) row.set([r, g, b], 1 + x * 3);
+    rows.push(row);
+  }
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(Buffer.concat(rows))),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+/** Logos with these names, each a PNG of stripes: blue, then orange, then blue again. */
+export const logos = (...names: string[]): Picked[] =>
+  names.map((name, at) => ({
+    name,
+    mimeType: "image/png",
+    buffer: png(at % 2 === 0 ? BLUE : ORANGE),
+  }));
+
+/** Photos with these names, each a PNG of stripes: blue, then orange, then green, and round again. */
+export const photos = (...names: string[]): Picked[] =>
+  names.map((name, at) => ({
+    name,
+    mimeType: "image/png",
+    buffer: png([BLUE, ORANGE, GREEN][at % 3] ?? BLUE),
+  }));
+
+/** A file that isn't an image, whatever its name says. */
+export const notAnImage = (name: string): Picked => ({
+  name,
+  mimeType: "application/pdf",
+  buffer: Buffer.from("%PDF-1.7\n% A price list, not a logo.\n"),
+});
+
+/** Picks these files in the file chooser that the button opens. */
+export async function pickFiles(page: Page, opener: Locator, files: Picked[]): Promise<void> {
+  const chooser = page.waitForEvent("filechooser");
+  await opener.click();
+  await (await chooser).setFiles(files);
+}
+
+/** A WAV of a third of a second of a quiet tone, as a recording a person would pick. */
+function wav(): Buffer {
+  const rate = 8000;
+  const samples = Math.round(rate / 3);
+  const data = Buffer.alloc(44 + samples);
+  data.write("RIFF", 0, "ascii");
+  data.writeUInt32LE(36 + samples, 4);
+  data.write("WAVEfmt ", 8, "ascii");
+  data.writeUInt32LE(16, 16);
+  data.writeUInt16LE(1, 20); // PCM
+  data.writeUInt16LE(1, 22); // mono
+  data.writeUInt32LE(rate, 24);
+  data.writeUInt32LE(rate, 28);
+  data.writeUInt16LE(1, 32);
+  data.writeUInt16LE(8, 34); // bits per sample
+  data.write("data", 36, "ascii");
+  data.writeUInt32LE(samples, 40);
+  for (let at = 0; at < samples; at += 1) {
+    data.writeUInt8(128 + Math.round(20 * Math.sin((2 * Math.PI * 220 * at) / rate)), 44 + at);
+  }
+  return data;
+}
+
+/** Recordings with these names, each a short WAV of a tone. */
+export const recordings = (...names: string[]): Picked[] =>
+  names.map((name) => ({ name, mimeType: "audio/wav", buffer: wav() }));
+
+/** A file that's called a recording but holds no sound, whatever its name says. */
+export const notAudio = (name: string): Picked => ({
+  name,
+  mimeType: "audio/mpeg",
+  buffer: Buffer.from("Notes from the call with Marisol, not a recording of it.\n"),
+});

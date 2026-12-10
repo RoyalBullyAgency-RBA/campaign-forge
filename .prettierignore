@@ -6,3 +6,12 @@ pnpm-lock.yaml
 package-lock.json
 bun.lock
 routeTree.gen.ts
+AGENTS.md
+src/routes/README.md
+.proof
+.stack
+.wrangler
+.nitro
+test-results
+playwright-report
+supabase/supabase.lock

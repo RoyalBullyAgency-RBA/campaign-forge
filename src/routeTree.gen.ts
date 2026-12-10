@@ -10,33 +10,179 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as TeamRouteImport } from './routes/_team'
+import { Route as SignInRouteImport } from './routes/sign-in'
+import { Route as TeamDashboardRouteImport } from './routes/_team/dashboard'
+import { Route as TeamSettingsRouteRouteImport } from './routes/_team/settings/route'
+import { Route as JoinTokenRouteImport } from './routes/join.$token'
+import { Route as TeamClientsIndexRouteImport } from './routes/_team/clients/index'
+import { Route as TeamClientsClientRouteRouteImport } from './routes/_team/clients/$client/route'
+import { Route as TeamSettingsIndexRouteImport } from './routes/_team/settings/index'
+import { Route as TeamSettingsAccountRouteImport } from './routes/_team/settings/account'
+import { Route as TeamSettingsTeamRouteImport } from './routes/_team/settings/team'
+import { Route as TeamClientsClientProfileRouteImport } from './routes/_team/clients/$client/profile'
+import { Route as TeamClientsClientSettingsRouteImport } from './routes/_team/clients/$client/settings'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TeamRoute = TeamRouteImport.update({
+  id: '/_team',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignInRoute = SignInRouteImport.update({
+  id: '/sign-in',
+  path: '/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TeamDashboardRoute = TeamDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => TeamRoute,
+} as any)
+const TeamSettingsRouteRoute = TeamSettingsRouteRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => TeamRoute,
+} as any)
+const JoinTokenRoute = JoinTokenRouteImport.update({
+  id: '/join/$token',
+  path: '/join/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TeamClientsIndexRoute = TeamClientsIndexRouteImport.update({
+  id: '/clients/',
+  path: '/clients/',
+  getParentRoute: () => TeamRoute,
+} as any)
+const TeamClientsClientRouteRoute = TeamClientsClientRouteRouteImport.update({
+  id: '/clients/$client',
+  path: '/clients/$client',
+  getParentRoute: () => TeamRoute,
+} as any)
+const TeamSettingsIndexRoute = TeamSettingsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => TeamSettingsRouteRoute,
+} as any)
+const TeamSettingsAccountRoute = TeamSettingsAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => TeamSettingsRouteRoute,
+} as any)
+const TeamSettingsTeamRoute = TeamSettingsTeamRouteImport.update({
+  id: '/team',
+  path: '/team',
+  getParentRoute: () => TeamSettingsRouteRoute,
+} as any)
+const TeamClientsClientProfileRoute =
+  TeamClientsClientProfileRouteImport.update({
+    id: '/profile',
+    path: '/profile',
+    getParentRoute: () => TeamClientsClientRouteRoute,
+  } as any)
+const TeamClientsClientSettingsRoute =
+  TeamClientsClientSettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
+    getParentRoute: () => TeamClientsClientRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/sign-in': typeof SignInRoute
+  '/settings': typeof TeamSettingsRouteRouteWithChildren
+  '/dashboard': typeof TeamDashboardRoute
+  '/join/$token': typeof JoinTokenRoute
+  '/clients/$client': typeof TeamClientsClientRouteRouteWithChildren
+  '/settings/account': typeof TeamSettingsAccountRoute
+  '/settings/team': typeof TeamSettingsTeamRoute
+  '/clients/': typeof TeamClientsIndexRoute
+  '/settings/': typeof TeamSettingsIndexRoute
+  '/clients/$client/profile': typeof TeamClientsClientProfileRoute
+  '/clients/$client/settings': typeof TeamClientsClientSettingsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/sign-in': typeof SignInRoute
+  '/dashboard': typeof TeamDashboardRoute
+  '/join/$token': typeof JoinTokenRoute
+  '/clients/$client': typeof TeamClientsClientRouteRouteWithChildren
+  '/settings/account': typeof TeamSettingsAccountRoute
+  '/settings/team': typeof TeamSettingsTeamRoute
+  '/clients': typeof TeamClientsIndexRoute
+  '/settings': typeof TeamSettingsIndexRoute
+  '/clients/$client/profile': typeof TeamClientsClientProfileRoute
+  '/clients/$client/settings': typeof TeamClientsClientSettingsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_team': typeof TeamRouteWithChildren
+  '/sign-in': typeof SignInRoute
+  '/_team/settings': typeof TeamSettingsRouteRouteWithChildren
+  '/_team/dashboard': typeof TeamDashboardRoute
+  '/join/$token': typeof JoinTokenRoute
+  '/_team/clients/$client': typeof TeamClientsClientRouteRouteWithChildren
+  '/_team/settings/account': typeof TeamSettingsAccountRoute
+  '/_team/settings/team': typeof TeamSettingsTeamRoute
+  '/_team/clients/': typeof TeamClientsIndexRoute
+  '/_team/settings/': typeof TeamSettingsIndexRoute
+  '/_team/clients/$client/profile': typeof TeamClientsClientProfileRoute
+  '/_team/clients/$client/settings': typeof TeamClientsClientSettingsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/sign-in'
+    | '/settings'
+    | '/dashboard'
+    | '/join/$token'
+    | '/clients/$client'
+    | '/settings/account'
+    | '/settings/team'
+    | '/clients/'
+    | '/settings/'
+    | '/clients/$client/profile'
+    | '/clients/$client/settings'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/sign-in'
+    | '/dashboard'
+    | '/join/$token'
+    | '/clients/$client'
+    | '/settings/account'
+    | '/settings/team'
+    | '/clients'
+    | '/settings'
+    | '/clients/$client/profile'
+    | '/clients/$client/settings'
+  id:
+    | '__root__'
+    | '/'
+    | '/_team'
+    | '/sign-in'
+    | '/_team/settings'
+    | '/_team/dashboard'
+    | '/join/$token'
+    | '/_team/clients/$client'
+    | '/_team/settings/account'
+    | '/_team/settings/team'
+    | '/_team/clients/'
+    | '/_team/settings/'
+    | '/_team/clients/$client/profile'
+    | '/_team/clients/$client/settings'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  TeamRoute: typeof TeamRouteWithChildren
+  SignInRoute: typeof SignInRoute
+  JoinTokenRoute: typeof JoinTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +194,145 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_team': {
+      id: '/_team'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof TeamRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sign-in': {
+      id: '/sign-in'
+      path: '/sign-in'
+      fullPath: '/sign-in'
+      preLoaderRoute: typeof SignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_team/dashboard': {
+      id: '/_team/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof TeamDashboardRouteImport
+      parentRoute: typeof TeamRoute
+    }
+    '/_team/settings': {
+      id: '/_team/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof TeamSettingsRouteRouteImport
+      parentRoute: typeof TeamRoute
+    }
+    '/join/$token': {
+      id: '/join/$token'
+      path: '/join/$token'
+      fullPath: '/join/$token'
+      preLoaderRoute: typeof JoinTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_team/clients/': {
+      id: '/_team/clients/'
+      path: '/clients'
+      fullPath: '/clients/'
+      preLoaderRoute: typeof TeamClientsIndexRouteImport
+      parentRoute: typeof TeamRoute
+    }
+    '/_team/clients/$client': {
+      id: '/_team/clients/$client'
+      path: '/clients/$client'
+      fullPath: '/clients/$client'
+      preLoaderRoute: typeof TeamClientsClientRouteRouteImport
+      parentRoute: typeof TeamRoute
+    }
+    '/_team/settings/': {
+      id: '/_team/settings/'
+      path: '/'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof TeamSettingsIndexRouteImport
+      parentRoute: typeof TeamSettingsRouteRoute
+    }
+    '/_team/settings/account': {
+      id: '/_team/settings/account'
+      path: '/account'
+      fullPath: '/settings/account'
+      preLoaderRoute: typeof TeamSettingsAccountRouteImport
+      parentRoute: typeof TeamSettingsRouteRoute
+    }
+    '/_team/settings/team': {
+      id: '/_team/settings/team'
+      path: '/team'
+      fullPath: '/settings/team'
+      preLoaderRoute: typeof TeamSettingsTeamRouteImport
+      parentRoute: typeof TeamSettingsRouteRoute
+    }
+    '/_team/clients/$client/profile': {
+      id: '/_team/clients/$client/profile'
+      path: '/profile'
+      fullPath: '/clients/$client/profile'
+      preLoaderRoute: typeof TeamClientsClientProfileRouteImport
+      parentRoute: typeof TeamClientsClientRouteRoute
+    }
+    '/_team/clients/$client/settings': {
+      id: '/_team/clients/$client/settings'
+      path: '/settings'
+      fullPath: '/clients/$client/settings'
+      preLoaderRoute: typeof TeamClientsClientSettingsRouteImport
+      parentRoute: typeof TeamClientsClientRouteRoute
+    }
   }
 }
 
+interface TeamSettingsRouteRouteChildren {
+  TeamSettingsAccountRoute: typeof TeamSettingsAccountRoute
+  TeamSettingsTeamRoute: typeof TeamSettingsTeamRoute
+  TeamSettingsIndexRoute: typeof TeamSettingsIndexRoute
+}
+
+const TeamSettingsRouteRouteChildren: TeamSettingsRouteRouteChildren = {
+  TeamSettingsAccountRoute: TeamSettingsAccountRoute,
+  TeamSettingsTeamRoute: TeamSettingsTeamRoute,
+  TeamSettingsIndexRoute: TeamSettingsIndexRoute,
+}
+
+const TeamSettingsRouteRouteWithChildren =
+  TeamSettingsRouteRoute._addFileChildren(TeamSettingsRouteRouteChildren)
+
+interface TeamClientsClientRouteRouteChildren {
+  TeamClientsClientProfileRoute: typeof TeamClientsClientProfileRoute
+  TeamClientsClientSettingsRoute: typeof TeamClientsClientSettingsRoute
+}
+
+const TeamClientsClientRouteRouteChildren: TeamClientsClientRouteRouteChildren =
+  {
+    TeamClientsClientProfileRoute: TeamClientsClientProfileRoute,
+    TeamClientsClientSettingsRoute: TeamClientsClientSettingsRoute,
+  }
+
+const TeamClientsClientRouteRouteWithChildren =
+  TeamClientsClientRouteRoute._addFileChildren(
+    TeamClientsClientRouteRouteChildren,
+  )
+
+interface TeamRouteChildren {
+  TeamSettingsRouteRoute: typeof TeamSettingsRouteRouteWithChildren
+  TeamDashboardRoute: typeof TeamDashboardRoute
+  TeamClientsClientRouteRoute: typeof TeamClientsClientRouteRouteWithChildren
+  TeamClientsIndexRoute: typeof TeamClientsIndexRoute
+}
+
+const TeamRouteChildren: TeamRouteChildren = {
+  TeamSettingsRouteRoute: TeamSettingsRouteRouteWithChildren,
+  TeamDashboardRoute: TeamDashboardRoute,
+  TeamClientsClientRouteRoute: TeamClientsClientRouteRouteWithChildren,
+  TeamClientsIndexRoute: TeamClientsIndexRoute,
+}
+
+const TeamRouteWithChildren = TeamRoute._addFileChildren(TeamRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  TeamRoute: TeamRouteWithChildren,
+  SignInRoute: SignInRoute,
+  JoinTokenRoute: JoinTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
