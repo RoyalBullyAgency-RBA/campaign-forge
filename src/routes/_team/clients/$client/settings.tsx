@@ -220,6 +220,7 @@ function DangerZone({ client }: { client: ClientProfile }) {
                 <p>This removes from {APP_NAME}:</p>
                 <ul className="list-disc space-y-1 pl-5 font-medium text-foreground">
                   <li>its business details</li>
+                  <li>its people and their photos</li>
                 </ul>
                 <p>You can&apos;t undo this.</p>
               </div>

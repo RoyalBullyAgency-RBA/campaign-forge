@@ -152,7 +152,9 @@ test("An owner adds a person with photos and picks their voice from the library 
   await signIn(page, owner);
   await expect(pageHeading(page)).toHaveText(new RegExp(`^${name}`));
   const people = section(page, "People");
-  await expect(people).toContainText("Add the people who appear or speak in this client's content.");
+  await expect(people).toContainText(
+    "Add the people who appear or speak in this client's content.",
+  );
   await people.getByRole("heading", { name: "People" }).scrollIntoViewIfNeeded();
   await shot("no-people-yet");
 
@@ -253,7 +255,9 @@ test("An owner changes a person's voice from their card without opening the edit
   // The voice changed from the card is the one there once the Profile is loaded again.
   await page.reload();
   await expect(rivet).toContainText(/Gruff contractor\s*Designed/);
-  await expect(personCard(page, "Dale Whitaker")).toContainText(/Eric - Smooth, Trustworthy\s*Default/);
+  await expect(personCard(page, "Dale Whitaker")).toContainText(
+    /Eric - Smooth, Trustworthy\s*Default/,
+  );
 });
 
 test("An owner removes a person from a client after being asked first", async ({ page, shot }) => {
@@ -301,7 +305,9 @@ test("An owner removes a person from a client after being asked first", async ({
   ]);
   await photosShown(personCard(page, "Dale Whitaker"), 3);
   await photosShown(marisol, 3);
-  await expect(personCard(page, "Marisol Vega")).toContainText(/Sarah - Mature, Reassuring, Confident\s*Default/);
+  await expect(personCard(page, "Marisol Vega")).toContainText(
+    /Sarah - Mature, Reassuring, Confident\s*Default/,
+  );
   await expect(section(page, "Business")).toContainText("Riverside Roofing & Gutters");
   await expect(section(page, "Business")).toContainText("(217) 555-0148");
 });

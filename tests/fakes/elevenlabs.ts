@@ -132,7 +132,10 @@ function answer(request: IncomingMessage, response: ServerResponse) {
     const voice = account.voices.find((each) => each.voice_id === one);
     if (!voice) {
       json(response, 404, {
-        detail: { status: "voice_not_found", message: `A voice with the voice_id ${one} was not found.` },
+        detail: {
+          status: "voice_not_found",
+          message: `A voice with the voice_id ${one} was not found.`,
+        },
       });
       return;
     }
@@ -143,7 +146,13 @@ function answer(request: IncomingMessage, response: ServerResponse) {
   json(response, 404, { detail: { status: "not_found", message: "Not found" } });
 }
 
-export const elevenLabs = {
+/** The fake, and what a journey asks of it. */
+type ElevenLabs = Fake & {
+  holds: (voices: FakeVoice[]) => void;
+  previewsPlayed: () => string[];
+};
+
+export const elevenLabs: ElevenLabs = {
   name: "ELEVENLABS",
   serve: async (port: number) => {
     const server = createServer(answer);
@@ -168,4 +177,4 @@ export const elevenLabs = {
   previewsPlayed(): string[] {
     return [...account.played];
   },
-} satisfies Fake;
+};

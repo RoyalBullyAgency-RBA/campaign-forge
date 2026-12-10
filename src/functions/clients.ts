@@ -19,6 +19,7 @@ import { now } from "@/lib/clock";
 import { failure, success, type Result } from "@/lib/result";
 import { everyRow, maybe, must } from "@/server/db";
 import { BRAND_COLUMNS, brandOf, removeLogos } from "@/server/logos";
+import { removePhotos } from "@/server/photos";
 import { someone } from "@/server/session";
 
 /** The longest a client's name is, as the database holds it. */
@@ -42,6 +43,9 @@ const COLUMN = {
 export type FactDoubt = Doubt & { fact: FactKey };
 
 const DOUBT = z.object({ note: z.string(), source: z.string() });
+
+/** Where a person's photos are kept, as their row holds them. */
+const PHOTO_FILES = z.array(z.object({ file: z.string() }));
 
 /** The marks as the database holds them, keyed by column, in the Profile's order of the facts. */
 const heldDoubts = (held: unknown): FactDoubt[] => {
@@ -254,6 +258,14 @@ export const deleteClient = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.uuid() }))
   .handler(async ({ data }): Promise<Result<null>> => {
     const person = await someone();
+    // Its people go with it, so their photos' files are found first.
+    const people = await everyRow(() =>
+      person.db
+        .from("people")
+        .select("id, photos", { count: "exact" })
+        .eq("client_id", data.id)
+        .order("id"),
+    );
     const gone = maybe(
       await person.db
         .from("clients")
@@ -263,8 +275,12 @@ export const deleteClient = createServerFn({ method: "POST" })
         .maybeSingle(),
     );
     if (gone) {
-      // Its logos' files go with it.
+      // Its logos' and its people's photos' files go with it.
       await removeLogos(person.db, [gone.logo_light_file, gone.logo_dark_file]);
+      await removePhotos(
+        person.db,
+        people.flatMap((one) => PHOTO_FILES.parse(one.photos).map((photo) => photo.file)),
+      );
       return success(null);
     }
     // Row level security deletes nothing for a Member, as it finds nothing once a client is gone.

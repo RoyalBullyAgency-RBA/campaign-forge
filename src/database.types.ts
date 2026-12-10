@@ -113,6 +113,54 @@ export type Database = {
         };
         Relationships: [];
       };
+      people: {
+        Row: {
+          added_at: string;
+          client_id: string;
+          id: string;
+          name: string;
+          photos: NonNullable<Json>;
+          title: string | null;
+          version: number;
+          voice_id: string;
+          voice_kind: Database["public"]["Enums"]["voice_kind"];
+          voice_name: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          added_at?: string;
+          client_id: string;
+          id?: string;
+          name: string;
+          photos?: NonNullable<Json>;
+          title?: string | null;
+          version?: number;
+          voice_id: string;
+          voice_kind: Database["public"]["Enums"]["voice_kind"];
+          voice_name: string;
+        };
+        Update: {
+          added_at?: string;
+          client_id?: string;
+          id?: string;
+          name?: string;
+          photos?: NonNullable<Json>;
+          title?: string | null;
+          version?: number;
+          voice_id?: string;
+          voice_kind?: Database["public"]["Enums"]["voice_kind"];
+          voice_name?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "people_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       teammates: {
         Row: {
           joined_at: string;
@@ -145,6 +193,7 @@ export type Database = {
     Functions: {
       are_colours: { Args: { colours: Json }; Returns: boolean };
       are_doubts: { Args: { doubts: Json }; Returns: boolean };
+      are_photos: { Args: { client: string; photos: Json }; Returns: boolean };
       edited_by_name: {
         Args: {
           client: Omit<
@@ -188,6 +237,7 @@ export type Database = {
     };
     Enums: {
       team_role: "owner" | "admin" | "member";
+      voice_kind: "cloned" | "default" | "designed" | "library";
       voice_model: "eleven_v4" | "eleven_v4_turbo" | "eleven_v3";
     };
     CompositeTypes: {
@@ -304,6 +354,7 @@ export const Constants = {
   public: {
     Enums: {
       team_role: ["owner", "admin", "member"],
+      voice_kind: ["cloned", "default", "designed", "library"],
       voice_model: ["eleven_v4", "eleven_v4_turbo", "eleven_v3"],
     },
   },

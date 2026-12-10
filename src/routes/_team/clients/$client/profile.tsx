@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { saveBusiness, type ClientProfile } from "@/functions/clients";
+import { clientPeople } from "@/functions/people";
 import {
   DOUBT_LENGTH,
   FACT_KEYS,
@@ -25,16 +26,23 @@ import { ActionForm } from "@/ui/action";
 import { BrandCard } from "@/ui/brand";
 import { ClientHeading } from "@/ui/client-parts";
 import { Panel, SettingRow } from "@/ui/page";
+import { NEW_PERSON, PeopleSection } from "@/ui/people";
 
-/** The Profile's cards a person opens to change. One is open at a time. */
-const CARDS = ["business", "brand"] as const;
-type Card = (typeof CARDS)[number];
+/**
+ * The Profile's cards a person opens to change: Business, Brand, a new person's, or a person's,
+ * by their id. One is open at a time.
+ */
+const CARD = z.union([z.enum(["business", "brand", NEW_PERSON]), z.uuid()]);
+type Card = z.infer<typeof CARD>;
 
 // One client's Profile: whether it's ready for content, its business facts, any of which can be
-// marked Not sure with a note and a source, and its Brand: its logos and colours. `?edit=business` opens the Business card, as the
-// Dashboard's "Add details" does.
+// marked Not sure with a note and a source, its Brand: its logos and colours, and its People,
+// each with photos and a voice. `?edit=business` opens the Business card, as the Dashboard's
+// "Add details" does.
 export const Route = createFileRoute("/_team/clients/$client/profile")({
-  validateSearch: z.object({ edit: z.enum(CARDS).optional().catch(undefined) }),
+  validateSearch: z.object({ edit: CARD.optional().catch(undefined) }),
+  loader: ({ context, params }) =>
+    context.page ? clientPeople({ data: { client: params.client } }) : [],
   head: ({ match }) => ({
     meta: [
       { title: `${match.context.page ? `${match.context.page.client.name} · ` : ""}${APP_NAME}` },
@@ -54,6 +62,7 @@ function useOpenCard() {
 
 function Profile() {
   const { page } = Route.useRouteContext();
+  const people = Route.useLoaderData();
   const { open, show } = useOpenCard();
   // Only a teammate sees a client's page, and the client's route found it for them.
   if (!page) return null;
@@ -64,6 +73,12 @@ function Profile() {
       <div className="max-w-[56rem] space-y-8">
         <Business client={client} />
         <BrandCard client={client} open={open} show={show} />
+        <PeopleSection
+          client={client}
+          people={people}
+          open={open}
+          show={(card) => show(card === null ? null : CARD.parse(card))}
+        />
       </div>
     </>
   );
