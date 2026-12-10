@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { saveBusiness, type ClientProfile } from "@/functions/clients";
 import { clientPeople } from "@/functions/people";
+import { clientObjects } from "@/functions/reference-objects";
 import {
   DOUBT_LENGTH,
   FACT_KEYS,
@@ -27,24 +28,31 @@ import { BrandCard } from "@/ui/brand";
 import { ClientHeading } from "@/ui/client-parts";
 import { Panel, SettingRow } from "@/ui/page";
 import { NEW_PERSON, PeopleSection } from "@/ui/people";
+import { NEW_OBJECT, ObjectsSection } from "@/ui/reference-objects";
 
-/** The Profile's cards that aren't a person's. */
-const NAMED_CARD = z.enum(["business", "brand", NEW_PERSON]);
+/** The Profile's cards that aren't a person's or an object's. */
+const NAMED_CARD = z.enum(["business", "brand", NEW_PERSON, NEW_OBJECT]);
 /**
- * The Profile's cards a person opens to change: Business, Brand, a new person's, or a person's,
- * by their id. One is open at a time.
+ * The Profile's cards a person opens to change: Business, Brand, a new person's or object's, or a
+ * person's or an object's, by its id. One is open at a time.
  */
 const CARD = z.union([NAMED_CARD, z.uuid()]);
 type Card = z.infer<typeof CARD>;
 
 // One client's Profile: whether it's ready for content, its business facts, any of which can be
-// marked Not sure with a note and a source, its Brand: its logos and colours, and its People,
-// each with photos and a voice. `?edit=business` opens the Business card, as the Dashboard's
-// "Add details" does.
+// marked Not sure with a note and a source, its Brand: its logos and colours, its People, each
+// with photos and a voice, and its Reference objects, each with photos and no voice.
+// `?edit=business` opens the Business card, as the Dashboard's "Add details" does.
 export const Route = createFileRoute("/_team/clients/$client/profile")({
   validateSearch: z.object({ edit: CARD.optional().catch(undefined) }),
-  loader: ({ context, params }) =>
-    context.page ? clientPeople({ data: { client: params.client } }) : [],
+  loader: async ({ context, params }) => {
+    if (!context.page) return { people: [], objects: [] };
+    const [people, objects] = await Promise.all([
+      clientPeople({ data: { client: params.client } }),
+      clientObjects({ data: { client: params.client } }),
+    ]);
+    return { people, objects };
+  },
   head: ({ match }) => ({
     meta: [
       { title: `${match.context.page ? `${match.context.page.client.name} · ` : ""}${APP_NAME}` },
@@ -55,19 +63,21 @@ export const Route = createFileRoute("/_team/clients/$client/profile")({
 
 /**
  * Which card is open, and opening or closing one. The address holds it, so a link opens one.
- * Only a card the Profile shows can be open: an address naming a person the client doesn't have,
- * such as one a teammate removed, opens nothing, and the address is put back to nothing open.
+ * Only a card the Profile shows can be open: an address naming a person or an object the client
+ * doesn't have, such as one a teammate removed, opens nothing, and the address is put back to
+ * nothing open.
  */
 function useOpenCard() {
   const asked = Route.useSearch().edit ?? null;
-  const people = Route.useLoaderData();
+  const { people, objects } = Route.useLoaderData();
   const navigate = Route.useNavigate();
   const show = (card: Card | null) =>
     navigate({ search: card ? { edit: card } : {}, replace: true, resetScroll: false });
   const shown =
     asked === null ||
     NAMED_CARD.safeParse(asked).success ||
-    people.some((person) => person.id === asked);
+    people.some((person) => person.id === asked) ||
+    objects.some((object) => object.id === asked);
   const open = shown ? asked : null;
   useEffect(() => {
     if (!shown) void show(null);
@@ -77,7 +87,7 @@ function useOpenCard() {
 
 function Profile() {
   const { page } = Route.useRouteContext();
-  const people = Route.useLoaderData();
+  const { people, objects } = Route.useLoaderData();
   const { open, show } = useOpenCard();
   // Only a teammate sees a client's page, and the client's route found it for them.
   if (!page) return null;
@@ -91,6 +101,12 @@ function Profile() {
         <PeopleSection
           client={client}
           people={people}
+          open={open}
+          show={(card) => show(card === null ? null : CARD.parse(card))}
+        />
+        <ObjectsSection
+          client={client}
+          objects={objects}
           open={open}
           show={(card) => show(card === null ? null : CARD.parse(card))}
         />

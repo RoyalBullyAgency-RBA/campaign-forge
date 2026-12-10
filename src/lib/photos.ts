@@ -1,6 +1,9 @@
-// A person's photos, as the browser and the server both check them: whether a picked file is a
-// photo (a PNG, JPEG or WebP, told by its first bytes, not by its name or by what the browser says
-// it is), how large one can be, and how many a person has.
+// The photos of a person or a reference object, as the browser and the server both check them:
+// whether a picked file is a photo (a PNG, JPEG or WebP, told by its first bytes, not by its name
+// or by what the browser says it is), how large one can be, and how many each has. And how a row
+// holds them, and how a save says which it keeps.
+import { z } from "zod";
+
 import { logoType } from "./brand";
 import { failure, success, type Result } from "./result";
 
@@ -12,7 +15,10 @@ export const PHOTO_ACCEPT = "image/png,image/jpeg,image/webp";
 /** The largest photo the photos bucket takes. */
 export const PHOTO_BYTES = 10 * 1024 * 1024;
 
-/** The most photos a person has: as many as a video model takes to show what they look like. */
+/**
+ * The most photos a person or an object has: as many as a video model takes to show what they
+ * look like.
+ */
 export const PHOTOS_MAX = 10;
 
 /** The longest a photo's file name is kept. */
@@ -39,5 +45,25 @@ export function asPhoto(name: string, size: number, head: Uint8Array): Result<Ph
 export const photoName = (name: string): string =>
   name.trim().slice(0, PHOTO_NAME_LENGTH) || "photo";
 
-/** What a person is told when a save would give them more photos than they can have. */
-export const TOO_MANY_PHOTOS = `A person has at most ${PHOTOS_MAX} photos. Remove one to add another.`;
+/**
+ * What a person is told when a save would give someone or something more photos than it can have:
+ * "A person", "An object".
+ */
+export const tooManyPhotos = (holder: string): string =>
+  `${holder} has at most ${PHOTOS_MAX} photos. Remove one to add another.`;
+
+/** Photos as a row holds them, in order: where each file is kept, and the name it was picked with. */
+export const PHOTO_ROWS = z.array(z.object({ file: z.string(), name: z.string() }));
+
+/** The photos a save keeps, by where each is kept, in order, as a form sends them: JSON. */
+export const KEPT_PHOTOS = z
+  .string()
+  .transform((text, context): unknown => {
+    try {
+      return JSON.parse(text);
+    } catch {
+      context.addIssue({ code: "custom", message: "The photos kept aren't JSON." });
+      return z.NEVER;
+    }
+  })
+  .pipe(z.array(z.string()).max(PHOTOS_MAX));

@@ -265,10 +265,17 @@ export const deleteClient = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.uuid() }))
   .handler(async ({ data }): Promise<Result<null>> => {
     const person = await someone();
-    // Its people go with it, so their photos' files are found first.
+    // Its people and its reference objects go with it, so their photos' files are found first.
     const people = await everyRow(() =>
       person.db
         .from("people")
+        .select("id, photos", { count: "exact" })
+        .eq("client_id", data.id)
+        .order("id"),
+    );
+    const objects = await everyRow(() =>
+      person.db
+        .from("reference_objects")
         .select("id, photos", { count: "exact" })
         .eq("client_id", data.id)
         .order("id"),
@@ -282,11 +289,13 @@ export const deleteClient = createServerFn({ method: "POST" })
         .maybeSingle(),
     );
     if (gone) {
-      // Its logos' and its people's photos' files go with it.
+      // Its logos' files, and its people's and its objects' photos' files, go with it.
       await removeLogos(person.db, [gone.logo_light_file, gone.logo_dark_file]);
       await removePhotos(
         person.db,
-        people.flatMap((one) => PHOTO_FILES.parse(one.photos).map((photo) => photo.file)),
+        [...people, ...objects].flatMap((one) =>
+          PHOTO_FILES.parse(one.photos).map((photo) => photo.file),
+        ),
       );
       return success(null);
     }

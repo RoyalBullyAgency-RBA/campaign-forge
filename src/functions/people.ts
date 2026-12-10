@@ -9,7 +9,6 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { nameLine, PERSON_NAME_LENGTH, SAY_AS_LENGTH, TITLE_LENGTH } from "@/lib/client-people";
-import { headOf } from "@/lib/brand";
 import {
   asRecording,
   CLONE_DESCRIPTION,
@@ -18,11 +17,11 @@ import {
   VOICE_NAME_LENGTH,
   type Slots,
 } from "@/lib/clones";
-import { asPhoto, photoName, PHOTOS_MAX, TOO_MANY_PHOTOS } from "@/lib/photos";
+import { KEPT_PHOTOS, PHOTO_ROWS, PHOTOS_MAX, tooManyPhotos } from "@/lib/photos";
 import { failure, success, type Result } from "@/lib/result";
 import { SAMPLE_LINE, type Voice, type VoiceKind } from "@/lib/voices";
 import { everyRow, maybe, must, type Db } from "@/server/db";
-import { keepPhoto, photoLinks, removePhotos, type PhotoRow } from "@/server/photos";
+import { keepPhotos, photoLinks, removePhotos, type PhotoRow } from "@/server/photos";
 import {
   accountVoices,
   clonedVoice,
@@ -49,7 +48,8 @@ export type Person = {
   version: number;
 };
 
-const PHOTO_ROWS = z.array(z.object({ file: z.string(), name: z.string() }));
+/** What a save that would give a person more photos than they can have is told. */
+const TOO_MANY_PHOTOS = tooManyPhotos("A person");
 
 const COLUMNS = "id, name, title, voice_id, voice_name, voice_kind, say_as, photos, version";
 
@@ -88,24 +88,6 @@ const voiceColumns = (voice: Voice) => ({
   voice_name: voice.name,
   voice_kind: voice.kind,
 });
-
-/**
- * Keeps each picked photo under the client, once every one of them is checked, so a refused one
- * keeps nothing. Where each is kept, and its name, in the order picked.
- */
-async function keepPhotos(db: Db, client: string, files: File[]): Promise<Result<PhotoRow[]>> {
-  const checked: { file: File; type: string }[] = [];
-  for (const file of files) {
-    const photo = asPhoto(file.name, file.size, await headOf(file));
-    if (!photo.ok) return failure(photo.error);
-    checked.push({ file, type: photo.value });
-  }
-  const kept: PhotoRow[] = [];
-  for (const { file, type } of checked) {
-    kept.push({ file: await keepPhoto(db, client, file, type), name: photoName(file.name) });
-  }
-  return success(kept);
-}
 
 export const clientPeople = createServerFn({ method: "GET" })
   .validator(z.object({ client: z.string() }))
@@ -270,24 +252,12 @@ const PERSON_FORM = z.instanceof(FormData).transform((form) => ({
   photos: form.getAll("photo"),
 }));
 
-const KEPT = z
-  .string()
-  .transform((text, context): unknown => {
-    try {
-      return JSON.parse(text);
-    } catch {
-      context.addIssue({ code: "custom", message: "The photos kept aren't JSON." });
-      return z.NEVER;
-    }
-  })
-  .pipe(z.array(z.string()).max(PHOTOS_MAX));
-
 const PERSON = {
   name: z.string().trim().min(1).max(PERSON_NAME_LENGTH),
   title: z.string().trim().max(TITLE_LENGTH),
   voice: VOICE_ID,
   sayAs: z.string().trim().max(SAY_AS_LENGTH),
-  kept: KEPT,
+  kept: KEPT_PHOTOS,
   photos: z.array(z.instanceof(File)),
 };
 

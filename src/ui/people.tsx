@@ -7,16 +7,8 @@
 // person's voice with the client's voice model; when it's said wrong, the name typed the way it
 // sounds is read in its place. Remove person asks first.
 import { useRouter } from "@tanstack/react-router";
-import { AudioLines, ImagePlus, Pencil, Play, Plus, Search, Trash2, X } from "lucide-react";
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type ChangeEvent,
-  type ReactNode,
-  type Ref,
-} from "react";
+import { AudioLines, Pencil, Play, Plus, Search, Trash2, X } from "lucide-react";
+import { useEffect, useId, useRef, useState, type ChangeEvent, type Ref } from "react";
 import { toast } from "sonner";
 
 import {
@@ -54,7 +46,6 @@ import {
   voiceSlots,
   type Person,
 } from "@/functions/people";
-import { headOf } from "@/lib/brand";
 import {
   asRecording,
   cloneForm,
@@ -68,8 +59,9 @@ import {
   VOICE_NAME_LENGTH,
 } from "@/lib/clones";
 import { PERSON_NAME_LENGTH, personForm, SAY_AS_LENGTH, TITLE_LENGTH } from "@/lib/client-people";
-import { asPhoto, PHOTO_ACCEPT, PHOTOS_MAX, TOO_MANY_PHOTOS } from "@/lib/photos";
+import { tooManyPhotos } from "@/lib/photos";
 import { success, type Result } from "@/lib/result";
+import { addedOf, draftsOf, keptOf, photosChanged } from "@/lib/photo-drafts";
 import { showError } from "@/lib/show-error";
 import { cn } from "@/lib/utils";
 import {
@@ -82,6 +74,7 @@ import {
 } from "@/lib/voices";
 import { ActionForm } from "@/ui/action";
 import { HELP, SettingRow } from "@/ui/page";
+import { PhotosField, PhotoTile } from "@/ui/photos";
 import { useAction } from "@/ui/use-action";
 
 /** The card that's open on the Profile: a card's name, a person's id, or a new person's. */
@@ -686,31 +679,6 @@ function HearIt({
   );
 }
 
-/** A photo's tile: the photo, square, with its name for a screen reader. */
-function PhotoTile({
-  src,
-  name,
-  size,
-  children,
-}: {
-  src: string;
-  name: string;
-  size: "sm" | "md";
-  children?: ReactNode;
-}) {
-  return (
-    <figure
-      className={cn(
-        "relative m-0 shrink-0 overflow-hidden rounded-md border bg-muted",
-        size === "sm" ? "h-14 w-14" : "h-20 w-20",
-      )}
-    >
-      <img src={src} alt={name} className="h-full w-full object-cover" />
-      {children}
-    </figure>
-  );
-}
-
 function CardTitle({ id, title, sub }: { id: string; title: string; sub?: string | null }) {
   return (
     <div className="min-w-0">
@@ -813,9 +781,6 @@ function PersonCard({
   );
 }
 
-/** A photo on an open card: one the person has, or a file just picked. */
-type PhotoDraft = { key: string; name: string; url: string; source: { kept: string } | File };
-
 /** An open card: a new person, or one the client has, to change and save, or leave as they were. */
 function PersonEditor({
   client,
@@ -834,32 +799,10 @@ function PersonEditor({
   const [title, setTitle] = useState(person?.title ?? "");
   const [voice, setVoice] = useState<HeldVoice | null>(person?.voice ?? null);
   const [sayAs, setSayAs] = useState(person?.sayAs ?? "");
-  const [photos, setPhotos] = useState<PhotoDraft[]>(
-    () =>
-      person?.photos.map((photo) => ({
-        key: photo.file,
-        name: photo.name,
-        url: photo.url,
-        source: { kept: photo.file },
-      })) ?? [],
-  );
-  const [refused, setRefused] = useState<string | null>(null);
+  const [photos, setPhotos] = useState(() => draftsOf(person?.photos ?? []));
   const [asking, setAsking] = useState(false);
-  const chooser = useRef<HTMLInputElement>(null);
-  const counter = useRef(0);
-
-  // A picked file's preview is a link the browser made for it, let go once the card closes.
-  const previews = useRef<string[]>([]);
-  useEffect(() => {
-    const made = previews.current;
-    return () => {
-      for (const preview of made) URL.revokeObjectURL(preview);
-    };
-  }, []);
 
   const named = name.trim();
-  const kept = photos.flatMap((photo) => (photo.source instanceof File ? [] : [photo.source.kept]));
-  const added = photos.flatMap((photo) => (photo.source instanceof File ? [photo.source] : []));
   const voiceChanged = voice !== null && voice.id !== person?.voice.id;
   const changed =
     person === undefined ||
@@ -867,37 +810,8 @@ function PersonEditor({
     title.trim() !== (person.title ?? "") ||
     voiceChanged ||
     sayAs.trim() !== (person.sayAs ?? "") ||
-    added.length > 0 ||
-    kept.join("\n") !== person.photos.map((photo) => photo.file).join("\n");
+    photosChanged(photos, person.photos);
   const ready = named !== "" && voice !== null && changed;
-
-  const { run: pick, busy: picking } = useAction(async (files: File[]) => {
-    setRefused(null);
-    const picked: PhotoDraft[] = [];
-    for (const file of files) {
-      const checked = asPhoto(file.name, file.size, await headOf(file));
-      if (!checked.ok) {
-        setRefused(checked.error);
-        continue;
-      }
-      if (photos.length + picked.length >= PHOTOS_MAX) {
-        setRefused(TOO_MANY_PHOTOS);
-        break;
-      }
-      const url = URL.createObjectURL(file);
-      previews.current.push(url);
-      counter.current += 1;
-      picked.push({ key: `new-${counter.current}`, name: file.name, url, source: file });
-    }
-    setPhotos([...photos, ...picked]);
-  });
-
-  const onFiles = (event: ChangeEvent<HTMLInputElement>) => {
-    const files = [...(event.target.files ?? [])];
-    // The same file can be picked again once it's removed.
-    event.target.value = "";
-    pick(files);
-  };
 
   const save = async () => {
     if (!ready || voice === null) return;
@@ -906,8 +820,8 @@ function PersonEditor({
       title: title.trim(),
       voice: voice.id,
       sayAs: sayAs.trim(),
-      kept,
-      added,
+      kept: keptOf(photos),
+      added: addedOf(photos),
     };
     if (person === undefined) {
       const saved = await addPerson({ data: personForm({ client: client.id }, draft) });
@@ -995,52 +909,7 @@ function PersonEditor({
           />
         </SettingRow>
         <SettingRow label="Photos">
-          <div className="w-full space-y-2 md:max-w-[32rem]">
-            <div className="flex flex-wrap gap-2">
-              {photos.map((photo) => (
-                <PhotoTile key={photo.key} src={photo.url} name={photo.name} size="md">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="icon"
-                    aria-label={`Remove ${photo.name}`}
-                    title="Remove photo"
-                    className="absolute right-1 top-1 h-6 w-6 rounded-sm"
-                    onClick={() => setPhotos(photos.filter((other) => other.key !== photo.key))}
-                  >
-                    <X aria-hidden />
-                  </Button>
-                </PhotoTile>
-              ))}
-              {photos.length < PHOTOS_MAX && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="h-20 w-20 flex-col gap-1 border-dashed text-xs font-normal text-muted-foreground"
-                  disabled={picking}
-                  onClick={() => chooser.current?.click()}
-                >
-                  <ImagePlus aria-hidden />
-                  Add photos
-                </Button>
-              )}
-            </div>
-            <input
-              ref={chooser}
-              type="file"
-              accept={PHOTO_ACCEPT}
-              multiple
-              hidden
-              tabIndex={-1}
-              aria-hidden
-              onChange={onFiles}
-            />
-            {refused !== null && (
-              <p role="alert" className="text-sm text-red-400">
-                {refused}
-              </p>
-            )}
-          </div>
+          <PhotosField photos={photos} set={setPhotos} tooMany={tooManyPhotos("A person")} />
         </SettingRow>
         <SettingRow label="Voice">
           {named === "" && voice === null ? (
