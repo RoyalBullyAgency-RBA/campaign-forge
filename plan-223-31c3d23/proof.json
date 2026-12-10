@@ -1,0 +1,1088 @@
+{
+  "journeys": [
+    {
+      "title": "A teammate changes their name and their password in Account",
+      "file": "tests/e2e/account.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "account",
+          "file": "runs/account-A-teammate-changes-ea1ce-d-their-password-in-Account/01-account.png",
+          "screen": "/settings/account"
+        },
+        {
+          "name": "name-typed",
+          "file": "runs/account-A-teammate-changes-ea1ce-d-their-password-in-Account/02-name-typed.png",
+          "screen": "/settings/account"
+        },
+        {
+          "name": "name-saved",
+          "file": "runs/account-A-teammate-changes-ea1ce-d-their-password-in-Account/03-name-saved.png",
+          "screen": "/settings/account"
+        },
+        {
+          "name": "password-typed",
+          "file": "runs/account-A-teammate-changes-ea1ce-d-their-password-in-Account/04-password-typed.png",
+          "screen": "/settings/account"
+        },
+        {
+          "name": "password-changed",
+          "file": "runs/account-A-teammate-changes-ea1ce-d-their-password-in-Account/05-password-changed.png",
+          "screen": "/settings/account"
+        },
+        {
+          "name": "old-password-refused",
+          "file": "runs/account-A-teammate-changes-ea1ce-d-their-password-in-Account/06-old-password-refused.png",
+          "screen": "/sign-in"
+        },
+        {
+          "name": "signed-in-with-new-password",
+          "file": "runs/account-A-teammate-changes-ea1ce-d-their-password-in-Account/07-signed-in-with-new-password.png",
+          "screen": "/dashboard"
+        }
+      ]
+    },
+    {
+      "title": "A teammate changes their email in Account and the team list shows the new one",
+      "file": "tests/e2e/account.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "account",
+          "file": "runs/account-A-teammate-changes-501c7-team-list-shows-the-new-one/01-account.png",
+          "screen": "/settings/account"
+        },
+        {
+          "name": "email-typed",
+          "file": "runs/account-A-teammate-changes-501c7-team-list-shows-the-new-one/02-email-typed.png",
+          "screen": "/settings/account"
+        },
+        {
+          "name": "email-saved",
+          "file": "runs/account-A-teammate-changes-501c7-team-list-shows-the-new-one/03-email-saved.png",
+          "screen": "/settings/account"
+        },
+        {
+          "name": "email-changed",
+          "file": "runs/account-A-teammate-changes-501c7-team-list-shows-the-new-one/04-email-changed.png",
+          "screen": "/settings/account"
+        },
+        {
+          "name": "team-shows-new-email",
+          "file": "runs/account-A-teammate-changes-501c7-team-list-shows-the-new-one/05-team-shows-new-email.png",
+          "screen": "/settings/team"
+        }
+      ]
+    },
+    {
+      "title": "Saving an email with capital letters leaves no unsaved account changes",
+      "file": "tests/e2e/account.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "email-typed-in-capitals",
+          "file": "runs/account-Saving-an-email-wi-e3add--no-unsaved-account-changes/01-email-typed-in-capitals.png",
+          "screen": "/settings/account"
+        },
+        {
+          "name": "email-saved-as-kept",
+          "file": "runs/account-Saving-an-email-wi-e3add--no-unsaved-account-changes/02-email-saved-as-kept.png",
+          "screen": "/settings/account"
+        }
+      ]
+    },
+    {
+      "title": "An owner can finish a rename after changing the voice model",
+      "file": "tests/e2e/client-settings-draft.review.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "both-settings-saved",
+          "file": "runs/client-settings-draft.revi-0a2b8-er-changing-the-voice-model/01-both-settings-saved.png",
+          "screen": "/clients/1b6de5de-75ef-44a5-91c2-a67090ae2b0f/settings"
+        }
+      ]
+    },
+    {
+      "title": "Keeping a client returns focus to the button that opened the confirmation",
+      "file": "tests/e2e/client-settings-focus.review.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "confirming-delete",
+          "file": "runs/client-settings-focus.revi-0b40f-hat-opened-the-confirmation/01-confirming-delete.png",
+          "screen": "/clients/e53eb252-1199-4c1e-9407-73639d24fb34/settings"
+        },
+        {
+          "name": "back-at-delete-button",
+          "file": "runs/client-settings-focus.revi-0b40f-hat-opened-the-confirmation/02-back-at-delete-button.png",
+          "screen": "/clients/e53eb252-1199-4c1e-9407-73639d24fb34/settings"
+        }
+      ]
+    },
+    {
+      "title": "An owner adds a client and the dashboard says what it still needs to be ready",
+      "file": "tests/e2e/clients.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "clients",
+          "file": "runs/clients-An-owner-adds-a-cl-bf5e4--it-still-needs-to-be-ready/01-clients.png",
+          "screen": "/clients"
+        },
+        {
+          "name": "new-client-named",
+          "file": "runs/clients-An-owner-adds-a-cl-bf5e4--it-still-needs-to-be-ready/02-new-client-named.png",
+          "screen": "/clients"
+        },
+        {
+          "name": "new-client-profile",
+          "file": "runs/clients-An-owner-adds-a-cl-bf5e4--it-still-needs-to-be-ready/03-new-client-profile.png",
+          "screen": "/clients/34ab2522-ab31-4985-82e1-c7e864d6fa2a/profile"
+        },
+        {
+          "name": "dashboard-not-ready",
+          "file": "runs/clients-An-owner-adds-a-cl-bf5e4--it-still-needs-to-be-ready/04-dashboard-not-ready.png",
+          "screen": "/dashboard"
+        }
+      ]
+    },
+    {
+      "title": "A signed-in account outside the team gets the team notice on a Profile link",
+      "file": "tests/e2e/clients.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "not-on-team-from-profile",
+          "file": "runs/clients-A-signed-in-accoun-00bfd-am-notice-on-a-Profile-link/01-not-on-team-from-profile.png",
+          "screen": "/clients/fe38f279-7125-458a-97e3-afaa403a11fc/profile"
+        }
+      ]
+    },
+    {
+      "title": "A teammate can read every missing detail on a phone",
+      "file": "tests/e2e/clients.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "missing-details-on-phone",
+          "file": "runs/clients-A-teammate-can-read-every-missing-detail-on-a-phone/01-missing-details-on-phone.png",
+          "screen": "/dashboard"
+        }
+      ]
+    },
+    {
+      "title": "An owner fills in a client's business name and phone and the client becomes ready",
+      "file": "tests/e2e/clients.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "dashboard",
+          "file": "runs/clients-An-owner-fills-in--0fe73-nd-the-client-becomes-ready/01-dashboard.png",
+          "screen": "/dashboard"
+        },
+        {
+          "name": "business-open",
+          "file": "runs/clients-An-owner-fills-in--0fe73-nd-the-client-becomes-ready/02-business-open.png",
+          "screen": "/clients/ae4ab9b5-0fb9-422b-9193-1d21ed6a4506/profile"
+        },
+        {
+          "name": "business-filled",
+          "file": "runs/clients-An-owner-fills-in--0fe73-nd-the-client-becomes-ready/03-business-filled.png",
+          "screen": "/clients/ae4ab9b5-0fb9-422b-9193-1d21ed6a4506/profile"
+        },
+        {
+          "name": "client-ready",
+          "file": "runs/clients-An-owner-fills-in--0fe73-nd-the-client-becomes-ready/04-client-ready.png",
+          "screen": "/clients/ae4ab9b5-0fb9-422b-9193-1d21ed6a4506/profile"
+        },
+        {
+          "name": "dashboard-after",
+          "file": "runs/clients-An-owner-fills-in--0fe73-nd-the-client-becomes-ready/05-dashboard-after.png",
+          "screen": "/dashboard"
+        }
+      ]
+    },
+    {
+      "title": "A fact marked not sure with a note and a source shows on the dashboard under Facts to check",
+      "file": "tests/e2e/clients.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "dashboard-nothing-to-check",
+          "file": "runs/clients-A-fact-marked-not--508c4-hboard-under-Facts-to-check/01-dashboard-nothing-to-check.png",
+          "screen": "/dashboard"
+        },
+        {
+          "name": "phone-marked-not-sure",
+          "file": "runs/clients-A-fact-marked-not--508c4-hboard-under-Facts-to-check/02-phone-marked-not-sure.png",
+          "screen": "/clients/db747e72-62ed-4b37-b4c8-fb361be1f218/profile"
+        },
+        {
+          "name": "note-on-hover",
+          "file": "runs/clients-A-fact-marked-not--508c4-hboard-under-Facts-to-check/03-note-on-hover.png",
+          "screen": "/clients/db747e72-62ed-4b37-b4c8-fb361be1f218/profile"
+        },
+        {
+          "name": "dashboard-facts-to-check",
+          "file": "runs/clients-A-fact-marked-not--508c4-hboard-under-Facts-to-check/04-dashboard-facts-to-check.png",
+          "screen": "/dashboard"
+        },
+        {
+          "name": "clients-to-check",
+          "file": "runs/clients-A-fact-marked-not--508c4-hboard-under-Facts-to-check/05-clients-to-check.png",
+          "screen": "/clients"
+        }
+      ]
+    },
+    {
+      "title": "An owner takes the not sure mark off a fact and the dashboard no longer lists it",
+      "file": "tests/e2e/clients.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "dashboard-two-to-check",
+          "file": "runs/clients-An-owner-takes-the-36125-ashboard-no-longer-lists-it/01-dashboard-two-to-check.png",
+          "screen": "/dashboard"
+        },
+        {
+          "name": "phone-mark-taken-off",
+          "file": "runs/clients-An-owner-takes-the-36125-ashboard-no-longer-lists-it/02-phone-mark-taken-off.png",
+          "screen": "/clients/3c86ac08-cbfc-4147-aae1-eb5a5655296c/profile"
+        },
+        {
+          "name": "dashboard-one-to-check",
+          "file": "runs/clients-An-owner-takes-the-36125-ashboard-no-longer-lists-it/03-dashboard-one-to-check.png",
+          "screen": "/dashboard"
+        }
+      ]
+    },
+    {
+      "title": "An owner edits one card at a time and Cancel leaves it as it was",
+      "file": "tests/e2e/clients.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "business-changed",
+          "file": "runs/clients-An-owner-edits-one-a695d--Cancel-leaves-it-as-it-was/01-business-changed.png",
+          "screen": "/clients/d0c41d3e-4243-41bd-ac1c-7bc38dbdf788/profile"
+        },
+        {
+          "name": "business-as-it-was",
+          "file": "runs/clients-An-owner-edits-one-a695d--Cancel-leaves-it-as-it-was/02-business-as-it-was.png",
+          "screen": "/clients/d0c41d3e-4243-41bd-ac1c-7bc38dbdf788/profile"
+        },
+        {
+          "name": "opened-again-unchanged",
+          "file": "runs/clients-An-owner-edits-one-a695d--Cancel-leaves-it-as-it-was/03-opened-again-unchanged.png",
+          "screen": "/clients/d0c41d3e-4243-41bd-ac1c-7bc38dbdf788/profile"
+        }
+      ]
+    },
+    {
+      "title": "An owner takes a client's phone number away and the client is not ready again",
+      "file": "tests/e2e/clients.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "phone-taken-away",
+          "file": "runs/clients-An-owner-takes-a-c-0812f-e-client-is-not-ready-again/01-phone-taken-away.png",
+          "screen": "/clients/1f0063b1-2237-4f75-8b7e-ac284e2be24a/profile"
+        },
+        {
+          "name": "client-needs-phone",
+          "file": "runs/clients-An-owner-takes-a-c-0812f-e-client-is-not-ready-again/02-client-needs-phone.png",
+          "screen": "/clients/1f0063b1-2237-4f75-8b7e-ac284e2be24a/profile"
+        },
+        {
+          "name": "dashboard-not-ready-again",
+          "file": "runs/clients-An-owner-takes-a-c-0812f-e-client-is-not-ready-again/03-dashboard-not-ready-again.png",
+          "screen": "/dashboard"
+        }
+      ]
+    },
+    {
+      "title": "An owner renames a client and picks its voice model in the client's settings",
+      "file": "tests/e2e/clients.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "client-settings",
+          "file": "runs/clients-An-owner-renames-a-77cd8-el-in-the-client-s-settings/01-client-settings.png",
+          "screen": "/clients/c0c401ea-6caa-430e-8318-5e447815dc39/settings"
+        },
+        {
+          "name": "new-name-typed",
+          "file": "runs/clients-An-owner-renames-a-77cd8-el-in-the-client-s-settings/02-new-name-typed.png",
+          "screen": "/clients/c0c401ea-6caa-430e-8318-5e447815dc39/settings"
+        },
+        {
+          "name": "voice-models",
+          "file": "runs/clients-An-owner-renames-a-77cd8-el-in-the-client-s-settings/03-voice-models.png",
+          "screen": "/clients/c0c401ea-6caa-430e-8318-5e447815dc39/settings"
+        },
+        {
+          "name": "renamed-and-v3",
+          "file": "runs/clients-An-owner-renames-a-77cd8-el-in-the-client-s-settings/04-renamed-and-v3.png",
+          "screen": "/clients/c0c401ea-6caa-430e-8318-5e447815dc39/settings"
+        },
+        {
+          "name": "renamed-in-clients",
+          "file": "runs/clients-An-owner-renames-a-77cd8-el-in-the-client-s-settings/05-renamed-in-clients.png",
+          "screen": "/clients"
+        }
+      ]
+    },
+    {
+      "title": "An owner deletes a client after being asked first",
+      "file": "tests/e2e/clients.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "danger-zone",
+          "file": "runs/clients-An-owner-deletes-a-client-after-being-asked-first/01-danger-zone.png",
+          "screen": "/clients/3d7cc392-0332-4163-9256-f90d54936627/settings"
+        },
+        {
+          "name": "asked-first",
+          "file": "runs/clients-An-owner-deletes-a-client-after-being-asked-first/02-asked-first.png",
+          "screen": "/clients/3d7cc392-0332-4163-9256-f90d54936627/settings"
+        },
+        {
+          "name": "client-gone",
+          "file": "runs/clients-An-owner-deletes-a-client-after-being-asked-first/03-client-gone.png",
+          "screen": "/clients"
+        }
+      ]
+    },
+    {
+      "title": "An owner can add a phone without changing a valid saved business email",
+      "file": "tests/e2e/clients.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "phone-filled",
+          "file": "runs/clients-An-owner-can-add-a-935d0--valid-saved-business-email/01-phone-filled.png",
+          "screen": "/clients/f43dbf47-202b-4ee4-9d63-88042e0839a2/profile"
+        },
+        {
+          "name": "business-saved",
+          "file": "runs/clients-An-owner-can-add-a-935d0--valid-saved-business-email/02-business-saved.png",
+          "screen": "/clients/f43dbf47-202b-4ee4-9d63-88042e0839a2/profile"
+        }
+      ]
+    },
+    {
+      "title": "A mark with no note or no source says so, and a blank fact can't be marked not sure",
+      "file": "tests/e2e/clients.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "note-without-source",
+          "file": "runs/clients-A-mark-with-no-not-93a2a-ct-can-t-be-marked-not-sure/01-note-without-source.png",
+          "screen": "/clients/706383dc-7514-4cbe-85c7-8e46787384a4/profile"
+        },
+        {
+          "name": "source-without-note",
+          "file": "runs/clients-A-mark-with-no-not-93a2a-ct-can-t-be-marked-not-sure/02-source-without-note.png",
+          "screen": "/clients/706383dc-7514-4cbe-85c7-8e46787384a4/profile"
+        },
+        {
+          "name": "blank-fact-not-markable",
+          "file": "runs/clients-A-mark-with-no-not-93a2a-ct-can-t-be-marked-not-sure/03-blank-fact-not-markable.png",
+          "screen": "/clients/706383dc-7514-4cbe-85c7-8e46787384a4/profile"
+        },
+        {
+          "name": "mark-on-blank-fact",
+          "file": "runs/clients-A-mark-with-no-not-93a2a-ct-can-t-be-marked-not-sure/04-mark-on-blank-fact.png",
+          "screen": "/clients/706383dc-7514-4cbe-85c7-8e46787384a4/profile"
+        }
+      ]
+    },
+    {
+      "title": "A teammate hides the sidebar and switches between the agency and a client",
+      "file": "tests/e2e/frame.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "sidebar-shown",
+          "file": "runs/frame-A-teammate-hides-the-702f5-een-the-agency-and-a-client/01-sidebar-shown.png",
+          "screen": "/dashboard"
+        },
+        {
+          "name": "sidebar-hidden",
+          "file": "runs/frame-A-teammate-hides-the-702f5-een-the-agency-and-a-client/02-sidebar-hidden.png",
+          "screen": "/dashboard"
+        },
+        {
+          "name": "switcher-search",
+          "file": "runs/frame-A-teammate-hides-the-702f5-een-the-agency-and-a-client/03-switcher-search.png",
+          "screen": "/dashboard"
+        },
+        {
+          "name": "client-sidebar-still-hidden",
+          "file": "runs/frame-A-teammate-hides-the-702f5-een-the-agency-and-a-client/04-client-sidebar-still-hidden.png",
+          "screen": "/clients/a555955f-a1d4-48e3-ab11-e20dde21ebb9/profile"
+        },
+        {
+          "name": "agency-sidebar-still-hidden",
+          "file": "runs/frame-A-teammate-hides-the-702f5-een-the-agency-and-a-client/05-agency-sidebar-still-hidden.png",
+          "screen": "/dashboard"
+        },
+        {
+          "name": "sidebar-back",
+          "file": "runs/frame-A-teammate-hides-the-702f5-een-the-agency-and-a-client/06-sidebar-back.png",
+          "screen": "/dashboard"
+        }
+      ]
+    },
+    {
+      "title": "A teammate adds a client from the switcher",
+      "file": "tests/e2e/frame.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "switcher-new-client-named",
+          "file": "runs/frame-A-teammate-adds-a-client-from-the-switcher/01-switcher-new-client-named.png",
+          "screen": "/dashboard"
+        },
+        {
+          "name": "switcher-new-client-profile",
+          "file": "runs/frame-A-teammate-adds-a-client-from-the-switcher/02-switcher-new-client-profile.png",
+          "screen": "/clients/ba787e98-9544-428d-9e69-a092e7a44b20/profile"
+        }
+      ]
+    },
+    {
+      "title": "The mobile sidebar closes when someone picks the page they are already on",
+      "file": "tests/e2e/mobile-sidebar.review.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "mobile-settings",
+          "file": "runs/mobile-sidebar.review-The--8b5ce-he-page-they-are-already-on/01-mobile-settings.png",
+          "screen": "/settings/account"
+        },
+        {
+          "name": "mobile-current-page",
+          "file": "runs/mobile-sidebar.review-The--8b5ce-he-page-they-are-already-on/02-mobile-current-page.png",
+          "screen": "/settings/account"
+        }
+      ]
+    },
+    {
+      "title": "The open mobile sidebar has accessible touch targets",
+      "file": "tests/e2e/mobile-touch-target.review.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "mobile-dashboard-menu",
+          "file": "runs/mobile-touch-target.review-8b51b-as-accessible-touch-targets/01-mobile-dashboard-menu.png",
+          "screen": "/dashboard"
+        }
+      ]
+    },
+    {
+      "title": "An owner adds a light and a dark logo and colours with their roles to a client's brand",
+      "file": "tests/e2e/profile.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "brand-empty",
+          "file": "runs/profile-An-owner-adds-a-li-fa109-r-roles-to-a-client-s-brand/01-brand-empty.png",
+          "screen": "/clients/f777f25f-e5b1-4d5a-af85-865da50a30dd/profile"
+        },
+        {
+          "name": "brand-filled",
+          "file": "runs/profile-An-owner-adds-a-li-fa109-r-roles-to-a-client-s-brand/02-brand-filled.png",
+          "screen": "/clients/f777f25f-e5b1-4d5a-af85-865da50a30dd/profile"
+        },
+        {
+          "name": "brand-saved",
+          "file": "runs/profile-An-owner-adds-a-li-fa109-r-roles-to-a-client-s-brand/03-brand-saved.png",
+          "screen": "/clients/f777f25f-e5b1-4d5a-af85-865da50a30dd/profile"
+        }
+      ]
+    },
+    {
+      "title": "An owner who picks a file that isn't an image for a logo is told it isn't one",
+      "file": "tests/e2e/profile.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "not-an-image",
+          "file": "runs/profile-An-owner-who-picks-57fa8-a-logo-is-told-it-isn-t-one/01-not-an-image.png",
+          "screen": "/clients/70dbc497-94c9-42a4-8cc3-ad8fab3cc859/profile"
+        }
+      ]
+    },
+    {
+      "title": "An owner adds a person with photos and picks their voice from the library after a preview",
+      "file": "tests/e2e/profile.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "no-people-yet",
+          "file": "runs/profile-An-owner-adds-a-pe-5443f-the-library-after-a-preview/01-no-people-yet.png",
+          "screen": "/clients/98eea73b-5921-4c53-bb64-9d1567f76c46/profile"
+        },
+        {
+          "name": "person-with-photos",
+          "file": "runs/profile-An-owner-adds-a-pe-5443f-the-library-after-a-preview/02-person-with-photos.png",
+          "screen": "/clients/98eea73b-5921-4c53-bb64-9d1567f76c46/profile"
+        },
+        {
+          "name": "library-voice-previewed",
+          "file": "runs/profile-An-owner-adds-a-pe-5443f-the-library-after-a-preview/03-library-voice-previewed.png",
+          "screen": "/clients/98eea73b-5921-4c53-bb64-9d1567f76c46/profile"
+        },
+        {
+          "name": "voice-chosen",
+          "file": "runs/profile-An-owner-adds-a-pe-5443f-the-library-after-a-preview/04-voice-chosen.png",
+          "screen": "/clients/98eea73b-5921-4c53-bb64-9d1567f76c46/profile"
+        },
+        {
+          "name": "person-added",
+          "file": "runs/profile-An-owner-adds-a-pe-5443f-the-library-after-a-preview/05-person-added.png",
+          "screen": "/clients/98eea73b-5921-4c53-bb64-9d1567f76c46/profile"
+        }
+      ]
+    },
+    {
+      "title": "An owner changes a person's voice from their card without opening the editor",
+      "file": "tests/e2e/profile.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "rivet-card",
+          "file": "runs/profile-An-owner-changes-a-10ad8--without-opening-the-editor/01-rivet-card.png",
+          "screen": "/clients/ed9ea01d-e345-4732-914a-b6724cf91cca/profile"
+        },
+        {
+          "name": "designed-voices",
+          "file": "runs/profile-An-owner-changes-a-10ad8--without-opening-the-editor/02-designed-voices.png",
+          "screen": "/clients/ed9ea01d-e345-4732-914a-b6724cf91cca/profile"
+        },
+        {
+          "name": "voice-changed",
+          "file": "runs/profile-An-owner-changes-a-10ad8--without-opening-the-editor/03-voice-changed.png",
+          "screen": "/clients/ed9ea01d-e345-4732-914a-b6724cf91cca/profile"
+        }
+      ]
+    },
+    {
+      "title": "An owner clones a person's voice from a recording once their consent is on file",
+      "file": "tests/e2e/profile.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "clone-form",
+          "file": "runs/profile-An-owner-clones-a--3ad6a-ce-their-consent-is-on-file/01-clone-form.png",
+          "screen": "/clients/10703243-b03a-4b0d-997c-1e20cb328431/profile"
+        },
+        {
+          "name": "recording-no-consent",
+          "file": "runs/profile-An-owner-clones-a--3ad6a-ce-their-consent-is-on-file/02-recording-no-consent.png",
+          "screen": "/clients/10703243-b03a-4b0d-997c-1e20cb328431/profile"
+        },
+        {
+          "name": "consent-on-file",
+          "file": "runs/profile-An-owner-clones-a--3ad6a-ce-their-consent-is-on-file/03-consent-on-file.png",
+          "screen": "/clients/10703243-b03a-4b0d-997c-1e20cb328431/profile"
+        },
+        {
+          "name": "clone-chosen",
+          "file": "runs/profile-An-owner-clones-a--3ad6a-ce-their-consent-is-on-file/04-clone-chosen.png",
+          "screen": "/clients/10703243-b03a-4b0d-997c-1e20cb328431/profile"
+        },
+        {
+          "name": "cloned-voice-saved",
+          "file": "runs/profile-An-owner-clones-a--3ad6a-ce-their-consent-is-on-file/05-cloned-voice-saved.png",
+          "screen": "/clients/10703243-b03a-4b0d-997c-1e20cb328431/profile"
+        }
+      ]
+    },
+    {
+      "title": "An owner whose recording ElevenLabs refuses is told why and keeps the voice they had",
+      "file": "tests/e2e/profile.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "recording-refused",
+          "file": "runs/profile-An-owner-whose-rec-eefae-nd-keeps-the-voice-they-had/01-recording-refused.png",
+          "screen": "/clients/77d6306e-20cd-41ca-a41d-c734ca6ab769/profile"
+        },
+        {
+          "name": "voice-kept",
+          "file": "runs/profile-An-owner-whose-rec-eefae-nd-keeps-the-voice-they-had/02-voice-kept.png",
+          "screen": "/clients/77d6306e-20cd-41ca-a41d-c734ca6ab769/profile"
+        }
+      ]
+    },
+    {
+      "title": "An owner whose clone ElevenLabs wants to verify is told it isn't usable yet and keeps the voice they had",
+      "file": "tests/e2e/profile.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "clone-form-kept",
+          "file": "runs/profile-An-owner-whose-clo-69714-nd-keeps-the-voice-they-had/01-clone-form-kept.png",
+          "screen": "/clients/2197b32c-2208-4e5b-aa2a-25b45ff5dc53/profile"
+        },
+        {
+          "name": "clone-needs-verification",
+          "file": "runs/profile-An-owner-whose-clo-69714-nd-keeps-the-voice-they-had/02-clone-needs-verification.png",
+          "screen": "/clients/2197b32c-2208-4e5b-aa2a-25b45ff5dc53/profile"
+        },
+        {
+          "name": "clone-awaiting-verification",
+          "file": "runs/profile-An-owner-whose-clo-69714-nd-keeps-the-voice-they-had/03-clone-awaiting-verification.png",
+          "screen": "/clients/2197b32c-2208-4e5b-aa2a-25b45ff5dc53/profile"
+        },
+        {
+          "name": "voice-kept-while-verifying",
+          "file": "runs/profile-An-owner-whose-clo-69714-nd-keeps-the-voice-they-had/04-voice-kept-while-verifying.png",
+          "screen": "/clients/2197b32c-2208-4e5b-aa2a-25b45ff5dc53/profile"
+        }
+      ]
+    },
+    {
+      "title": "An owner whose person's voice is gone from ElevenLabs is told so when they preview it",
+      "file": "tests/e2e/profile.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "voice-gone-from-elevenlabs",
+          "file": "runs/profile-An-owner-whose-per-016ab-old-so-when-they-preview-it/01-voice-gone-from-elevenlabs.png",
+          "screen": "/clients/4ca65fae-f1e3-4bd4-84c5-29f8b98a9da9/profile"
+        }
+      ]
+    },
+    {
+      "title": "An owner removes a person from a client after being asked first",
+      "file": "tests/e2e/profile.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "editing-rivet",
+          "file": "runs/profile-An-owner-removes-a-bfe37-ent-after-being-asked-first/01-editing-rivet.png",
+          "screen": "/clients/3ac3260a-c537-4f72-8a87-56c0b75a3a5c/profile"
+        },
+        {
+          "name": "asked-first",
+          "file": "runs/profile-An-owner-removes-a-bfe37-ent-after-being-asked-first/02-asked-first.png",
+          "screen": "/clients/3ac3260a-c537-4f72-8a87-56c0b75a3a5c/profile"
+        },
+        {
+          "name": "rivet-removed",
+          "file": "runs/profile-An-owner-removes-a-bfe37-ent-after-being-asked-first/03-rivet-removed.png",
+          "screen": "/clients/3ac3260a-c537-4f72-8a87-56c0b75a3a5c/profile"
+        }
+      ]
+    },
+    {
+      "title": "An owner hears how a name is said and types how it sounds when it is said wrong",
+      "file": "tests/e2e/profile.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "before-hearing",
+          "file": "runs/profile-An-owner-hears-how-4936e-ounds-when-it-is-said-wrong/01-before-hearing.png",
+          "screen": "/clients/6617e286-a348-4ea6-8afb-e3cecf97b4f3/profile"
+        },
+        {
+          "name": "heard-said-wrong",
+          "file": "runs/profile-An-owner-hears-how-4936e-ounds-when-it-is-said-wrong/02-heard-said-wrong.png",
+          "screen": "/clients/6617e286-a348-4ea6-8afb-e3cecf97b4f3/profile"
+        },
+        {
+          "name": "take-played-again",
+          "file": "runs/profile-An-owner-hears-how-4936e-ounds-when-it-is-said-wrong/03-take-played-again.png",
+          "screen": "/clients/6617e286-a348-4ea6-8afb-e3cecf97b4f3/profile"
+        },
+        {
+          "name": "typed-how-it-sounds",
+          "file": "runs/profile-An-owner-hears-how-4936e-ounds-when-it-is-said-wrong/04-typed-how-it-sounds.png",
+          "screen": "/clients/6617e286-a348-4ea6-8afb-e3cecf97b4f3/profile"
+        },
+        {
+          "name": "said-as-saved",
+          "file": "runs/profile-An-owner-hears-how-4936e-ounds-when-it-is-said-wrong/05-said-as-saved.png",
+          "screen": "/clients/6617e286-a348-4ea6-8afb-e3cecf97b4f3/profile"
+        }
+      ]
+    },
+    {
+      "title": "An owner sets a name back to being read as written",
+      "file": "tests/e2e/profile.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "said-as-respelling",
+          "file": "runs/profile-An-owner-sets-a-name-back-to-being-read-as-written/01-said-as-respelling.png",
+          "screen": "/clients/2d1b9227-024f-4457-aa77-4848ba40bad5/profile"
+        },
+        {
+          "name": "read-as-written-chosen",
+          "file": "runs/profile-An-owner-sets-a-name-back-to-being-read-as-written/02-read-as-written-chosen.png",
+          "screen": "/clients/2d1b9227-024f-4457-aa77-4848ba40bad5/profile"
+        },
+        {
+          "name": "read-as-written-saved",
+          "file": "runs/profile-An-owner-sets-a-name-back-to-being-read-as-written/03-read-as-written-saved.png",
+          "screen": "/clients/2d1b9227-024f-4457-aa77-4848ba40bad5/profile"
+        }
+      ]
+    },
+    {
+      "title": "An owner adds a reference object with photos and no voice",
+      "file": "tests/e2e/profile.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "reference-objects",
+          "file": "runs/profile-An-owner-adds-a-re-36820-ct-with-photos-and-no-voice/01-reference-objects.png",
+          "screen": "/clients/5441c1a7-bb96-47b9-87b6-2dcb9fb18198/profile"
+        },
+        {
+          "name": "object-filled",
+          "file": "runs/profile-An-owner-adds-a-re-36820-ct-with-photos-and-no-voice/02-object-filled.png",
+          "screen": "/clients/5441c1a7-bb96-47b9-87b6-2dcb9fb18198/profile"
+        },
+        {
+          "name": "object-added",
+          "file": "runs/profile-An-owner-adds-a-re-36820-ct-with-photos-and-no-voice/03-object-added.png",
+          "screen": "/clients/5441c1a7-bb96-47b9-87b6-2dcb9fb18198/profile"
+        }
+      ]
+    },
+    {
+      "title": "A reference object with no photos says 0 photos, and No photos yet where its photos go",
+      "file": "tests/e2e/profile.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "object-without-photos",
+          "file": "runs/profile-A-reference-object-5e55c-tos-yet-where-its-photos-go/01-object-without-photos.png",
+          "screen": "/clients/bc13ab6b-4228-4f7d-a808-8a0ddb0b6799/profile"
+        }
+      ]
+    },
+    {
+      "title": "An owner renames a reference object and removes one of its photos",
+      "file": "tests/e2e/profile.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "objects",
+          "file": "runs/profile-An-owner-renames-a-c922b-d-removes-one-of-its-photos/01-objects.png",
+          "screen": "/clients/4128fc61-0d08-4694-b21b-dda7bc9ba3cb/profile"
+        },
+        {
+          "name": "renamed-photo-removed",
+          "file": "runs/profile-An-owner-renames-a-c922b-d-removes-one-of-its-photos/02-renamed-photo-removed.png",
+          "screen": "/clients/4128fc61-0d08-4694-b21b-dda7bc9ba3cb/profile"
+        },
+        {
+          "name": "object-saved",
+          "file": "runs/profile-An-owner-renames-a-c922b-d-removes-one-of-its-photos/03-object-saved.png",
+          "screen": "/clients/4128fc61-0d08-4694-b21b-dda7bc9ba3cb/profile"
+        }
+      ]
+    },
+    {
+      "title": "An owner deletes a reference object after being asked first",
+      "file": "tests/e2e/profile.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "editing-truck",
+          "file": "runs/profile-An-owner-deletes-a-c2be2-ect-after-being-asked-first/01-editing-truck.png",
+          "screen": "/clients/03afc007-300e-4f2b-b720-49af987b0aa4/profile"
+        },
+        {
+          "name": "asked-first",
+          "file": "runs/profile-An-owner-deletes-a-c2be2-ect-after-being-asked-first/02-asked-first.png",
+          "screen": "/clients/03afc007-300e-4f2b-b720-49af987b0aa4/profile"
+        },
+        {
+          "name": "truck-deleted",
+          "file": "runs/profile-An-owner-deletes-a-c2be2-ect-after-being-asked-first/03-truck-deleted.png",
+          "screen": "/clients/03afc007-300e-4f2b-b720-49af987b0aa4/profile"
+        }
+      ]
+    },
+    {
+      "title": "An owner whose person was removed by a teammate while editing them can still change the Profile after reloading",
+      "file": "tests/e2e/review-removed-person-editor.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "saved-after-removal",
+          "file": "runs/review-removed-person-edit-e0548-the-Profile-after-reloading/01-saved-after-removal.png",
+          "screen": "/clients/c9a13693-201e-45b6-8da4-7df8a346026c/profile"
+        },
+        {
+          "name": "after-reload",
+          "file": "runs/review-removed-person-edit-e0548-the-Profile-after-reloading/02-after-reload.png",
+          "screen": "/clients/c9a13693-201e-45b6-8da4-7df8a346026c/profile"
+        }
+      ]
+    },
+    {
+      "title": "A teammate signs in with their email and password, and a wrong one signs nobody in",
+      "file": "tests/e2e/sign-in.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "sign-in",
+          "file": "runs/sign-in-A-teammate-signs-i-77c4f-a-wrong-one-signs-nobody-in/01-sign-in.png",
+          "screen": "/sign-in"
+        },
+        {
+          "name": "wrong-password",
+          "file": "runs/sign-in-A-teammate-signs-i-77c4f-a-wrong-one-signs-nobody-in/02-wrong-password.png",
+          "screen": "/sign-in"
+        },
+        {
+          "name": "signed-in",
+          "file": "runs/sign-in-A-teammate-signs-i-77c4f-a-wrong-one-signs-nobody-in/03-signed-in.png",
+          "screen": "/settings/account"
+        }
+      ]
+    },
+    {
+      "title": "An admin sees the saved role when a role change is refused",
+      "file": "tests/e2e/team-role-review.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "admin-reads-member-role",
+          "file": "runs/team-role-review-An-admin--2fb2d-en-a-role-change-is-refused/01-admin-reads-member-role.png",
+          "screen": "/settings/team"
+        },
+        {
+          "name": "owner-saves-owner-role",
+          "file": "runs/team-role-review-An-admin--2fb2d-en-a-role-change-is-refused/02-owner-saves-owner-role.png",
+          "screen": "/settings/team"
+        },
+        {
+          "name": "admin-sees-saved-role",
+          "file": "runs/team-role-review-An-admin--2fb2d-en-a-role-change-is-refused/03-admin-sees-saved-role.png",
+          "screen": "/settings/team"
+        }
+      ]
+    },
+    {
+      "title": "An owner whose role change comes after someone else's is told the role as saved is shown",
+      "file": "tests/e2e/team-role-review.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "teammate-changed-first",
+          "file": "runs/team-role-review-An-owner--5f3f8--the-role-as-saved-is-shown/01-teammate-changed-first.png",
+          "screen": "/settings/team"
+        }
+      ]
+    },
+    {
+      "title": "An account that is not on the team sees only that it is not on the team and Sign out",
+      "file": "tests/e2e/team.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "dashboard-as-owner",
+          "file": "runs/team-An-account-that-is-no-d858a-ot-on-the-team-and-Sign-out/01-dashboard-as-owner.png",
+          "screen": "/dashboard"
+        },
+        {
+          "name": "not-on-the-team",
+          "file": "runs/team-An-account-that-is-no-d858a-ot-on-the-team-and-Sign-out/02-not-on-the-team.png",
+          "screen": "/dashboard"
+        },
+        {
+          "name": "not-on-the-team-from-settings",
+          "file": "runs/team-An-account-that-is-no-d858a-ot-on-the-team-and-Sign-out/03-not-on-the-team-from-settings.png",
+          "screen": "/settings/account"
+        },
+        {
+          "name": "signed-out",
+          "file": "runs/team-An-account-that-is-no-d858a-ot-on-the-team-and-Sign-out/04-signed-out.png",
+          "screen": "/sign-in"
+        }
+      ]
+    },
+    {
+      "title": "An owner makes an invite link for a new member and then revokes it",
+      "file": "tests/e2e/team.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "team",
+          "file": "runs/team-An-owner-makes-an-inv-9e343--member-and-then-revokes-it/01-team.png",
+          "screen": "/settings/team"
+        },
+        {
+          "name": "invite-roles",
+          "file": "runs/team-An-owner-makes-an-inv-9e343--member-and-then-revokes-it/02-invite-roles.png",
+          "screen": "/settings/team"
+        },
+        {
+          "name": "invite-made",
+          "file": "runs/team-An-owner-makes-an-inv-9e343--member-and-then-revokes-it/03-invite-made.png",
+          "screen": "/settings/team"
+        },
+        {
+          "name": "join",
+          "file": "runs/team-An-owner-makes-an-inv-9e343--member-and-then-revokes-it/04-join.png",
+          "screen": "/join/GOEKrzimfV0DcdQbS3ETmWWx"
+        },
+        {
+          "name": "joined",
+          "file": "runs/team-An-owner-makes-an-inv-9e343--member-and-then-revokes-it/05-joined.png",
+          "screen": "/dashboard"
+        },
+        {
+          "name": "new-member-on-team",
+          "file": "runs/team-An-owner-makes-an-inv-9e343--member-and-then-revokes-it/06-new-member-on-team.png",
+          "screen": "/settings/team"
+        },
+        {
+          "name": "invite-revoked",
+          "file": "runs/team-An-owner-makes-an-inv-9e343--member-and-then-revokes-it/07-invite-revoked.png",
+          "screen": "/settings/team"
+        },
+        {
+          "name": "link-revoked",
+          "file": "runs/team-An-owner-makes-an-inv-9e343--member-and-then-revokes-it/08-link-revoked.png",
+          "screen": "/join/GOEKrzimfV0DcdQbS3ETmWWx"
+        }
+      ]
+    },
+    {
+      "title": "An owner changes a teammate's role and removes a teammate",
+      "file": "tests/e2e/team.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "teammates",
+          "file": "runs/team-An-owner-changes-a-te-6dcc6-role-and-removes-a-teammate/01-teammates.png",
+          "screen": "/settings/team"
+        },
+        {
+          "name": "role-choices",
+          "file": "runs/team-An-owner-changes-a-te-6dcc6-role-and-removes-a-teammate/02-role-choices.png",
+          "screen": "/settings/team"
+        },
+        {
+          "name": "priya-member",
+          "file": "runs/team-An-owner-changes-a-te-6dcc6-role-and-removes-a-teammate/03-priya-member.png",
+          "screen": "/settings/team"
+        },
+        {
+          "name": "jordan-removed",
+          "file": "runs/team-An-owner-changes-a-te-6dcc6-role-and-removes-a-teammate/04-jordan-removed.png",
+          "screen": "/settings/team"
+        },
+        {
+          "name": "removed-not-on-the-team",
+          "file": "runs/team-An-owner-changes-a-te-6dcc6-role-and-removes-a-teammate/05-removed-not-on-the-team.png",
+          "screen": "/dashboard"
+        }
+      ]
+    },
+    {
+      "title": "An admin invites and manages teammates but cannot make or change an owner",
+      "file": "tests/e2e/team.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "owners-locked",
+          "file": "runs/team-An-admin-invites-and--2f6ba-not-make-or-change-an-owner/01-owners-locked.png",
+          "screen": "/settings/team"
+        },
+        {
+          "name": "invite-roles-without-owner",
+          "file": "runs/team-An-admin-invites-and--2f6ba-not-make-or-change-an-owner/02-invite-roles-without-owner.png",
+          "screen": "/settings/team"
+        },
+        {
+          "name": "admin-invite-made",
+          "file": "runs/team-An-admin-invites-and--2f6ba-not-make-or-change-an-owner/03-admin-invite-made.png",
+          "screen": "/settings/team"
+        },
+        {
+          "name": "teammate-roles-without-owner",
+          "file": "runs/team-An-admin-invites-and--2f6ba-not-make-or-change-an-owner/04-teammate-roles-without-owner.png",
+          "screen": "/settings/team"
+        },
+        {
+          "name": "jordan-admin",
+          "file": "runs/team-An-admin-invites-and--2f6ba-not-make-or-change-an-owner/05-jordan-admin.png",
+          "screen": "/settings/team"
+        },
+        {
+          "name": "sam-removed",
+          "file": "runs/team-An-admin-invites-and--2f6ba-not-make-or-change-an-owner/06-sam-removed.png",
+          "screen": "/settings/team"
+        }
+      ]
+    },
+    {
+      "title": "A member can't open Team, from Settings or by its address",
+      "file": "tests/e2e/team.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "settings-without-team",
+          "file": "runs/team-A-member-can-t-open-T-68314--Settings-or-by-its-address/01-settings-without-team.png",
+          "screen": "/settings/account"
+        },
+        {
+          "name": "team-by-address",
+          "file": "runs/team-A-member-can-t-open-T-68314--Settings-or-by-its-address/02-team-by-address.png",
+          "screen": "/settings/account"
+        }
+      ]
+    },
+    {
+      "title": "An account that isn't on the team joins by opening an invite link while signed in",
+      "file": "tests/e2e/team.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "join-signed-in",
+          "file": "runs/team-An-account-that-isn-t-cb460-invite-link-while-signed-in/01-join-signed-in.png",
+          "screen": "/join/73-r07bbJWcIdO2kRv1YtZm4"
+        },
+        {
+          "name": "joined-as-admin",
+          "file": "runs/team-An-account-that-isn-t-cb460-invite-link-while-signed-in/02-joined-as-admin.png",
+          "screen": "/dashboard"
+        }
+      ]
+    },
+    {
+      "title": "A member sees the clients but cannot manage the team or delete a client",
+      "file": "tests/e2e/team.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "clients",
+          "file": "runs/team-A-member-sees-the-cli-aef68-the-team-or-delete-a-client/01-clients.png",
+          "screen": "/clients"
+        },
+        {
+          "name": "settings-without-team",
+          "file": "runs/team-A-member-sees-the-cli-aef68-the-team-or-delete-a-client/02-settings-without-team.png",
+          "screen": "/settings/account"
+        },
+        {
+          "name": "cannot-delete-client",
+          "file": "runs/team-A-member-sees-the-cli-aef68-the-team-or-delete-a-client/03-cannot-delete-client.png",
+          "screen": "/clients/2200d897-4f5a-45f1-bdcf-7d291e8d23ef/settings"
+        }
+      ]
+    }
+  ]
+}
