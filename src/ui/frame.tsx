@@ -3,7 +3,7 @@
 // client's pages the sidebar holds that client's pages instead of the agency's. One toggle in the top-left corner, or Ctrl+B (⌘B on a Mac),
 // hides the sidebar. On a wide screen it slides away and stays as it was left, in a cookie the
 // server reads, so the page arrives as it was. Below 768 px it opens over the page instead, and
-// closes once a page is picked.
+// closes once a page is picked, even the page already open.
 import { Link, useMatch, useRouter, useRouterState } from "@tanstack/react-router";
 import {
   IdCard,
@@ -48,17 +48,22 @@ const RAIL = {
   },
 };
 
+/** What the sidebar does once someone picks one of its links: on a phone, it closes. */
+type OnPick = (() => void) | undefined;
+
 function RailLink({
   to,
   icon: Icon,
+  onPick,
   children,
 }: {
   to: FileRouteTypes["to"];
   icon: LucideIcon;
+  onPick: OnPick;
   children: ReactNode;
 }) {
   return (
-    <Link to={to} {...RAIL}>
+    <Link to={to} onClick={onPick} {...RAIL}>
       <Icon className="h-4 w-4 shrink-0" aria-hidden />
       {children}
     </Link>
@@ -66,17 +71,17 @@ function RailLink({
 }
 
 /** The agency's pages, or the pages of the client the page is for. */
-function Pages({ client }: { client: ClientSummary | null }) {
+function Pages({ client, onPick }: { client: ClientSummary | null; onPick: OnPick }) {
   if (!client) {
     return (
       <>
-        <RailLink to="/dashboard" icon={LayoutGrid}>
+        <RailLink to="/dashboard" icon={LayoutGrid} onPick={onPick}>
           Dashboard
         </RailLink>
-        <RailLink to="/clients" icon={Users}>
+        <RailLink to="/clients" icon={Users} onPick={onPick}>
           Clients
         </RailLink>
-        <RailLink to="/settings" icon={Settings}>
+        <RailLink to="/settings" icon={Settings} onPick={onPick}>
           Settings
         </RailLink>
       </>
@@ -87,11 +92,16 @@ function Pages({ client }: { client: ClientSummary | null }) {
       <p className="truncate px-2.5 pb-1 pt-2 text-xs font-medium text-sidebar-foreground">
         {client.name}
       </p>
-      <Link to="/clients/$client/profile" params={{ client: client.id }} {...RAIL}>
+      <Link to="/clients/$client/profile" params={{ client: client.id }} onClick={onPick} {...RAIL}>
         <IdCard className="h-4 w-4 shrink-0" aria-hidden />
         Profile
       </Link>
-      <Link to="/clients/$client/settings" params={{ client: client.id }} {...RAIL}>
+      <Link
+        to="/clients/$client/settings"
+        params={{ client: client.id }}
+        onClick={onPick}
+        {...RAIL}
+      >
         <Settings className="h-4 w-4 shrink-0" aria-hidden />
         Settings
       </Link>
@@ -99,11 +109,20 @@ function Pages({ client }: { client: ClientSummary | null }) {
   );
 }
 
-function SidebarContent({ me, client }: { me: Me; client: ClientSummary | null }) {
+function SidebarContent({
+  me,
+  client,
+  onPick,
+}: {
+  me: Me;
+  client: ClientSummary | null;
+  onPick?: OnPick;
+}) {
   return (
     <>
       <Link
         to="/dashboard"
+        onClick={onPick}
         className="flex h-[4.5rem] shrink-0 items-center pl-14 pr-5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring"
       >
         <span className="whitespace-nowrap text-sm font-semibold tracking-tight text-foreground">
@@ -111,10 +130,11 @@ function SidebarContent({ me, client }: { me: Me; client: ClientSummary | null }
         </span>
       </Link>
       <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 pt-1" aria-label="Main">
-        <Pages client={client} />
+        <Pages client={client} onPick={onPick} />
       </nav>
       <Link
         to="/settings/account"
+        onClick={onPick}
         className="flex shrink-0 items-center gap-3 border-t border-sidebar-border p-4 outline-none hover:bg-sidebar-accent/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring"
       >
         <span
@@ -210,7 +230,9 @@ export function Frame({
     });
   }, [phone]);
 
-  // Picking a page closes the sidebar on a phone.
+  // On a phone, picking a link closes the sidebar, even a link to the page already open, and so
+  // does any other way of going to another page, such as the browser's Back.
+  const closeOnPhone = useCallback(() => setOpenOnPhone(false), []);
   useEffect(() => setOpenOnPhone(false), [path]);
 
   useEffect(() => {
@@ -244,15 +266,16 @@ export function Frame({
               <SheetContent
                 side="left"
                 aria-describedby={undefined}
-                className="flex w-72 max-w-[85vw] flex-col gap-0 border-sidebar-border bg-sidebar p-0 [&>button:last-child]:hidden"
+                closeButton={false}
+                className="flex w-72 max-w-[85vw] flex-col gap-0 border-sidebar-border bg-sidebar p-0"
               >
                 <SheetTitle className="sr-only">Menu</SheetTitle>
                 <SidebarToggle
                   shown
                   className="absolute left-3 top-[1.125rem]"
-                  onToggle={() => setOpenOnPhone(false)}
+                  onToggle={closeOnPhone}
                 />
-                <SidebarContent me={me} client={client} />
+                <SidebarContent me={me} client={client} onPick={closeOnPhone} />
               </SheetContent>
             </Sheet>
             {!(phone && openOnPhone) && (
