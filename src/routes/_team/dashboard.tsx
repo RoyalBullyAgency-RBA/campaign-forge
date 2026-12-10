@@ -71,6 +71,7 @@ function NotReady({ clients }: { clients: ClientSummary[] }) {
               <Link
                 to="/clients/$client/profile"
                 params={{ client: client.id }}
+                search={{ edit: "business" }}
                 className={buttonVariants({ variant: "outline", size: "sm" })}
               >
                 Add details

@@ -20,7 +20,13 @@ function admin() {
 export const ownName = (name: string): string => `${name} ${randomUUID().slice(0, 4)}`;
 
 /** What a client has been given besides its name. */
-export type Facts = { businessName?: string; phone?: string };
+export type Facts = {
+  businessName?: string;
+  phone?: string;
+  email?: string;
+  website?: string;
+  address?: string;
+};
 
 /** A client of the test's own, added and last edited by this teammate. Its id. */
 export async function newClient(by: Account, name: string, facts: Facts = {}): Promise<string> {
@@ -30,6 +36,9 @@ export async function newClient(by: Account, name: string, facts: Facts = {}): P
       name,
       business_name: facts.businessName ?? null,
       phone: facts.phone ?? null,
+      email: facts.email ?? null,
+      website: facts.website ?? null,
+      address: facts.address ?? null,
       edited_by: by.id,
     })
     .select("id")

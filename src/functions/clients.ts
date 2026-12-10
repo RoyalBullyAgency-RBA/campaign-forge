@@ -1,10 +1,11 @@
 // The agency's clients: adding one by its name, every client for the frame and the agency's
-// pages, and one client's profile. Anyone on the team does each; the database holds who may
-// (supabase/migrations/).
+// pages, and one client's profile and saving its business facts. Anyone on the team does each;
+// the database holds who may (supabase/migrations/).
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { now } from "@/lib/clock";
+import { failure, success, type Result } from "@/lib/result";
 import { everyRow, maybe, must } from "@/server/db";
 import { someone } from "@/server/session";
 
@@ -105,4 +106,63 @@ export const addClient = createServerFn({ method: "POST" })
       await person.db.from("clients").insert({ name: data.name }).select("id").single(),
     );
     return added.id;
+  });
+
+/** The longest each business fact is, as the database holds it. */
+export const FACT_LENGTH = {
+  businessName: 200,
+  phone: 40,
+  email: 200,
+  website: 200,
+  address: 300,
+} as const;
+
+/** A fact as typed: blank is taken away, and the rest is held without the spaces around it. */
+const fact = (longest: number) =>
+  z
+    .string()
+    .trim()
+    .max(longest)
+    .transform((typed) => (typed === "" ? null : typed));
+
+const email = z
+  .string()
+  .trim()
+  .pipe(z.union([z.literal(""), z.email().max(FACT_LENGTH.email)]))
+  .transform((typed) => (typed === "" ? null : typed));
+
+export const saveBusiness = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      id: z.uuid(),
+      version: z.number().int(),
+      businessName: fact(FACT_LENGTH.businessName),
+      phone: fact(FACT_LENGTH.phone),
+      email,
+      website: fact(FACT_LENGTH.website),
+      address: fact(FACT_LENGTH.address),
+    }),
+  )
+  .handler(async ({ data }): Promise<Result<null>> => {
+    const person = await someone();
+    const saved = maybe(
+      await person.db
+        .from("clients")
+        .update({
+          business_name: data.businessName,
+          phone: data.phone,
+          email: data.email,
+          website: data.website,
+          address: data.address,
+          version: data.version + 1,
+        })
+        .eq("id", data.id)
+        .eq("version", data.version)
+        .select("id")
+        .maybeSingle(),
+    );
+    if (!saved) {
+      return failure("Someone else saved this client first. Reload the page to see their changes.");
+    }
+    return success(null);
   });

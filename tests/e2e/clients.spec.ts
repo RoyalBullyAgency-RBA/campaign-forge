@@ -1,8 +1,8 @@
-// Clients: adding one, and what it still needs to be ready.
-import { ownName } from "../clients";
+// Clients: adding one, filling in its business facts, and what it still needs to be ready.
+import { newClient, ownName } from "../clients";
 import { newTeammate } from "../team";
 import { expect, test } from "./fixtures";
-import { pageHeading, section, signIn } from "./steps";
+import { pageHeading, section, signIn, toasted } from "./steps";
 
 test("An owner adds a client and the dashboard says what it still needs to be ready", async ({
   page,
@@ -48,4 +48,140 @@ test("An owner adds a client and the dashboard says what it still needs to be re
   await expect(pageHeading(page)).toHaveText("Clients");
   const listed = page.getByRole("row").filter({ hasText: name });
   await expect(listed).toContainText("Needs the name in content and a phone number");
+});
+
+test("An owner fills in a client's business name and phone and the client becomes ready", async ({
+  page,
+  shot,
+  another,
+}) => {
+  const owner = await newTeammate("Stefan", "owner");
+  const jordan = await newTeammate("Jordan Reyes", "member");
+  const name = ownName("Lakeview Plumbing");
+  await newClient(jordan, name);
+  await page.goto("/dashboard");
+  await signIn(page, owner);
+  const notReady = section(page, "Not ready yet");
+  const waiting = notReady.getByRole("listitem").filter({ hasText: name });
+  await expect(waiting).toContainText("Needs the name in content and a phone number");
+  await waiting.scrollIntoViewIfNeeded();
+  await shot("dashboard");
+
+  await waiting.getByRole("link", { name: "Add details" }).click();
+  await expect(pageHeading(page)).toHaveText(new RegExp(`${name}\\s*Needs name and phone`));
+  const business = section(page, "Business");
+  await expect(business.getByRole("button", { name: "Save business" })).toBeVisible();
+  await shot("business-open");
+
+  await business.getByRole("textbox", { name: "Business name" }).fill("Lakeview Plumbing & Drain");
+  await business.getByRole("textbox", { name: "Phone" }).fill("(217) 555-0173");
+  await shot("business-filled");
+  await business.getByRole("button", { name: "Save business" }).click();
+  await toasted(page, "Business saved");
+  await expect(pageHeading(page)).toHaveText(new RegExp(`${name}\\s*Ready`));
+  await expect(business.getByRole("textbox")).toHaveCount(0);
+  await expect(business.getByText("Lakeview Plumbing & Drain", { exact: true })).toBeVisible();
+  await expect(business.getByText("(217) 555-0173", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Last edited just now by Stefan/)).toBeVisible();
+  await shot("client-ready");
+  const profile = page.url();
+
+  const switcher = page.getByRole("banner").getByRole("button", { name: /^Switch/ });
+  await switcher.click();
+  await page.getByRole("dialog").getByRole("button", { name: "Agency", exact: true }).click();
+  await expect(pageHeading(page)).toHaveText("Dashboard");
+  await expect(notReady.getByRole("listitem").filter({ hasText: name })).toHaveCount(0);
+  const edited = section(page, "Recently edited").getByRole("listitem").filter({ hasText: name });
+  await expect(edited).toHaveText(new RegExp(`${name}\\s*just now by Stefan`));
+  await shot("dashboard-after");
+
+  // What was saved is there when the Profile is loaded again, and for another teammate.
+  await page.goto(profile);
+  await expect(pageHeading(page)).toHaveText(new RegExp(`${name}\\s*Ready`));
+  await expect(business.getByText("Lakeview Plumbing & Drain", { exact: true })).toBeVisible();
+  await expect(business.getByText("(217) 555-0173", { exact: true })).toBeVisible();
+  const jordansPage = await another();
+  await jordansPage.goto(profile);
+  await signIn(jordansPage, jordan);
+  await expect(pageHeading(jordansPage)).toHaveText(new RegExp(`${name}\\s*Ready`));
+  const theirs = section(jordansPage, "Business");
+  await expect(theirs.getByText("Lakeview Plumbing & Drain", { exact: true })).toBeVisible();
+  await expect(theirs.getByText("(217) 555-0173", { exact: true })).toBeVisible();
+});
+
+test("An owner edits one card at a time and Cancel leaves it as it was", async ({ page, shot }) => {
+  const owner = await newTeammate("Stefan", "owner");
+  const id = await newClient(owner, ownName("Riverside Roofing"), {
+    businessName: "Riverside Roofing",
+    phone: "(217) 555-0148",
+    email: "office@riversideroofingil.com",
+    website: "riversideroofingil.com",
+    address: "1200 River Rd, Springfield, IL 62701",
+  });
+  await page.goto(`/clients/${id}/profile`);
+  await signIn(page, owner);
+  const business = section(page, "Business");
+  await business.getByRole("button", { name: "Edit" }).click();
+  // While a card is open, no card's Edit is offered, so only one is changed at a time.
+  await expect(page.getByRole("button", { name: "Edit" })).toHaveCount(0);
+  await business.getByRole("textbox", { name: "Phone" }).fill("(217) 555-0199");
+  await business
+    .getByRole("textbox", { name: /^Address/ })
+    .fill("45 Mill St, Springfield, IL 62702");
+  await shot("business-changed");
+
+  await business.getByRole("button", { name: "Cancel" }).click();
+  await expect(business.getByRole("button", { name: "Edit" })).toBeEnabled();
+  await expect(business.getByRole("textbox")).toHaveCount(0);
+  for (const fact of [
+    "Riverside Roofing",
+    "(217) 555-0148",
+    "office@riversideroofingil.com",
+    "riversideroofingil.com",
+    "1200 River Rd, Springfield, IL 62701",
+  ]) {
+    await expect(business.getByText(fact, { exact: true })).toBeVisible();
+  }
+  await expect(business.getByText("(217) 555-0199")).toHaveCount(0);
+  await shot("business-as-it-was");
+
+  await business.getByRole("button", { name: "Edit" }).click();
+  await expect(business.getByRole("textbox", { name: "Phone" })).toHaveValue("(217) 555-0148");
+  await expect(business.getByRole("textbox", { name: /^Address/ })).toHaveValue(
+    "1200 River Rd, Springfield, IL 62701",
+  );
+  await shot("opened-again-unchanged");
+});
+
+test("An owner takes a client's phone number away and the client is not ready again", async ({
+  page,
+  shot,
+}) => {
+  const owner = await newTeammate("Stefan", "owner");
+  const name = ownName("Summit Pest Control");
+  const id = await newClient(owner, name, {
+    businessName: "Summit Pest Control",
+    phone: "(217) 555-0110",
+  });
+  await page.goto(`/clients/${id}/profile`);
+  await signIn(page, owner);
+  await expect(pageHeading(page)).toHaveText(new RegExp(`${name}\\s*Ready`));
+  const business = section(page, "Business");
+  await business.getByRole("button", { name: "Edit" }).click();
+  await business.getByRole("textbox", { name: "Phone" }).clear();
+  await shot("phone-taken-away");
+
+  await business.getByRole("button", { name: "Save business" }).click();
+  await toasted(page, "Business saved");
+  await expect(pageHeading(page)).toHaveText(new RegExp(`${name}\\s*Needs phone`));
+  await expect(business.getByText("Needed. Not added yet.")).toHaveCount(1);
+  await shot("client-needs-phone");
+
+  const switcher = page.getByRole("banner").getByRole("button", { name: /^Switch/ });
+  await switcher.click();
+  await page.getByRole("dialog").getByRole("button", { name: "Agency", exact: true }).click();
+  const waiting = section(page, "Not ready yet").getByRole("listitem").filter({ hasText: name });
+  await expect(waiting).toContainText("Needs a phone number");
+  await waiting.scrollIntoViewIfNeeded();
+  await shot("dashboard-not-ready-again");
 });
