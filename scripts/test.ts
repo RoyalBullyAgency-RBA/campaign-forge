@@ -2,8 +2,9 @@
 //   node scripts/test.ts <test file> <junit report>
 // A journey (tests/e2e/) runs in Playwright against the built app, anything else in Vitest. A
 // journey or a database test (tests/db/) gets this checkout's own fresh database, deleted again
-// when the file has run. .orchestrator.json names this as the repo's `test`.
-import { buildToServe, destroy, Failed, start, testEnv, tool } from "./stack.ts";
+// when the file has run. .orchestrator.json names this as the repo's `test`: a run tries a
+// reviewer's finding with it in a checkout nobody prepared, so, like the check, it installs first.
+import { buildToServe, destroy, Failed, run, start, testEnv, tool } from "./stack.ts";
 
 const [given, junit] = process.argv.slice(2);
 if (!given || !junit) {
@@ -13,6 +14,8 @@ if (!given || !junit) {
 const file = given.split("\\").join("/");
 const journey = file.startsWith("tests/e2e/");
 const usesDatabase = journey || file.startsWith("tests/db/");
+
+if (!run("bun", ["install", "--frozen-lockfile"])) process.exit(1);
 
 let passed = false;
 try {
