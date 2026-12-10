@@ -1,7 +1,7 @@
 // Clients: adding one, filling in its business facts, and what it still needs to be ready.
 import { newClient, ownName } from "../clients";
 import { newTeammate } from "../team";
-import { expect, test } from "./fixtures";
+import { expect, test } from "./another";
 import { pageHeading, section, signIn, toasted } from "./steps";
 
 test("An owner adds a client and the dashboard says what it still needs to be ready", async ({

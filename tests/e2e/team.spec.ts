@@ -3,7 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
 import { newAccount, newTeammate, type Account } from "../team";
-import { expect, test } from "./fixtures";
+import { expect, test } from "./another";
 import { choices, pageHeading, pasted, section, signIn, toasted } from "./steps";
 
 test("An account that is not on the team sees only that it is not on the team and Sign out", async ({
