@@ -37,26 +37,3 @@ export async function newTeammate(name: string, role: Role, password?: string): 
   await onTeam(account.id, name, role);
   return account;
 }
-
-/**
- * The link the auth server sends to the new address of an email change this account asked for,
- * landing on `landing`. The stack sends no email, so none reaches anyone: the auth server's admin
- * API makes the same link, in place of the one it would have sent. Fails when the account hasn't
- * asked to change to `to`, so a journey can't pass on a change the app never asked for.
- */
-export async function linkToNewEmail(account: Account, to: string, landing: string) {
-  const auth = admin().auth.admin;
-  const held = await auth.getUserById(account.id);
-  if (held.error) throw new Error(held.error.message);
-  if (held.data.user.new_email !== to) {
-    throw new Error(`${account.email} hasn't asked to change to ${to}.`);
-  }
-  const made = await auth.generateLink({
-    type: "email_change_new",
-    email: account.email,
-    newEmail: to,
-    options: { redirectTo: landing },
-  });
-  if (made.error) throw new Error(made.error.message);
-  return made.data.properties.action_link;
-}
