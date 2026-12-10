@@ -1,5 +1,5 @@
 // The agency's clients: adding one by its name, every client for the frame and the agency's
-// pages, one client's profile and saving its business facts and which of them are Not sure, which
+// pages, one client's profile (its Brand is saved in brand.ts) and saving its business facts and which of them are Not sure, which
 // anyone on the team does, and
 // its Settings: renaming it, picking its voice model and deleting it, which only an Owner or Admin
 // does. The database holds who may (supabase/migrations/).
@@ -14,9 +14,11 @@ import {
   type Doubt,
   type FactKey,
 } from "@/lib/business-facts";
+import type { Brand } from "@/lib/brand";
 import { now } from "@/lib/clock";
 import { failure, success, type Result } from "@/lib/result";
 import { everyRow, maybe, must } from "@/server/db";
+import { BRAND_COLUMNS, brandOf, removeLogos } from "@/server/logos";
 import { someone } from "@/server/session";
 
 /** The longest a client's name is, as the database holds it. */
@@ -79,6 +81,8 @@ export type ClientProfile = ClientSummary & {
   website: string | null;
   address: string | null;
   voiceModel: VoiceModel;
+  /** Its logos, with a link to each, and its colours with their roles. */
+  brand: Brand;
   version: number;
 };
 
@@ -130,7 +134,7 @@ export const clientProfile = createServerFn({ method: "GET" })
     const row = maybe(
       await person.db
         .from("clients")
-        .select(`${SUMMARY}, email, website, address, voice_model, version`)
+        .select(`${SUMMARY}, email, website, address, voice_model, version, ${BRAND_COLUMNS}`)
         .eq("id", data.id)
         .maybeSingle(),
     );
@@ -143,6 +147,7 @@ export const clientProfile = createServerFn({ method: "GET" })
         website: row.website,
         address: row.address,
         voiceModel: row.voice_model,
+        brand: await brandOf(person.db, row),
         version: row.version,
       },
     };
@@ -250,9 +255,18 @@ export const deleteClient = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<Result<null>> => {
     const person = await someone();
     const gone = maybe(
-      await person.db.from("clients").delete().eq("id", data.id).select("id").maybeSingle(),
+      await person.db
+        .from("clients")
+        .delete()
+        .eq("id", data.id)
+        .select("logo_light_file, logo_dark_file")
+        .maybeSingle(),
     );
-    if (gone) return success(null);
+    if (gone) {
+      // Its logos' files go with it.
+      await removeLogos(person.db, [gone.logo_light_file, gone.logo_dark_file]);
+      return success(null);
+    }
     // Row level security deletes nothing for a Member, as it finds nothing once a client is gone.
     if (!must(await person.db.rpc("runs_clients"))) {
       return failure("Only an owner or admin can delete a client.");

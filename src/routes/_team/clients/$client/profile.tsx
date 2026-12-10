@@ -22,15 +22,16 @@ import { doubtText, FACT_LABEL } from "@/lib/clients";
 import { showError } from "@/lib/show-error";
 import { cn } from "@/lib/utils";
 import { ActionForm } from "@/ui/action";
+import { BrandCard } from "@/ui/brand";
 import { ClientHeading } from "@/ui/client-parts";
 import { Panel, SettingRow } from "@/ui/page";
 
 /** The Profile's cards a person opens to change. One is open at a time. */
-const CARDS = ["business"] as const;
+const CARDS = ["business", "brand"] as const;
 type Card = (typeof CARDS)[number];
 
-// One client's Profile: whether it's ready for content, and its business facts, any of which can
-// be marked Not sure with a note and a source. `?edit=business` opens the Business card, as the
+// One client's Profile: whether it's ready for content, its business facts, any of which can be
+// marked Not sure with a note and a source, and its Brand: its logos and colours. `?edit=business` opens the Business card, as the
 // Dashboard's "Add details" does.
 export const Route = createFileRoute("/_team/clients/$client/profile")({
   validateSearch: z.object({ edit: z.enum(CARDS).optional().catch(undefined) }),
@@ -53,14 +54,16 @@ function useOpenCard() {
 
 function Profile() {
   const { page } = Route.useRouteContext();
+  const { open, show } = useOpenCard();
   // Only a teammate sees a client's page, and the client's route found it for them.
   if (!page) return null;
   const { client, readAt } = page;
   return (
     <>
       <ClientHeading client={client} readAt={readAt} />
-      <div className="max-w-[56rem]">
+      <div className="max-w-[56rem] space-y-8">
         <Business client={client} />
+        <BrandCard client={client} open={open} show={show} />
       </div>
     </>
   );

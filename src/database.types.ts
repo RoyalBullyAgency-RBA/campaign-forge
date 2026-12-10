@@ -28,11 +28,16 @@ export type Database = {
           added_at: string;
           address: string | null;
           business_name: string | null;
+          colours: NonNullable<Json>;
           doubts: NonNullable<Json>;
           edited_at: string;
           edited_by: string | null;
           email: string | null;
           id: string;
+          logo_dark_file: string | null;
+          logo_dark_name: string | null;
+          logo_light_file: string | null;
+          logo_light_name: string | null;
           name: string;
           phone: string | null;
           version: number;
@@ -45,11 +50,16 @@ export type Database = {
           added_at?: string;
           address?: string | null;
           business_name?: string | null;
+          colours?: NonNullable<Json>;
           doubts?: NonNullable<Json>;
           edited_at?: string;
           edited_by?: string | null;
           email?: string | null;
           id?: string;
+          logo_dark_file?: string | null;
+          logo_dark_name?: string | null;
+          logo_light_file?: string | null;
+          logo_light_name?: string | null;
           name: string;
           phone?: string | null;
           version?: number;
@@ -60,11 +70,16 @@ export type Database = {
           added_at?: string;
           address?: string | null;
           business_name?: string | null;
+          colours?: NonNullable<Json>;
           doubts?: NonNullable<Json>;
           edited_at?: string;
           edited_by?: string | null;
           email?: string | null;
           id?: string;
+          logo_dark_file?: string | null;
+          logo_dark_name?: string | null;
+          logo_light_file?: string | null;
+          logo_light_name?: string | null;
           name?: string;
           phone?: string | null;
           version?: number;
@@ -128,6 +143,7 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      are_colours: { Args: { colours: Json }; Returns: boolean };
       are_doubts: { Args: { doubts: Json }; Returns: boolean };
       edited_by_name: {
         Args: {
