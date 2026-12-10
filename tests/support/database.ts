@@ -7,7 +7,7 @@ import type { Database } from "@/database.types";
 
 export type Db = SupabaseClient<Database>;
 
-function given(name: string): string {
+export function given(name: string): string {
   const value = process.env[name];
   if (!value) {
     throw new Error(
