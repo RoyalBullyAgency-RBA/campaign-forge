@@ -218,3 +218,127 @@ describe("a client's business facts", () => {
     expect(changed.error?.message).toMatch(/permission denied/);
   });
 });
+
+describe("a client's settings", () => {
+  async function rename(by: TestUser, id: string, name: string, version: number) {
+    return by.db
+      .from("clients")
+      .update({ name, version: version + 1 })
+      .eq("id", id)
+      .eq("version", version)
+      .select("name, version");
+  }
+
+  it("starts every client on Eleven v4", async () => {
+    const owner = await teammate("Stefan", "owner");
+    const id = await add(owner, "Riverside Roofing");
+    const { data, error } = await owner.db
+      .from("clients")
+      .select("voice_model")
+      .eq("id", id)
+      .single();
+    expect(error).toBeNull();
+    expect(data).toEqual({ voice_model: "eleven_v4" });
+  });
+
+  it("lets an owner or an admin rename a client and pick its voice model", async () => {
+    const owner = await teammate("Stefan", "owner");
+    const admin = await teammate("Priya Nair", "admin");
+    const id = await add(owner, "Riverside Roofing");
+
+    const renamed = await rename(owner, id, "Riverside Roofing and Gutters", 1);
+    expect(renamed.error).toBeNull();
+    expect(renamed.data).toEqual([{ name: "Riverside Roofing and Gutters", version: 2 }]);
+
+    const picked = await admin.db
+      .from("clients")
+      .update({ voice_model: "eleven_v3", version: 3 })
+      .eq("id", id)
+      .eq("version", 2)
+      .select("voice_model, edited_by_name");
+    expect(picked.error).toBeNull();
+    expect(picked.data).toEqual([{ voice_model: "eleven_v3", edited_by_name: "Priya Nair" }]);
+  });
+
+  it("lets a member rename no client and pick no voice model", async () => {
+    const owner = await teammate("Stefan", "owner");
+    const member = await teammate("Jordan Reyes", "member");
+    const id = await add(owner, "Riverside Roofing");
+
+    const renamed = await rename(member, id, "Not theirs to rename", 1);
+    expect(renamed.error?.message).toMatch(/Only an owner or admin/);
+    const picked = await member.db
+      .from("clients")
+      .update({ voice_model: "eleven_v3", version: 2 })
+      .eq("id", id)
+      .eq("version", 1);
+    expect(picked.error?.message).toMatch(/Only an owner or admin/);
+
+    const { data } = await owner.db
+      .from("clients")
+      .select("name, voice_model, version")
+      .eq("id", id)
+      .single();
+    expect(data).toEqual({ name: "Riverside Roofing", voice_model: "eleven_v4", version: 1 });
+  });
+
+  it("still lets a member save a client's business facts", async () => {
+    const owner = await teammate("Stefan", "owner");
+    const member = await teammate("Jordan Reyes", "member");
+    const id = await add(owner, "Lakeview Plumbing");
+    const saved = await member.db
+      .from("clients")
+      .update({ phone: "(217) 555-0173", version: 2 })
+      .eq("id", id)
+      .eq("version", 1)
+      .select("phone");
+    expect(saved.error).toBeNull();
+    expect(saved.data).toEqual([{ phone: "(217) 555-0173" }]);
+  });
+
+  it("renames nothing once someone else has saved first", async () => {
+    const owner = await teammate("Stefan", "owner");
+    const admin = await teammate("Priya Nair", "admin");
+    const id = await add(owner, "Summit Pest Control");
+    expect((await rename(admin, id, "Summit Pest", 1)).data).toEqual([
+      { name: "Summit Pest", version: 2 },
+    ]);
+    const late = await rename(owner, id, "Summit Pest Control Co", 1);
+    expect(late.error).toBeNull();
+    expect(late.data).toEqual([]);
+  });
+
+  it("lets an owner or an admin delete a client, for the whole team", async () => {
+    const owner = await teammate("Stefan", "owner");
+    const admin = await teammate("Priya Nair", "admin");
+    const member = await teammate("Jordan Reyes", "member");
+    const first = await add(member, "Harbor Lane Bakery");
+    const second = await add(member, "Lakeview Plumbing");
+
+    const byOwner = await owner.db.from("clients").delete().eq("id", first).select("id");
+    expect(byOwner.error).toBeNull();
+    expect(byOwner.data).toEqual([{ id: first }]);
+    const byAdmin = await admin.db.from("clients").delete().eq("id", second).select("id");
+    expect(byAdmin.error).toBeNull();
+    expect(byAdmin.data).toEqual([{ id: second }]);
+
+    const left = await member.db.from("clients").select("id").in("id", [first, second]);
+    expect(left.error).toBeNull();
+    expect(left.data).toEqual([]);
+  });
+
+  it("lets a member, or an account that isn't on the team, delete no client", async () => {
+    const owner = await teammate("Stefan", "owner");
+    const member = await teammate("Jordan Reyes", "member");
+    const stranger = await newUser();
+    const id = await add(owner, "Riverside Roofing");
+
+    for (const someone of [member, stranger]) {
+      const deleted = await someone.db.from("clients").delete().eq("id", id).select("id");
+      expect(deleted.error).toBeNull();
+      expect(deleted.data).toEqual([]);
+    }
+    const { data } = await owner.db.from("clients").select("id").eq("id", id);
+    expect(data).toEqual([{ id }]);
+  });
+});

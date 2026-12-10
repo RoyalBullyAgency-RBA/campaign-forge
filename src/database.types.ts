@@ -35,6 +35,7 @@ export type Database = {
           name: string;
           phone: string | null;
           version: number;
+          voice_model: Database["public"]["Enums"]["voice_model"];
           website: string | null;
           edited_by_name: string | null;
         };
@@ -50,6 +51,7 @@ export type Database = {
           name: string;
           phone?: string | null;
           version?: number;
+          voice_model?: Database["public"]["Enums"]["voice_model"];
           website?: string | null;
         };
         Update: {
@@ -63,6 +65,7 @@ export type Database = {
           name?: string;
           phone?: string | null;
           version?: number;
+          voice_model?: Database["public"]["Enums"]["voice_model"];
           website?: string | null;
         };
         Relationships: [];
@@ -142,6 +145,7 @@ export type Database = {
         Returns: Database["public"]["Enums"]["team_role"];
       };
       remove_teammate: { Args: { teammate: string }; Returns: boolean };
+      runs_clients: { Args: Record<PropertyKey, never>; Returns: boolean };
       set_role: {
         Args: {
           new_role: Database["public"]["Enums"]["team_role"];
@@ -164,6 +168,7 @@ export type Database = {
     };
     Enums: {
       team_role: "owner" | "admin" | "member";
+      voice_model: "eleven_v4" | "eleven_v4_turbo" | "eleven_v3";
     };
     CompositeTypes: {
       [_ in never]: never;
@@ -279,6 +284,7 @@ export const Constants = {
   public: {
     Enums: {
       team_role: ["owner", "admin", "member"],
+      voice_model: ["eleven_v4", "eleven_v4_turbo", "eleven_v3"],
     },
   },
 } as const;
