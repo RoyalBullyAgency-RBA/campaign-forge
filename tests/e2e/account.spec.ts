@@ -128,3 +128,24 @@ test("A teammate changes their email in Account and the team list shows the new 
   await signIn(page, { ...me, email: next });
   await expect(pageHeading(page)).toHaveText("Dashboard");
 });
+
+test("Saving an email with capital letters leaves no unsaved account changes", async ({
+  page,
+  shot,
+}) => {
+  const me = await newTeammate("Stefan", "owner");
+  const next = `stefan-${randomUUID()}@test.local`;
+  await page.goto("/settings/account");
+  await signIn(page, me);
+
+  const account = section(page, "Account");
+  await account.getByRole("textbox", { name: "Email" }).fill(next.toUpperCase());
+  const save = account.getByRole("button", { name: "Save account" });
+  await expect(save).toBeEnabled();
+  await shot("email-typed-in-capitals");
+  await save.click();
+  await toasted(page, "Account saved");
+  await expect(account).toContainText(`We sent a link to ${next}.`);
+  await expect(save).toBeDisabled();
+  await shot("email-saved-as-kept");
+});

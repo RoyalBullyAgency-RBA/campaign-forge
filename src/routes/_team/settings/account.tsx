@@ -11,6 +11,7 @@ import {
   PASSWORD_LENGTH,
   saveName,
 } from "@/functions/account";
+import { keptEmail } from "@/lib/email";
 import { showError } from "@/lib/show-error";
 import { ActionForm } from "@/ui/action";
 import { APP_NAME } from "@/lib/app-name";
@@ -63,9 +64,11 @@ function NameAndEmail() {
   const [name, setName] = useState(me.name);
   const [email, setEmail] = useState(asked);
   const typed = name.trim();
-  const typedEmail = email.trim();
+  // Compared as the auth server keeps an email, so one typed in capitals is the same address.
+  const typedEmail = keptEmail(email);
   const nameChanged = typed !== me.name;
-  const emailChanged = typedEmail !== "" && typedEmail !== asked && typedEmail !== me.email;
+  const emailChanged =
+    typedEmail !== "" && typedEmail !== keptEmail(asked) && typedEmail !== keptEmail(me.email);
 
   const save = async () => {
     if (nameChanged) {
@@ -83,6 +86,8 @@ function NameAndEmail() {
         showError(sent.error);
         return;
       }
+      // The field shows the address as the link went to it.
+      setEmail(typedEmail);
     }
     // The frame and this page read the teammate again, so the sidebar shows the new name and
     // this page the email a link went to.
