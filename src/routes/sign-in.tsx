@@ -9,6 +9,7 @@ import { signIn, whoAmI } from "@/functions/session";
 import { nextPage } from "@/lib/next-page";
 import { ActionForm } from "@/ui/action";
 import { APP_NAME } from "@/lib/app-name";
+import { OutsidePage } from "@/ui/outside";
 import { HELP } from "@/ui/page";
 
 // The way into the app. The team joins by invite, so there's no way to make an account here.
@@ -41,48 +42,42 @@ function SignIn() {
   };
 
   return (
-    <main className="flex min-h-screen items-center justify-center px-4 pb-20">
-      <div className="w-full max-w-sm">
-        <p className="text-center text-sm font-semibold tracking-tight">{APP_NAME}</p>
-        <div className="mt-8 rounded-lg border bg-card p-6">
-          <h1 className="text-xl font-semibold leading-7 tracking-tight">Sign in</h1>
-          <p className={HELP}>With the email and password of your account on the team.</p>
-          <ActionForm onSubmit={submit} className="mt-6 space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="sign-in-email">Email</Label>
-              <Input
-                id="sign-in-email"
-                type="email"
-                autoComplete="email"
-                required
-                disabled={!ready}
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="sign-in-password">Password</Label>
-              <Input
-                id="sign-in-password"
-                type="password"
-                autoComplete="current-password"
-                required
-                disabled={!ready}
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-              />
-            </div>
-            {refused && (
-              <p role="alert" className="text-sm text-red-400">
-                {refused}
-              </p>
-            )}
-            <Button type="submit" className="w-full">
-              Sign in
-            </Button>
-          </ActionForm>
+    <OutsidePage title="Sign in">
+      <p className={HELP}>With the email and password of your account on the team.</p>
+      <ActionForm onSubmit={submit} className="mt-6 space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="sign-in-email">Email</Label>
+          <Input
+            id="sign-in-email"
+            type="email"
+            autoComplete="email"
+            required
+            disabled={!ready}
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
         </div>
-      </div>
-    </main>
+        <div className="space-y-2">
+          <Label htmlFor="sign-in-password">Password</Label>
+          <Input
+            id="sign-in-password"
+            type="password"
+            autoComplete="current-password"
+            required
+            disabled={!ready}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+        </div>
+        {refused && (
+          <p role="alert" className="text-sm text-red-400">
+            {refused}
+          </p>
+        )}
+        <Button type="submit" className="w-full">
+          Sign in
+        </Button>
+      </ActionForm>
+    </OutsidePage>
   );
 }

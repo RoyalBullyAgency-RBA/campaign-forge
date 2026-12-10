@@ -3,6 +3,12 @@ import type { Role } from "@/functions/session";
 
 const ROLE_NAMES: Record<Role, string> = { owner: "Owner", admin: "Admin", member: "Member" };
 
+/** A role after "is now" or "invited as": "an Owner", "an Admin", "a Member". */
+export const aRole = (role: Role): string => `${role === "member" ? "a" : "an"} ${roleName(role)}`;
+
+/** Every role, from the most it may do to the least. */
+export const ROLES: readonly Role[] = ["owner", "admin", "member"];
+
 /** A role as the app writes it. */
 export const roleName = (role: Role): string => ROLE_NAMES[role];
 

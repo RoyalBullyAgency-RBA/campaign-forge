@@ -20,7 +20,7 @@ function Team() {
   const me = who.signedIn ? who.me : null;
   if (!who.signedIn || !me) return <NotOnTeam />;
   return (
-    <Frame me={me} sidebarShown={who.sidebarShown}>
+    <Frame me={me} sidebarShown={who.sidebarShown} timeZone={who.timeZone}>
       <Outlet />
     </Frame>
   );

@@ -3,7 +3,7 @@
 // hides the sidebar. On a wide screen it slides away and stays as it was left, in a cookie the
 // server reads, so the page arrives as it was. Below 768 px it opens over the page instead, and
 // closes once a page is picked.
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import {
   Building2,
   LayoutGrid,
@@ -17,18 +17,20 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
-import { SIDEBAR_COOKIE, type Me } from "@/functions/session";
+import { SIDEBAR_COOKIE, TIME_ZONE_COOKIE, type Me } from "@/functions/session";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { APP_NAME } from "@/lib/app-name";
 import { initials, roleName } from "@/lib/people";
+import { showError } from "@/lib/show-error";
+import { browserTimeZone } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import type { FileRouteTypes } from "@/routeTree.gen";
 
-import { MeContext } from "./me-context";
+import { MeContext, TimeZoneContext } from "./me-context";
 import { useSignOut } from "./use-sign-out";
 
-/** How long the browser keeps the sidebar's state, in seconds: the most a browser allows. */
-const SIDEBAR_KEPT = 400 * 24 * 60 * 60;
+/** How long the browser keeps the frame's cookies, in seconds: the most a browser allows. */
+const KEPT = 400 * 24 * 60 * 60;
 
 function RailLink({
   to,
@@ -139,15 +141,32 @@ function Workspace() {
   );
 }
 
+/**
+ * Tells the server the browser's time zone, the first time it's not the one the page was written
+ * in, and writes the page again in it.
+ */
+function useBrowserTimeZone(written: string) {
+  const router = useRouter();
+  useEffect(() => {
+    const zone = browserTimeZone();
+    if (zone === written) return;
+    document.cookie = `${TIME_ZONE_COOKIE}=${encodeURIComponent(zone)}; path=/; max-age=${KEPT}; samesite=lax`;
+    router.invalidate().catch(showError);
+  }, [router, written]);
+}
+
 export function Frame({
   me,
   sidebarShown,
+  timeZone,
   children,
 }: {
   me: Me;
   sidebarShown: boolean;
+  timeZone: string;
   children: ReactNode;
 }) {
+  useBrowserTimeZone(timeZone);
   const phone = useIsMobile();
   const [shown, setShown] = useState(sidebarShown);
   const [openOnPhone, setOpenOnPhone] = useState(false);
@@ -159,7 +178,7 @@ export function Frame({
       return;
     }
     setShown((was) => {
-      document.cookie = `${SIDEBAR_COOKIE}=${was ? "hidden" : "shown"}; path=/; max-age=${SIDEBAR_KEPT}; samesite=lax`;
+      document.cookie = `${SIDEBAR_COOKIE}=${was ? "hidden" : "shown"}; path=/; max-age=${KEPT}; samesite=lax`;
       return !was;
     });
   }, [phone]);
@@ -181,51 +200,53 @@ export function Frame({
   const wide = shown && !phone;
   return (
     <MeContext.Provider value={me}>
-      <div className="flex min-h-screen">
-        <aside
-          className={cn(
-            "sticky top-0 hidden h-screen shrink-0 overflow-hidden bg-sidebar transition-[width] duration-200 ease-out md:block",
-            shown ? "w-60 border-r border-sidebar-border" : "invisible w-0",
-          )}
-        >
-          <div className="flex h-full w-60 flex-col">
-            <SidebarContent me={me} />
-          </div>
-        </aside>
-        <Sheet open={phone && openOnPhone} onOpenChange={setOpenOnPhone}>
-          <SheetContent
-            side="left"
-            aria-describedby={undefined}
-            className="flex w-72 max-w-[85vw] flex-col gap-0 border-sidebar-border bg-sidebar p-0 [&>button:last-child]:hidden"
-          >
-            <SheetTitle className="sr-only">Menu</SheetTitle>
-            <SidebarToggle
-              shown
-              className="absolute left-3 top-[1.125rem]"
-              onToggle={() => setOpenOnPhone(false)}
-            />
-            <SidebarContent me={me} />
-          </SheetContent>
-        </Sheet>
-        {!(phone && openOnPhone) && (
-          <SidebarToggle
-            shown={phone ? openOnPhone : shown}
-            onToggle={toggle}
-            className="fixed left-3 top-[1.125rem] z-50"
-          />
-        )}
-        <div className="flex min-w-0 flex-1 flex-col">
-          <header
+      <TimeZoneContext.Provider value={timeZone}>
+        <div className="flex min-h-screen">
+          <aside
             className={cn(
-              "sticky top-0 z-40 flex h-[4.5rem] w-full shrink-0 items-center gap-3 border-b bg-background px-4 md:px-8",
-              !wide && "pl-14 md:pl-16",
+              "sticky top-0 hidden h-screen shrink-0 overflow-hidden bg-sidebar transition-[width] duration-200 ease-out md:block",
+              shown ? "w-60 border-r border-sidebar-border" : "invisible w-0",
             )}
           >
-            <Workspace />
-          </header>
-          <main className="w-full max-w-[90rem] flex-1 px-4 pb-24 pt-6 md:px-8">{children}</main>
+            <div className="flex h-full w-60 flex-col">
+              <SidebarContent me={me} />
+            </div>
+          </aside>
+          <Sheet open={phone && openOnPhone} onOpenChange={setOpenOnPhone}>
+            <SheetContent
+              side="left"
+              aria-describedby={undefined}
+              className="flex w-72 max-w-[85vw] flex-col gap-0 border-sidebar-border bg-sidebar p-0 [&>button:last-child]:hidden"
+            >
+              <SheetTitle className="sr-only">Menu</SheetTitle>
+              <SidebarToggle
+                shown
+                className="absolute left-3 top-[1.125rem]"
+                onToggle={() => setOpenOnPhone(false)}
+              />
+              <SidebarContent me={me} />
+            </SheetContent>
+          </Sheet>
+          {!(phone && openOnPhone) && (
+            <SidebarToggle
+              shown={phone ? openOnPhone : shown}
+              onToggle={toggle}
+              className="fixed left-3 top-[1.125rem] z-50"
+            />
+          )}
+          <div className="flex min-w-0 flex-1 flex-col">
+            <header
+              className={cn(
+                "sticky top-0 z-40 flex h-[4.5rem] w-full shrink-0 items-center gap-3 border-b bg-background px-4 md:px-8",
+                !wide && "pl-14 md:pl-16",
+              )}
+            >
+              <Workspace />
+            </header>
+            <main className="w-full max-w-[90rem] flex-1 px-4 pb-24 pt-6 md:px-8">{children}</main>
+          </div>
         </div>
-      </div>
+      </TimeZoneContext.Provider>
     </MeContext.Provider>
   );
 }

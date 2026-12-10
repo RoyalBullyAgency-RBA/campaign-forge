@@ -24,3 +24,10 @@ export const section = (page: Page, heading: string): Locator =>
   page
     .locator("section")
     .filter({ has: page.getByRole("heading", { level: 2, name: heading, exact: true }) });
+
+/** What the app last copied, pasted as the person who clicked "copy" would. */
+export const pasted = (page: Page): Promise<string> =>
+  page.evaluate(() => navigator.clipboard.readText());
+
+/** A role picker's choices, once it's opened. */
+export const choices = (page: Page): Locator => page.getByRole("option");

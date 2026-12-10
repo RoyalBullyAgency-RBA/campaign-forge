@@ -4,7 +4,7 @@
 // to. The check fails a journey that passes without a screenshot, and a screen no journey took one
 // on: tests/proof/proof.ts.
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test as base, type Page } from "@playwright/test";
+import { expect, test as base, type BrowserContext, type Page } from "@playwright/test";
 
 import type { Shot } from "../proof/proof.ts";
 
@@ -33,7 +33,10 @@ async function unusable(page: Page): Promise<string[]> {
   );
 }
 
-export const test = base.extend<{ shot: Shoot; usable: undefined }>({
+/** A page of a browser of its own, for a second person: someone opening a link they were sent. */
+type Another = () => Promise<Page>;
+
+export const test = base.extend<{ shot: Shoot; another: Another; usable: undefined }>({
   shot: async ({ page }, provide, info) => {
     const taken: Shot[] = [];
     await provide(async (name, of = page) => {
@@ -45,6 +48,16 @@ export const test = base.extend<{ shot: Shoot; usable: undefined }>({
     });
     // The proof reporter reads this list: tests/proof/reporter.ts.
     await info.attach("proof", { body: JSON.stringify(taken), contentType: "application/json" });
+  },
+  // Each second person's browser is closed when the journey ends.
+  another: async ({ browser }, provide) => {
+    const opened: BrowserContext[] = [];
+    await provide(async () => {
+      const context = await browser.newContext();
+      opened.push(context);
+      return context.newPage();
+    });
+    for (const context of opened) await context.close();
   },
   // On for every journey: the page it ends on is one everyone can use.
   usable: [

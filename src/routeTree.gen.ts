@@ -14,8 +14,10 @@ import { Route as TeamRouteImport } from './routes/_team'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as TeamDashboardRouteImport } from './routes/_team/dashboard'
 import { Route as TeamSettingsRouteRouteImport } from './routes/_team/settings/route'
+import { Route as JoinTokenRouteImport } from './routes/join.$token'
 import { Route as TeamSettingsIndexRouteImport } from './routes/_team/settings/index'
 import { Route as TeamSettingsAccountRouteImport } from './routes/_team/settings/account'
+import { Route as TeamSettingsTeamRouteImport } from './routes/_team/settings/team'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -41,6 +43,11 @@ const TeamSettingsRouteRoute = TeamSettingsRouteRouteImport.update({
   path: '/settings',
   getParentRoute: () => TeamRoute,
 } as any)
+const JoinTokenRoute = JoinTokenRouteImport.update({
+  id: '/join/$token',
+  path: '/join/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TeamSettingsIndexRoute = TeamSettingsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -51,20 +58,29 @@ const TeamSettingsAccountRoute = TeamSettingsAccountRouteImport.update({
   path: '/account',
   getParentRoute: () => TeamSettingsRouteRoute,
 } as any)
+const TeamSettingsTeamRoute = TeamSettingsTeamRouteImport.update({
+  id: '/team',
+  path: '/team',
+  getParentRoute: () => TeamSettingsRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/sign-in': typeof SignInRoute
   '/settings': typeof TeamSettingsRouteRouteWithChildren
   '/dashboard': typeof TeamDashboardRoute
+  '/join/$token': typeof JoinTokenRoute
   '/settings/account': typeof TeamSettingsAccountRoute
+  '/settings/team': typeof TeamSettingsTeamRoute
   '/settings/': typeof TeamSettingsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/sign-in': typeof SignInRoute
   '/dashboard': typeof TeamDashboardRoute
+  '/join/$token': typeof JoinTokenRoute
   '/settings/account': typeof TeamSettingsAccountRoute
+  '/settings/team': typeof TeamSettingsTeamRoute
   '/settings': typeof TeamSettingsIndexRoute
 }
 export interface FileRoutesById {
@@ -74,7 +90,9 @@ export interface FileRoutesById {
   '/sign-in': typeof SignInRoute
   '/_team/settings': typeof TeamSettingsRouteRouteWithChildren
   '/_team/dashboard': typeof TeamDashboardRoute
+  '/join/$token': typeof JoinTokenRoute
   '/_team/settings/account': typeof TeamSettingsAccountRoute
+  '/_team/settings/team': typeof TeamSettingsTeamRoute
   '/_team/settings/': typeof TeamSettingsIndexRoute
 }
 export interface FileRouteTypes {
@@ -84,10 +102,19 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/settings'
     | '/dashboard'
+    | '/join/$token'
     | '/settings/account'
+    | '/settings/team'
     | '/settings/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/sign-in' | '/dashboard' | '/settings/account' | '/settings'
+  to:
+    | '/'
+    | '/sign-in'
+    | '/dashboard'
+    | '/join/$token'
+    | '/settings/account'
+    | '/settings/team'
+    | '/settings'
   id:
     | '__root__'
     | '/'
@@ -95,7 +122,9 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/_team/settings'
     | '/_team/dashboard'
+    | '/join/$token'
     | '/_team/settings/account'
+    | '/_team/settings/team'
     | '/_team/settings/'
   fileRoutesById: FileRoutesById
 }
@@ -103,6 +132,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   TeamRoute: typeof TeamRouteWithChildren
   SignInRoute: typeof SignInRoute
+  JoinTokenRoute: typeof JoinTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -142,6 +172,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TeamSettingsRouteRouteImport
       parentRoute: typeof TeamRoute
     }
+    '/join/$token': {
+      id: '/join/$token'
+      path: '/join/$token'
+      fullPath: '/join/$token'
+      preLoaderRoute: typeof JoinTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_team/settings/': {
       id: '/_team/settings/'
       path: '/'
@@ -156,16 +193,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TeamSettingsAccountRouteImport
       parentRoute: typeof TeamSettingsRouteRoute
     }
+    '/_team/settings/team': {
+      id: '/_team/settings/team'
+      path: '/team'
+      fullPath: '/settings/team'
+      preLoaderRoute: typeof TeamSettingsTeamRouteImport
+      parentRoute: typeof TeamSettingsRouteRoute
+    }
   }
 }
 
 interface TeamSettingsRouteRouteChildren {
   TeamSettingsAccountRoute: typeof TeamSettingsAccountRoute
+  TeamSettingsTeamRoute: typeof TeamSettingsTeamRoute
   TeamSettingsIndexRoute: typeof TeamSettingsIndexRoute
 }
 
 const TeamSettingsRouteRouteChildren: TeamSettingsRouteRouteChildren = {
   TeamSettingsAccountRoute: TeamSettingsAccountRoute,
+  TeamSettingsTeamRoute: TeamSettingsTeamRoute,
   TeamSettingsIndexRoute: TeamSettingsIndexRoute,
 }
 
@@ -188,6 +234,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   TeamRoute: TeamRouteWithChildren,
   SignInRoute: SignInRoute,
+  JoinTokenRoute: JoinTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

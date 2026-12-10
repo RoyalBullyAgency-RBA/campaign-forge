@@ -1,7 +1,7 @@
 // Times are written the same wherever the code runs: in the zone given, in one language.
 import { describe, expect, it } from "vitest";
 
-import { formatDay, formatMoment, lastDays } from "./time";
+import { formatDay, formatMoment, isTimeZone, lastDays } from "./time";
 
 const at = new Date("2026-12-09T23:30:00Z");
 
@@ -30,5 +30,14 @@ describe("lastDays", () => {
   it("refuses a period that isn't a whole number of days", () => {
     expect(() => lastDays(at, 0)).toThrow("Not a number of days: 0");
     expect(() => lastDays(at, 1.5)).toThrow("Not a number of days: 1.5");
+  });
+});
+
+describe("isTimeZone", () => {
+  it("takes a zone's name, and nothing else a cookie might bring", () => {
+    expect(isTimeZone("Asia/Manila")).toBe(true);
+    expect(isTimeZone("UTC")).toBe(true);
+    expect(isTimeZone("Not/AZone")).toBe(false);
+    expect(isTimeZone("")).toBe(false);
   });
 });

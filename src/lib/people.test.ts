@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { initials, roleName } from "./people";
+import { aRole, initials, roleName } from "./people";
 
 describe("initials", () => {
   it("takes the first letter of the first two words", () => {
@@ -20,6 +20,16 @@ describe("roleName", () => {
       "Owner",
       "Admin",
       "Member",
+    ]);
+  });
+});
+
+describe("aRole", () => {
+  it("puts the article each role's name takes before it", () => {
+    expect([aRole("owner"), aRole("admin"), aRole("member")]).toEqual([
+      "an Owner",
+      "an Admin",
+      "a Member",
     ]);
   });
 });

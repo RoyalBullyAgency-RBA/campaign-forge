@@ -37,3 +37,19 @@ export function formatDay(at: Date, timeZone: string): string {
     day: "numeric",
   }).format(at);
 }
+
+/** The time zone a page is written in until the browser has said its own. */
+export const FIRST_TIME_ZONE = "UTC";
+
+/** The time zone this browser is set to, as in "Asia/Manila". Only a browser asks. */
+export const browserTimeZone = (): string => new Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/** Whether `zone` names a time zone times can be written in, such as one a cookie brought. */
+export function isTimeZone(zone: string): boolean {
+  try {
+    return new Intl.DateTimeFormat(LANGUAGE, { timeZone: zone }).resolvedOptions().timeZone !== "";
+  } catch (error) {
+    if (error instanceof RangeError) return false;
+    throw error;
+  }
+}
