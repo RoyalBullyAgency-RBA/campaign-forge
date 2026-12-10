@@ -6,12 +6,8 @@ import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  FACT_LENGTH,
-  saveBusiness,
-  type BusinessChanges,
-  type ClientProfile,
-} from "@/functions/clients";
+import { saveBusiness, type ClientProfile } from "@/functions/clients";
+import { FACT_LENGTH, type BusinessChanges } from "@/lib/business-facts";
 import { APP_NAME } from "@/lib/app-name";
 import { showError } from "@/lib/show-error";
 import { cn } from "@/lib/utils";

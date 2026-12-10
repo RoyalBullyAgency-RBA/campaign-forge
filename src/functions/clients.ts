@@ -6,6 +6,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import type { Database } from "@/database.types";
+import { BUSINESS_CHANGES } from "@/lib/business-facts";
 import { now } from "@/lib/clock";
 import { failure, success, type Result } from "@/lib/result";
 import { everyRow, maybe, must } from "@/server/db";
@@ -122,44 +123,6 @@ export const addClient = createServerFn({ method: "POST" })
     );
     return added.id;
   });
-
-/** The longest each business fact is, as the database holds it. */
-export const FACT_LENGTH = {
-  businessName: 200,
-  phone: 40,
-  email: 200,
-  website: 200,
-  address: 300,
-} as const;
-
-/** A fact as typed: blank is taken away, and the rest is held without the spaces around it. */
-const fact = (longest: number) =>
-  z
-    .string()
-    .trim()
-    .max(longest)
-    .transform((typed) => (typed === "" ? null : typed));
-
-// Any address the form's email field takes, which the browser checks with HTML's own pattern: a
-// narrower one here would refuse a save the form allowed, and keep the client from being saved.
-const email = z
-  .string()
-  .trim()
-  .pipe(z.union([z.literal(""), z.email({ pattern: z.regexes.html5Email }).max(FACT_LENGTH.email)]))
-  .transform((typed) => (typed === "" ? null : typed));
-
-/** The business facts a save changes: one it leaves out stays as it was saved. */
-const BUSINESS_CHANGES = z
-  .object({
-    businessName: fact(FACT_LENGTH.businessName),
-    phone: fact(FACT_LENGTH.phone),
-    email,
-    website: fact(FACT_LENGTH.website),
-    address: fact(FACT_LENGTH.address),
-  })
-  .partial();
-
-export type BusinessChanges = z.input<typeof BUSINESS_CHANGES>;
 
 export const saveBusiness = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.uuid(), version: z.number().int(), changes: BUSINESS_CHANGES }))
