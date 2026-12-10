@@ -15,13 +15,17 @@ import {
 } from "node:fs";
 import { createServer } from "node:net";
 
+import { portsFor } from "../tests/support/fakes.ts";
 import { rowsMissing, withRows, type Migration } from "./rows.ts";
 
 /**
- * What the app doesn't use stays off. Postgres, auth, the data API and mail are what's left: mail
- * is a mailbox on this machine that catches everything the auth server sends, so no email leaves.
+ * What no ticket could come to need stays off: the dashboard, logs and the pooler, and realtime
+ * and edge functions, which this app is built without. Postgres, auth, the data API, Storage and
+ * mail are what's left: mail is a mailbox on this machine that catches everything the auth server
+ * sends, so no email leaves. A ticket can't change this file, so a part of Supabase a plan needs
+ * is switched on here before its run starts.
  */
-const UNUSED = "realtime,storage,functions,studio,analytics,pooler";
+const UNUSED = "realtime,functions,studio,analytics,pooler";
 
 /**
  * The folder the stack is started from: supabase/'s config, lock and tests, and its migrations
@@ -221,10 +225,14 @@ export function freePort(): Promise<number> {
 }
 
 /**
- * What the tests and the app under test are told about this run's database and port. LOCAL_ in
- * the names keeps them apart from production's settings, which the app reads as SUPABASE_*.
+ * What the tests and the app under test are told about this run's database and ports. LOCAL_ in
+ * the names keeps them apart from production's settings, which the app reads as SUPABASE_*. Each
+ * outside service's fake (tests/fakes/index.ts) gets a port of its own, as FAKE_<NAME>_PORT.
  */
 export async function testEnv(stack: Stack): Promise<Record<string, string>> {
+  // Read here, not at the top: a fake may import what the install brings, and this file is
+  // imported before the install.
+  const { FAKES } = await import("../tests/fakes/index.ts");
   return {
     LOCAL_SUPABASE_URL: stack.url,
     LOCAL_SUPABASE_PUBLISHABLE_KEY: stack.publishableKey,
@@ -232,6 +240,7 @@ export async function testEnv(stack: Stack): Promise<Record<string, string>> {
     LOCAL_SUPABASE_ANON_KEY: stack.anonKey,
     LOCAL_MAILBOX_URL: stack.mailbox,
     APP_PORT: String(await freePort()),
+    ...(await portsFor(FAKES)),
   };
 }
 

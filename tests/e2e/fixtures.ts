@@ -2,11 +2,15 @@
 // a person would look at, after waiting for what that step shows. Each screenshot, and the page
 // every journey ends on, is checked with axe for WCAG 2.2 A and AA, so no journey has to remember
 // to. The check fails a journey that passes without a screenshot, and a screen no journey took one
-// on: tests/proof/proof.ts.
+// on: tests/proof/proof.ts. Every outside service's fake (tests/fakes/index.ts) is served here, in
+// the journeys' own process, at the address the app was started with: a journey changes a fake's
+// state by calling the fake's own functions.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test as base, type Page } from "@playwright/test";
 
+import { FAKES } from "../fakes/index.ts";
 import type { Shot } from "../proof/proof.ts";
+import { serveAll } from "../support/fakes.ts";
 
 /** A screenshot of the journey's page, or of another page it opened, such as a second person's. */
 type Shoot = (name: string, of?: Page) => Promise<void>;
@@ -38,7 +42,16 @@ async function unusable(page: Page): Promise<string[]> {
   );
 }
 
-export const test = base.extend<{ shot: Shoot; usable: undefined }>({
+export const test = base.extend<{ shot: Shoot; usable: undefined }, { fakes: undefined }>({
+  // On for every journey: each outside service's fake is up where the app was sent.
+  fakes: [
+    async ({}, provide) => {
+      const close = await serveAll(FAKES);
+      await provide(undefined);
+      await close();
+    },
+    { scope: "worker", auto: true },
+  ],
   shot: async ({ page }, provide, info) => {
     const taken: Shot[] = [];
     await provide(async (name, of = page) => {

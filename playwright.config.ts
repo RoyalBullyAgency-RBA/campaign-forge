@@ -1,8 +1,13 @@
 // Journeys: browser tests against the built app, served by Node on this run's own port, and this
 // run's own database. Every run leaves each journey's screenshots in .proof/runs/ and lists them
 // in .proof/proof.json, which the check holds to the proof rules (tests/proof/). On CI it also
-// records a video of each journey.
+// records a video of each journey. Every outside service the app talks to is its fake
+// (tests/fakes/index.ts): the app is started with the settings that send it there, and the
+// journeys' fixture serves each one (tests/e2e/fixtures.ts).
 import { defineConfig, devices } from "@playwright/test";
+
+import { FAKES } from "./tests/fakes/index.ts";
+import { appSettings } from "./tests/support/fakes.ts";
 
 // The check and scripts/test.ts start the database, build the app and pick the port.
 function given(name: string): string {
@@ -46,6 +51,7 @@ export default defineConfig({
       PORT: given("APP_PORT"),
       SUPABASE_URL: given("LOCAL_SUPABASE_URL"),
       SUPABASE_PUBLISHABLE_KEY: given("LOCAL_SUPABASE_PUBLISHABLE_KEY"),
+      ...appSettings(FAKES),
     },
   },
 });
