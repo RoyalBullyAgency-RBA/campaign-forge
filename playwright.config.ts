@@ -30,6 +30,9 @@ export default defineConfig({
     viewport: { width: 1440, height: 900 },
     // A journey pastes what the app copied, as the person who clicked "copy" would.
     permissions: ["clipboard-read", "clipboard-write"],
+    // The app ends every fade and slide at once when a person asks for less motion (src/styles.css),
+    // so nothing on a journey's page is ever halfway: a toast that times out is there or it's gone.
+    reducedMotion: "reduce",
     video: ci ? "on" : "retain-on-failure",
     screenshot: "only-on-failure",
     trace: "retain-on-failure",

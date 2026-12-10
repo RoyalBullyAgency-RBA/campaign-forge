@@ -11,7 +11,12 @@ import type { Shot } from "../proof/proof.ts";
 /** A screenshot of the journey's page, or of another page it opened, such as a second person's. */
 type Shoot = (name: string, of?: Page) => Promise<void>;
 
-/** Every fade and slide on the page that ends has ended, so what's shown is what a person sees. */
+/**
+ * Every fade and slide on the page that ends has ended, so what's shown is what a person sees.
+ * Journeys run with reduced motion (playwright.config.ts), which the app honors by ending each one
+ * at once, so none can start between this wait and the read after it: a toast that times out is
+ * there or it's gone. This wait is for what a library animates from a script regardless.
+ */
 const settled = (page: Page) =>
   page.evaluate(async () => {
     const ending = document
