@@ -8,7 +8,8 @@ import { newId, type Photo, type Unsure } from "./data";
 
 export function timeAgo(iso: string) {
   const ms = Date.now() - new Date(iso).getTime();
-  const min = Math.round(ms / 60000);
+  // Whole minutes gone by, so "just now" is under a minute.
+  const min = Math.floor(ms / 60000);
   if (min < 1) return "just now";
   if (min < 60) return `${min} min ago`;
   const h = Math.round(min / 60);
