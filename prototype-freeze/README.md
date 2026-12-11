@@ -115,7 +115,7 @@ Agreed with the owner after the 35 Reels flows were walked. Each rule answers a 
 - Drag and drop stays, with Move up and Move down. Redo stays.
 - Finish stays a step. Cost is stored and never shown. There's no spending limit in the app.
 - Linux browsers are covered: they lack AAC encoding, so the export loads Mediabunny's `@mediabunny/aac-encoder` add-on only when the browser needs it.
-- Only video models with sound are offered, as listed by Leonardo. They aren't each tested. Uploading a video is out of scope. Storage is whatever Lovable gives.
+- Only video models with sound are offered, as listed by Leonardo. They aren't each tested. Uploading the MP4 to the four apps is out of scope: you download the reel and post it yourself. Storage is whatever Lovable gives.
 - Subtitles follow each word's real time from the transcription. The prototype spreads them evenly, which made-up clips can't do better.
 - The prototype's plain bugs are fixed in the build without being listed. "Use this take" and putting an earlier generated cover back in use only write to the Log here: the build makes them work, under rule 1.
 
