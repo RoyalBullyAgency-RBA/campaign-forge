@@ -54,6 +54,34 @@ const unshown = (page: Page) =>
     ].join(". ");
   });
 
+/**
+ * Runs in every page a journey opens, before the app: when a click or a key reaches the page while
+ * the page hasn't yet said it scrolled, it says so first. A browser says a page scrolled at its next
+ * frame, and a person's click always comes frames after their scroll; Playwright scrolls to what it
+ * clicks and clicks it within the same frame, so without this the page would hear of the scroll
+ * after the click. The router keeps a page's place only for a scroll it has heard of before a
+ * navigation starts, so a journey's click on a card far down a Profile was forgotten, and the page
+ * came back at the top after a reload in some runs and where it was left in others.
+ */
+function saysItScrolledFirst() {
+  let said = { x: scrollX, y: scrollY };
+  addEventListener(
+    "scroll",
+    (event) => {
+      if (event.target === document) said = { x: scrollX, y: scrollY };
+    },
+    true,
+  );
+  const sayIt = () => {
+    if (scrollX === said.x && scrollY === said.y) return;
+    said = { x: scrollX, y: scrollY };
+    document.dispatchEvent(new Event("scroll", { bubbles: true }));
+  };
+  for (const input of ["pointerdown", "mousedown", "click", "keydown"]) {
+    addEventListener(input, sayIt, true);
+  }
+}
+
 /** What a keyboard or a screen reader can't use on the page as it is now: WCAG 2.2, A and AA. */
 async function unusable(page: Page): Promise<string[]> {
   await settled(page);
@@ -71,6 +99,20 @@ export const test = base.extend<
   { world: undefined; shot: Shoot; usable: undefined },
   { fakes: undefined }
 >({
+  // Every browser a journey opens, its own page's and a second person's alike, hears of each
+  // scroll before the click that follows it, as a person's does.
+  browser: [
+    async ({ browser }, provide) => {
+      const opened = browser.newContext.bind(browser);
+      browser.newContext = async (options) => {
+        const context = await opened(options);
+        await context.addInitScript(saysItScrolledFirst);
+        return context;
+      };
+      await provide(browser);
+    },
+    { scope: "worker" },
+  ],
   // On for every journey, before it makes anything: the rows and the mail the run started with,
   // and nothing a test before it left. What a screen lists is then what this journey made, so it
   // names its things plainly, and the lists' order and counts are the same on every run.
