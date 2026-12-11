@@ -1,7 +1,7 @@
 // PROTOTYPE, throwaway. A client's reels: a list, and one reel as five steps shown one at a time.
 // Each step is accepted ("Looks good"), regenerated with a note, or typed by hand. Changing something marks only
 // the steps made from it out of date. Every model here is a timer and a placeholder: no API, no credits.
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Copy, Download, Eye, Film, GripVertical, Image as ImageIcon, Loader2, Maximize2, Pause, Play, Plus, RotateCcw, Search, Trash2, Upload, Users, Volume2, VolumeX, ZoomIn, ZoomOut } from "lucide-react";
 import { toast } from "sonner";
@@ -240,6 +240,8 @@ function ReelEditor({ c, r }: { c: Client; r: Reel }) {
   };
   const canSave = acceptCheck(c, r, at).ok;
   // A new step starts at its top.
+  // The reel as saved, worked out once per change of the reel, so the small player keeps its place between renders.
+  const saved = useMemo(() => savedView(r), [r]);
   const top = useRef<HTMLElement>(null);
   const first = useRef(true);
   useEffect(() => {
@@ -258,7 +260,7 @@ function ReelEditor({ c, r }: { c: Client; r: Reel }) {
         <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> {c.name} reels
       </Link>
       <PageHeader
-        title={reelTitle(savedView(r))}
+        title={reelTitle(saved)}
         description={
           <>
             {whereText(r)} · Last edited {timeAgo(r.updatedAt)}
@@ -273,7 +275,7 @@ function ReelEditor({ c, r }: { c: Client; r: Reel }) {
       <div className="grid items-start gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] xl:gap-8">
         <aside className="min-w-0 space-y-6 lg:sticky lg:top-[calc(var(--sticky-top,0px)+1.5rem)]">
           <StepNav r={r} at={at} go={go} />
-          <ReelSoFar c={c} r={savedView(r)} at={at} />
+          <ReelSoFar c={c} r={saved} at={at} />
         </aside>
         <section ref={top} className="min-w-0 scroll-mt-4 overflow-clip rounded-lg border bg-card text-card-foreground" aria-label="Reel steps">
           {at === "words" && <WordsStep {...props} />}
