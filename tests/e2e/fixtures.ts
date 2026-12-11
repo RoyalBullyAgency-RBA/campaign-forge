@@ -82,6 +82,19 @@ function saysItScrolledFirst() {
   }
 }
 
+/**
+ * Runs in every page a journey opens, before the app: notes whether the mouse was last moved, as
+ * hover() does, or pressed, as a click does. Playwright leaves the mouse where it clicked, and the
+ * browser draws hovered whatever is under it, the button pressed or what the page moves there
+ * later, which it does when it gets to it, with no pointermove: in some runs before a screenshot
+ * and in others after. So a screenshot moves the mouse off the page unless the journey hovered.
+ * The note is the page's journeyHovers, read by shot().
+ */
+function marksHovers() {
+  addEventListener("pointermove", () => Reflect.set(window, "journeyHovers", true), true);
+  addEventListener("pointerdown", () => Reflect.set(window, "journeyHovers", false), true);
+}
+
 /** What a keyboard or a screen reader can't use on the page as it is now: WCAG 2.2, A and AA. */
 async function unusable(page: Page): Promise<string[]> {
   await settled(page);
@@ -100,13 +113,15 @@ export const test = base.extend<
   { fakes: undefined }
 >({
   // Every browser a journey opens, its own page's and a second person's alike, hears of each
-  // scroll before the click that follows it, as a person's does.
+  // scroll before the click that follows it, as a person's does, and notes whether the mouse was
+  // moved on purpose.
   browser: [
     async ({ browser }, provide) => {
       const opened = browser.newContext.bind(browser);
       browser.newContext = async (options) => {
         const context = await opened(options);
         await context.addInitScript(saysItScrolledFirst);
+        await context.addInitScript(marksHovers);
         return context;
       };
       await provide(browser);
@@ -137,6 +152,9 @@ export const test = base.extend<
     const taken: Shot[] = [];
     await provide(async (name, of = page) => {
       const file = info.outputPath(`${String(taken.length + 1).padStart(2, "0")}-${name}.png`);
+      // Nothing is drawn hovered only because a click left the mouse on it (marksHovers).
+      const hovers = await of.evaluate(() => Reflect.get(window, "journeyHovers") === true);
+      if (!hovers) await of.mouse.move(-1, -1);
       // A screenshot is of a page that has finished changing: every image on it is there.
       await expect.poll(() => unshown(of), `Images shown blank at "${name}"`).toBe("");
       await settled(of);
