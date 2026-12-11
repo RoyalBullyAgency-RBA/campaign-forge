@@ -7,7 +7,7 @@
 // the build fails. Never add compression (compressPublicAssets, vite-plugin-compression):
 // hosting already compresses at the edge.
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
-import { readdirSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
@@ -24,11 +24,15 @@ function sharedStore(): Plugin {
     name: "bun-shared-store",
     apply: "serve",
     configResolved(config) {
-      const root = normalizePath(realpathSync(config.root));
-      const entries = join(root, "node_modules", ".bun");
+      // Installed another way (npm, or bun's hoisted linker), node_modules has no store to allow.
+      const entries = join(config.root, "node_modules", ".bun");
+      if (!existsSync(entries)) return;
+      // A package built for this checkout alone is a folder here; one from the store is a link
+      // into it. That holds even where node_modules is itself a link to somewhere else.
       for (const entry of readdirSync(entries)) {
-        const store = normalizePath(dirname(realpathSync(join(entries, entry))));
-        if (store.startsWith(`${root}/`)) continue;
+        const path = join(entries, entry);
+        if (!lstatSync(path).isSymbolicLink()) continue;
+        const store = normalizePath(dirname(realpathSync(path)));
         if (!config.server.fs.allow.includes(store)) config.server.fs.allow.push(store);
         return;
       }
