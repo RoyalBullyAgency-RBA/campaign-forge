@@ -168,6 +168,15 @@ export type Clip = {
   // What the latest take was made from: the clip's values, and the pictures it started and ended on (`picksKey`).
   madeWith?: string;
   madeFrame?: string;
+  // A take goes through stages, each one kept: the clip is asked for and arrives ("making"), then its voices go on
+  // ("voices"; "resume" is the same stage picked up again after the tab was closed, "redo" is it asked for again on a finished take). `startedAt`: when it was asked for.
+  stage?: "making" | "voices" | "resume" | "redo";
+  startedAt?: number;
+  // Why the last try made no take, until the next try.
+  failed?: string;
+  // The latest take's voices: whose voice each speaker had (`voicesKey`), or that they couldn't be put on.
+  voicesOf?: string;
+  voicesOff?: boolean;
   // With real calls on: each take's files (by take number), from prototype-live.ts.
   liveTakes?: Record<number, LiveTake>;
 };
@@ -194,19 +203,32 @@ export function picksProblem(r: Reel, c: Client, k: Clip): string | null {
   const ids = new Set(framePhotos(r, c).map((x) => x.photo.id));
   const st = startOf(r, k);
   if (st.kind === "previous" && !r.video.clips[i - 1].takes) return `Make clip ${i} first: this one starts where it ends.`;
+  if (st.kind === "previous" && clipState(r, r.video.clips[i - 1]) === "working") return `Clip ${i} is being made. This one starts where it ends.`;
+  if (st.kind === "previous" && clipState(r, r.video.clips[i - 1]) !== "made") return `Make clip ${i} again first: this one starts where it ends.`;
   if (st.kind === "image" && !ids.has(st.id)) return st.id ? "Its starting image is gone. Pick another." : "Pick the image it starts from.";
   if (k.end !== null && !ids.has(k.end)) return k.end ? "Its ending image is gone. Pick another." : "Pick the image it ends on.";
   return null;
 }
 
-export type ClipState = "empty" | "working" | "made" | "changed" | "stale";
+// "chained": its own pictures and values are as they were, but the clip it starts from is out of date, so it is too.
+// Nothing marks a clip: this is worked out from what it was made from, so the whole chain shows at once, and putting
+// things back (a drag back, an undo) makes it fine again.
+export type ClipState = "empty" | "working" | "made" | "changed" | "stale" | "chained";
 export function clipState(r: Reel, k: Clip): ClipState {
   if (k.working) return "working";
   if (!k.takes) return "empty";
   if (k.madeFrame !== picksKey(r, k)) return "stale";
   if (k.madeWith !== clipValues(r, k)) return "changed";
+  const i = r.video.clips.findIndex((x) => x.id === k.id);
+  if (i > 0 && startOf(r, k).kind === "previous") {
+    const before = clipState(r, r.video.clips[i - 1]);
+    if (before === "stale" || before === "changed" || before === "chained") return "chained";
+  }
   return "made";
 }
+// Whose voice each speaker in the clip has now. A take's voices remember this, so a voice changed in the Profile shows.
+export const voicesKey = (c: Client, k: Clip) => JSON.stringify(speakersOf(c, k).map((p) => [p.id, p.voiceId]));
+export const voicesChanged = (c: Client, k: Clip) => k.takes > 0 && !k.voicesOff && k.voicesOf !== undefined && k.voicesOf !== voicesKey(c, k);
 
 // Moving a clip changes what comes before it. Takes that start where the clip before ends then need making again.
 export function chainedAfterMove(r: Reel, from: number, to: number): number {
@@ -575,7 +597,7 @@ export function seedReels(clients: Client[]): Reel[] {
   // Give every clip `takes` takes, then record the pictures each take started and ended on.
   const made = (r: Reel, takes: number[]): Reel => {
     const withTakes = { ...r, video: { ...r.video, clips: r.video.clips.map((k, i) => (takes[i] ? { ...k, takes: takes[i], madeWith: clipValues(r, k) } : k)) } };
-    return { ...withTakes, video: { ...withTakes.video, clips: withTakes.video.clips.map((k) => (k.takes ? { ...k, madeFrame: picksKey(withTakes, k) } : k)) } };
+    return { ...withTakes, video: { ...withTakes.video, clips: withTakes.video.clips.map((k) => (k.takes ? { ...k, madeFrame: picksKey(withTakes, k), voicesOf: voicesKey(c, k) } : k)) } };
   };
   const cover: StartPick = { kind: "cover" };
   const previous: StartPick = { kind: "previous" };

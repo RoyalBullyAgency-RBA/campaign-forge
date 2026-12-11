@@ -40,6 +40,7 @@ import {
   REEL_KINDS,
   DEFAULT_VIDEO_MODEL,
   clipState,
+  voicesChanged,
   linesSeconds,
   newLine,
   speakersOf,
@@ -89,6 +90,7 @@ import {
 import { fileRef, liveOn, runLive, useLive, type LiveRef, type LiveTake } from "./live";
 import { recordReel, trimTransparent, type Plan, type Sub } from "./reelExport";
 import { useStore } from "./store";
+import { spendTeammateFirst } from "./scenario";
 import { Badge, Card, Hint, PageHeader, Section, Tag, timeAgo } from "./ui";
 
 const reelsPath = (c: Client) => `/v2/clients/${c.id}/reels`;
@@ -386,9 +388,10 @@ function acceptCheck(c: Client, r: Reel, k: StepKey): { ok: boolean; why?: strin
     const states = r.video.clips.map((x) => clipState(r, x));
     if (states.includes("working")) return { ok: false, why: "Still making a clip." };
     if (states.includes("empty")) return { ok: false, why: "Every clip needs a take." };
-    if (r.video.clips.some((x) => picksProblem(r, c, x))) return { ok: false, why: "A clip needs a picture to start or end on." };
     if (states.includes("stale")) return { ok: false, why: "A picture a clip starts or ends on changed. Make the marked clips again." };
     if (states.includes("changed")) return { ok: false, why: "A clip changed since its take. Make it again, or undo the changes." };
+    if (states.includes("chained")) return { ok: false, why: "A clip starts from one that's out of date. Make the marked clips again." };
+    if (r.video.clips.some((x) => picksProblem(r, c, x))) return { ok: false, why: "A clip needs a picture to start or end on." };
     return { ok: true };
   }
   if (s.made === 0) return { ok: false, why: "Nothing made yet." };
@@ -425,7 +428,40 @@ function StepBody({ c, r, step, go, goNow, bump, children }: StepProps & { step:
   const check = acceptCheck(c, r, step);
   const last = i === STEPS.length - 1;
   const next = STEPS[i + 1]?.key;
+  // A save is taken only on top of what you opened. If a teammate saved the step in between, theirs stands and yours
+  // is turned down, saying who and when: nothing is overwritten without being seen. It stays turned down until you
+  // open theirs. Then your changes can go back on top (Redo), which is a save made knowing what it replaces.
+  const { members } = useStore();
+  const [refused, setRefused] = useState<{ who: string; at: string } | null>(null);
+  const [refusedOpen, setRefusedOpen] = useState(false);
+  const openTheirs = () => {
+    const before = r;
+    const who = refused?.who.split(" ")[0] ?? "your teammate";
+    discardStep(r.id, step);
+    bump();
+    setRefused(null);
+    log(`Mock: ${who}'s ${STEPS[i].title} is shown as the last save here. The real app loads what they saved.`);
+    toast(`Showing ${STEPS[i].title} as ${who} saved it`, {
+      action: {
+        label: "Put mine back on top",
+        onClick: () => {
+          updateReel(r.id, () => before);
+          bump();
+        },
+      },
+    });
+  };
   const accept = (advance: boolean) => {
+    if (refused || spendTeammateFirst()) {
+      const mate = members.find((m) => !m.you)?.name ?? "A teammate";
+      const at = new Date(Date.now() - 3 * 60_000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(" ", "").toLowerCase();
+      if (!refused) {
+        setRefused({ who: mate, at });
+        log(`Would turn the save down: ${STEPS[i].title} was saved by ${mate} after this tab opened it. The database refuses the late save itself, so no screen can skip the check.`);
+      }
+      setRefusedOpen(true);
+      return;
+    }
     acceptStep(r.id, step);
     log(`Would save the ${STEPS[i].title.toLowerCase()} step${r.steps[step].made ? ` (v${r.steps[step].made})` : ""}.`);
     if (advance && next) goNow(next);
@@ -461,6 +497,33 @@ function StepBody({ c, r, step, go, goNow, bump, children }: StepProps & { step:
           </div>
         </div>
       )}
+      {refused && (
+        <div className="mx-4 mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning sm:mx-6">
+          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
+          <p className="min-w-0 flex-1">
+            {refused.who} saved {STEPS[i].title} at {refused.at}. Yours wasn't saved. You're looking at your own copy.
+          </p>
+          <Button size="sm" variant="outline" className="border-warning/50 bg-transparent text-warning hover:bg-warning/10 hover:text-warning" onClick={openTheirs}>
+            Open {refused.who.split(" ")[0]}'s
+          </Button>
+        </div>
+      )}
+      <AlertDialog open={refusedOpen} onOpenChange={setRefusedOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {refused?.who} saved {STEPS[i].title} at {refused?.at}. Yours wasn't saved.
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {refused?.who.split(" ")[0]} saved after you opened this step, so theirs stands and nothing of it was changed. Open theirs to carry on. Your changes aren't lost: you can put them back on top once you've seen theirs.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep looking at mine</AlertDialogCancel>
+            <AlertDialogAction onClick={openTheirs}>Open {refused?.who.split(" ")[0]}'s</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <div className="px-4 py-5 sm:px-6">{children}</div>
       <footer className="sticky bottom-12 z-10 flex flex-wrap items-center gap-2 border-t bg-card/95 px-4 py-3 backdrop-blur sm:px-6">
         <Button variant="ghost" size="sm" disabled={i === 0} onClick={() => go(STEPS[i - 1].key)}>
@@ -1942,7 +2005,31 @@ function PickDialog({ open, onOpenChange, title, note, children }: { open: boole
 // A one-shot reel is a list of one. Each clip is what we see and what's said, made and checked on its own,
 // with its takes kept. Drag (or the arrows) to reorder; reordering never needs a clip made again.
 
-const CLIP_LABEL: Record<ClipState, string> = { empty: "No take yet", working: "Making…", made: "Made", changed: "Changed since its take", stale: "Its picture changed" };
+const CLIP_LABEL: Record<ClipState, string> = { empty: "No take yet", working: "Making…", made: "Made", changed: "Changed since its take", stale: "Its picture changed", chained: "Starts from a clip that's out of date" };
+
+// How long a take has been going, counted up each second.
+function Elapsed({ from }: { from?: number }) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const t = window.setInterval(() => tick((x) => x + 1), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+  const s = Math.max(0, Math.floor((Date.now() - (from ?? Date.now())) / 1000));
+  return <span className="tabular-nums">{Math.floor(s / 60)}:{String(s % 60).padStart(2, "0")}</span>;
+}
+
+// One look for a take that isn't simply done: where it is, or what went wrong, and the one button that carries on.
+function TakeStrip({ tone, icon, title, children, actions }: { tone: "working" | "warning"; icon: ReactNode; title: ReactNode; children: ReactNode; actions?: ReactNode }) {
+  return (
+    <div role="status" className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border px-3 py-2 text-[0.8125rem]", tone === "warning" ? "border-warning/40 bg-warning/10" : "bg-muted/50")}>
+      <span className={cn("shrink-0", tone === "warning" ? "text-warning" : "text-muted-foreground")}>{icon}</span>
+      <p className="min-w-0 flex-1">
+        <span className={cn("font-medium", tone === "warning" && "text-warning")}>{title}</span> <span className="text-muted-foreground">{children}</span>
+      </p>
+      {actions && <span className="flex shrink-0 items-center gap-2">{actions}</span>}
+    </div>
+  );
+}
 
 const clampSeconds = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 const chainedNote = (n: number) => (n ? `${n} clip${n === 1 ? " starts" : "s start"} where the clip before ends, so ${n === 1 ? "it needs" : "they need"} making again.` : undefined);
@@ -2298,7 +2385,7 @@ function PickTile({ on, still, label, sub, onClick, disabled }: { on: boolean; s
 }
 
 function ClipCard({ c, r, k, i, n, epoch, frameV, lifted, onGrab, onHandleKey, onMove, onRemove }: { c: Client; r: Reel; k: Clip; i: number; n: number; epoch: number; frameV: number; lifted: boolean; onGrab: (e: ReactPointerEvent) => void; onHandleKey: (e: ReactKeyboardEvent) => void; onMove: (to: number) => void; onRemove: () => void }) {
-  const { updateReel, runClip, runClipLive, log } = useStore();
+  const { updateReel, runClip, runClipLive, redoVoices, log } = useStore();
   const model = videoModel(r.video.model);
   const state = clipState(r, k);
   const [shown, setShown] = useState<number | null>(null);
@@ -2414,6 +2501,16 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, lifted, onGrab, onHandleKey, o
     }
   };
   const arrow = <ArrowRight className="h-3.5 w-3.5 self-center justify-self-center text-muted-foreground/70" aria-hidden />;
+  // The latest take's voices: not put on, or put on in a voice someone has since changed in the Profile.
+  const first = (p: { name: string }) => p.name.split(" ")[0];
+  const names = (ps: { name: string }[]) => ps.map(first).join(" and ");
+  const voicesOff = !k.working && k.takes > 0 && !!k.voicesOff && speakers.length > 0;
+  const voiceNew = !k.working && voicesChanged(c, k);
+  const was = new Map<string, string>(k.voicesOf ? (JSON.parse(k.voicesOf) as [string, string][]) : []);
+  const changedVoices = speakers.filter((p) => was.get(p.id) !== p.voiceId);
+  const redo = () => redoVoices(r.id, k.id);
+  const spin = <Loader2 className="h-4 w-4 animate-spin" aria-hidden />;
+  const warn = <AlertTriangle className="h-4 w-4" aria-hidden />;
   return (
     <div className={cn("space-y-3 rounded-lg border p-3 sm:p-4", lifted ? "bg-card" : "bg-background/40")}>
       <div className="flex flex-wrap items-center gap-2">
@@ -2435,7 +2532,17 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, lifted, onGrab, onHandleKey, o
             {CLIP_LABEL[state]}
           </Tag>
         )}
-        {state === "made" && speakers.length > 0 && (
+        {state === "made" && voicesOff && (
+          <Tag tone="warning" icon={AlertTriangle}>
+            Voices not changed
+          </Tag>
+        )}
+        {state === "made" && voiceNew && (
+          <Tag tone="warning" icon={AlertTriangle}>
+            Voice changed since this take
+          </Tag>
+        )}
+        {state === "made" && speakers.length > 0 && !voicesOff && !voiceNew && (
           <span className="flex items-center gap-1 text-xs text-muted-foreground">
             <Check className="h-3.5 w-3.5 text-primary" aria-hidden /> {speakers.length === 1 ? `In ${speakers[0].name.split(" ")[0]}'s voice` : `${speakers.map((p) => p.name.split(" ")[0]).join(" and ")}, each in their own voice`}
           </span>
@@ -2452,6 +2559,70 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, lifted, onGrab, onHandleKey, o
           </Button>
         </span>
       </div>
+
+      {k.working && (k.stage === "voices" || k.stage === "redo") && (
+        <TakeStrip tone="working" icon={spin} title={<>Changing the voices… <Elapsed from={k.startedAt} /></>}>
+          {k.stage === "redo" ? "The video and the lips stay as they are. " : "The clip has arrived. "}About 20 seconds. Keep this tab open until it's done.
+        </TakeStrip>
+      )}
+      {k.working && k.stage === "resume" && (
+        <TakeStrip tone="working" icon={spin} title={`Finishing the voices on clip ${i + 1}…`}>
+          The tab was closed after the clip arrived. It carries on from there, so the clip isn't made or paid for again.
+        </TakeStrip>
+      )}
+      {k.working && (!k.stage || k.stage === "making") && (
+        <TakeStrip tone="working" icon={spin} title={<>Making the clip… <Elapsed from={k.startedAt} /></>}>
+          Usually about 2 minutes. You can leave this page: it's here when you come back.
+        </TakeStrip>
+      )}
+      {!k.working && k.failed && (
+        <TakeStrip
+          tone="warning"
+          icon={warn}
+          title={`Clip ${i + 1} wasn't made.`}
+          actions={
+            <Button size="sm" variant="outline" disabled={blocked} onClick={make}>
+              Try again
+            </Button>
+          }
+        >
+          {k.failed}
+          {k.takes ? ` Take ${k.takes} is still the one in use.` : ""}
+        </TakeStrip>
+      )}
+      {state === "made" && voicesOff && (
+        <TakeStrip
+          tone="warning"
+          icon={warn}
+          title="Voices not changed."
+          actions={
+            <>
+              <Button size="sm" variant="ghost" onClick={redo}>
+                Redo the voices
+              </Button>
+              <Button size="sm" variant="outline" disabled={blocked} onClick={make}>
+                Generate again
+              </Button>
+            </>
+          }
+        >
+          The clip didn't say the lines as written, so they couldn't be given to {names(speakers)}. It plays in the model's own voice{speakers.length === 1 ? "" : "s"}.
+        </TakeStrip>
+      )}
+      {state === "made" && voiceNew && (
+        <TakeStrip
+          tone="warning"
+          icon={warn}
+          title={`${names(changedVoices) || names(speakers)}'s voice changed in the Profile since this take.`}
+          actions={
+            <Button size="sm" variant="outline" onClick={redo}>
+              Redo the voices
+            </Button>
+          }
+        >
+          The take still plays in the old voice. Redoing the voices keeps the video and the lips as they are.
+        </TakeStrip>
+      )}
 
       {/* Narrow: the frames, then the fields. Wide: frames beside the fields. Very wide: frames, what we see, what's said. */}
       <div className="grid gap-4 xl:grid-cols-[17.5rem_minmax(0,1fr)] min-[1700px]:grid-cols-[18rem_minmax(0,1fr)_minmax(0,1fr)]">
@@ -2475,7 +2646,7 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, lifted, onGrab, onHandleKey, o
               ) : (
                 <Still empty="No take yet" />
               )}
-              <span className="block truncate text-xs font-medium tabular-nums">{k.working ? "Making…" : k.takes ? `Take ${shown ?? k.takes} · ${k.seconds} s` : `${k.seconds} s`}</span>
+              <span className="block truncate text-xs font-medium tabular-nums">{k.working ? (k.stage && k.stage !== "making" ? "Voices…" : "Making…") : k.takes ? `Take ${shown ?? k.takes} · ${k.seconds} s` : `${k.seconds} s`}</span>
             </div>
             {model.endFrame && (
               <>
@@ -2552,7 +2723,12 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, lifted, onGrab, onHandleKey, o
             </Label>
             <input id={`len-${k.id}`} type="range" min={model.minSeconds} max={model.maxSeconds} step={1} disabled={k.working} value={k.seconds} onChange={(e) => set({ seconds: Number(e.target.value) })} className="h-8 w-36 accent-[hsl(var(--foreground))]" />
             {!tooLong && need > k.seconds && <Hint className="text-warning">The lines need about {need} s.</Hint>}
-            <span className="ml-auto">
+            <span className="ml-auto flex items-center gap-2">
+              {!k.working && k.takes > 0 && speakers.length > 0 && (
+                <Button size="sm" variant="ghost" disabled={state !== "made"} title={state === "made" ? "The same video and lips, with each speaker's voice put on again" : "The clip is out of date, so it has to be made again: the lips are part of the video"} onClick={redo}>
+                  <Volume2 aria-hidden /> Redo the voices
+                </Button>
+              )}
               {!k.working && (
                 <Button size="sm" variant={k.takes ? "outline" : "default"} disabled={blocked} onClick={make}>
                   {k.takes ? "Generate again" : "Generate"}

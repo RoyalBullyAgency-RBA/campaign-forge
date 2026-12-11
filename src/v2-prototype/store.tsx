@@ -19,7 +19,8 @@ import {
   type Role,
   type VoiceModelId,
 } from "./data";
-import { basisNow, clipValues, hasLive, newReel, picksKey, restoreValues, seedReels, settled, valuesOf, withLiveResults, type LiveResults, type Reel, type StepKey } from "./reelData";
+import { basisNow, clipValues, hasLive, newReel, picksKey, restoreValues, seedReels, settled, speakersOf, valuesOf, voicesKey, withLiveResults, type Clip, type LiveResults, type Reel, type StepKey } from "./reelData";
+import { spendTake } from "./scenario";
 import type { LiveTake } from "./live";
 
 export type ViewAs = Role | "Not staff";
@@ -55,6 +56,9 @@ const initial = (): State => {
 
 // How long each mock model "takes".
 const WORK_MS: Record<StepKey, number> = { words: 1100, frame: 1600, video: 2600, overlay: 0, finish: 0 };
+// The second stage of a clip's take: its voices going on. Picked up again after a closed tab, it is shown for longer.
+const VOICES_MS = 1800;
+const RESUME_MS = 4000;
 
 function slugify(name: string, taken: string[]) {
   const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "client";
@@ -262,21 +266,53 @@ function useStoreValue() {
         },
       );
     },
-    // Make one clip again. The Video step's version goes up with every clip take, so Voice and Finish see the change.
+    // Make one clip again, in two stages that are each kept: the clip arrives, then its voices go on.
+    // The Video step's version goes up with every clip take, so Finish sees the change.
+    // The case picked in the bar decides how this try goes: Leonardo fails (no take, nothing charged), the lines are
+    // heard wrong (the take is kept in the model's own voices), or the tab is closed after the clip arrived.
     runClip(id: string, clipId: string) {
-      const setClip = (r: Reel, fn: (k: Reel["video"]["clips"][number]) => Reel["video"]["clips"][number]): Reel => ({ ...r, video: { ...r.video, clips: r.video.clips.map((k) => (k.id === clipId ? fn(k) : k)) } });
-      set((p) => ({ ...p, reels: p.reels.map((r) => (r.id === id ? { ...setClip(r, (k) => ({ ...k, working: true })), updatedAt: now() } : r)) }));
+      const how = spendTake();
+      const setClip = (r: Reel, fn: (k: Clip) => Clip): Reel => ({ ...r, video: { ...r.video, clips: r.video.clips.map((k) => (k.id === clipId ? fn(k) : k)) } });
+      const onReel = (fn: (r: Reel, c: Client | undefined) => Reel) => set((p) => ({ ...p, reels: p.reels.map((r) => (r.id === id ? { ...fn(r, p.clients.find((c) => c.id === r.clientId)), updatedAt: now() } : r)) }));
+      // The take counts once its voices are on, or once it's known they can't go on.
+      const finish = (voicesOff: boolean) =>
+        onReel((r, c) => {
+          const next = setClip(r, (k) => (k.working ? { ...k, working: false, stage: undefined, takes: k.takes + 1, madeWith: clipValues(r, k), madeFrame: picksKey(r, k), voicesOf: c ? voicesKey(c, k) : undefined, voicesOff } : k));
+          const st = next.steps.video;
+          return { ...next, steps: { ...next.steps, video: { ...st, made: st.made + 1, madeWith: valuesOf(next, "video"), madeBasis: basisNow(next, "video") } } };
+        });
+      onReel((r) => setClip(r, (k) => ({ ...k, working: true, stage: "making", startedAt: Date.now(), failed: undefined })));
       window.setTimeout(() => {
-        set((p) => ({
-          ...p,
-          reels: p.reels.map((r) => {
-            if (r.id !== id) return r;
-            const next = setClip(r, (k) => (k.working ? { ...k, working: false, takes: k.takes + 1, madeWith: clipValues(r, k), madeFrame: picksKey(r, k) } : k));
-            const st = next.steps.video;
-            return { ...next, updatedAt: now(), steps: { ...next.steps, video: { ...st, made: st.made + 1, madeWith: valuesOf(next, "video"), madeBasis: basisNow(next, "video") } } };
-          }),
-        }));
+        if (how === "refused") {
+          onReel((r) => setClip(r, (k) => (k.working ? { ...k, working: false, stage: undefined, failed: "Leonardo stopped with an error before the clip was made, so nothing was charged." } : k)));
+          log("Would keep the failed try with Leonardo's own message, and charge nothing: Leonardo bills a clip only when it's made.");
+          return;
+        }
+        const reel = s.reels.find((r) => r.id === id);
+        const client = s.clients.find((c) => c.id === reel?.clientId);
+        const clip = reel?.video.clips.find((k) => k.id === clipId);
+        if (!client || !clip || speakersOf(client, clip).length === 0) return finish(false);
+        onReel((r) => setClip(r, (k) => (k.working ? { ...k, stage: how === "closed" ? "resume" : "voices" } : k)));
+        if (how === "closed") log("Would find the take saved at \"clip arrived\" when the reel is opened again, and carry on from there: transcription and Voice Changer only. Leonardo isn't called or paid again.");
+        window.setTimeout(() => {
+          finish(how === "misheard");
+          if (how === "misheard") log("Would keep the take in the model's own voices: the transcription didn't match the lines, so no line could be given to its speaker.");
+        }, how === "closed" ? RESUME_MS : VOICES_MS);
       }, WORK_MS.video);
+    },
+    // The voices again on the take as it is: the same video and lips, each speaker's lines through Voice Changer again.
+    redoVoices(id: string, clipId: string) {
+      const setClip = (r: Reel, fn: (k: Clip) => Clip): Reel => ({ ...r, video: { ...r.video, clips: r.video.clips.map((k) => (k.id === clipId ? fn(k) : k)) } });
+      const onReel = (fn: (r: Reel, c: Client | undefined) => Reel) => set((p) => ({ ...p, reels: p.reels.map((r) => (r.id === id ? { ...fn(r, p.clients.find((c) => c.id === r.clientId)), updatedAt: now() } : r)) }));
+      onReel((r) => setClip(r, (k) => ({ ...k, working: true, stage: "redo", startedAt: Date.now(), failed: undefined })));
+      log("Would step the take back to \"clip arrived\" and put the voices on again: transcription, then Voice Changer once per speaker, on the clip's own sound. Leonardo isn't called, so the video and the lips stay exactly as they are.");
+      window.setTimeout(() => {
+        onReel((r, c) => {
+          const next = setClip(r, (k) => (k.working ? { ...k, working: false, stage: undefined, voicesOf: c ? voicesKey(c, k) : undefined, voicesOff: false } : k));
+          const st = next.steps.video;
+          return { ...next, steps: { ...next.steps, video: { ...st, made: st.made + 1, madeWith: valuesOf(next, "video"), madeBasis: basisNow(next, "video") } } };
+        });
+      }, VOICES_MS);
     },
     // "Looks good" and "Save": take the step's current values and latest output.
     acceptStep(id: string, key: StepKey) {
