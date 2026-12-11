@@ -6,7 +6,7 @@ import { newPerson } from "../people";
 import { newTeammate } from "../team";
 import { CALLUM, ERIC } from "../voices";
 import { expect, test } from "./fixtures";
-import { pageHeading, personCard, signIn } from "./steps";
+import { pageHeading, personCard, section, signIn } from "./steps";
 
 test("An owner who opens a person's editor far down a Profile and reloads finds it where they left it", async ({
   page,
@@ -71,4 +71,21 @@ test("An owner who scrolls while a person is being saved stays where they scroll
   await expect(personCard(page, "Rivet the beaver")).toContainText("Mascot, since 1998");
   await expect(business).toBeInViewport();
   await shot("saved-while-scrolled");
+
+  // The place they scrolled to is the one kept: going to another page and back finds it, and so
+  // does a reload.
+  const rivetsEdit = personCard(page, "Rivet the beaver").getByRole("button", { name: "Edit" });
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Settings" })
+    .click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(section(page, "Voice")).toBeVisible();
+  await page.goBack();
+  await expect(rivetsEdit).toBeEnabled();
+  await expect(business).toBeInViewport();
+  await page.reload();
+  await expect(rivetsEdit).toBeEnabled();
+  await expect(business).toBeInViewport();
+  await shot("kept-after-back-and-reload");
 });
