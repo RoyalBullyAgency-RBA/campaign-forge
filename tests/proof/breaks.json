@@ -2,14 +2,14 @@
   {
     "name": "unformatted code",
     "kind": "format",
-    "expect": "failed at the format step",
+    "expect": "src/lib/planted.ts",
     "file": "src/lib/planted.ts",
     "replace": "export const planted =  1;\n"
   },
   {
     "name": "wrong type",
     "kind": "type",
-    "expect": "failed at the types step",
+    "expect": "error TS2322: Type 'string' is not assignable to type 'number'",
     "file": "src/lib/planted.ts",
     "replace": "export const planted: number = \"one\";\n"
   },
@@ -52,7 +52,7 @@
   {
     "name": "refresh reads nothing again",
     "kind": "unit",
-    "expect": "failed at the unit tests step",
+    "expect": "src/lib/refreshed.test.ts > refreshed > reads a loaded list again",
     "file": "src/lib/refreshed.ts",
     "find": "    keys.map(async (queryKey) => {",
     "replace": "    keys.slice(1).map(async (queryKey) => {"
@@ -60,7 +60,7 @@
   {
     "name": "a form's submit loads the page",
     "kind": "browser",
-    "expect": "failed at the browser tests step",
+    "expect": "Expected: \"That email and password don't match.\"",
     "file": "src/ui/action.tsx",
     "find": "      onSubmit={(event) => {\n        event.preventDefault();\n",
     "replace": "      onSubmit={() => {\n"
@@ -177,7 +177,7 @@
     "expect": "color-contrast",
     "file": "src/ui/action.tsx",
     "find": "        onClick={run}\n        {...props}\n      />",
-    "replace": "        onClick={run}\n        {...props}\n        style={\n          props.children === \"Sign in\"\n            ? { color: \"#c8c8c8\", backgroundColor: \"#ffffff\" }\n            : undefined\n        }\n      />"
+    "replace": "        onClick={run}\n        {...props}\n        style={{ color: \"#c8c8c8\", backgroundColor: \"#ffffff\" }}\n      />"
   },
   {
     "name": "journey switched off",
