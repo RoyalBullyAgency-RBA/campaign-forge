@@ -470,6 +470,10 @@ export function start(): Stack {
   thisRun.id = id;
   // Every CLI call from here, this run's and its tests', opens this stack by its ID.
   process.env["SUPABASE_STACK"] = id;
+  writeFileSync(KEPT, KEEP_WORLD);
+  if (!supabaseSays(["db", "query", "--file", resolve(KEPT)]).ok) {
+    throw new Failed("This run's first rows couldn't be kept for its journeys: why is above.");
+  }
   const env: unknown =
     typeof said === "object" && said !== null
       ? Object.getOwnPropertyDescriptor(said, "env")?.value
@@ -481,6 +485,80 @@ export function start(): Stack {
     anonKey: text(env, "ANON_KEY"),
     mailbox: text(env, "MAILPIT_URL"),
   };
+}
+
+/**
+ * Keeps a copy of every row the stack started with, in a schema of its own that the app's data API
+ * doesn't serve, and a function that puts them back: world.restore(). Each journey starts from
+ * them (tests/e2e/fixtures.ts), so what its screens list is what it made, the same on every run,
+ * and never what a test before it left. Tables are put back in an order where each comes after
+ * the tables it points at. The app's triggers run as the rows go back, as they did when the
+ * stack's rows were first put in, so the first client reads as edited just now on every journey.
+ * They aren't switched off: that changes the schema, and the data API stops to reload it, which
+ * delays the journey's first reads. Only tables this role may empty and fill are kept: the auth
+ * and storage servers' own bookkeeping, which no test changes, is left alone.
+ */
+const KEPT = `${BUILT}/keep-world.sql`;
+const KEEP_WORLD = `do $keep$
+declare
+  t record;
+begin
+  create schema world;
+  revoke all on schema world from public;
+  create table world.kept (
+    position int primary key, source regclass not null, copy text not null, columns text not null
+  );
+  for t in
+    with recursive tables as (
+      select c.oid, n.nspname, c.relname
+      from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where c.relkind = 'r' and n.nspname in ('public', 'auth', 'storage')
+        and c.relname not in ('schema_migrations', 'migrations')
+        and has_table_privilege(c.oid, 'select') and has_table_privilege(c.oid, 'insert')
+        and has_table_privilege(c.oid, 'truncate')
+    ), depth as (
+      select oid, 0 as level from tables
+      union all
+      select f.conrelid, d.level + 1
+      from depth d
+      join pg_constraint f on f.contype = 'f' and f.confrelid = d.oid and f.conrelid <> d.oid
+      join tables x on x.oid = f.conrelid
+      where d.level < 20
+    )
+    select tables.oid, tables.nspname, tables.relname, max(level) as level
+    from tables join depth using (oid)
+    group by tables.oid, tables.nspname, tables.relname
+    order by level, nspname, relname
+  loop
+    execute format('create table world.%I as table %I.%I', t.nspname || '__' || t.relname, t.nspname, t.relname);
+    insert into world.kept
+    select coalesce(max(position), 0) + 1, t.oid, t.nspname || '__' || t.relname,
+      (select string_agg(quote_ident(attname), ', ' order by attnum) from pg_attribute
+       where attrelid = t.oid and attnum > 0 and not attisdropped and attgenerated = '')
+    from world.kept;
+  end loop;
+
+  create function world.restore() returns void language plpgsql as $restore$
+  declare
+    k record;
+  begin
+    execute (select 'truncate ' || string_agg(source::text, ', ') || ' cascade' from world.kept);
+    for k in select * from world.kept order by position loop
+      execute format(
+        'insert into %s (%s) overriding system value select %s from world.%I',
+        k.source, k.columns, k.columns, k.copy
+      );
+    end loop;
+  end
+  $restore$;
+end
+$keep$`;
+
+/** Puts this run's database back to the rows it started with, as each journey begins. */
+export function startOver(): void {
+  if (!supabaseSays(["db", "query", "select world.restore()"]).ok) {
+    throw new Failed("This run's database couldn't be put back to its first rows: why is above.");
+  }
 }
 
 /** A port nothing is listening on. */

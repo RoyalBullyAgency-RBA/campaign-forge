@@ -5,7 +5,7 @@
 // objects, things that appear and never speak, each with a name and photos and no voice.
 import type { Locator, Page } from "@playwright/test";
 
-import { newClient, ownName, setVoiceModel } from "../clients";
+import { newClient, setVoiceModel } from "../clients";
 import { elevenLabs } from "../fakes/elevenlabs.ts";
 import { newPerson } from "../people";
 import { newObject } from "../reference-objects";
@@ -28,7 +28,7 @@ test("An owner adds a light and a dark logo and colours with their roles to a cl
   shot,
 }) => {
   const owner = await newTeammate("Stefan", "owner");
-  const name = ownName("Lakeview Plumbing");
+  const name = "Lakeview Plumbing";
   const id = await newClient(owner, name);
   await page.goto(`/clients/${id}/profile`);
   await signIn(page, owner);
@@ -94,7 +94,7 @@ test("An owner who picks a file that isn't an image for a logo is told it isn't 
   shot,
 }) => {
   const owner = await newTeammate("Stefan", "owner");
-  const id = await newClient(owner, ownName("Lakeview Plumbing"));
+  const id = await newClient(owner, "Lakeview Plumbing");
   await page.goto(`/clients/${id}/profile`);
   await signIn(page, owner);
   const brand = section(page, "Brand");
@@ -116,7 +116,7 @@ test("An owner who picks a file that isn't an image for a logo is told it isn't 
  * read as written.
  */
 async function riverside(owner: Account): Promise<{ id: string; name: string }> {
-  const name = ownName("Riverside Roofing");
+  const name = "Riverside Roofing";
   const id = await newClient(owner, name, {
     businessName: "Riverside Roofing & Gutters",
     phone: "(217) 555-0148",
@@ -162,7 +162,7 @@ test("An owner adds a person with photos and picks their voice from the library 
 }) => {
   elevenLabs.holds(ACCOUNT);
   const owner = await newTeammate("Stefan", "owner");
-  const name = ownName("Lakeview Plumbing");
+  const name = "Lakeview Plumbing";
   const id = await newClient(owner, name);
   await page.goto(`/clients/${id}/profile`);
   await signIn(page, owner);
@@ -198,9 +198,12 @@ test("An owner adds a person with photos and picks their voice from the library 
   const pick = voices.getByRole("listitem").filter({ hasText: "Southern storyteller" });
   await expect(voices.getByRole("listitem")).toHaveCount(1);
   await expect(pick).toContainText("Southern US, male, old. Added from the Voice Library");
-  await pick.getByRole("button", { name: "Play preview of Southern storyteller" }).click();
-  // The browser played ElevenLabs' own preview of the voice, from where ElevenLabs keeps it.
+  const preview = pick.getByRole("button", { name: "Play preview of Southern storyteller" });
+  await preview.click();
+  // The browser played ElevenLabs' own preview of the voice, from where ElevenLabs keeps it, and
+  // the button is on again once the sound has started.
   await expect.poll(() => elevenLabs.previewsPlayed()).toEqual([SOUTHERN.voice_id]);
+  await expect(preview).toBeEnabled();
   await shot("library-voice-previewed");
 
   await pick.getByRole("button", { name: "Select" }).click();
@@ -749,7 +752,7 @@ test("A reference object with no photos says 0 photos, and No photos yet where i
   shot,
 }) => {
   const owner = await newTeammate("Stefan", "owner");
-  const name = ownName("Lakeview Plumbing");
+  const name = "Lakeview Plumbing";
   const id = await newClient(owner, name);
   await newObject(id, "Yard sign", []);
   await page.goto(`/clients/${id}/profile`);

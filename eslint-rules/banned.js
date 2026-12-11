@@ -170,6 +170,21 @@ export const RAW_CONTROLS = each(
   "A button or form that does something is a Button, an ActionButton or an ActionForm (src/ui/action.tsx). They stay off until the page is ready and while their own work runs, and show the error when it fails. Return the work's promise from onClick so the button knows when it ends.",
 );
 
+/**
+ * A value made fresh on each run, such as a random suffix on a name or a random email, puts
+ * different pixels in the same commit's screenshots, so none can say whether a change altered a
+ * screen.
+ */
+export const RANDOM_IN_JOURNEYS = each(
+  [
+    "CallExpression[callee.name=/^(randomUUID|randomBytes|randomInt|getRandomValues)$/]",
+    "CallExpression[callee.property.name=/^(randomUUID|randomBytes|randomInt|getRandomValues)$/]",
+    "CallExpression[callee.object.name='Math'][callee.property.name='random']",
+    "ImportDeclaration[source.value=/^(node:)?crypto$/] > ImportSpecifier[imported.name=/^random/]",
+  ],
+  'A journey makes the same things on every run, so the same commit gives the same screenshots: name them plainly ("Harbor Lane Bakery", newTeammate("Stefan", …), "stefan.new@test.local"). Each journey starts from the database the run started with (tests/e2e/fixtures.ts), so nothing another test made is there to tell apart.',
+);
+
 /** A page in the middle of a fade is one no person stops to look at, and no check should read. */
 export const MOTION_IN_JOURNEYS = each(
   [
@@ -178,6 +193,12 @@ export const MOTION_IN_JOURNEYS = each(
     "CallExpression[callee.property.name='emulateMedia']",
   ],
   "Journeys run with reduced motion (playwright.config.ts), so the app ends every fade and slide at once and nothing a screenshot or the accessibility check reads is halfway through one. Keep the config's media for every page, a second person's too.",
+);
+
+/** A screenshot taken by hand skips shot()'s wait for the page to finish changing, images included. */
+export const HAND_SHOTS = each(
+  ["CallExpression[callee.property.name='screenshot']"],
+  'A journey takes a screenshot with shot("name") (tests/e2e/fixtures.ts), or shot("name", otherPage) for another page: it waits until every image on the page has arrived and nothing is halfway through a fade, and checks the page for WCAG 2.2. A screenshot by hand can show a photo still on its way as a blank.',
 );
 
 /** A script's animation runs whether or not the person asked for less motion. */

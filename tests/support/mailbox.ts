@@ -28,3 +28,11 @@ export async function onlyEmailTo(address: string): Promise<Email> {
   const opened = await read(`/api/v1/message/${only.ID}`, Opened);
   return { subject: opened.Subject, html: opened.HTML };
 }
+
+/** Empties the mailbox, as each journey begins: tests/e2e/fixtures.ts. */
+export async function emptyMailbox(): Promise<void> {
+  const answer = await fetch(new URL("/api/v1/messages", given("LOCAL_MAILBOX_URL")), {
+    method: "DELETE",
+  });
+  if (!answer.ok) throw new Error(`The mailbox answered ${answer.status} to emptying it.`);
+}

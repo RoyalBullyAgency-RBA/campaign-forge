@@ -1,8 +1,7 @@
 // Who's on the team, how they join, and what each role may do in Team.
 import type { Locator, Page } from "@playwright/test";
-import { randomUUID } from "node:crypto";
 
-import { newClient, ownName } from "../clients";
+import { newClient } from "../clients";
 import { newAccount, newTeammate, type Account } from "../team";
 import { expect, test } from "./another";
 import { choices, pageHeading, pasted, section, signIn, toasted } from "./steps";
@@ -94,7 +93,7 @@ test("An owner makes an invite link for a new member and then revokes it", async
   await expect(pageHeading(newcomer)).toHaveText("Join the team");
   await expect(newcomer.getByText("You're invited as a Member.")).toBeVisible();
   await shot("join", newcomer);
-  const email = `${randomUUID()}@test.local`;
+  const email = "jordan.reyes@test.local";
   await newcomer.getByRole("textbox", { name: "Name" }).fill("Jordan Reyes");
   await newcomer.getByRole("textbox", { name: "Email" }).fill(email);
   await newcomer.getByLabel("Password").fill("jordans-password-1");
@@ -306,8 +305,8 @@ test("A member sees the clients but cannot manage the team or delete a client", 
 }) => {
   const owner = await newTeammate("Priya Nair", "owner");
   const me = await newTeammate("Stefan", "member");
-  const name = ownName("Riverside Roofing");
-  const other = ownName("Lakeview Plumbing");
+  const name = "Riverside Roofing";
+  const other = "Lakeview Plumbing";
   const id = await newClient(owner, name, {
     businessName: "Riverside Roofing",
     phone: "(217) 555-0148",
