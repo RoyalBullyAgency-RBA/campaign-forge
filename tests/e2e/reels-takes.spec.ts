@@ -75,11 +75,8 @@ test("A teammate watches a clip being made, leaves the step and finds it still g
   await centre(clip(page, 3));
   await shot("still-going");
 
-  await expect(takeStrip(clip(page, 3))).toContainText("Changing the voices…");
-  await expect(takeStrip(clip(page, 3))).toContainText("The clip has arrived.");
-  await centre(clip(page, 3));
-  await shot("changing-the-voices");
-
+  // The voices stage that follows is shot in the redo-the-voices journeys: here the mock's 1.8 s of it can pass while
+  // the screenshot above is taken on a busy machine.
   await expect(clip(page, 3).getByText("Take 4 · 4 s")).toBeVisible();
   await expect(takeStrip(clip(page, 3))).toBeHidden();
   await expect(clip(page, 3).getByText("In Dale's voice")).toBeVisible();
