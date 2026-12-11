@@ -7,7 +7,17 @@ import { expect, images, pickFiles, test, toasted } from "./helpers";
 
 // A journey here takes 5 to 12 s, but the first one in a run also waits for the dev server to compile the whole app on
 // its first page load, which took over 20 s on a busy machine. Each journey gets a minute; each wait inside it stays 5 s.
-test.describe.configure({ timeout: 60_000 });
+test.describe.configure({ timeout: 90_000 });
+
+// On a busy machine, a run of every journey answers several times slower than one file alone, and a file's first page
+// load can take most of a minute. So the hail reel is opened once first, as the other Reels files do.
+test.beforeAll(async ({ browser }, info) => {
+  test.setTimeout(120_000);
+  const page = await browser.newPage();
+  await page.goto(new URL("/v2/clients/riverside-roofing/reels/reel-hail", info.project.use.baseURL).href, { timeout: 110_000 });
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 110_000 });
+  await page.close();
+});
 
 /** Opens the finished hail reel and goes back to its Video step. */
 async function openVideo(page: Page) {

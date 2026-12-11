@@ -7,7 +7,17 @@ const CAPTION =
   "Three signs of hail damage. Free inspection from Riverside Roofing in Springfield. Comment ROOF and we'll DM you. #RiversideRoofing #RoofRepair #SpringfieldRoofing #homeowner";
 
 // Opening a reel can take most of the default 30 s by itself (see FIRST_LOAD and openHail), so each journey gets 60 s.
-test.describe.configure({ timeout: 60_000 });
+test.describe.configure({ timeout: 90_000 });
+
+// On a busy machine, a run of every journey answers several times slower than one file alone, and a file's first page
+// load can take most of a minute. So the hail reel is opened once first, as the other Reels files do.
+test.beforeAll(async ({ browser }, info) => {
+  test.setTimeout(120_000);
+  const page = await browser.newPage();
+  await page.goto(new URL("/v2/clients/riverside-roofing/reels/reel-hail", info.project.use.baseURL).href, { timeout: 110_000 });
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 110_000 });
+  await page.close();
+});
 
 test("A teammate sets when the hook goes and jumps the preview to Start, Throughout and End card", async ({ page, shot }) => {
   await openHail(page, ["Overlay", 4]);
