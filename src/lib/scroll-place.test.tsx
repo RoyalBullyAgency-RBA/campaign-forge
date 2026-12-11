@@ -52,43 +52,54 @@ async function aWindow() {
     history: createMemoryHistory({ initialEntries: ["/profile"] }),
     scrollRestoration: keepsPlace(),
   });
+  /** The router's next render, once it has done what it does to the scroll for it. */
+  const rendered = () =>
+    new Promise<void>((done) => {
+      const off = router.subscribe("onRendered", () => {
+        off();
+        done();
+      });
+    });
+  /** Lets the Profile's read that's waiting finish, after `during`. */
+  const finishRead = async (during: () => void = () => {}) => {
+    await vi.waitFor(() => expect(reads.length).toBeGreaterThan(0));
+    during();
+    await act(() => Promise.resolve(reads.shift()?.()));
+  };
+  const first = rendered();
   const shown = render(<RouterProvider router={router} />);
-  await vi.waitFor(() => expect(reads).toHaveLength(1));
-  await act(() => Promise.resolve(reads.shift()?.()));
-  await screen.findByRole("heading", { name: "Profile" });
+  await finishRead();
+  await first;
 
   const scroll = (to: number, heard = true) => {
     y = to;
     if (heard) document.dispatchEvent(new Event("scroll"));
-  };
-  /** Waits for the router to have shown this page, letting its reads finish, then `during`. */
-  const settle = async (heading: string, during: () => void = () => {}) => {
-    if (heading === "Profile") {
-      await vi.waitFor(() => expect(reads.length).toBeGreaterThan(0));
-      during();
-      await act(() => Promise.resolve(reads.shift()?.()));
-    }
-    await screen.findByRole("heading", { name: heading });
-    await act(() => Promise.resolve());
   };
   return {
     scroll,
     at: () => y,
     /** The Profile read again, as a save does, while `during` happens. */
     readAgain: async (during: () => void = () => {}) => {
+      const shownAgain = rendered();
       const reading = act(() => router.invalidate());
-      await settle("Profile", during);
+      await finishRead(during);
       await reading;
+      await shownAgain;
     },
-    /** Goes to the Dashboard, right after what happens just before. */
+    /** Goes to the Dashboard, right after `during`. */
     leave: async (during: () => void = () => {}) => {
+      const there = rendered();
       during();
       await act(() => router.navigate({ to: "/dashboard" }));
-      await settle("Dashboard");
+      await there;
+      await screen.findByRole("heading", { name: "Dashboard" });
     },
     back: async () => {
+      const there = rendered();
       act(() => router.history.back());
-      await settle("Profile");
+      await finishRead();
+      await there;
+      await screen.findByRole("heading", { name: "Profile" });
     },
     /** What the router keeps for the Profile in the tab's storage when it's reloaded or left. */
     keptAtReload: () => {
