@@ -90,6 +90,10 @@ export default defineConfig(({ mode }) => {
     hmr: {
       overlay: false,
     },
+    // PROTOTYPE, throwaway: the journeys write their screenshots and traces into .proof, as Playwright's own
+    // test-results is left unwatched. Watched, it kept each dev server on this folder busy, and a run of every journey
+    // took 20 to 36 minutes instead of 6.
+    watch: { ignored: ["**/.proof/**"] },
   },
   plugins: [react(), mode === "development" && componentTagger(), elevenLabsProxy(env.ELEVENLABS_API_KEY), prototypeLive(env)].filter(Boolean),
   resolve: {
