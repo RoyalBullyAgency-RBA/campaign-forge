@@ -55,34 +55,6 @@ const unshown = (page: Page) =>
   });
 
 /**
- * Runs in every page a journey opens, before the app: when a click or a key reaches the page while
- * the page hasn't yet said it scrolled, it says so first. A browser says a page scrolled at its next
- * frame, and a person's click always comes frames after their scroll; Playwright scrolls to what it
- * clicks and clicks it within the same frame, so without this the page would hear of the scroll
- * after the click. The router keeps a page's place only for a scroll it has heard of before a
- * navigation starts, so a journey's click on a card far down a Profile was forgotten, and the page
- * came back at the top after a reload in some runs and where it was left in others.
- */
-function saysItScrolledFirst() {
-  let said = { x: scrollX, y: scrollY };
-  addEventListener(
-    "scroll",
-    (event) => {
-      if (event.target === document) said = { x: scrollX, y: scrollY };
-    },
-    true,
-  );
-  const sayIt = () => {
-    if (scrollX === said.x && scrollY === said.y) return;
-    said = { x: scrollX, y: scrollY };
-    document.dispatchEvent(new Event("scroll", { bubbles: true }));
-  };
-  for (const input of ["pointerdown", "mousedown", "click", "keydown"]) {
-    addEventListener(input, sayIt, true);
-  }
-}
-
-/**
  * Runs in every page a journey opens, before the app: notes whether the mouse was last moved, as
  * hover() does, or pressed, as a click does. Playwright leaves the mouse where it clicked, and the
  * browser draws hovered whatever is under it, the button pressed or what the page moves there
@@ -112,15 +84,13 @@ export const test = base.extend<
   { world: undefined; shot: Shoot; usable: undefined },
   { fakes: undefined }
 >({
-  // Every browser a journey opens, its own page's and a second person's alike, hears of each
-  // scroll before the click that follows it, as a person's does, and notes whether the mouse was
-  // moved on purpose.
+  // Every browser a journey opens, its own page's and a second person's alike, notes whether the
+  // mouse was moved on purpose.
   browser: [
     async ({ browser }, provide) => {
       const opened = browser.newContext.bind(browser);
       browser.newContext = async (options) => {
         const context = await opened(options);
-        await context.addInitScript(saysItScrolledFirst);
         await context.addInitScript(marksHovers);
         return context;
       };

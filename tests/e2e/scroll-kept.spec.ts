@@ -1,6 +1,8 @@
 // A Profile reloaded is where it was left: the address keeps the card that's open, and the page
-// keeps how far down it was. The router keeps a page's place only once it has seen the page scroll,
-// which for a person is always before their next click.
+// keeps how far down it was, even when the page is left before the browser has told it of the
+// scroll that got there, as Playwright's click does, or a focus followed at once by a navigation
+// (src/lib/scroll-place.ts). A save read while the person scrolls leaves them there, for Back and
+// a reload too.
 import { newClient } from "../clients";
 import { newPerson } from "../people";
 import { newTeammate } from "../team";
