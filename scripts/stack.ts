@@ -5,6 +5,7 @@
 //
 // Only Node's built-ins are imported here and in what imports this: the check runs before the install.
 import { spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import {
   copyFileSync,
   cpSync,
@@ -12,7 +13,9 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { createServer } from "node:net";
@@ -45,12 +48,19 @@ const BUILT = ".stack";
 const STARTED = `${BUILT}/started-stack-id`;
 
 /**
- * The name every stack started here takes, so a later start can tell this script's stacks from
- * anyone else's. A stack of this name whose folder is gone was left by a run that was killed in
- * a checkout since deleted, such as a worker's worktree: nobody can reach it, so the next start
- * on this machine deletes it. Stacks of other names are never touched.
+ * The name of the stack this checkout's last start made, written before the start, so a run
+ * killed before its start said the ID leaves the stack findable by name.
  */
-const NAME = "throwaway";
+const NAMED = `${BUILT}/started-stack-name`;
+
+/**
+ * What every stack started here is named before a part of its own, so no two starts share a
+ * name, a start never takes over an old stack, and a later start can tell this script's stacks
+ * from anyone else's. A stack of this name whose folder is gone was left by a run that was killed
+ * in a checkout since deleted, such as a worker's worktree: nobody can reach it, so the next
+ * start on this machine deletes it. Stacks of other names are never touched.
+ */
+export const PREFIX = "campaign-forge-check-";
 
 /**
  * Where this run's database answers, the keys the app and the tests use, and the mailbox that
@@ -150,7 +160,7 @@ function build() {
   }
 }
 
-type Listed = { id: string; name: string; root: string };
+export type Listed = { id: string; name: string; root: string };
 
 /** What a CLI answer says under a key, or "" when it says nothing there. */
 const answer = (from: unknown, key: string): string => {
@@ -162,23 +172,85 @@ const answer = (from: unknown, key: string): string => {
 };
 
 /**
- * Every stack on this machine, by its ID, its name and the folder it was started from, or null
- * when the CLI can't list them.
+ * The stacks `supabase stack list --output-format json` says, by their ID, name and folder, or
+ * null when it failed or said something else: then nothing can be told about any stack, so
+ * nothing is deleted. A stack without an ID can't be named, so it isn't listed.
  */
-function listed(): Listed[] | null {
-  const list = stacksSay(["list", "--output-format", "json"]);
-  if (!list.ok) return null;
-  const all: unknown = JSON.parse(list.out);
+export function stacksFrom(said: Said): Listed[] | null {
+  if (!said.ok) return null;
+  let all: unknown;
+  try {
+    all = JSON.parse(said.out);
+  } catch {
+    return null;
+  }
   const stacks: unknown =
     typeof all === "object" && all !== null
       ? Object.getOwnPropertyDescriptor(all, "stacks")?.value
       : undefined;
-  if (!Array.isArray(stacks)) return [];
-  return stacks.map((stack: unknown) => ({
-    id: answer(stack, "id"),
-    name: answer(stack, "name"),
-    root: answer(stack, "project_root"),
-  }));
+  if (!Array.isArray(stacks)) return null;
+  return stacks
+    .map((stack: unknown) => ({
+      id: answer(stack, "id"),
+      name: answer(stack, "name"),
+      root: answer(stack, "project_root"),
+    }))
+    .filter((stack) => stack.id !== "");
+}
+
+/** Every stack on this machine, or null when the CLI can't say. */
+const listed = (): Listed[] | null => stacksFrom(stacksSay(["list", "--output-format", "json"]));
+
+/**
+ * Whether a folder is gone: only when the system says it doesn't exist. A folder it can't read,
+ * or on a drive that's offline, may still be a live checkout's.
+ */
+export function folderGone(path: string, stat: (path: string) => unknown = statSync): boolean {
+  try {
+    stat(path);
+    return false;
+  } catch (error) {
+    return (
+      error instanceof Error && Object.getOwnPropertyDescriptor(error, "code")?.value === "ENOENT"
+    );
+  }
+}
+
+/** The stacks this script started whose folder is gone. One that doesn't say its folder is kept. */
+export const orphansOf = (stacks: Listed[], gone: (folder: string) => boolean): Listed[] =>
+  stacks.filter((stack) => stack.name.startsWith(PREFIX) && stack.root !== "" && gone(stack.root));
+
+/** A folder as the system names it, through any link, junction or substituted drive. */
+function real(path: string): string {
+  let named: string;
+  try {
+    named = realpathSync.native(path);
+  } catch {
+    named = resolve(path);
+  }
+  // Windows ignores case.
+  return process.platform === "win32" ? named.toLowerCase() : named;
+}
+
+/** Whether two paths name the same folder. */
+export const sameFolder = (a: string, b: string) => real(a) === real(b);
+
+/**
+ * The IDs of this checkout's stacks: the one its start kept, any stack of the name it kept (a
+ * start stopped before it said the ID), and any other stack started from this folder.
+ */
+export function ownStacks(
+  stacks: Listed[],
+  kept: { id: string; name: string },
+  here: (folder: string) => boolean,
+): string[] {
+  const found = stacks
+    .filter(
+      (stack) =>
+        (kept.name !== "" && stack.name === kept.name) || (stack.root !== "" && here(stack.root)),
+    )
+    .map((stack) => stack.id);
+  return [...new Set([kept.id, ...found])].filter((id) => id !== "");
 }
 
 /** Deletes a stack by its ID, and says whether it's gone: deleted now, or already gone before. */
@@ -188,24 +260,27 @@ function destroyed(id: string): boolean {
   return left !== null && !left.some((stack) => stack.id === id);
 }
 
-/** Whether two paths name the same folder: Windows ignores case. */
-const same = (a: string, b: string) =>
-  process.platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b;
+const keptIn = (file: string) => (existsSync(file) ? readFileSync(file, "utf8").trim() : "");
 
 /**
- * Deletes this checkout's stack and its data, by the ID its start kept, whatever branch is out
- * now, and any other stack started from this folder, such as one whose start was stopped before
- * it said its ID. Nothing happens when there is none. When the CLI can't delete one, the folder
- * and the ID stay, so the next run here, which deletes them first and won't start until it has,
- * tries again: without them, nothing would point at the stack any more.
+ * Deletes this checkout's stacks and their data (ownStacks), whatever branch is out now. Nothing
+ * happens when there is none. When the CLI can't list or delete them, the folder and what it
+ * kept stay, so the next run here, which deletes them first and won't start until it has, tries
+ * again: without them, nothing would point at the stack any more.
  */
 export function destroy(): boolean {
   if (!existsSync(BUILT)) return true;
-  const kept = existsSync(STARTED) ? [readFileSync(STARTED, "utf8").trim()] : [];
-  const here = (listed() ?? [])
-    .filter((stack) => same(stack.root, resolve(BUILT)))
-    .map((stack) => stack.id);
-  const left = [...new Set([...kept, ...here])].filter((id) => id !== "" && !destroyed(id));
+  const stacks = listed();
+  if (stacks === null) {
+    console.error(
+      "The database tool couldn't list its stacks, so this checkout's database may still be there. The next run here tries again before it starts.",
+    );
+    return false;
+  }
+  const own = ownStacks(stacks, { id: keptIn(STARTED), name: keptIn(NAMED) }, (folder) =>
+    sameFolder(folder, BUILT),
+  );
+  const left = own.filter((id) => !destroyed(id));
   if (left.length > 0) {
     console.error(
       `This checkout's database wasn't deleted. The next run here deletes it before it starts, or run: bun x supabase stack destroy --yes${left.map((id) => ` --stack ${id}`).join("")}`,
@@ -223,8 +298,7 @@ export function destroy(): boolean {
  * folder, and stacks under any other name are left alone.
  */
 function destroyOrphans() {
-  for (const stack of listed() ?? []) {
-    if (stack.name !== NAME || existsSync(stack.root)) continue;
+  for (const stack of orphansOf(listed() ?? [], folderGone)) {
     console.error(
       `Deleting a database whose checkout is gone (${stack.root}), left by a run that was stopped.`,
     );
@@ -287,10 +361,12 @@ export function start(): Stack {
       );
     }
     build();
+    const name = `${PREFIX}${randomBytes(6).toString("hex")}`;
+    writeFileSync(NAMED, name);
     const said = supabaseSays([
       "start",
       "--stack",
-      NAME,
+      name,
       "--exclude",
       UNUSED,
       "--eager",
