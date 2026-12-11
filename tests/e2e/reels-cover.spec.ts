@@ -301,7 +301,7 @@ test("A teammate puts an earlier cover from History back in use", async ({ page,
   await shot("earlier-cover-saved");
 });
 
-test("A teammate changes the cover picture after making clips and sees the whole chain out of date", async ({ page, shot }) => {
+test("A teammate changes the cover picture after making clips and sees clip 1 out of date", async ({ page, shot }) => {
   await openReel(page, "reel-hail");
   await toStep(page, "Video");
   const clips = page.getByRole("list", { name: "Clips, in order" }).locator(":scope > li");
@@ -321,9 +321,10 @@ test("A teammate changes the cover picture after making clips and sees the whole
   await expect(steps(page).getByRole("button", { name: /Video/ })).toContainText("Out of date");
   await expect(page.getByText("Cover picture changed after this video was made.")).toBeVisible();
   await expect(clips.nth(0)).toContainText("Its picture changed");
-  // Clips 2 and 3 start where the clip before ends, so the whole chain shows out of date at once.
-  await expect(clips.nth(1)).toContainText("Starts from a clip that's out of date");
-  await expect(clips.nth(2)).toContainText("Starts from a clip that's out of date");
+  // Clip 2 starts on the frame clip 1's take ends on, and that take is still the one in use, so clips 2 and 3 are as
+  // they were. Only a clip whose own start frame changed is out of date (rule 1).
+  await expect(clips.nth(1)).not.toContainText("Its picture changed");
+  await expect(clips.nth(2)).not.toContainText("Its picture changed");
   await expect(page.getByRole("button", { name: /Looks good/ })).toBeDisabled();
-  await shot("whole-chain-out-of-date");
+  await shot("clip-1-out-of-date");
 });
