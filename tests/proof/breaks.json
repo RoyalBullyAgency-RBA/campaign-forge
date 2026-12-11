@@ -233,7 +233,7 @@
     "kind": "raw control",
     "expect": "A button or form that does something is a Button",
     "file": "src/components/planted.tsx",
-    "replace": "export function Planted({ onPlanted }: { onStart: () => void }) {\n  return (\n    <button type=\"button\" onClick={onStart}>\n      Start\n    </button>\n  );\n}\n"
+    "replace": "export function Planted({ onStart }: { onStart: () => void }) {\n  return (\n    <button type=\"button\" onClick={onStart}>\n      Start\n    </button>\n  );\n}\n"
   },
   {
     "name": "refresh a read on its way can answer",
