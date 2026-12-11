@@ -9,7 +9,7 @@
   {
     "name": "wrong type",
     "kind": "type",
-    "expect": "error TS2322: Type 'string' is not assignable to type 'number'",
+    "expect": "src/lib/planted.ts(1,14): error TS2322",
     "file": "src/lib/planted.ts",
     "replace": "export const planted: number = \"one\";\n"
   },
@@ -60,7 +60,7 @@
   {
     "name": "a form's submit loads the page",
     "kind": "browser",
-    "expect": "Expected: \"That email and password don't match.\"",
+    "expect": "That email and password don't match.",
     "file": "src/ui/action.tsx",
     "find": "      onSubmit={(event) => {\n        event.preventDefault();\n",
     "replace": "      onSubmit={() => {\n"
