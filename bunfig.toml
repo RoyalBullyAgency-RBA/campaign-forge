@@ -5,3 +5,9 @@ minimumReleaseAge = 86400
 # Each entry bypasses the 24h guard for one package — confirm with the user
 # before adding any.
 minimumReleaseAgeExcludes = ["@lovable.dev/vite-tanstack-config", "@lovable.dev/mcp-js", "@lovable.dev/ai-gateway", "@lovable.dev/email-js", "@lovable.dev/webhooks-js", "@lovable.dev/lovable-auth-js", "@lovable.dev/workflows-sdk"]
+# One shared package store for the whole PC: each package is built once, under bun's cache, and
+# every checkout's node_modules is a few links into it, so a new worktree installs in seconds
+# rather than a minute of Windows making some 36,000 links. Store entries are named by the
+# package's contents and all its dependencies, so a changed lockfile makes new entries.
+linker = "isolated"
+globalStore = true
