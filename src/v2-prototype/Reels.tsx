@@ -202,6 +202,30 @@ function ReelEditor({ c, r }: { c: Client; r: Reel }) {
   const navigate = useNavigate();
   const [at, setAt] = useState<StepKey>(() => currentStep(r));
   const [pending, setPending] = useState<StepKey | null>(null);
+  // Leaving the reel by the sidebar or any link with a draft open asks the same question as going to another step.
+  const [leaveTo, setLeaveTo] = useState<string | null>(null);
+  const dirty = useRef(false);
+  dirty.current = isDirty(r, at);
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      if (!dirty.current || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!a || a.target === "_blank") return;
+      const url = new URL(a.href, window.location.href);
+      if (url.origin !== window.location.origin || url.pathname === window.location.pathname) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setLeaveTo(url.pathname + url.search + url.hash);
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, []);
+  const onward = () => {
+    if (pending) setAt(pending);
+    if (leaveTo) navigate(leaveTo);
+    setPending(null);
+    setLeaveTo(null);
+  };
   const [confirmDelete, setConfirmDelete] = useState(false);
   // Bumped when something outside a prompt box rewrites its value (Undo changes, "Write it for me"), so the box rebuilds.
   const [epoch, setEpoch] = useState(0);
@@ -258,7 +282,7 @@ function ReelEditor({ c, r }: { c: Client; r: Reel }) {
         </section>
       </div>
 
-      <AlertDialog open={pending !== null} onOpenChange={(o) => !o && setPending(null)}>
+      <AlertDialog open={pending !== null || leaveTo !== null} onOpenChange={(o) => !o && (setPending(null), setLeaveTo(null))}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Unsaved changes in {STEPS[stepIndex(at)].title}</AlertDialogTitle>
@@ -273,8 +297,7 @@ function ReelEditor({ c, r }: { c: Client; r: Reel }) {
               onClick={() => {
                 discardStep(r.id, at);
                 bump();
-                if (pending) setAt(pending);
-                setPending(null);
+                onward();
               }}
             >
               Undo changes and go
@@ -284,8 +307,7 @@ function ReelEditor({ c, r }: { c: Client; r: Reel }) {
                 onClick={() => {
                   acceptStep(r.id, at);
                   log(`Would save the ${STEPS[stepIndex(at)].title.toLowerCase()} step.`);
-                  if (pending) setAt(pending);
-                  setPending(null);
+                  onward();
                 }}
               >
                 Save and go
