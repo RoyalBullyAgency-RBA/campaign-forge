@@ -5,17 +5,20 @@
 // The existing playwright.config.ts and e2e/ belong to the old app and are left alone.
 import { defineConfig, devices } from "@playwright/test";
 
-const PORT = 8191;
+// A port of its own by default; JOURNEY_PORT lets several runs of different files go at once.
+const PORT = Number(process.env["JOURNEY_PORT"] ?? 8191);
 const app = `http://127.0.0.1:${String(PORT)}`;
 
 export default defineConfig({
   testDir: "tests/e2e",
-  outputDir: ".proof/runs",
+  // JOURNEY_OUT keeps one run's files apart from another's going at the same time; the proof is the run without it.
+  outputDir: process.env["JOURNEY_OUT"] ?? ".proof/runs",
   workers: 1,
   fullyParallel: false,
   retries: 0,
   forbidOnly: Boolean(process.env["CI"]),
   reporter: [["list"], ["./tests/proof/reporter.ts"]],
+  globalSetup: "./tests/e2e/warm-up.ts",
   use: {
     ...devices["Desktop Chrome"],
     baseURL: app,
