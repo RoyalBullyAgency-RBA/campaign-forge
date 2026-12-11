@@ -311,8 +311,9 @@ export function depsOf(_r: Reel, k: StepKey): Dep[] {
       return [];
     case "video":
       return ["frame"];
+    // Overlay and Finish are drawn fresh by code from what's there now, so they are never out of date (rule 1).
     case "overlay":
-      return ["hook", "video"];
+      return [];
     case "finish":
       return [];
   }
