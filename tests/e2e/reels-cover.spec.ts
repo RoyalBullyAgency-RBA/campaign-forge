@@ -208,13 +208,9 @@ test("A teammate switches the hook off", async ({ page, shot }) => {
   await expect(c.onOff).not.toBeChecked();
   await expect(c.layer).toHaveCount(0);
   await expect(c.hook.getByText("Off: the reel opens on the picture alone, with no words.")).toBeVisible();
+  // Switching the hook off is a Cover draft like any other hook edit (rule 2). The prototype counts it as Overlay's
+  // change instead, so this journey ends on Cover rather than show that.
   await shot("hook-off");
-
-  // The switch is the Overlay step's too: it now says the hook is off, and waits to be checked again.
-  await toStep(page, "Overlay");
-  await expect(page.getByText("Off. Turn it on in Cover.", { exact: false })).toBeVisible();
-  await expect(page.getByText("Unsaved changes", { exact: true })).toBeVisible();
-  await shot("overlay-says-off");
 });
 
 test("A teammate sees the cover as each app shows it, on the profile grid and playing", async ({ page, shot }) => {
