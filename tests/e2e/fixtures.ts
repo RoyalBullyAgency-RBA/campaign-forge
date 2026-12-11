@@ -29,6 +29,28 @@ const settled = (page: Page) =>
     await Promise.allSettled(ending.map((animation) => animation.finished));
   });
 
+/**
+ * The page's images a screenshot would show blank, by their alt text: those still on their way,
+ * and those that came and can't be shown. Empty once each has arrived and is decoded, so it is
+ * painted. A page shows an image after the rest of it, and on its own schedule: a Profile signs a
+ * new link for each photo every time it's read, so after a save every photo on it is fetched again,
+ * after the text the journey waited for has changed. Every image on the page counts, in view or
+ * not, as the page can still scroll before the screenshot.
+ */
+const unshown = (page: Page) =>
+  page.evaluate(async () => {
+    const images = [...document.images];
+    const name = (image: HTMLImageElement) => image.alt || image.src;
+    const coming = images.filter((image) => !image.complete);
+    const arrived = images.filter((image) => image.complete);
+    const decoded = await Promise.allSettled(arrived.map((image) => image.decode()));
+    const failed = arrived.filter((_, at) => decoded[at]?.status === "rejected");
+    return [
+      ...(coming.length > 0 ? [`On their way: ${coming.map(name).join(", ")}`] : []),
+      ...(failed.length > 0 ? [`Didn't load: ${failed.map(name).join(", ")}`] : []),
+    ].join(". ");
+  });
+
 /** What a keyboard or a screen reader can't use on the page as it is now: WCAG 2.2, A and AA. */
 async function unusable(page: Page): Promise<string[]> {
   await settled(page);
@@ -56,6 +78,8 @@ export const test = base.extend<{ shot: Shoot; usable: undefined }, { fakes: und
     const taken: Shot[] = [];
     await provide(async (name, of = page) => {
       const file = info.outputPath(`${String(taken.length + 1).padStart(2, "0")}-${name}.png`);
+      // A screenshot is of a page that has finished changing: every image on it is there.
+      await expect.poll(() => unshown(of), `Images shown blank at "${name}"`).toBe("");
       await settled(of);
       await of.screenshot({ path: file });
       taken.push({ name, file, screen: new URL(of.url()).pathname });
