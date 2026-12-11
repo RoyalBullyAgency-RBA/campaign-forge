@@ -37,7 +37,9 @@ These are the project's own. Where one differs from the block above, the owner c
   and its own tests, the unit and database tests, the build, the journeys and the proof rules. It
   stops at the first step that fails and names it. It needs Docker running and nothing else: each
   run starts its own database and app on free ports and deletes them when it ends, so two checkouts
-  can run it at once. GitHub runs the same command on every push and pull request.
+  can run it at once, even if the branch changes while it runs. GitHub runs the same command on
+  every push and pull request. After a change to `scripts/stack.ts`, `node scripts/stack-proof.ts`
+  proves no database is left behind by a branch switch, a killed check or a deleted worktree.
 - **One test file.** `node scripts/test.ts <test file> <junit report>` runs one unit, database or
   journey file the same way. `node scripts/dev.ts` runs the app to click through, against its own
   fresh database. `bun run dev` is Lovable's and reads whatever `.env` points at: don't try things
