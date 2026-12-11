@@ -65,9 +65,8 @@ test("A teammate watches a clip being made, leaves the step and finds it still g
   await card.getByRole("button", { name: "Generate again" }).click();
   await expect(takeStrip(card)).toContainText(/Making the clip… \d:\d\d/);
   await expect(takeStrip(card)).toContainText("You can leave this page: it's here when you come back.");
-  await centre(card);
-  await shot("making-the-clip");
-
+  // Leave at once: the mock's take lands in about 4 s, and a made take is an unsaved change to Video, which would ask
+  // before leaving. The strip is shot on coming back, while it's still going.
   await page.getByRole("navigation", { name: "Steps" }).getByRole("button", { name: /Words/ }).click();
   await expect(page.getByRole("heading", { level: 2, name: "1. Words" })).toBeVisible();
   await page.getByRole("navigation", { name: "Steps" }).getByRole("button", { name: /Video/ }).click();
