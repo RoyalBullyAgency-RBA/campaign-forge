@@ -40,6 +40,7 @@ import {
   REEL_KINDS,
   DEFAULT_VIDEO_MODEL,
   clipState,
+  savedView,
   takeInUse,
   voicesChanged,
   linesSeconds,
@@ -156,7 +157,7 @@ export function ReelsPage() {
                     <TableRow key={r.id} className="cursor-pointer" onClick={() => navigate(`${reelsPath(c)}/${r.id}`)}>
                       <TableCell className="py-2.5 pl-4">
                         <Link to={`${reelsPath(c)}/${r.id}`} onClick={(e) => e.stopPropagation()} className="font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
-                          {reelTitle(r)}
+                          {reelTitle(savedView(r))}
                         </Link>
                       </TableCell>
                       <TableCell>
@@ -256,7 +257,7 @@ function ReelEditor({ c, r }: { c: Client; r: Reel }) {
         <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> {c.name} reels
       </Link>
       <PageHeader
-        title={reelTitle(r)}
+        title={reelTitle(savedView(r))}
         description={
           <>
             {whereText(r)} · Last edited {timeAgo(r.updatedAt)}
@@ -271,7 +272,7 @@ function ReelEditor({ c, r }: { c: Client; r: Reel }) {
       <div className="grid items-start gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] xl:gap-8">
         <aside className="min-w-0 space-y-6 lg:sticky lg:top-[calc(var(--sticky-top,0px)+1.5rem)]">
           <StepNav r={r} at={at} go={go} />
-          <ReelSoFar c={c} r={r} at={at} />
+          <ReelSoFar c={c} r={savedView(r)} at={at} />
         </aside>
         <section ref={top} className="min-w-0 scroll-mt-4 overflow-clip rounded-lg border bg-card text-card-foreground" aria-label="Reel steps">
           {at === "words" && <WordsStep {...props} />}

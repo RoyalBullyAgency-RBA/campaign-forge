@@ -196,7 +196,8 @@ function useStoreValue() {
       return r.id;
     },
     updateReel(id: string, fn: (r: Reel) => Reel) {
-      set((p) => ({ ...p, reels: p.reels.map((r) => (r.id === id ? { ...fn(r), updatedAt: now() } : r)) }));
+      // A draft isn't an edit yet: "Last edited" moves when something is saved or made (rule 2).
+      set((p) => ({ ...p, reels: p.reels.map((r) => (r.id === id ? fn(r) : r)) }));
     },
     deleteReel(id: string) {
       set((p) => ({ ...p, reels: p.reels.filter((r) => r.id !== id) }));

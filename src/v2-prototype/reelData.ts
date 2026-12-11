@@ -372,6 +372,17 @@ export function valuesOf(r: Reel, k: StepKey): string {
 }
 
 // Put a step's values back to an earlier snapshot (Discard).
+// The reel as saved: what the reels list, the title, "Last edited" and the small player show. A draft is seen only
+// inside its own step (rule 2). The clips aren't put back here: their takes are kept as they're made.
+export function savedView(r: Reel): Reel {
+  let x = r;
+  for (const k of ["words", "frame", "overlay"] as const) {
+    const acc = r.steps[k].accepted;
+    if (acc) x = restoreValues(x, k, acc.values);
+  }
+  return x;
+}
+
 export function restoreValues(r: Reel, k: StepKey, snapshot: string): Reel {
   const v = JSON.parse(snapshot);
   switch (k) {
