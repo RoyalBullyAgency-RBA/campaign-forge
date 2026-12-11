@@ -97,11 +97,40 @@ All of these calls ran from this branch's dev server (`prototype-live.ts`). The 
 - **Pronunciation:** the respelling approach is from the spike on branch `prototype/name-pronunciation` (its `SPEC.md`).
 - **Export:** the prototype records the reel in the browser in real time (MediaRecorder on a canvas). The real build encodes with WebCodecs, drawing the same parts at the same times. It stays a browser export, not a server render.
 
+## Rules agreed on 11 Dec: these win where the prototype differs
+
+Agreed with the owner after the 35 Reels flows were walked. Each rule answers a whole class of edge cases, and each is built into how a reel is kept (worked out from what's saved, never a flag someone has to remember to set). The owner's words for it: eliminate the class, correct by construction. Commit `34ec719` draws on the prototype the parts that change what a person sees. Where a rule and the prototype's older behaviour disagree, the rule is the spec.
+
+1. **Is it out of date?** A clip remembers what it was made from: its start and end frame, what we see, what's said, its length and the model. It's out of date when any of those differs now, or when the clip it starts from is out of date. Nothing marks a clip: each take keeps the identity of the exact image it started on, and "out of date" is that compared with the image it starts on now. So drag and drop, Undo, Redo and putting an earlier take back need no rules of their own, and a take is never thrown away: drag a clip back or put the old take back and it's fine again.
+   - The only chain is picture, clip 1, clip 2, clip 3. The whole chain shows out of date at once (drawn).
+   - The hook is a picture laid on top: it marks nothing and nothing marks it, new hook words included.
+   - Overlay and Finish are drawn fresh by code. They are not in the chain and are never out of date. The prototype marks Overlay out of date when the video or the hook changes: don't copy that.
+   - A take's voices remember the take and each speaker's voice. A voice changed in the Profile shows on the clip as "Voice changed since this take" with Redo the voices (drawn). It is a notice and does not block Looks good: that is the builder's call, not yet confirmed by the owner.
+2. **Is it saved?** A step is saved or a draft. A draft is seen only inside its own step (not in the reels list, "Last edited" or the player), ends by Save or Undo, and you're asked wherever you leave from: the next step, another step, the sidebar, a link. Draft is worked out by comparing with what was saved, so changed and changed back is not a draft. Redo puts one step's values back. Hook edits are Cover drafts like any other. Closing the tab can only show the browser's own box.
+3. **Who wins?** A save or a Generate is accepted only on top of what you opened. If someone saved that step in between, theirs stands, yours is refused, and you're told who saved and when (drawn, with the way on: open theirs, then your changes can go back on top). The database refuses the late save itself. Not yet checked against how Clients saves.
+4. **What if it stops halfway?** A take goes through saved stages: asked for, clip arrived, voices on. Work carries on from the last saved stage and nothing already paid for is asked for again. The clip card shows the stage or what went wrong, with the one button that carries on (drawn: making with the time so far, changing the voices, a failed try with Try again, voices that couldn't be put on, and the voices finishing after the tab was closed). Redo the voices steps a take back to "clip arrived" and makes only the voices again: the video and lips stay (drawn). Voices go on only while the reel is open in a tab, which the owner accepted.
+5. **Is it finished typing?** Nothing half-typed is acted on. A name is a mention once it's picked from the list, kept as a link to the person, and until then it's plain text.
+
+**Also agreed**
+- Drag and drop stays, with Move up and Move down. Redo stays.
+- Finish stays a step. Cost is stored and never shown. There's no spending limit in the app.
+- Linux browsers are covered: they lack AAC encoding, so the export loads Mediabunny's `@mediabunny/aac-encoder` add-on only when the browser needs it.
+- Only video models with sound are offered, as listed by Leonardo. They aren't each tested. Uploading a video is out of scope. Storage is whatever Lovable gives.
+- Subtitles follow each word's real time from the transcription. The prototype spreads them evenly, which made-up clips can't do better.
+- The prototype's plain bugs are fixed in the build without being listed. "Use this take" and putting an earlier generated cover back in use only write to the Log here: the build makes them work, under rule 1.
+
+**Not possible, whatever the build does:** voices finishing with the tab closed; fixing lips without a new clip; a tone, emotion or pace setting; the exact price before the click; our own buttons when the tab is closed.
+
+**Not proven yet:** holding the camera's distance along a chain by wording; Leonardo called from the live site (the test ran from a PC); how long Leonardo keeps a finished clip for collection, which rule 4 leans on when a tab is closed mid-wait; Redo the voices as a second pass on a finished take.
+
+**Settled by the 10 Dec paid run and the browser check:** a real reel cost $5.37 (cover $0.21 in 23 s, a 7 s clip $1.57, a 9 s clip $2.02, Kling 4.0 at $0.224 a second, clips back in 1m44 to 2m06, voices about 20 s a clip, all 56 words heard as written, 8 lines of 8 in the right voice, lips confirmed by the owner). Mediabunny 1.66.7 cut the speech, took first and last frames, laid voices back on and exported a 25 s reel in about 3 s in Chrome and Edge. The live site is a Cloudflare Worker with no ffmpeg, so this media work runs in the browser.
+
 ## Not spec
 
 - **The name "Campaign Forge":** the app is called Campaign Companion.
 - **All data:** Riverside Roofing, Summit Pest Control, Lakeview Plumbing, Dale, Marisol, Rivet, the reels, dates, contact details, and "Mock: no credits used".
 - **Stand-ins:** the mocked hook looks drawn by code, and the borrowed sample takes in `public/v2-seed/`.
-- **Prototype-only controls:** the bottom prototype bar (Real calls and the money spent, View as, Log, Reset).
+- **Prototype-only controls:** the bottom prototype bar (Real calls and the money spent, View as, Cases, Log, Reset). Cases switches on what made-up data never runs into: a failed clip, lines heard wrong, a tab closed halfway, a teammate saving first, a voice changed.
+- **Names and times in the drawn cases:** "Priya Nair" and the time in a refused save, "about 2 minutes" and "about 20 seconds" as fixed text. The build shows the real teammate, time and Leonardo's own error message.
 - **Prototype plumbing:** the dev-server job API, its `.scratch/live` storage, and the polling.
 - **Code quality:** there are no tests and no error handling.
