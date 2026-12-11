@@ -49,8 +49,11 @@ const steps: [name: string, passes: () => boolean | Promise<boolean>][] = [
 ];
 
 let failed: string | null = null;
+// The step running when a database call fails: any step that uses the database, not only its own.
+let running = "";
 try {
   for (const [name, passes] of steps) {
+    running = name;
     console.log(`\ncheck: ${name}`);
     if (!(await passes())) {
       failed = name;
@@ -60,7 +63,7 @@ try {
 } catch (error) {
   if (!(error instanceof Failed)) throw error;
   console.error(error.message);
-  failed = "database";
+  failed = running;
 } finally {
   destroy();
 }
