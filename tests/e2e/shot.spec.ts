@@ -15,7 +15,7 @@ import { personCard, signIn } from "./steps";
 
 /**
  * Holds every photo the page asks Storage for until they're let go, after which each goes through.
- * The Profile reads itself again once it's shown, signing new links, so more can be asked for.
+ * A save reads the Profile again, signing new links, so more can be asked for once they let go.
  */
 async function holdPhotos(page: Page) {
   const held: Route[] = [];
