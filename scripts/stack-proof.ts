@@ -10,7 +10,16 @@
 // Each passes when nothing of the database it started is left: not in `supabase stack list`, and
 // no container of it in Docker. What it started is deleted at the end, pass or fail.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, symlinkSync, unlinkSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdtempSync,
+  readdirSync,
+  rmdirSync,
+  rmSync,
+  symlinkSync,
+  unlinkSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -168,18 +177,37 @@ async function killedThenRunAgain(): Promise<string[]> {
   return leftOf(id);
 }
 
+/** Deletes all of a folder that can be deleted, and says what couldn't. */
+function removeWhatCan(path: string): string[] {
+  if (!lstatSync(path).isDirectory()) {
+    try {
+      unlinkSync(path);
+      return [];
+    } catch {
+      return [path];
+    }
+  }
+  const kept = readdirSync(path).flatMap((name) => removeWhatCan(join(path, name)));
+  if (kept.length > 0) return kept;
+  try {
+    rmdirSync(path);
+    return [];
+  } catch {
+    return [path];
+  }
+}
+
 async function killedThenFolderDeleted(): Promise<string[]> {
   const dir = clone("deleted");
   const id = await killedCheck(dir);
   unlinkSync(join(dir, "node_modules"));
   // The stack's host process, which the kill leaves running, was started from this folder, so on
-  // Windows the folder itself can't go while it runs: removing a worktree there deletes all it
-  // holds and leaves the folder, as this does.
-  try {
-    rmSync(dir, { recursive: true, force: true });
-  } catch (error) {
-    if (existsSync(join(dir, ".stack"))) throw error;
-  }
+  // Windows what it holds can't go while it runs. Removing a worktree deletes everything it can,
+  // as this does, and says what it couldn't.
+  const kept = removeWhatCan(dir);
+  if (kept.length > 0) console.log(`Deleting the folder left: ${kept.join(", ")}`);
+  if (existsSync(join(dir, ".stack")))
+    throw new Error("The clone's .stack folder couldn't be deleted.");
   await ended(await runUntil(clone("another"), driver("now"), "UP"));
   return leftOf(id);
 }
