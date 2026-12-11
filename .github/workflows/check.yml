@@ -24,7 +24,7 @@ jobs:
         with:
           node-version-file: package.json
       - run: bun install --frozen-lockfile
-      - run: node node_modules/@playwright/test/cli.js install --with-deps chromium
+      - run: node node_modules/@playwright/test/cli.js install --only-shell chromium
       # The same command as on a laptop. It starts its own database and app, and deletes them.
       - run: node scripts/check.ts
       # The journeys' screenshots, videos and proof.json, whether the check passed or not.
