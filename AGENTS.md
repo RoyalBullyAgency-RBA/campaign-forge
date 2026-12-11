@@ -95,4 +95,7 @@ These are the project's own. Where one differs from the block above, the owner c
   journey that didn't pass, and a screen (a route file with a `component`) that no journey took a
   screenshot on. CI uploads the screenshots, a video of each journey and `proof.json` as the
   `proof` artifact. Take no screenshot by hand.
+- **Planted.** A file whose name holds `planted` is setup's, and no ticket writes one: setup's
+  proof of the check (`tests/proof/breaks.json`) plants each of its mistakes in such a file or in
+  another file setup owns, so that no change to the app can stop a mistake fitting.
 - **Name.** The app is called Campaign Companion wherever a name is shown.

@@ -1,0 +1,245 @@
+[
+  {
+    "name": "unformatted code",
+    "kind": "format",
+    "expect": "failed at the format step",
+    "file": "src/lib/planted.ts",
+    "replace": "export const planted =  1;\n"
+  },
+  {
+    "name": "wrong type",
+    "kind": "type",
+    "expect": "failed at the types step",
+    "file": "src/lib/planted.ts",
+    "replace": "export const planted: number = \"one\";\n"
+  },
+  {
+    "name": "explicit any",
+    "kind": "lint",
+    "expect": "no-explicit-any",
+    "file": "src/lib/planted.ts",
+    "replace": "export const planted = (value: any): unknown => value;\n"
+  },
+  {
+    "name": "floating promise",
+    "kind": "lint",
+    "expect": "no-floating-promises",
+    "file": "src/lib/refreshed.ts",
+    "find": "      await queryClient.invalidateQueries({ queryKey });",
+    "replace": "      queryClient.invalidateQueries({ queryKey });"
+  },
+  {
+    "name": "prettier-ignore comment",
+    "kind": "suppression",
+    "expect": "No comment switches a check off",
+    "file": "src/lib/planted.ts",
+    "replace": "// prettier-ignore\nexport const planted = 1;\n"
+  },
+  {
+    "name": "ts-ignore comment",
+    "kind": "suppression",
+    "expect": "No comment switches a check off",
+    "file": "src/lib/planted.ts",
+    "replace": "// @ts-ignore\nexport const planted = 1;\n"
+  },
+  {
+    "name": "eslint-disable comment",
+    "kind": "suppression",
+    "expect": "has no effect because you have 'noInlineConfig' setting",
+    "file": "src/lib/planted.ts",
+    "replace": "// eslint-disable-next-line @typescript-eslint/no-explicit-any\nexport const planted = 1;\n"
+  },
+  {
+    "name": "refresh reads nothing again",
+    "kind": "unit",
+    "expect": "failed at the unit tests step",
+    "file": "src/lib/refreshed.ts",
+    "find": "    keys.map(async (queryKey) => {",
+    "replace": "    keys.slice(1).map(async (queryKey) => {"
+  },
+  {
+    "name": "a form's submit loads the page",
+    "kind": "browser",
+    "expect": "failed at the browser tests step",
+    "file": "src/ui/action.tsx",
+    "find": "      onSubmit={(event) => {\n        event.preventDefault();\n",
+    "replace": "      onSubmit={() => {\n"
+  },
+  {
+    "name": "journey sleeps",
+    "kind": "sleep",
+    "expect": "Tests don't sleep",
+    "file": "tests/e2e/planted.spec.ts",
+    "replace": "import { expect, test } from \"./fixtures\";\n\ntest(\"A visitor waits on the sign-in page\", async ({ page }) => {\n  await page.goto(\"/settings/account\");\n  await page.waitForTimeout(500);\n  await expect(page).toHaveURL(/\\/sign-in/);\n});\n"
+  },
+  {
+    "name": "journey raises its limit",
+    "kind": "timeout",
+    "expect": "Tests keep the runner's own time limits",
+    "file": "tests/e2e/planted.spec.ts",
+    "replace": "import { expect, test } from \"./fixtures\";\n\ntest(\"A visitor is sent to sign in\", async ({ page }) => {\n  await page.goto(\"/settings/account\");\n  test.setTimeout(120_000);\n  await expect(page).toHaveURL(/\\/sign-in/);\n});\n"
+  },
+  {
+    "name": "unit test raises its limit",
+    "kind": "timeout",
+    "expect": "Tests keep the runner's own time limits",
+    "file": "src/lib/planted.test.ts",
+    "replace": "import { expect, it } from \"vitest\";\n\nit(\"adds\", () => {\n  expect(1 + 1).toBe(2);\n}, 60_000);\n"
+  },
+  {
+    "name": "journeys retried",
+    "kind": "retry",
+    "expect": "Nothing runs again until it passes",
+    "file": "playwright.config.ts",
+    "find": "  workers: 1,",
+    "replace": "  workers: 1,\n  retries: 2,"
+  },
+  {
+    "name": "block run until it passes",
+    "kind": "retry",
+    "expect": "Nothing runs again until it passes",
+    "file": "tests/e2e/planted.spec.ts",
+    "replace": "import { expect, test } from \"./fixtures\";\n\ntest(\"A visitor is sent to sign in\", async ({ page }) => {\n  await page.goto(\"/settings/account\");\n  await expect(async () => {\n    await expect(page).toHaveURL(/\\/sign-in/);\n  }).toPass();\n});\n"
+  },
+  {
+    "name": "state kept between tests",
+    "kind": "shared",
+    "expect": "Each test makes what it uses",
+    "file": "src/lib/planted.test.ts",
+    "replace": "import { expect, it } from \"vitest\";\n\nlet count = 0;\n\nit(\"counts\", () => {\n  count += 1;\n  expect(count).toBe(1);\n});\n"
+  },
+  {
+    "name": "journey reads the page once",
+    "kind": "early read",
+    "expect": "A journey doesn't read the page once",
+    "file": "tests/e2e/planted.spec.ts",
+    "replace": "import { expect, test } from \"./fixtures\";\n\ntest(\"A visitor sees one heading\", async ({ page }) => {\n  await page.goto(\"/settings/account\");\n  expect(await page.getByRole(\"heading\").count()).toBe(1);\n});\n"
+  },
+  {
+    "name": "app reads the clock",
+    "kind": "clock",
+    "expect": "Only src/lib/clock.ts reads the time",
+    "file": "src/lib/planted.ts",
+    "replace": "export const ageInDays = (at: Date) => (Date.now() - at.getTime()) / 86_400_000;\n"
+  },
+  {
+    "name": "test reads the clock",
+    "kind": "clock",
+    "expect": "A test doesn't read the clock",
+    "file": "src/lib/planted.test.ts",
+    "replace": "import { expect, it } from \"vitest\";\n\nit(\"has a year\", () => {\n  expect(new Date().getFullYear()).toBeGreaterThan(2000);\n});\n"
+  },
+  {
+    "name": "fake on a timer",
+    "kind": "moving fake",
+    "expect": "A fake changes only when the app or a test calls it",
+    "file": "tests/fakes/planted.ts",
+    "replace": "export const state = { used: 0 };\n\nsetInterval(() => {\n  state.used += 1;\n}, 1000);\n"
+  },
+  {
+    "name": "machine's own date format",
+    "kind": "time format",
+    "expect": "Write a time with formatMoment() or formatDay()",
+    "file": "src/lib/planted.ts",
+    "replace": "export const day = (at: Date) => at.toLocaleDateString();\n"
+  },
+  {
+    "name": "server function takes data unparsed",
+    "kind": "unchecked input",
+    "expect": "A server function that takes data parses it first",
+    "file": "src/functions/planted.ts",
+    "replace": "import { createServerFn } from \"@tanstack/react-start\";\n\nexport const planted = createServerFn({ method: \"POST\" }).handler(({ data }) => data);\n"
+  },
+  {
+    "name": "empty catch",
+    "kind": "swallowed error",
+    "expect": "A failure is never dropped",
+    "file": "src/lib/planted.ts",
+    "replace": "export async function save(write: () => Promise<void>): Promise<void> {\n  try {\n    await write();\n  } catch {}\n}\n"
+  },
+  {
+    "name": "catch that only logs",
+    "kind": "swallowed error",
+    "expect": "A failure is never dropped",
+    "file": "src/lib/planted.ts",
+    "replace": "export function save(write: () => Promise<void>): void {\n  write().catch((error: unknown) => console.error(error));\n}\n"
+  },
+  {
+    "name": "image with no text",
+    "kind": "unusable page",
+    "expect": "alt-text",
+    "file": "src/components/planted.tsx",
+    "replace": "export function Planted() {\n  return <img src=\"/logo.png\" />;\n}\n"
+  },
+  {
+    "name": "text too faint to read",
+    "kind": "unusable page",
+    "expect": "color-contrast",
+    "file": "src/ui/action.tsx",
+    "find": "        onClick={run}\n        {...props}\n      />",
+    "replace": "        onClick={run}\n        {...props}\n        style={\n          props.children === \"Sign in\"\n            ? { color: \"#c8c8c8\", backgroundColor: \"#ffffff\" }\n            : undefined\n        }\n      />"
+  },
+  {
+    "name": "journey switched off",
+    "kind": "unshown journey",
+    "expect": "A journey didn't pass",
+    "file": "tests/e2e/planted.spec.ts",
+    "replace": "import { expect, test } from \"./fixtures\";\n\ntest.skip(\"A visitor is sent to sign in\", async ({ page }) => {\n  await page.goto(\"/settings/account\");\n  await expect(page).toHaveURL(/\\/sign-in/);\n});\n"
+  },
+  {
+    "name": "journey without a screenshot",
+    "kind": "unshown journey",
+    "expect": "A journey passed without a screenshot",
+    "file": "tests/e2e/planted.spec.ts",
+    "replace": "import { expect, test } from \"./fixtures\";\n\ntest(\"A visitor is sent to sign in\", async ({ page }) => {\n  await page.goto(\"/settings/account\");\n  await expect(page).toHaveURL(/\\/sign-in/);\n});\n"
+  },
+  {
+    "name": "screen no journey shows",
+    "kind": "unshown screen",
+    "expect": "No journey shows the screen /planted",
+    "file": "src/routes/planted.tsx",
+    "replace": "import { createFileRoute } from \"@tanstack/react-router\";\n\nexport const Route = createFileRoute(\"/\")({\n  component: Planted,\n});\n\nfunction Planted() {\n  return <h1>A screen no journey shows</h1>;\n}\n"
+  },
+  {
+    "name": "table without row level security",
+    "kind": "open table",
+    "expect": "Every table in public has row level security on",
+    "file": "supabase/migrations/29991231000000_planted.sql",
+    "replace": "create table public.leads (\n  id uuid primary key default gen_random_uuid(),\n  name text not null\n);\n"
+  },
+  {
+    "name": "table with no rows for later migrations",
+    "kind": "stranded rows",
+    "expect": "with no rows for later migrations to run over",
+    "file": "supabase/migrations/29991231000000_planted.sql",
+    "replace": "create table public.leads (\n  id uuid primary key default gen_random_uuid(),\n  name text not null\n);\n\nalter table public.leads enable row level security;\n"
+  },
+  {
+    "name": "save that ignores the version read",
+    "kind": "unversioned update",
+    "expect": "checks the version they read",
+    "file": "src/lib/planted.ts",
+    "replace": "type Answer = { error: { message: string } | null };\ntype Filtered = PromiseLike<Answer> & { eq(column: string, value: unknown): Filtered };\ntype Loose = { from(table: string): { update(fields: object): Filtered } };\n\nexport async function rename(db: Loose, id: string, name: string): Promise<void> {\n  const { error } = await db.from(\"leads\").update({ name }).eq(\"id\", id);\n  if (error) throw new Error(error.message);\n}\n"
+  },
+  {
+    "name": "list cut at a limit of its own",
+    "kind": "partial read",
+    "expect": "The data API cuts a list at its row limit",
+    "file": "src/lib/planted.ts",
+    "replace": "type Listed = PromiseLike<{ data: unknown[] | null }>;\ntype Loose = { from(table: string): { select(columns: string): { limit(count: number): Listed } } };\n\nexport async function leads(db: Loose): Promise<unknown[]> {\n  const { data } = await db.from(\"leads\").select(\"*\").limit(200);\n  return data ?? [];\n}\n"
+  },
+  {
+    "name": "button that works before the page does",
+    "kind": "raw control",
+    "expect": "A button or form that does something is a Button",
+    "file": "src/components/planted.tsx",
+    "replace": "export function Planted({ onPlanted }: { onStart: () => void }) {\n  return (\n    <button type=\"button\" onClick={onStart}>\n      Start\n    </button>\n  );\n}\n"
+  },
+  {
+    "name": "refresh a read on its way can answer",
+    "kind": "stale refresh",
+    "expect": "After a change, read again with refreshed",
+    "file": "src/lib/planted.ts",
+    "replace": "import type { QueryClient } from \"@tanstack/react-query\";\n\nexport async function afterSave(queryClient: QueryClient): Promise<void> {\n  await queryClient.invalidateQueries({ queryKey: [\"leads\"] });\n}\n"
+  }
+]
