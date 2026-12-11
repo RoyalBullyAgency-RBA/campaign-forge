@@ -1,4 +1,4 @@
-import { newClient, ownName } from "../clients";
+import { newClient } from "../clients";
 import { newTeammate } from "../team";
 import { expect, test } from "./fixtures";
 import { signIn } from "./steps";
@@ -8,7 +8,7 @@ test("Keeping a client returns focus to the button that opened the confirmation"
   shot,
 }) => {
   const owner = await newTeammate("Stefan", "owner");
-  const name = ownName("Riverside Roofing");
+  const name = "Riverside Roofing";
   const id = await newClient(owner, name);
 
   await page.goto(`/clients/${id}/settings`);

@@ -1,6 +1,5 @@
 // Clients a test makes for itself, as a teammate would have added and filled them in.
 import { createClient } from "@supabase/supabase-js";
-import { randomUUID } from "node:crypto";
 
 import type { Database } from "@/database.types";
 import type { Doubt } from "@/lib/business-facts";
@@ -13,12 +12,6 @@ function admin() {
   const { url, secretKey } = local();
   return createClient<Database>(url, secretKey, { auth: { persistSession: false } });
 }
-
-/**
- * A client's name with a few letters of the test's own after it, so the test finds the client it
- * made and no other test's of the same name: "Riverside Roofing 3f9a".
- */
-export const ownName = (name: string): string => `${name} ${randomUUID().slice(0, 4)}`;
 
 /** What a client has been given besides its name. */
 export type Facts = {

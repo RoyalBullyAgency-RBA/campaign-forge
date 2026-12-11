@@ -1,11 +1,11 @@
-import { newClient, ownName } from "../clients";
+import { newClient } from "../clients";
 import { newTeammate } from "../team";
 import { expect, test } from "./fixtures";
 import { pageHeading, signIn, toasted } from "./steps";
 
 test("An owner can finish a rename after changing the voice model", async ({ page, shot }) => {
   const owner = await newTeammate("Stefan", "owner");
-  const name = ownName("Riverside Roofing");
+  const name = "Riverside Roofing";
   const renamed = `${name} and Gutters`;
   const id = await newClient(owner, name);
 

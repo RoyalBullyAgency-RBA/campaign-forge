@@ -6,7 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/database.types";
 
-import { newClient, ownName } from "../clients";
+import { newClient } from "../clients";
 import { elevenLabs } from "../fakes/elevenlabs.ts";
 import { newPerson } from "../people";
 import { local } from "../support/database";
@@ -29,7 +29,7 @@ test("An owner whose person was removed by a teammate while editing them can sti
 }) => {
   elevenLabs.holds(ACCOUNT);
   const owner = await newTeammate("Stefan", "owner");
-  const id = await newClient(owner, ownName("Riverside Roofing"));
+  const id = await newClient(owner, "Riverside Roofing");
   await newPerson(id, { name: "Dale Whitaker", title: "Owner", voice: ERIC });
   const rivet = await newPerson(id, { name: "Rivet the beaver", title: "Mascot", voice: CALLUM });
   await page.goto(`/clients/${id}/profile`);

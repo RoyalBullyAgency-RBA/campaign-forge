@@ -38,6 +38,10 @@ export default defineConfig({
     // The app ends every fade and slide at once when a person asks for less motion (src/styles.css),
     // so nothing on a journey's page is ever halfway: a toast that times out is there or it's gone.
     reducedMotion: "reduce",
+    // The same time zone on every machine, so a date on a screen doesn't depend on where the run
+    // was: GitHub's runner is in UTC, and a browser left in another zone makes the page read
+    // again once it says its own.
+    timezoneId: "UTC",
     video: ci ? "on" : "retain-on-failure",
     screenshot: "only-on-failure",
     trace: "retain-on-failure",

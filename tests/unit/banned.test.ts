@@ -12,6 +12,7 @@ import {
   HAND_SHOTS,
   MOTION_IN_JOURNEYS,
   PARTIAL_READS,
+  RANDOM_IN_JOURNEYS,
   RAW_CONTROLS,
   RERUNS,
   SCRIPTED_MOTION,
@@ -129,6 +130,23 @@ const cases: Case[] = [
       "await other.screenshot({ fullPage: true });",
     ],
     passes: ["await shot('saved');", "await shot('their-view', other);"],
+  },
+  {
+    name: "a journey that makes something different on every run",
+    list: RANDOM_IN_JOURNEYS,
+    fails: [
+      "const name = `Harbor Lane Bakery ${randomUUID().slice(0, 4)}`;",
+      "const email = `${crypto.randomUUID()}@test.local`;",
+      'import { randomUUID } from "node:crypto";',
+      'import { randomBytes } from "crypto";',
+      "const pick = Math.floor(Math.random() * 3);",
+      "crypto.getRandomValues(bytes);",
+    ],
+    passes: [
+      'const name = "Harbor Lane Bakery";',
+      'const email = "stefan.new@test.local";',
+      'import { createHmac } from "node:crypto";',
+    ],
   },
   {
     name: "an animation run from a script",

@@ -1,5 +1,4 @@
 // A teammate's own account: agency Settings, Account.
-import { randomUUID } from "node:crypto";
 
 import { onlyEmailTo } from "../support/mailbox";
 import { newTeammate } from "../team";
@@ -70,7 +69,7 @@ test("A teammate changes their email in Account and the team list shows the new 
   shot,
 }) => {
   const me = await newTeammate("Stefan", "owner");
-  const next = `${randomUUID()}@test.local`;
+  const next = "stefan.new@test.local";
   await page.goto("/settings/account");
   await signIn(page, me);
   await expect(pageHeading(page)).toHaveText("Settings");
@@ -138,7 +137,7 @@ test("Saving an email with capital letters leaves no unsaved account changes", a
   shot,
 }) => {
   const me = await newTeammate("Stefan", "owner");
-  const next = `stefan-${randomUUID()}@test.local`;
+  const next = "stefan.new@test.local";
   await page.goto("/settings/account");
   await signIn(page, me);
 

@@ -1,5 +1,5 @@
 // The app frame: the sidebar, and the switcher between the agency and each client.
-import { newClient, ownName } from "../clients";
+import { newClient } from "../clients";
 import { newTeammate } from "../team";
 import { expect, test } from "./fixtures";
 import { pageHeading, signIn } from "./steps";
@@ -11,7 +11,7 @@ test("A teammate hides the sidebar and switches between the agency and a client"
   const me = await newTeammate("Stefan", "member");
   // Another teammate added the client: everyone on the team sees it.
   const jordan = await newTeammate("Jordan Reyes", "admin");
-  const name = ownName("Riverside Roofing");
+  const name = "Riverside Roofing";
   await newClient(jordan, name, { businessName: "Riverside Roofing", phone: "(217) 555-0148" });
   await page.goto("/dashboard");
   await signIn(page, me);
@@ -71,7 +71,7 @@ test("A teammate hides the sidebar and switches between the agency and a client"
 
 test("A teammate adds a client from the switcher", async ({ page, shot }) => {
   const me = await newTeammate("Stefan", "member");
-  const name = ownName("Harbor Lane Bakery");
+  const name = "Harbor Lane Bakery";
   await page.goto("/dashboard");
   await signIn(page, me);
   await expect(pageHeading(page)).toHaveText("Dashboard");

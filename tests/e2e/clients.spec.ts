@@ -1,5 +1,5 @@
 // Clients: adding one, filling in its business facts, and what it still needs to be ready.
-import { newClient, ownName } from "../clients";
+import { newClient } from "../clients";
 import { newAccount, newTeammate } from "../team";
 import { expect, test } from "./another";
 import { pageHeading, section, signIn, toasted } from "./steps";
@@ -9,7 +9,7 @@ test("An owner adds a client and the dashboard says what it still needs to be re
   shot,
 }) => {
   const owner = await newTeammate("Stefan", "owner");
-  const name = ownName("Harbor Lane Bakery");
+  const name = "Harbor Lane Bakery";
   await page.goto("/clients");
   await signIn(page, owner);
   await expect(pageHeading(page)).toHaveText("Clients");
@@ -55,7 +55,7 @@ test("A signed-in account outside the team gets the team notice on a Profile lin
   shot,
 }) => {
   const owner = await newTeammate("Stefan", "owner");
-  const id = await newClient(owner, ownName("Harbor Lane Bakery"));
+  const id = await newClient(owner, "Harbor Lane Bakery");
   const account = await newAccount();
   const address = `/clients/${id}/profile`;
   await page.goto(address);
@@ -68,7 +68,7 @@ test("A signed-in account outside the team gets the team notice on a Profile lin
 test("A teammate can read every missing detail on a phone", async ({ page, shot }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   const member = await newTeammate("Taylor", "member");
-  const name = ownName("Harbor Lane Bakery");
+  const name = "Harbor Lane Bakery";
   await newClient(member, name);
   await page.goto("/dashboard");
   await signIn(page, member);
@@ -97,7 +97,7 @@ test("An owner fills in a client's business name and phone and the client become
 }) => {
   const owner = await newTeammate("Stefan", "owner");
   const jordan = await newTeammate("Jordan Reyes", "member");
-  const name = ownName("Lakeview Plumbing");
+  const name = "Lakeview Plumbing";
   await newClient(jordan, name);
   await page.goto("/dashboard");
   await signIn(page, owner);
@@ -162,7 +162,7 @@ test("A fact marked not sure with a note and a source shows on the dashboard und
   shot,
 }) => {
   const owner = await newTeammate("Stefan", "owner");
-  const name = ownName("Riverside Roofing");
+  const name = "Riverside Roofing";
   await newClient(owner, name, {
     businessName: "Riverside Roofing",
     phone: "(217) 555-0148",
@@ -246,7 +246,7 @@ test("An owner takes the not sure mark off a fact and the dashboard no longer li
   shot,
 }) => {
   const owner = await newTeammate("Stefan", "owner");
-  const name = ownName("Summit Pest Control");
+  const name = "Summit Pest Control";
   const id = await newClient(owner, name, {
     businessName: "Summit Pest Control",
     phone: "(217) 555-0110",
@@ -307,7 +307,7 @@ test("An owner takes the not sure mark off a fact and the dashboard no longer li
 
 test("An owner edits one card at a time and Cancel leaves it as it was", async ({ page, shot }) => {
   const owner = await newTeammate("Stefan", "owner");
-  const id = await newClient(owner, ownName("Riverside Roofing"), {
+  const id = await newClient(owner, "Riverside Roofing", {
     businessName: "Riverside Roofing",
     phone: "(217) 555-0148",
     email: "office@riversideroofingil.com",
@@ -354,7 +354,7 @@ test("An owner takes a client's phone number away and the client is not ready ag
   shot,
 }) => {
   const owner = await newTeammate("Stefan", "owner");
-  const name = ownName("Summit Pest Control");
+  const name = "Summit Pest Control";
   const id = await newClient(owner, name, {
     businessName: "Summit Pest Control",
     phone: "(217) 555-0110",
@@ -389,7 +389,7 @@ test("An owner renames a client and picks its voice model in the client's settin
 }) => {
   const owner = await newTeammate("Stefan", "owner");
   const jordan = await newTeammate("Jordan Reyes", "member");
-  const name = ownName("Riverside Roofing");
+  const name = "Riverside Roofing";
   const renamed = `${name} and Gutters`;
   const id = await newClient(jordan, name, {
     businessName: "Riverside Roofing",
@@ -454,7 +454,7 @@ test("An owner renames a client and picks its voice model in the client's settin
 test("An owner deletes a client after being asked first", async ({ page, shot, another }) => {
   const owner = await newTeammate("Stefan", "owner");
   const priya = await newTeammate("Priya Nair", "admin");
-  const name = ownName("Riverside Roofing");
+  const name = "Riverside Roofing";
   const id = await newClient(owner, name, {
     businessName: "Riverside Roofing",
     phone: "(217) 555-0148",
@@ -502,7 +502,7 @@ test("An owner can add a phone without changing a valid saved business email", a
 }) => {
   const owner = await newTeammate("Stefan", "owner");
   const email = "dispatch=roof@example.com";
-  const id = await newClient(owner, ownName("Riverside Roofing"), {
+  const id = await newClient(owner, "Riverside Roofing", {
     businessName: "Riverside Roofing",
     email,
   });
@@ -525,7 +525,7 @@ test("A mark with no note or no source says so, and a blank fact can't be marked
   shot,
 }) => {
   const owner = await newTeammate("Stefan", "owner");
-  const name = ownName("Summit Pest Control");
+  const name = "Summit Pest Control";
   const id = await newClient(owner, name, {
     businessName: "Summit Pest Control",
     phone: "(217) 555-0110",

@@ -1,7 +1,6 @@
 // Putting a test's own accounts on the team, as the first Owner's is put on it outside the app,
 // and making accounts that sign in with a password, as a person does on the sign-in page.
 import { createClient } from "@supabase/supabase-js";
-import { randomUUID } from "node:crypto";
 
 import type { Database } from "@/database.types";
 
@@ -23,17 +22,31 @@ export async function onTeam(userId: string, name: string, role: Role): Promise<
 
 export type Account = { id: string; email: string; password: string };
 
-/** An account of the test's own that signs in with this password, on the team or not. */
-export async function newAccount(password = `pw-${randomUUID()}`): Promise<Account> {
-  const email = `${randomUUID()}@test.local`;
-  const made = await admin().auth.admin.createUser({ email, password, email_confirm: true });
-  if (made.error) throw new Error(made.error.message);
-  return { id: made.data.user.id, email, password };
+/**
+ * An account of the test's own that signs in with this password, on the team or not. Its address
+ * is the first one free for the name: "priya.nair@test.local", then "priya.nair.2@test.local". A
+ * journey starts from the run's first database (tests/e2e/fixtures.ts), so it gets the same
+ * address on every run; database tests share theirs, so each still gets an address of its own.
+ */
+export async function newAccount(called = "Someone", password?: string): Promise<Account> {
+  const name = called.toLowerCase().replaceAll(/[^a-z0-9]+/g, ".");
+  for (let tried = 1; ; tried += 1) {
+    const email = `${name}${tried === 1 ? "" : `.${tried}`}@test.local`;
+    const given = password ?? `pw-${email}`;
+    const made = await admin().auth.admin.createUser({
+      email,
+      password: given,
+      email_confirm: true,
+    });
+    if (made.error?.code === "email_exists") continue;
+    if (made.error) throw new Error(made.error.message);
+    return { id: made.data.user.id, email, password: given };
+  }
 }
 
 /** An account of the test's own on the team, with this name and role. */
 export async function newTeammate(name: string, role: Role, password?: string): Promise<Account> {
-  const account = await newAccount(password);
+  const account = await newAccount(name, password);
   await onTeam(account.id, name, role);
   return account;
 }

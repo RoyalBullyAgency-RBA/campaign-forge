@@ -5,7 +5,7 @@
 // reach its screenshot before they arrive. This holds a Profile's photos back to show the wait.
 import type { Page, Route } from "@playwright/test";
 
-import { newClient, ownName } from "../clients";
+import { newClient } from "../clients";
 import { newPerson } from "../people";
 import { newTeammate } from "../team";
 import { CALLUM } from "../voices";
@@ -37,7 +37,7 @@ test("A screenshot waits for the photos on the page, and isn't taken while one i
   shot,
 }) => {
   const owner = await newTeammate("Stefan", "owner");
-  const id = await newClient(owner, ownName("Riverside Roofing"));
+  const id = await newClient(owner, "Riverside Roofing");
   await newPerson(id, {
     name: "Rivet the beaver",
     title: "Mascot",

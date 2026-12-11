@@ -12,6 +12,7 @@ import {
   HAND_SHOTS,
   MOTION_IN_JOURNEYS,
   PARTIAL_READS,
+  RANDOM_IN_JOURNEYS,
   RAW_CONTROLS,
   RERUNS,
   SCRIPTED_MOTION,
@@ -182,9 +183,10 @@ export default tseslint.config(
   },
   {
     // A journey waits for what it expects. It never reads the page once and goes by what it saw,
-    // never turns motion back on, so no page it reads is halfway through a fade, and takes its
-    // screenshots with shot(), which waits for the page to finish changing.
-    files: ["tests/e2e/**/*.ts"],
+    // never turns motion back on, so no page it reads is halfway through a fade, takes its
+    // screenshots with shot(), which waits for the page to finish changing, and makes nothing
+    // that differs from run to run, it or the helpers that make its world.
+    files: ["tests/e2e/**/*.ts", "tests/clients.ts", "tests/team.ts"],
     rules: {
       "no-restricted-syntax": banned(
         SLEEPS,
@@ -195,12 +197,14 @@ export default tseslint.config(
         EARLY_READS,
         MOTION_IN_JOURNEYS,
         HAND_SHOTS,
+        RANDOM_IN_JOURNEYS,
       ),
     },
   },
   {
     // Playwright reads a fixture's needs from its first parameter, which has to be written as an
-    // object pattern even when the fixture needs nothing. shot() is where the screenshot is taken.
+    // object pattern even when the fixture needs nothing. shot() is where the screenshot is taken,
+    // so it alone may take one; it holds to every other rule a journey does.
     files: ["tests/e2e/fixtures.ts"],
     rules: {
       "no-empty-pattern": ["error", { allowObjectPatternsAsParameters: true }],
@@ -212,6 +216,7 @@ export default tseslint.config(
         CLOCK_IN_TESTS,
         EARLY_READS,
         MOTION_IN_JOURNEYS,
+        RANDOM_IN_JOURNEYS,
       ),
     },
   },
