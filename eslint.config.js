@@ -9,6 +9,7 @@ import tseslint from "typescript-eslint";
 import {
   CLOCK_IN_TESTS,
   EARLY_READS,
+  HAND_SHOTS,
   MOTION_IN_JOURNEYS,
   PARTIAL_READS,
   RAW_CONTROLS,
@@ -180,8 +181,9 @@ export default tseslint.config(
     },
   },
   {
-    // A journey waits for what it expects. It never reads the page once and goes by what it saw, and
-    // never turns motion back on, so no page it reads is halfway through a fade.
+    // A journey waits for what it expects. It never reads the page once and goes by what it saw,
+    // never turns motion back on, so no page it reads is halfway through a fade, and takes its
+    // screenshots with shot(), which waits for the page to finish changing.
     files: ["tests/e2e/**/*.ts"],
     rules: {
       "no-restricted-syntax": banned(
@@ -192,14 +194,26 @@ export default tseslint.config(
         CLOCK_IN_TESTS,
         EARLY_READS,
         MOTION_IN_JOURNEYS,
+        HAND_SHOTS,
       ),
     },
   },
   {
     // Playwright reads a fixture's needs from its first parameter, which has to be written as an
-    // object pattern even when the fixture needs nothing.
+    // object pattern even when the fixture needs nothing. shot() is where the screenshot is taken.
     files: ["tests/e2e/fixtures.ts"],
-    rules: { "no-empty-pattern": ["error", { allowObjectPatternsAsParameters: true }] },
+    rules: {
+      "no-empty-pattern": ["error", { allowObjectPatternsAsParameters: true }],
+      "no-restricted-syntax": banned(
+        SLEEPS,
+        TIMEOUTS,
+        RERUNS,
+        SHARED_STATE,
+        CLOCK_IN_TESTS,
+        EARLY_READS,
+        MOTION_IN_JOURNEYS,
+      ),
+    },
   },
   {
     // A fake is a server of its own, so it keeps state between calls. It changes only when called.

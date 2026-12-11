@@ -9,6 +9,7 @@ import {
   CHAIN,
   CLOCK_IN_TESTS,
   EARLY_READS,
+  HAND_SHOTS,
   MOTION_IN_JOURNEYS,
   PARTIAL_READS,
   RAW_CONTROLS,
@@ -118,6 +119,16 @@ const cases: Case[] = [
       'test.use({ "reducedMotion": "no-preference" });',
     ],
     passes: ["const context = await browser.newContext();", "await page.goto('/dashboard');"],
+  },
+  {
+    name: "a screenshot a journey takes by hand",
+    list: HAND_SHOTS,
+    fails: [
+      "await page.screenshot({ path: 'saved.png' });",
+      "await card.screenshot();",
+      "await other.screenshot({ fullPage: true });",
+    ],
+    passes: ["await shot('saved');", "await shot('their-view', other);"],
   },
   {
     name: "an animation run from a script",

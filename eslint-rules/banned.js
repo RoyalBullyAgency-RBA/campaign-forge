@@ -180,6 +180,12 @@ export const MOTION_IN_JOURNEYS = each(
   "Journeys run with reduced motion (playwright.config.ts), so the app ends every fade and slide at once and nothing a screenshot or the accessibility check reads is halfway through one. Keep the config's media for every page, a second person's too.",
 );
 
+/** A screenshot taken by hand skips shot()'s wait for the page to finish changing, images included. */
+export const HAND_SHOTS = each(
+  ["CallExpression[callee.property.name='screenshot']"],
+  'A journey takes a screenshot with shot("name") (tests/e2e/fixtures.ts), or shot("name", otherPage) for another page: it waits until every image on the page has arrived and nothing is halfway through a fade, and checks the page for WCAG 2.2. A screenshot by hand can show a photo still on its way as a blank.',
+);
+
 /** A script's animation runs whether or not the person asked for less motion. */
 export const SCRIPTED_MOTION = each(
   ["CallExpression[callee.property.name='animate']"],
