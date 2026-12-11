@@ -5,9 +5,10 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, images, pickFiles, test, toasted } from "./helpers";
 
-// A journey here takes 5 to 12 s, but the first one in a run also waits for the dev server to compile the whole app on
-// its first page load, which took over 20 s on a busy machine. Each journey gets a minute; each wait inside it stays 5 s.
-test.describe.configure({ timeout: 90_000 });
+// A journey here takes 5 to 12 s alone. In a run of every journey on a busy machine, the clip cards' videos come
+// slowly and hold the connections the next pictures wait on, so a journey that opens a photo grid beside them took
+// past 90 s. Each journey gets 3 minutes; each wait inside it stays 5 s.
+test.describe.configure({ timeout: 180_000 });
 
 // On a busy machine, a run of every journey answers several times slower than one file alone, and a file's first page
 // load can take most of a minute. So the hail reel is opened once first, as the other Reels files do.
