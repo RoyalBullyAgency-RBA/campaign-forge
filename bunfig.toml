@@ -11,3 +11,7 @@ minimumReleaseAgeExcludes = ["@lovable.dev/vite-tanstack-config", "@lovable.dev/
 # package's contents and all its dependencies, so a changed lockfile makes new entries.
 linker = "isolated"
 globalStore = true
+# The server bundle imports these from the project root. Hoisted to node_modules/ as they were
+# before the store, Vite resolves them as one copy (158 modules, not 226) instead of bundling a
+# second copy of TanStack's redirect and not-found helpers.
+publicHoistPattern = ["@tanstack/router-core", "seroval", "h3-v2"]
