@@ -177,6 +177,10 @@ export type Clip = {
   // The latest take's voices: whose voice each speaker had (`voicesKey`), or that they couldn't be put on.
   voicesOf?: string;
   voicesOff?: boolean;
+  // The take in use, when it isn't the latest ("Use this take"), and what each take was made from, so putting an
+  // earlier take back is judged by what that take was made from (rule 1: a take is never thrown away).
+  inUse?: number;
+  madeOf?: Record<number, { with?: string; frame?: string }>;
   // With real calls on: each take's files (by take number), from prototype-live.ts.
   liveTakes?: Record<number, LiveTake>;
 };
@@ -188,12 +192,13 @@ export const speakersOf = (c: Client, k: Clip) => [...new Set(spoken(k).map((l) 
 // The exact pictures a take starts and ends on: the cover at its version, the clip before at its current take, or an
 // image. Remaking or moving the clip before, or remaking the cover, changes this, so the take shows as out of date.
 // Clip 1 always starts from the cover's picture, whatever it held before it was moved there.
+export const takeInUse = (k: Clip) => k.inUse ?? k.takes;
 export const startOf = (r: Reel, k: Clip): StartPick => (r.video.clips[0]?.id === k.id ? { kind: "cover" } : k.start);
 export function picksKey(r: Reel, k: Clip): string {
   const i = r.video.clips.findIndex((x) => x.id === k.id);
   const prev = i > 0 ? r.video.clips[i - 1] : null;
   const st = startOf(r, k);
-  const start = st.kind === "cover" ? `cover@${fingerprint(r, "frame")}` : st.kind === "previous" ? (prev ? `after:${prev.id}@${prev.takes}` : "after:none") : `image:${st.id}`;
+  const start = st.kind === "cover" ? `cover@${fingerprint(r, "frame")}` : st.kind === "previous" ? (prev ? `after:${prev.id}@${takeInUse(prev)}` : "after:none") : `image:${st.id}`;
   return JSON.stringify([start, k.end]);
 }
 

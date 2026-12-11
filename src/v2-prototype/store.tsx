@@ -19,7 +19,7 @@ import {
   type Role,
   type VoiceModelId,
 } from "./data";
-import { basisNow, clipValues, hasLive, newReel, picksKey, restoreValues, seedReels, settled, speakersOf, valuesOf, voicesKey, withLiveResults, type Clip, type LiveResults, type Reel, type StepKey } from "./reelData";
+import { basisNow, clipValues, takeInUse, hasLive, newReel, picksKey, restoreValues, seedReels, settled, speakersOf, valuesOf, voicesKey, withLiveResults, type Clip, type LiveResults, type Reel, type StepKey } from "./reelData";
 import { spendTake } from "./scenario";
 import type { LiveTake } from "./live";
 
@@ -277,7 +277,13 @@ function useStoreValue() {
       // The take counts once its voices are on, or once it's known they can't go on.
       const finish = (voicesOff: boolean) =>
         onReel((r, c) => {
-          const next = setClip(r, (k) => (k.working ? { ...k, working: false, stage: undefined, takes: k.takes + 1, madeWith: clipValues(r, k), madeFrame: picksKey(r, k), voicesOf: c ? voicesKey(c, k) : undefined, voicesOff } : k));
+          const next = setClip(r, (k) => {
+            if (!k.working) return k;
+            // Each take keeps what it was made from, the one in use until now included.
+            const was = takeInUse(k);
+            const madeOf = { ...(k.madeOf ?? {}), ...(k.takes && !k.madeOf?.[was] ? { [was]: { with: k.madeWith, frame: k.madeFrame } } : {}), [k.takes + 1]: { with: clipValues(r, k), frame: picksKey(r, k) } };
+            return { ...k, working: false, stage: undefined, takes: k.takes + 1, inUse: undefined, madeOf, madeWith: clipValues(r, k), madeFrame: picksKey(r, k), voicesOf: c ? voicesKey(c, k) : undefined, voicesOff };
+          });
           const st = next.steps.video;
           return { ...next, steps: { ...next.steps, video: { ...st, made: st.made + 1, madeWith: valuesOf(next, "video"), madeBasis: basisNow(next, "video") } } };
         });
@@ -299,6 +305,26 @@ function useStoreValue() {
           if (how === "misheard") log("Would keep the take in the model's own voices: the transcription didn't match the lines, so no line could be given to its speaker.");
         }, how === "closed" ? RESUME_MS : VOICES_MS);
       }, WORK_MS.video);
+    },
+    // "Use this take": an earlier take is the one in use again, judged by what it was made from. Clips that start
+    // where this one ends were made from one of its takes, so they're fine again if it's the take they were made from.
+    useTake(id: string, clipId: string, n: number) {
+      const setClip = (r: Reel, fn: (k: Clip) => Clip): Reel => ({ ...r, video: { ...r.video, clips: r.video.clips.map((k) => (k.id === clipId ? fn(k) : k)) } });
+      set((p) => ({
+        ...p,
+        reels: p.reels.map((r) => {
+          if (r.id !== id) return r;
+          const next = setClip(r, (k) => {
+            const was = takeInUse(k);
+            const madeOf = { ...(k.madeOf ?? {}), ...(!k.madeOf?.[was] ? { [was]: { with: k.madeWith, frame: k.madeFrame } } : {}) };
+            const rec = madeOf[n] ?? { with: k.madeWith, frame: k.madeFrame };
+            return { ...k, inUse: n === k.takes ? undefined : n, madeOf, madeWith: rec.with, madeFrame: rec.frame };
+          });
+          const st = next.steps.video;
+          return { ...next, steps: { ...next.steps, video: { ...st, made: st.made + 1, madeWith: valuesOf(next, "video"), madeBasis: basisNow(next, "video") } } };
+        }),
+      }));
+      log(`Would make take ${n} the one in use. Every take is kept, with what it was made from.`);
     },
     // The voices again on the take as it is: the same video and lips, each speaker's lines through Voice Changer again.
     redoVoices(id: string, clipId: string) {

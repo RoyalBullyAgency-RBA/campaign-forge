@@ -40,6 +40,7 @@ import {
   REEL_KINDS,
   DEFAULT_VIDEO_MODEL,
   clipState,
+  takeInUse,
   voicesChanged,
   linesSeconds,
   newLine,
@@ -756,7 +757,7 @@ type Seg = { take: Take; at: number; dur: number };
 type Timeline = { segs: Seg[]; clipsEnd: number; endSec: number; total: number; hookTo: number; logoFrom: number; badgeFrom: number; subs: Sub[] };
 
 function useTimeline(c: Client, r: Reel, bare?: boolean): Timeline {
-  const takes = r.video.clips.map((k, i) => takeFor(r, i, k.takes || 1));
+  const takes = r.video.clips.map((k, i) => takeFor(r, i, takeInUse(k) || 1));
   useDurations(takes.map((x) => x.video));
   let at = 0;
   const subs: Sub[] = [];
@@ -2385,7 +2386,7 @@ function PickTile({ on, still, label, sub, onClick, disabled }: { on: boolean; s
 }
 
 function ClipCard({ c, r, k, i, n, epoch, frameV, lifted, onGrab, onHandleKey, onMove, onRemove }: { c: Client; r: Reel; k: Clip; i: number; n: number; epoch: number; frameV: number; lifted: boolean; onGrab: (e: ReactPointerEvent) => void; onHandleKey: (e: ReactKeyboardEvent) => void; onMove: (to: number) => void; onRemove: () => void }) {
-  const { updateReel, runClip, runClipLive, redoVoices, log } = useStore();
+  const { updateReel, runClip, runClipLive, redoVoices, useTake, log } = useStore();
   const model = videoModel(r.video.model);
   const state = clipState(r, k);
   const [shown, setShown] = useState<number | null>(null);
@@ -2406,7 +2407,7 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, lifted, onGrab, onHandleKey, o
   const photoById = (id: string | null) => (id ? framePhotos(r, c).find((x) => x.photo.id === id) ?? null : null);
   const imageName = (id: string | null) => photoById(id)?.photo.name ?? "an image";
   const st0 = startOf(r, k);
-  const startText = st0.kind === "cover" ? `the cover's picture (v${r.steps.frame.accepted?.made ?? 0})` : st0.kind === "previous" ? `the last frame of clip ${i}, take ${r.video.clips[i - 1]?.takes ?? 0}, taken from its video for free` : imageName(st0.id);
+  const startText = st0.kind === "cover" ? `the cover's picture (v${r.steps.frame.accepted?.made ?? 0})` : st0.kind === "previous" ? `the last frame of clip ${i}, take ${r.video.clips[i - 1] ? takeInUse(r.video.clips[i - 1]) : 0}, taken from its video for free` : imageName(st0.id);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   // What each frame slot shows.
@@ -2416,7 +2417,7 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, lifted, onGrab, onHandleKey, o
     const x = photoById(id);
     return x ? (x.photo.previewUrl ? { src: x.photo.previewUrl } : { mock: 7 }) : { empty: "Pick an image" };
   };
-  const prevEnd: StillProps = !prev ? { empty: "No clip before" } : prev.end && photoById(prev.end) ? stillOf(prev.end) : prev.takes ? { src: takeFor(r, i - 1, prev.takes).last } : { empty: `Clip ${i} isn't made yet` };
+  const prevEnd: StillProps = !prev ? { empty: "No clip before" } : prev.end && photoById(prev.end) ? stillOf(prev.end) : prev.takes ? { src: takeFor(r, i - 1, takeInUse(prev)).last } : { empty: `Clip ${i} isn't made yet` };
   const startImage = st0.kind === "image" ? st0.id : null;
   const startStill: StillProps = st0.kind === "cover" ? cov : st0.kind === "previous" ? prevEnd : stillOf(startImage);
   const startTag = st0.kind === "cover" ? "Cover picture" : st0.kind === "previous" ? `End of clip ${i}` : photoById(startImage)?.photo.name ?? "Pick an image";
@@ -2465,7 +2466,7 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, lifted, onGrab, onHandleKey, o
       const cv = r.cover;
       const pickedCover = framePhotos(r, c).find((x) => x.photo.id === cv.imageId);
       const coverRef: LiveRef | null = cv.source === "image" ? fileRef(pickedCover?.photo.previewUrl) : cv.generatedIds?.[cv.generated ?? 0] ? { generated: cv.generatedIds[cv.generated ?? 0] } : null;
-      const start = st0.kind === "cover" ? coverRef : st0.kind === "previous" ? (prev?.takes ? fileRef(takeFor(r, i - 1, prev.takes).last) : null) : fileRef(photoById(st0.id)?.photo.previewUrl);
+      const start = st0.kind === "cover" ? coverRef : st0.kind === "previous" ? (prev?.takes ? fileRef(takeFor(r, i - 1, takeInUse(prev)).last) : null) : fileRef(photoById(st0.id)?.photo.previewUrl);
       if (!start) {
         log("Real call not made: its starting picture has no file the server can read (an image uploaded in this tab, or a cover made while real calls were off).");
         return;
@@ -2587,7 +2588,7 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, lifted, onGrab, onHandleKey, o
           }
         >
           {k.failed}
-          {k.takes ? ` Take ${k.takes} is still the one in use.` : ""}
+          {k.takes ? ` Take ${takeInUse(k)} is still the one in use.` : ""}
         </TakeStrip>
       )}
       {state === "made" && voicesOff && (
@@ -2635,8 +2636,8 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, lifted, onGrab, onHandleKey, o
               {k.working ? (
                 <Still empty={<Loader2 className="h-5 w-5 animate-spin" aria-label="Making" />} />
               ) : k.takes ? (
-                <button type="button" onClick={() => setBig(true)} aria-label={`Watch take ${shown ?? k.takes} of ${k.name || `clip ${i + 1}`}`} className="relative block w-full rounded-md outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring">
-                  <Still src={takeFor(r, i, shown ?? k.takes).first} />
+                <button type="button" onClick={() => setBig(true)} aria-label={`Watch take ${shown ?? takeInUse(k)} of ${k.name || `clip ${i + 1}`}`} className="relative block w-full rounded-md outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring">
+                  <Still src={takeFor(r, i, shown ?? takeInUse(k)).first} />
                   <span className="absolute inset-0 flex items-center justify-center" aria-hidden>
                     <span className="flex h-8 w-8 items-center justify-center rounded-full bg-black/45 text-white">
                       <Play className="h-4 w-4" />
@@ -2646,7 +2647,7 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, lifted, onGrab, onHandleKey, o
               ) : (
                 <Still empty="No take yet" />
               )}
-              <span className="block truncate text-xs font-medium tabular-nums">{k.working ? (k.stage && k.stage !== "making" ? "Voices…" : "Making…") : k.takes ? `Take ${shown ?? k.takes} · ${k.seconds} s` : `${k.seconds} s`}</span>
+              <span className="block truncate text-xs font-medium tabular-nums">{k.working ? (k.stage && k.stage !== "making" ? "Voices…" : "Making…") : k.takes ? `Take ${shown ?? takeInUse(k)} · ${k.seconds} s` : `${k.seconds} s`}</span>
             </div>
             {model.endFrame && (
               <>
@@ -2656,7 +2657,7 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, lifted, onGrab, onHandleKey, o
             )}
           </div>
           {problem && <Hint className="text-warning">{problem}</Hint>}
-          <EarlierTakes made={k.takes} shown={shown} noun="Take " thumb={(n) => takeFor(r, i, n).first} onShow={setShown} onUse={(t) => log(`Would make take ${t} of clip ${i + 1} the current one.`)} />
+          <EarlierTakes made={k.takes} current={takeInUse(k)} shown={shown} noun="Take " thumb={(n) => takeFor(r, i, n).first} onShow={setShown} onUse={(t) => (useTake(r.id, k.id, t), setShown(null))} />
         </div>
 
         <div className="grid min-w-0 content-start gap-1.5">
@@ -2788,10 +2789,10 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, lifted, onGrab, onHandleKey, o
       <Dialog open={big} onOpenChange={setBig}>
         <DialogContent className="w-auto max-w-[calc(100vw-2rem)] gap-3 p-4">
           <DialogTitle className="pr-8 text-base">
-            {k.name || `Clip ${i + 1}`} <span className="font-normal text-muted-foreground">· take {shown ?? k.takes} · {k.seconds} s</span>
+            {k.name || `Clip ${i + 1}`} <span className="font-normal text-muted-foreground">· take {shown ?? takeInUse(k)} · {k.seconds} s</span>
           </DialogTitle>
           <div className="h-[min(78vh,52rem)] aspect-[9/16]">
-            <MockMedia kind="video" version={(shown ?? k.takes) * 3 + i} label={`Take ${shown ?? k.takes}`} seconds={k.seconds} className="h-full w-auto" take={takeFor(r, i, shown ?? k.takes)} big />
+            <MockMedia kind="video" version={(shown ?? takeInUse(k)) * 3 + i} label={`Take ${shown ?? takeInUse(k)}`} seconds={k.seconds} className="h-full w-auto" take={takeFor(r, i, shown ?? takeInUse(k))} big />
           </div>
           {said.length > 0 && (
             <ul className="max-w-[min(78vh,52rem)] space-y-1 text-sm">
@@ -2809,9 +2810,10 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, lifted, onGrab, onHandleKey, o
 }
 
 // Earlier takes stay with the reel but folded away. Show one, then make it the current take if it's better.
-function EarlierTakes({ made, shown, noun, onShow, onUse, thumb }: { made: number; shown: number | null; noun: string; onShow: (n: number | null) => void; onUse: (n: number) => void; thumb?: (n: number) => string }) {
+function EarlierTakes({ made, current, shown, noun, onShow, onUse, thumb }: { made: number; current: number; shown: number | null; noun: string; onShow: (n: number | null) => void; onUse: (n: number) => void; thumb?: (n: number) => string }) {
   if (made < 2) return null;
-  const earlier = Array.from({ length: made - 1 }, (_, i) => made - 1 - i);
+  // Every take but the one in use, newest first.
+  const earlier = Array.from({ length: made }, (_, i) => made - i).filter((n) => n !== current);
   return (
     <details className="text-[0.8125rem]">
       <summary className="cursor-pointer text-muted-foreground hover:text-foreground">Earlier takes ({earlier.length})</summary>
