@@ -9,6 +9,7 @@ import tseslint from "typescript-eslint";
 import {
   CLOCK_IN_TESTS,
   EARLY_READS,
+  RANDOM_IN_JOURNEYS,
   MOTION_IN_JOURNEYS,
   PARTIAL_READS,
   RAW_CONTROLS,
@@ -180,9 +181,10 @@ export default tseslint.config(
     },
   },
   {
-    // A journey waits for what it expects. It never reads the page once and goes by what it saw, and
-    // never turns motion back on, so no page it reads is halfway through a fade.
-    files: ["tests/e2e/**/*.ts"],
+    // A journey waits for what it expects. It never reads the page once and goes by what it saw,
+    // never turns motion back on, so no page it reads is halfway through a fade, and makes nothing
+    // that differs from run to run, it or the helpers that make its world.
+    files: ["tests/e2e/**/*.ts", "tests/clients.ts", "tests/team.ts"],
     rules: {
       "no-restricted-syntax": banned(
         SLEEPS,
@@ -192,6 +194,7 @@ export default tseslint.config(
         CLOCK_IN_TESTS,
         EARLY_READS,
         MOTION_IN_JOURNEYS,
+        RANDOM_IN_JOURNEYS,
       ),
     },
   },

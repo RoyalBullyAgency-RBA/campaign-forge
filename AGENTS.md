@@ -78,7 +78,10 @@ These are the project's own. Where one differs from the block above, the owner c
 - **Time.** Code that needs the time takes it as an argument; only an entry point calls `now()`.
   Write a time with `formatMoment()` or `formatDay()` in the time zone you're given.
 - **Tests own their world.** Each test makes its own user, rows and fake state, and reads nothing
-  it didn't make; tests run shuffled, one at a time. No sleeps, no raised time limits, no retries.
+  it didn't make; tests run shuffled, one at a time. Each journey starts from the database and
+  the mailbox as the run started them (`tests/e2e/fixtures.ts`), so it names what it makes plainly
+  ("Harbor Lane Bakery", `newTeammate("Stefan", …)`) and makes nothing random: the same commit
+  takes the same screenshots on every run. No sleeps, no raised time limits, no retries.
   A journey waits for what it expects with `expect(locator)` and never reads the page once.
 - **Outside services.** A ticket that first talks to a service adds its door in
   `src/server/services/`, its address and secret to `src/server/env.ts`, and a fake in

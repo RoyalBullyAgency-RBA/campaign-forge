@@ -4,13 +4,16 @@
 // to. The check fails a journey that passes without a screenshot, and a screen no journey took one
 // on: tests/proof/proof.ts. Every outside service's fake (tests/fakes/index.ts) is served here, in
 // the journeys' own process, at the address the app was started with: a journey changes a fake's
-// state by calling the fake's own functions.
+// state by calling the fake's own functions. Each journey starts from the database and the mailbox
+// as the run started them, so the same commit takes the same screenshots on every run.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test as base, type Page } from "@playwright/test";
 
+import { startOver } from "../../scripts/stack.ts";
 import { FAKES } from "../fakes/index.ts";
 import type { Shot } from "../proof/proof.ts";
 import { serveAll } from "../support/fakes.ts";
+import { emptyMailbox } from "../support/mailbox.ts";
 
 /** A screenshot of the journey's page, or of another page it opened, such as a second person's. */
 type Shoot = (name: string, of?: Page) => Promise<void>;
@@ -42,7 +45,21 @@ async function unusable(page: Page): Promise<string[]> {
   );
 }
 
-export const test = base.extend<{ shot: Shoot; usable: undefined }, { fakes: undefined }>({
+export const test = base.extend<
+  { world: undefined; shot: Shoot; usable: undefined },
+  { fakes: undefined }
+>({
+  // On for every journey, before it makes anything: the rows and the mail the run started with,
+  // and nothing a test before it left. What a screen lists is then what this journey made, so it
+  // names its things plainly, and the lists' order and counts are the same on every run.
+  world: [
+    async ({}, provide) => {
+      startOver();
+      await emptyMailbox();
+      await provide(undefined);
+    },
+    { auto: true },
+  ],
   // On for every journey: each outside service's fake is up where the app was sent.
   fakes: [
     async ({}, provide) => {
@@ -57,7 +74,9 @@ export const test = base.extend<{ shot: Shoot; usable: undefined }, { fakes: und
     await provide(async (name, of = page) => {
       const file = info.outputPath(`${String(taken.length + 1).padStart(2, "0")}-${name}.png`);
       await settled(of);
-      await of.screenshot({ path: file });
+      // The run's own address, as in an invite link, is on a free port that differs on every run,
+      // so it's covered, with what follows it in the same text, such as the link's secret token.
+      await of.screenshot({ path: file, mask: [of.getByText(new URL(of.url()).host)] });
       taken.push({ name, file, screen: new URL(of.url()).pathname });
       expect(await unusable(of), `Not usable by everyone at "${name}"`).toEqual([]);
     });

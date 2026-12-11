@@ -16,4 +16,5 @@ export const PARTIAL_READS: Banned[];
 export const STALE_REFRESHES: Banned[];
 export const RAW_CONTROLS: Banned[];
 export const MOTION_IN_JOURNEYS: Banned[];
+export const RANDOM_IN_JOURNEYS: Banned[];
 export const SCRIPTED_MOTION: Banned[];
