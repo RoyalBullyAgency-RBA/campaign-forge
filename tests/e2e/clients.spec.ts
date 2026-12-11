@@ -442,6 +442,7 @@ test("An owner renames a client and picks its voice model in the client's settin
   await expect(pageHeading(page)).toHaveText("Dashboard");
   const edited = section(page, "Recently edited").getByRole("listitem").filter({ hasText: name });
   await expect(edited).toHaveText(new RegExp(`${renamed}\\s*just now by Stefan`));
+  await shot("renamed-on-dashboard");
   await sidebar.getByRole("link", { name: "Clients" }).click();
   await expect(pageHeading(page)).toHaveText("Clients");
   const listed = page.getByRole("row").filter({ hasText: name });
