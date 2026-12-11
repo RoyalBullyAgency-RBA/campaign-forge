@@ -31,3 +31,44 @@ test("An owner who opens a person's editor far down a Profile and reloads finds 
   await expect(editing.getByRole("heading", { name: "Editing Rivet the beaver" })).toBeInViewport();
   await shot("editor-kept-after-reload");
 });
+
+test("An owner who scrolls while a person is being saved stays where they scrolled when it's saved", async ({
+  page,
+  shot,
+}) => {
+  const owner = await newTeammate("Stefan", "owner");
+  const id = await newClient(owner, "Riverside Roofing");
+  await newPerson(id, { name: "Dale Whitaker", title: "Owner", voice: ERIC });
+  await newPerson(id, { name: "Rivet the beaver", title: "Mascot", voice: CALLUM });
+  // Once Save is pressed, what the Profile reads again waits until the person has scrolled, as it
+  // would on a slow connection while they read on.
+  let saving = false;
+  let reading!: () => void;
+  const readsAgain = new Promise<void>((resolve) => (reading = resolve));
+  let scrolled!: () => void;
+  const hasScrolled = new Promise<void>((resolve) => (scrolled = resolve));
+  await page.route(/\/_serverFn\//, async (route) => {
+    if (saving && route.request().method() === "GET") {
+      reading();
+      await hasScrolled;
+    }
+    await route.continue();
+  });
+  await page.goto(`/clients/${id}/profile`);
+  await signIn(page, owner);
+  await personCard(page, "Rivet the beaver").getByRole("button", { name: "Edit" }).click();
+  const editing = personCard(page, "Editing Rivet the beaver");
+  await editing.getByRole("textbox", { name: "Title" }).fill("Mascot, since 1998");
+
+  saving = true;
+  await editing.getByRole("button", { name: "Save person" }).click();
+  // It's saved, and the Profile has begun reading itself again.
+  await readsAgain;
+  const business = page.getByRole("heading", { level: 2, name: "Business" });
+  await business.scrollIntoViewIfNeeded();
+  scrolled();
+
+  await expect(personCard(page, "Rivet the beaver")).toContainText("Mascot, since 1998");
+  await expect(business).toBeInViewport();
+  await shot("saved-while-scrolled");
+});
