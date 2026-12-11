@@ -1280,7 +1280,7 @@ function PhotoPicker({ c, r, value, onPick, label, height = "h-[18rem]", exclude
                   className={cn("min-w-0 overflow-hidden rounded-md border text-left outline-none focus-visible:ring-2 focus-visible:ring-ring", on ? "border-foreground ring-1 ring-foreground" : "hover:border-foreground/40")}
                 >
                   <span className="relative flex aspect-square items-center justify-center bg-muted">
-                    {x.photo.previewUrl ? <img src={x.photo.previewUrl} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" /> : <ImageIcon className="h-5 w-5 text-muted-foreground" aria-hidden />}
+                    {x.photo.previewUrl ? <img src={x.photo.previewUrl} alt="" className="absolute inset-0 h-full w-full object-cover" /> : <ImageIcon className="h-5 w-5 text-muted-foreground" aria-hidden />}
                     {on && (
                       <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-foreground text-background">
                         <Check className="h-3 w-3" strokeWidth={3} aria-hidden />
