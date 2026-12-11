@@ -504,6 +504,961 @@
       ]
     },
     {
+      "title": "A teammate picks a Profile photo as the cover picture and moves and zooms it in the frame",
+      "file": "tests/e2e/reels-cover.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "cover-step",
+          "file": "runs/reels-cover-A-teammate-pic-e3368-s-and-zooms-it-in-the-frame/01-cover-step.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-cricket"
+        },
+        {
+          "name": "profile-photo-picked",
+          "file": "runs/reels-cover-A-teammate-pic-e3368-s-and-zooms-it-in-the-frame/02-profile-photo-picked.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-cricket"
+        },
+        {
+          "name": "zoomed-in",
+          "file": "runs/reels-cover-A-teammate-pic-e3368-s-and-zooms-it-in-the-frame/03-zoomed-in.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-cricket"
+        },
+        {
+          "name": "moved-in-frame",
+          "file": "runs/reels-cover-A-teammate-pic-e3368-s-and-zooms-it-in-the-frame/04-moved-in-frame.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-cricket"
+        },
+        {
+          "name": "cover-accepted",
+          "file": "runs/reels-cover-A-teammate-pic-e3368-s-and-zooms-it-in-the-frame/05-cover-accepted.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-cricket"
+        }
+      ]
+    },
+    {
+      "title": "A teammate uploads an image and uses it as the cover picture",
+      "file": "tests/e2e/reels-cover.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "cover-step",
+          "file": "runs/reels-cover-A-teammate-upl-1a863-ses-it-as-the-cover-picture/01-cover-step.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-cricket"
+        },
+        {
+          "name": "upload-in-use",
+          "file": "runs/reels-cover-A-teammate-upl-1a863-ses-it-as-the-cover-picture/02-upload-in-use.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-cricket"
+        },
+        {
+          "name": "this-reels-uploads",
+          "file": "runs/reels-cover-A-teammate-upl-1a863-ses-it-as-the-cover-picture/03-this-reels-uploads.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-cricket"
+        },
+        {
+          "name": "cover-accepted",
+          "file": "runs/reels-cover-A-teammate-upl-1a863-ses-it-as-the-cover-picture/04-cover-accepted.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-cricket"
+        }
+      ]
+    },
+    {
+      "title": "A teammate generates the cover picture from a prompt that mentions a person",
+      "file": "tests/e2e/reels-cover.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "generate-chosen",
+          "file": "runs/reels-cover-A-teammate-gen-b7c7c-ompt-that-mentions-a-person/01-generate-chosen.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-mxib8qng-1f"
+        },
+        {
+          "name": "mention-list",
+          "file": "runs/reels-cover-A-teammate-gen-b7c7c-ompt-that-mentions-a-person/02-mention-list.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-mxib8qng-1f"
+        },
+        {
+          "name": "person-mentioned",
+          "file": "runs/reels-cover-A-teammate-gen-b7c7c-ompt-that-mentions-a-person/03-person-mentioned.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-mxib8qng-1f"
+        },
+        {
+          "name": "picture-generated",
+          "file": "runs/reels-cover-A-teammate-gen-b7c7c-ompt-that-mentions-a-person/04-picture-generated.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-mxib8qng-1f"
+        }
+      ]
+    },
+    {
+      "title": "A teammate generates the hook lettering, drags it into place and resizes it",
+      "file": "tests/e2e/reels-cover.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "hook-look-described",
+          "file": "runs/reels-cover-A-teammate-gen-b6deb-t-into-place-and-resizes-it/01-hook-look-described.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-cricket"
+        },
+        {
+          "name": "hook-generated",
+          "file": "runs/reels-cover-A-teammate-gen-b6deb-t-into-place-and-resizes-it/02-hook-generated.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-cricket"
+        },
+        {
+          "name": "hook-dragged",
+          "file": "runs/reels-cover-A-teammate-gen-b6deb-t-into-place-and-resizes-it/03-hook-dragged.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-cricket"
+        },
+        {
+          "name": "hook-resized",
+          "file": "runs/reels-cover-A-teammate-gen-b6deb-t-into-place-and-resizes-it/04-hook-resized.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-cricket"
+        }
+      ]
+    },
+    {
+      "title": "A teammate uploads a see-through image as the hook",
+      "file": "tests/e2e/reels-cover.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "hook-upload-chosen",
+          "file": "runs/reels-cover-A-teammate-upl-ca5d9-e-through-image-as-the-hook/01-hook-upload-chosen.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-cricket"
+        },
+        {
+          "name": "hook-uploaded",
+          "file": "runs/reels-cover-A-teammate-upl-ca5d9-e-through-image-as-the-hook/02-hook-uploaded.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-cricket"
+        },
+        {
+          "name": "hook-placed",
+          "file": "runs/reels-cover-A-teammate-upl-ca5d9-e-through-image-as-the-hook/03-hook-placed.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-cricket"
+        }
+      ]
+    },
+    {
+      "title": "A teammate switches the hook off",
+      "file": "tests/e2e/reels-cover.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "hook-on",
+          "file": "runs/reels-cover-A-teammate-switches-the-hook-off/01-hook-on.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "hook-off",
+          "file": "runs/reels-cover-A-teammate-switches-the-hook-off/02-hook-off.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "overlay-says-off",
+          "file": "runs/reels-cover-A-teammate-switches-the-hook-off/03-overlay-says-off.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        }
+      ]
+    },
+    {
+      "title": "A teammate sees the cover as each app shows it, on the profile grid and playing",
+      "file": "tests/e2e/reels-cover.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "facebook-reels-tab",
+          "file": "runs/reels-cover-A-teammate-see-f6e18-he-profile-grid-and-playing/01-facebook-reels-tab.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "facebook-playing",
+          "file": "runs/reels-cover-A-teammate-see-f6e18-he-profile-grid-and-playing/02-facebook-playing.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "instagram-playing",
+          "file": "runs/reels-cover-A-teammate-see-f6e18-he-profile-grid-and-playing/03-instagram-playing.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "instagram-profile-grid",
+          "file": "runs/reels-cover-A-teammate-see-f6e18-he-profile-grid-and-playing/04-instagram-profile-grid.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "tiktok-playing",
+          "file": "runs/reels-cover-A-teammate-see-f6e18-he-profile-grid-and-playing/05-tiktok-playing.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "youtube-shorts-tab",
+          "file": "runs/reels-cover-A-teammate-see-f6e18-he-profile-grid-and-playing/06-youtube-shorts-tab.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "back-to-editing",
+          "file": "runs/reels-cover-A-teammate-see-f6e18-he-profile-grid-and-playing/07-back-to-editing.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        }
+      ]
+    },
+    {
+      "title": "A teammate puts an earlier cover from History back in use",
+      "file": "tests/e2e/reels-cover.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "history-one-saved",
+          "file": "runs/reels-cover-A-teammate-put-5ce15-er-from-History-back-in-use/01-history-one-saved.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "truck-saved",
+          "file": "runs/reels-cover-A-teammate-put-5ce15-er-from-History-back-in-use/02-truck-saved.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "earlier-cover-back",
+          "file": "runs/reels-cover-A-teammate-put-5ce15-er-from-History-back-in-use/03-earlier-cover-back.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "earlier-cover-saved",
+          "file": "runs/reels-cover-A-teammate-put-5ce15-er-from-History-back-in-use/04-earlier-cover-saved.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        }
+      ]
+    },
+    {
+      "title": "A teammate changes the cover picture after making clips and sees clip 1 out of date",
+      "file": "tests/e2e/reels-cover.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "clips-made",
+          "file": "runs/reels-cover-A-teammate-cha-c21c4-and-sees-clip-1-out-of-date/01-clips-made.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "new-picture-picked",
+          "file": "runs/reels-cover-A-teammate-cha-c21c4-and-sees-clip-1-out-of-date/02-new-picture-picked.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "clip-1-out-of-date",
+          "file": "runs/reels-cover-A-teammate-cha-c21c4-and-sees-clip-1-out-of-date/03-clip-1-out-of-date.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        }
+      ]
+    },
+    {
+      "title": "A teammate sets when the hook goes and jumps the preview to Start, Throughout and End card",
+      "file": "tests/e2e/reels-finish.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "hook-gone-at-4-s",
+          "file": "runs/reels-finish-A-teammate-se-94dd7-art-Throughout-and-End-card/01-hook-gone-at-4-s.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "hook-gone-at-6-s",
+          "file": "runs/reels-finish-A-teammate-se-94dd7-art-Throughout-and-End-card/02-hook-gone-at-6-s.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "jumped-to-throughout",
+          "file": "runs/reels-finish-A-teammate-se-94dd7-art-Throughout-and-End-card/03-jumped-to-throughout.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "jumped-to-end-card",
+          "file": "runs/reels-finish-A-teammate-se-94dd7-art-Throughout-and-End-card/04-jumped-to-end-card.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "back-at-start-and-saved",
+          "file": "runs/reels-finish-A-teammate-se-94dd7-art-Throughout-and-End-card/05-back-at-start-and-saved.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        }
+      ]
+    },
+    {
+      "title": "A teammate turns subtitles on and the logo, phone number and end card off",
+      "file": "tests/e2e/reels-finish.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "logo-and-phone-no-subtitles",
+          "file": "runs/reels-finish-A-teammate-tu-82b82-one-number-and-end-card-off/01-logo-and-phone-no-subtitles.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "subtitles-on",
+          "file": "runs/reels-finish-A-teammate-tu-82b82-one-number-and-end-card-off/02-subtitles-on.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "logo-phone-and-end-card-off",
+          "file": "runs/reels-finish-A-teammate-tu-82b82-one-number-and-end-card-off/03-logo-phone-and-end-card-off.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "overlay-saved",
+          "file": "runs/reels-finish-A-teammate-tu-82b82-one-number-and-end-card-off/04-overlay-saved.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "finish-shows-what-is-off",
+          "file": "runs/reels-finish-A-teammate-tu-82b82-one-number-and-end-card-off/05-finish-shows-what-is-off.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        }
+      ]
+    },
+    {
+      "title": "A teammate uploads music to play under the voices",
+      "file": "tests/e2e/reels-finish.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "no-music",
+          "file": "runs/reels-finish-A-teammate-up-a3521-ic-to-play-under-the-voices/01-no-music.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "music-uploaded",
+          "file": "runs/reels-finish-A-teammate-up-a3521-ic-to-play-under-the-voices/02-music-uploaded.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "music-saved",
+          "file": "runs/reels-finish-A-teammate-up-a3521-ic-to-play-under-the-voices/03-music-saved.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "finish-lists-the-music",
+          "file": "runs/reels-finish-A-teammate-up-a3521-ic-to-play-under-the-voices/04-finish-lists-the-music.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        }
+      ]
+    },
+    {
+      "title": "A teammate sees the reel inside each app's own buttons and caption",
+      "file": "tests/e2e/reels-finish.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "no-app",
+          "file": "runs/reels-finish-A-teammate-se-545e4-p-s-own-buttons-and-caption/01-no-app.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "as-seen-in-facebook",
+          "file": "runs/reels-finish-A-teammate-se-545e4-p-s-own-buttons-and-caption/02-as-seen-in-facebook.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "as-seen-in-instagram",
+          "file": "runs/reels-finish-A-teammate-se-545e4-p-s-own-buttons-and-caption/03-as-seen-in-instagram.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "as-seen-in-tiktok",
+          "file": "runs/reels-finish-A-teammate-se-545e4-p-s-own-buttons-and-caption/04-as-seen-in-tiktok.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "as-seen-in-youtube",
+          "file": "runs/reels-finish-A-teammate-se-545e4-p-s-own-buttons-and-caption/05-as-seen-in-youtube.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        }
+      ]
+    },
+    {
+      "title": "A teammate plays the whole reel once and moves through its parts on the strip",
+      "file": "tests/e2e/reels-finish.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "ready-to-play",
+          "file": "runs/reels-finish-A-teammate-pl-43d28-ough-its-parts-on-the-strip/01-ready-to-play.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "playing-clip-1",
+          "file": "runs/reels-finish-A-teammate-pl-43d28-ough-its-parts-on-the-strip/02-playing-clip-1.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "playing-clip-2",
+          "file": "runs/reels-finish-A-teammate-pl-43d28-ough-its-parts-on-the-strip/03-playing-clip-2.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "played-once-to-the-end-card",
+          "file": "runs/reels-finish-A-teammate-pl-43d28-ough-its-parts-on-the-strip/04-played-once-to-the-end-card.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "clicked-clip-2-on-the-strip",
+          "file": "runs/reels-finish-A-teammate-pl-43d28-ough-its-parts-on-the-strip/05-clicked-clip-2-on-the-strip.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "dragged-to-clip-3",
+          "file": "runs/reels-finish-A-teammate-pl-43d28-ough-its-parts-on-the-strip/06-dragged-to-clip-3.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "dragged-back-to-clip-1",
+          "file": "runs/reels-finish-A-teammate-pl-43d28-ough-its-parts-on-the-strip/07-dragged-back-to-clip-1.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        }
+      ]
+    },
+    {
+      "title": "A teammate downloads the finished reel as an MP4",
+      "file": "tests/e2e/reels-finish.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "download-mp4",
+          "file": "runs/reels-finish-A-teammate-do-d99d6-the-finished-reel-as-an-MP4/01-download-mp4.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "exporting",
+          "file": "runs/reels-finish-A-teammate-do-d99d6-the-finished-reel-as-an-MP4/02-exporting.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "downloaded",
+          "file": "runs/reels-finish-A-teammate-do-d99d6-the-finished-reel-as-an-MP4/03-downloaded.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        }
+      ]
+    },
+    {
+      "title": "A teammate sees where each part of the reel comes from and opens its source",
+      "file": "tests/e2e/reels-finish.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "where-each-part-comes-from",
+          "file": "runs/reels-finish-A-teammate-se-9ad67-s-from-and-opens-its-source/01-where-each-part-comes-from.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "end-card-group-in-the-preview",
+          "file": "runs/reels-finish-A-teammate-se-9ad67-s-from-and-opens-its-source/02-end-card-group-in-the-preview.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "cover-step-opened",
+          "file": "runs/reels-finish-A-teammate-se-9ad67-s-from-and-opens-its-source/03-cover-step-opened.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "profile-brand-opened",
+          "file": "runs/reels-finish-A-teammate-se-9ad67-s-from-and-opens-its-source/04-profile-brand-opened.png",
+          "screen": "/v2/clients/riverside-roofing/profile"
+        }
+      ]
+    },
+    {
+      "title": "A teammate copies the post caption",
+      "file": "tests/e2e/reels-finish.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "post-caption",
+          "file": "runs/reels-finish-A-teammate-copies-the-post-caption/01-post-caption.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "caption-copied",
+          "file": "runs/reels-finish-A-teammate-copies-the-post-caption/02-caption-copied.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        }
+      ]
+    },
+    {
+      "title": "A teammate finishes a reel and the reels list shows it as Finished",
+      "file": "tests/e2e/reels-finish.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "reels-list",
+          "file": "runs/reels-finish-A-teammate-fi-ad7e0-s-list-shows-it-as-Finished/01-reels-list.png",
+          "screen": "/v2/clients/riverside-roofing/reels"
+        },
+        {
+          "name": "clips-made",
+          "file": "runs/reels-finish-A-teammate-fi-ad7e0-s-list-shows-it-as-Finished/02-clips-made.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-cricket"
+        },
+        {
+          "name": "overlay-to-do",
+          "file": "runs/reels-finish-A-teammate-fi-ad7e0-s-list-shows-it-as-Finished/03-overlay-to-do.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-cricket"
+        },
+        {
+          "name": "finished",
+          "file": "runs/reels-finish-A-teammate-fi-ad7e0-s-list-shows-it-as-Finished/04-finished.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-cricket"
+        },
+        {
+          "name": "reels-list-shows-it-finished",
+          "file": "runs/reels-finish-A-teammate-fi-ad7e0-s-list-shows-it-as-Finished/05-reels-list-shows-it-finished.png",
+          "screen": "/v2/clients/riverside-roofing/reels"
+        }
+      ]
+    },
+    {
+      "title": "A teammate starts a new reel and types its title, hook and post caption",
+      "file": "tests/e2e/reels-start.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "reels-list",
+          "file": "runs/reels-start-A-teammate-sta-31545-title-hook-and-post-caption/01-reels-list.png",
+          "screen": "/v2/clients/riverside-roofing/reels"
+        },
+        {
+          "name": "new-reel-words",
+          "file": "runs/reels-start-A-teammate-sta-31545-title-hook-and-post-caption/02-new-reel-words.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-mxibd7fp-1f"
+        },
+        {
+          "name": "words-typed",
+          "file": "runs/reels-start-A-teammate-sta-31545-title-hook-and-post-caption/03-words-typed.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-mxibd7fp-1f"
+        },
+        {
+          "name": "on-to-cover",
+          "file": "runs/reels-start-A-teammate-sta-31545-title-hook-and-post-caption/04-on-to-cover.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-mxibd7fp-1f"
+        },
+        {
+          "name": "new-reel-in-list",
+          "file": "runs/reels-start-A-teammate-sta-31545-title-hook-and-post-caption/05-new-reel-in-list.png",
+          "screen": "/v2/clients/riverside-roofing/reels"
+        }
+      ]
+    },
+    {
+      "title": "A teammate sees where each reel is and when it was last edited in the reels list",
+      "file": "tests/e2e/reels-start.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "reels-list",
+          "file": "runs/reels-start-A-teammate-see-a6d87-st-edited-in-the-reels-list/01-reels-list.png",
+          "screen": "/v2/clients/riverside-roofing/reels"
+        },
+        {
+          "name": "reel-says-the-same",
+          "file": "runs/reels-start-A-teammate-see-a6d87-st-edited-in-the-reels-list/02-reel-says-the-same.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-cricket"
+        },
+        {
+          "name": "words-accepted",
+          "file": "runs/reels-start-A-teammate-see-a6d87-st-edited-in-the-reels-list/03-words-accepted.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-test-both"
+        },
+        {
+          "name": "list-after-edit",
+          "file": "runs/reels-start-A-teammate-see-a6d87-st-edited-in-the-reels-list/04-list-after-edit.png",
+          "screen": "/v2/clients/riverside-roofing/reels"
+        }
+      ]
+    },
+    {
+      "title": "A teammate deletes a reel after being asked first",
+      "file": "tests/e2e/reels-start.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "reel-open",
+          "file": "runs/reels-start-A-teammate-del-f456a-eel-after-being-asked-first/01-reel-open.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-cricket"
+        },
+        {
+          "name": "asked-first",
+          "file": "runs/reels-start-A-teammate-del-f456a-eel-after-being-asked-first/02-asked-first.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-cricket"
+        },
+        {
+          "name": "reel-gone",
+          "file": "runs/reels-start-A-teammate-del-f456a-eel-after-being-asked-first/03-reel-gone.png",
+          "screen": "/v2/clients/riverside-roofing/reels"
+        }
+      ]
+    },
+    {
+      "title": "A teammate goes back to a step already done and cannot open one not reached yet",
+      "file": "tests/e2e/reels-start.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "at-cover",
+          "file": "runs/reels-start-A-teammate-goe-9dd93-ot-open-one-not-reached-yet/01-at-cover.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-cricket"
+        },
+        {
+          "name": "back-at-words",
+          "file": "runs/reels-start-A-teammate-goe-9dd93-ot-open-one-not-reached-yet/02-back-at-words.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-cricket"
+        },
+        {
+          "name": "forward-to-cover",
+          "file": "runs/reels-start-A-teammate-goe-9dd93-ot-open-one-not-reached-yet/03-forward-to-cover.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-cricket"
+        }
+      ]
+    },
+    {
+      "title": "A teammate leaving a step with unsaved changes is asked to stay, undo or save",
+      "file": "tests/e2e/reels-start.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "title-changed",
+          "file": "runs/reels-start-A-teammate-lea-28915--asked-to-stay-undo-or-save/01-title-changed.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "asked-before-leaving",
+          "file": "runs/reels-start-A-teammate-lea-28915--asked-to-stay-undo-or-save/02-asked-before-leaving.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "stayed-with-changes",
+          "file": "runs/reels-start-A-teammate-lea-28915--asked-to-stay-undo-or-save/03-stayed-with-changes.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "undone-and-on-cover",
+          "file": "runs/reels-start-A-teammate-lea-28915--asked-to-stay-undo-or-save/04-undone-and-on-cover.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "saved-and-on-cover",
+          "file": "runs/reels-start-A-teammate-lea-28915--asked-to-stay-undo-or-save/05-saved-and-on-cover.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        }
+      ]
+    },
+    {
+      "title": "A teammate undoes a step's changes with Undo changes and brings them back with Redo",
+      "file": "tests/e2e/reels-start.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "hook-changed",
+          "file": "runs/reels-start-A-teammate-und-5cd72--brings-them-back-with-Redo/01-hook-changed.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "undone-with-redo",
+          "file": "runs/reels-start-A-teammate-und-5cd72--brings-them-back-with-Redo/02-undone-with-redo.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "brought-back",
+          "file": "runs/reels-start-A-teammate-und-5cd72--brings-them-back-with-Redo/03-brought-back.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        }
+      ]
+    },
+    {
+      "title": "A teammate plays the reel so far from the small player under the steps",
+      "file": "tests/e2e/reels-start.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "small-player",
+          "file": "runs/reels-start-A-teammate-pla-18cf8-mall-player-under-the-steps/01-small-player.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "playing",
+          "file": "runs/reels-start-A-teammate-pla-18cf8-mall-player-under-the-steps/02-playing.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "dragged-to-end-card",
+          "file": "runs/reels-start-A-teammate-pla-18cf8-mall-player-under-the-steps/03-dragged-to-end-card.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "played-to-the-end",
+          "file": "runs/reels-start-A-teammate-pla-18cf8-mall-player-under-the-steps/04-played-to-the-end.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        }
+      ]
+    },
+    {
+      "title": "A teammate writes what a clip shows and what is said, sets its length and generates it",
+      "file": "tests/e2e/reels-video.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "new-clip",
+          "file": "runs/reels-video-A-teammate-wri-a4f81-its-length-and-generates-it/01-new-clip.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "clip-written",
+          "file": "runs/reels-video-A-teammate-wri-a4f81-its-length-and-generates-it/02-clip-written.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "length-set",
+          "file": "runs/reels-video-A-teammate-wri-a4f81-its-length-and-generates-it/03-length-set.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "clip-generated",
+          "file": "runs/reels-video-A-teammate-wri-a4f81-its-length-and-generates-it/04-clip-generated.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        }
+      ]
+    },
+    {
+      "title": "A teammate mentions a person in a clip and chooses which of their photos are sent",
+      "file": "tests/e2e/reels-video.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "mention-list",
+          "file": "runs/reels-video-A-teammate-men-ae6e6-ch-of-their-photos-are-sent/01-mention-list.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "her-photos-ticked",
+          "file": "runs/reels-video-A-teammate-men-ae6e6-ch-of-their-photos-are-sent/02-her-photos-ticked.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "one-photo-left-out",
+          "file": "runs/reels-video-A-teammate-men-ae6e6-ch-of-their-photos-are-sent/03-one-photo-left-out.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "add-a-photo",
+          "file": "runs/reels-video-A-teammate-men-ae6e6-ch-of-their-photos-are-sent/04-add-a-photo.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "upload-sent-too",
+          "file": "runs/reels-video-A-teammate-men-ae6e6-ch-of-their-photos-are-sent/05-upload-sent-too.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        }
+      ]
+    },
+    {
+      "title": "A teammate hears a clip's lines before generating it",
+      "file": "tests/e2e/reels-video.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "line-written",
+          "file": "runs/reels-video-A-teammate-hea-c2f13--lines-before-generating-it/01-line-written.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "lines-heard",
+          "file": "runs/reels-video-A-teammate-hea-c2f13--lines-before-generating-it/02-lines-heard.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "generated-after-hearing",
+          "file": "runs/reels-video-A-teammate-hea-c2f13--lines-before-generating-it/03-generated-after-hearing.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        }
+      ]
+    },
+    {
+      "title": "A teammate adds a clip that starts where the clip before it ends",
+      "file": "tests/e2e/reels-video.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "last-clip",
+          "file": "runs/reels-video-A-teammate-add-0b024-ere-the-clip-before-it-ends/01-last-clip.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "new-clip-starts-at-end-of-clip-3",
+          "file": "runs/reels-video-A-teammate-add-0b024-ere-the-clip-before-it-ends/02-new-clip-starts-at-end-of-clip-3.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "start-frame-choices",
+          "file": "runs/reels-video-A-teammate-add-0b024-ere-the-clip-before-it-ends/03-start-frame-choices.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "carried-on-clip-made",
+          "file": "runs/reels-video-A-teammate-add-0b024-ere-the-clip-before-it-ends/04-carried-on-clip-made.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        }
+      ]
+    },
+    {
+      "title": "A teammate starts a clip from an image and ends it on an image",
+      "file": "tests/e2e/reels-video.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "start-image-found",
+          "file": "runs/reels-video-A-teammate-sta-0863f-age-and-ends-it-on-an-image/01-start-image-found.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "end-frame-choices",
+          "file": "runs/reels-video-A-teammate-sta-0863f-age-and-ends-it-on-an-image/02-end-frame-choices.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "both-frames-picked",
+          "file": "runs/reels-video-A-teammate-sta-0863f-age-and-ends-it-on-an-image/03-both-frames-picked.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "clip-made-between-images",
+          "file": "runs/reels-video-A-teammate-sta-0863f-age-and-ends-it-on-an-image/04-clip-made-between-images.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        }
+      ]
+    },
+    {
+      "title": "A teammate generates a clip again and looks back at an earlier take",
+      "file": "tests/e2e/reels-video.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "clip-with-three-takes",
+          "file": "runs/reels-video-A-teammate-gen-4ae48-oks-back-at-an-earlier-take/01-clip-with-three-takes.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "fourth-take",
+          "file": "runs/reels-video-A-teammate-gen-4ae48-oks-back-at-an-earlier-take/02-fourth-take.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "earlier-take-shown",
+          "file": "runs/reels-video-A-teammate-gen-4ae48-oks-back-at-an-earlier-take/03-earlier-take-shown.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "back-to-latest",
+          "file": "runs/reels-video-A-teammate-gen-4ae48-oks-back-at-an-earlier-take/04-back-to-latest.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        }
+      ]
+    },
+    {
+      "title": "A teammate moves a clip and sees the clips chained after it out of date until they are made again",
+      "file": "tests/e2e/reels-video.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "three-clips",
+          "file": "runs/reels-video-A-teammate-mov-db1c4-e-until-they-are-made-again/01-three-clips.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "dragging-clip-3-up",
+          "file": "runs/reels-video-A-teammate-mov-db1c4-e-until-they-are-made-again/02-dragging-clip-3-up.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "moved-and-out-of-date",
+          "file": "runs/reels-video-A-teammate-mov-db1c4-e-until-they-are-made-again/03-moved-and-out-of-date.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "one-made-again",
+          "file": "runs/reels-video-A-teammate-mov-db1c4-e-until-they-are-made-again/04-one-made-again.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "all-made-again",
+          "file": "runs/reels-video-A-teammate-mov-db1c4-e-until-they-are-made-again/05-all-made-again.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        }
+      ]
+    },
+    {
+      "title": "A teammate deletes a clip after being asked first",
+      "file": "tests/e2e/reels-video.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "clip-2",
+          "file": "runs/reels-video-A-teammate-del-73b6a-lip-after-being-asked-first/01-clip-2.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "asked-first",
+          "file": "runs/reels-video-A-teammate-del-73b6a-lip-after-being-asked-first/02-asked-first.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "clip-deleted",
+          "file": "runs/reels-video-A-teammate-del-73b6a-lip-after-being-asked-first/03-clip-deleted.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        }
+      ]
+    },
+    {
+      "title": "A teammate picks another video model",
+      "file": "tests/e2e/reels-video.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "kling-by-default",
+          "file": "runs/reels-video-A-teammate-picks-another-video-model/01-kling-by-default.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "models-listed",
+          "file": "runs/reels-video-A-teammate-picks-another-video-model/02-models-listed.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "veo-picked",
+          "file": "runs/reels-video-A-teammate-picks-another-video-model/03-veo-picked.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "fewer-reference-photos",
+          "file": "runs/reels-video-A-teammate-picks-another-video-model/04-fewer-reference-photos.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        }
+      ]
+    },
+    {
+      "title": "A teammate has two people take turns speaking in one clip",
+      "file": "tests/e2e/reels-video.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "two-people-take-turns",
+          "file": "runs/reels-video-A-teammate-has-eec3a--turns-speaking-in-one-clip/01-two-people-take-turns.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        },
+        {
+          "name": "made-in-two-voices",
+          "file": "runs/reels-video-A-teammate-has-eec3a--turns-speaking-in-one-clip/02-made-in-two-voices.png",
+          "screen": "/v2/clients/riverside-roofing/reels/reel-hail"
+        }
+      ]
+    },
+    {
       "title": "An owner makes an invite link for a new member and then revokes it",
       "file": "tests/e2e/team.spec.ts",
       "status": "passed",
