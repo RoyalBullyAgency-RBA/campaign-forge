@@ -172,7 +172,14 @@ async function killedThenFolderDeleted(): Promise<string[]> {
   const dir = clone("deleted");
   const id = await killedCheck(dir);
   unlinkSync(join(dir, "node_modules"));
-  rmSync(dir, { recursive: true, force: true });
+  // The stack's host process, which the kill leaves running, was started from this folder, so on
+  // Windows the folder itself can't go while it runs: removing a worktree there deletes all it
+  // holds and leaves the folder, as this does.
+  try {
+    rmSync(dir, { recursive: true, force: true });
+  } catch (error) {
+    if (existsSync(join(dir, ".stack"))) throw error;
+  }
   await ended(await runUntil(clone("another"), driver("now"), "UP"));
   return leftOf(id);
 }
