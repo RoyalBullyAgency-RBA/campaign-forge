@@ -55,6 +55,7 @@ import {
   REEL_PIXELS,
   REEL_SIZE,
   chainedAfterMove,
+  staleAfter,
   picksProblem,
   PROMPT_RULES,
   refChoices,
@@ -414,7 +415,6 @@ function acceptCheck(c: Client, r: Reel, k: StepKey): { ok: boolean; why?: strin
     if (states.includes("empty")) return { ok: false, why: "Every clip needs a take." };
     if (states.includes("stale")) return { ok: false, why: "A picture a clip starts or ends on changed. Make the marked clips again." };
     if (states.includes("changed")) return { ok: false, why: "A clip changed since its take. Make it again, or undo the changes." };
-    if (states.includes("chained")) return { ok: false, why: "A clip starts from one that's out of date. Make the marked clips again." };
     if (r.video.clips.some((x) => picksProblem(r, c, x))) return { ok: false, why: "A clip needs a picture to start or end on." };
     return { ok: true };
   }
@@ -2029,7 +2029,7 @@ function PickDialog({ open, onOpenChange, title, note, children }: { open: boole
 // A one-shot reel is a list of one. Each clip is what we see and what's said, made and checked on its own,
 // with its takes kept. Drag (or the arrows) to reorder; reordering never needs a clip made again.
 
-const CLIP_LABEL: Record<ClipState, string> = { empty: "No take yet", working: "Making…", made: "Made", changed: "Changed since its take", stale: "Its picture changed", chained: "Starts from a clip that's out of date" };
+const CLIP_LABEL: Record<ClipState, string> = { empty: "No take yet", working: "Making…", made: "Made", changed: "Changed since its take", stale: "Its picture changed" };
 
 // How long a take has been going, counted up each second.
 function Elapsed({ from }: { from?: number }) {
@@ -2430,7 +2430,10 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, lifted, onGrab, onHandleKey, o
   const photoById = (id: string | null) => (id ? framePhotos(r, c).find((x) => x.photo.id === id) ?? null : null);
   const imageName = (id: string | null) => photoById(id)?.photo.name ?? "an image";
   const st0 = startOf(r, k);
-  const startText = st0.kind === "cover" ? `the cover's picture (v${r.steps.frame.accepted?.made ?? 0})` : st0.kind === "previous" ? `the last frame of clip ${i}, take ${r.video.clips[i - 1] ? takeInUse(r.video.clips[i - 1]) : 0}, taken from its video for free` : imageName(st0.id);
+  // The clip before ends on a picked image: this one starts on that image itself, not on a frame of a take.
+  const before = i > 0 ? r.video.clips[i - 1] : null;
+  const pinnedBefore = before && before.end && model.endFrame ? before.end : null;
+  const startText = st0.kind === "cover" ? `the cover's picture (v${r.steps.frame.accepted?.made ?? 0})` : st0.kind === "previous" ? (pinnedBefore ? `${imageName(pinnedBefore)}, the image clip ${i} ends on` : `the last frame of clip ${i}, take ${r.video.clips[i - 1] ? takeInUse(r.video.clips[i - 1]) : 0}, taken from its video for free`) : imageName(st0.id);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   // What each frame slot shows.
@@ -2489,7 +2492,7 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, lifted, onGrab, onHandleKey, o
       const cv = r.cover;
       const pickedCover = framePhotos(r, c).find((x) => x.photo.id === cv.imageId);
       const coverRef: LiveRef | null = cv.source === "image" ? fileRef(pickedCover?.photo.previewUrl) : cv.generatedIds?.[cv.generated ?? 0] ? { generated: cv.generatedIds[cv.generated ?? 0] } : null;
-      const start = st0.kind === "cover" ? coverRef : st0.kind === "previous" ? (prev?.takes ? fileRef(takeFor(r, i - 1, takeInUse(prev)).last) : null) : fileRef(photoById(st0.id)?.photo.previewUrl);
+      const start = st0.kind === "cover" ? coverRef : st0.kind === "previous" ? (pinnedBefore ? fileRef(photoById(pinnedBefore)?.photo.previewUrl) : prev?.takes ? fileRef(takeFor(r, i - 1, takeInUse(prev)).last) : null) : fileRef(photoById(st0.id)?.photo.previewUrl);
       if (!start) {
         log("Real call not made: its starting picture has no file the server can read (an image uploaded in this tab, or a cover made while real calls were off).");
         return;
@@ -2798,7 +2801,7 @@ function ClipCard({ c, r, k, i, n, epoch, frameV, lifted, onGrab, onHandleKey, o
           <AlertDialogHeader>
             <AlertDialogTitle>Delete “{k.name || `Clip ${i + 1}`}”?</AlertDialogTitle>
             <AlertDialogDescription>
-              Its {k.takes ? `${k.takes} take${k.takes === 1 ? "" : "s"}, ` : ""}lines and pictures go with it.{i < n - 1 && r.video.clips[i + 1].start.kind === "previous" ? ` Clip ${i + 2} starts where this one ends, so it will need making again.` : ""}
+              Its {k.takes ? `${k.takes} take${k.takes === 1 ? "" : "s"}, ` : ""}lines and pictures go with it.{staleAfter(r, r.video.clips.filter((x) => x.id !== k.id)).some((x) => x.id === r.video.clips[i + 1]?.id) ? ` Clip ${i + 2} starts where this one ends, so it will need making again.` : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

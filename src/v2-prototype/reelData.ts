@@ -189,60 +189,74 @@ export const clipValues = (r: Reel, k: Clip) => JSON.stringify([k.see, linesValu
 export const spoken = (k: Clip) => k.lines.filter((l) => l.words.trim());
 export const speakersOf = (c: Client, k: Clip) => [...new Set(spoken(k).map((l) => l.speakerId))].map((id) => c.people.find((p) => p.id === id)).filter((p): p is Client["people"][number] => !!p);
 
-// The exact pictures a take starts and ends on: the cover at its version, the clip before at its current take, or an
-// image. Remaking or moving the clip before, or remaking the cover, changes this, so the take shows as out of date.
+// Clips only meet at frames, and each frame has a name: the cover's picture at its version, an image, or the last
+// frame of one take of one clip. A take remembers the frame it started on. Whether it's out of date is that frame
+// compared with the frame the clip starts on now, however many clips there are and whatever was done to them.
+// There is no rule for remaking, moving or deleting a clip: each only changes which frame a clip starts on.
 // Clip 1 always starts from the cover's picture, whatever it held before it was moved there.
 export const takeInUse = (k: Clip) => k.inUse ?? k.takes;
 export const startOf = (r: Reel, k: Clip): StartPick => (r.video.clips[0]?.id === k.id ? { kind: "cover" } : k.start);
-export function picksKey(r: Reel, k: Clip): string {
-  const i = r.video.clips.findIndex((x) => x.id === k.id);
-  const prev = i > 0 ? r.video.clips[i - 1] : null;
-  const st = startOf(r, k);
-  const start = st.kind === "cover" ? `cover@${fingerprint(r, "frame")}` : st.kind === "previous" ? (prev ? `after:${prev.id}@${takeInUse(prev)}` : "after:none") : `image:${st.id}`;
-  return JSON.stringify([start, k.end]);
+// The frame a clip ends on now, or null while nobody can know it.
+// An end image that was picked: that image, whichever take is in use and however often the clip is made again.
+// "Wherever it ends": the last frame of the take in use, so a new take is a new frame.
+export function endFrameOf(r: Reel, k: Clip): string | null {
+  if (k.end !== null && videoModel(r.video.model).endFrame) return k.end ? `image:${k.end}` : null;
+  return k.takes ? `take:${k.id}@${takeInUse(k)}` : null;
 }
+// The frame a clip starts on now.
+export function startFrameOf(r: Reel, k: Clip): string | null {
+  const i = r.video.clips.findIndex((x) => x.id === k.id);
+  const st = startOf(r, k);
+  if (st.kind === "cover") return `cover@${fingerprint(r, "frame")}`;
+  if (st.kind === "image") return `image:${st.id}`;
+  return i > 0 ? endFrameOf(r, r.video.clips[i - 1]) : null;
+}
+export const picksKey = (r: Reel, k: Clip): string => JSON.stringify([startFrameOf(r, k) ?? "none", k.end]);
 
 // Why a clip can't be made yet because of where it starts or ends, if it can't.
 export function picksProblem(r: Reel, c: Client, k: Clip): string | null {
   const i = r.video.clips.findIndex((x) => x.id === k.id);
   const ids = new Set(framePhotos(r, c).map((x) => x.photo.id));
   const st = startOf(r, k);
-  if (st.kind === "previous" && !r.video.clips[i - 1].takes) return `Make clip ${i} first: this one starts where it ends.`;
-  if (st.kind === "previous" && clipState(r, r.video.clips[i - 1]) === "working") return `Clip ${i} is being made. This one starts where it ends.`;
-  if (st.kind === "previous" && clipState(r, r.video.clips[i - 1]) !== "made") return `Make clip ${i} again first: this one starts where it ends.`;
+  // It starts where the clip before ends. That frame is known once the clip before has a take, or at once when
+  // the clip before ends on a picked image.
+  if (st.kind === "previous") {
+    const before = r.video.clips[i - 1];
+    const pinned = before.end !== null && videoModel(r.video.model).endFrame;
+    if (pinned && !before.end) return `Pick the image clip ${i} ends on first: this one starts there.`;
+    if (!pinned && before.working) return `Clip ${i} is being made. This one starts where it ends.`;
+    if (!pinned && !before.takes) return `Make clip ${i} first: this one starts where it ends.`;
+  }
   if (st.kind === "image" && !ids.has(st.id)) return st.id ? "Its starting image is gone. Pick another." : "Pick the image it starts from.";
   if (k.end !== null && !ids.has(k.end)) return k.end ? "Its ending image is gone. Pick another." : "Pick the image it ends on.";
   return null;
 }
 
-// "chained": its own pictures and values are as they were, but the clip it starts from is out of date, so it is too.
-// Nothing marks a clip: this is worked out from what it was made from, so the whole chain shows at once, and putting
-// things back (a drag back, an undo) makes it fine again.
-export type ClipState = "empty" | "working" | "made" | "changed" | "stale" | "chained";
+// Nothing marks a clip. "stale": the frame it starts on, or the image it ends on, isn't the one its take was made
+// from. "changed": what we see, what's said, the length or the model isn't. Putting things back makes it fine again.
+export type ClipState = "empty" | "working" | "made" | "changed" | "stale";
 export function clipState(r: Reel, k: Clip): ClipState {
   if (k.working) return "working";
   if (!k.takes) return "empty";
   if (k.madeFrame !== picksKey(r, k)) return "stale";
   if (k.madeWith !== clipValues(r, k)) return "changed";
-  const i = r.video.clips.findIndex((x) => x.id === k.id);
-  if (i > 0 && startOf(r, k).kind === "previous") {
-    const before = clipState(r, r.video.clips[i - 1]);
-    if (before === "stale" || before === "changed" || before === "chained") return "chained";
-  }
   return "made";
 }
 // Whose voice each speaker in the clip has now. A take's voices remember this, so a voice changed in the Profile shows.
 export const voicesKey = (c: Client, k: Clip) => JSON.stringify(speakersOf(c, k).map((p) => [p.id, p.voiceId]));
 export const voicesChanged = (c: Client, k: Clip) => k.takes > 0 && !k.voicesOff && k.voicesOf !== undefined && k.voicesOf !== voicesKey(c, k);
 
-// Moving a clip changes what comes before it. Takes that start where the clip before ends then need making again.
+// How many clips a new order or a deletion would put out of date: the same comparison of frames, run on the reel as
+// it would be. Nothing here knows what a move or a deletion is.
+export function staleAfter(r: Reel, clips: Clip[]): Clip[] {
+  const after: Reel = { ...r, video: { ...r.video, clips } };
+  return clips.filter((x) => clipState(after, x) === "stale" && clipState(r, x) !== "stale");
+}
 export function chainedAfterMove(r: Reel, from: number, to: number): number {
-  const before = r.video.clips;
-  const after = [...before];
+  const after = [...r.video.clips];
   const [k] = after.splice(from, 1);
   after.splice(to, 0, k);
-  const prevOf = (list: Clip[], id: string) => list[list.findIndex((x) => x.id === id) - 1]?.id ?? null;
-  return after.filter((x) => x.start.kind === "previous" && x.takes > 0 && prevOf(after, x.id) !== prevOf(before, x.id)).length;
+  return staleAfter(r, after).length;
 }
 export const reelSeconds = (r: Reel) => r.video.clips.reduce((a, k) => a + k.seconds, 0);
 // Each line at about 2.6 words a second, plus a short pause around each turn.
