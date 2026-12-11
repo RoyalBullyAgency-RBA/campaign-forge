@@ -9,8 +9,17 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./helpers";
 import { centre, clip, clips, nextClip, openVideo, takeStrip, voiceChangedInProfile } from "./reels-cases.helpers";
 
-// The first journey in a run also waits for the dev server to compile the app on its first page load.
-test.describe.configure({ timeout: 60_000 });
+// In a run of every journey on a busy machine these took 30 to 60 s each, against 5 to 10 s on their own: the dev
+// server answers slowly. So the hail reel is opened once first, as the other Reels files do, and each journey has 90 s.
+test.describe.configure({ timeout: 90_000 });
+
+test.beforeAll(async ({ browser }, info) => {
+  test.setTimeout(120_000);
+  const page = await browser.newPage();
+  await page.goto(new URL("/v2/clients/riverside-roofing/reels/reel-hail", info.project.use.baseURL).href, { timeout: 110_000 });
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 110_000 });
+  await page.close();
+});
 
 test("A teammate redoes the voices on a made clip and keeps its video", async ({ page, shot }) => {
   await openVideo(page);
