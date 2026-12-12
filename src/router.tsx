@@ -19,6 +19,11 @@ export const getRouter = () => {
     scrollRestoration: ({ location }) => shown === undefined || location.state.__TSR_key !== shown,
     // Lets Query own freshness; set caching defaults on the QueryClient, not the router.
     defaultPreloadStaleTime: 0,
+    // A page read again waits for its loaders, so `await router.invalidate()` ends once the page
+    // shows what was saved. The router's default reads a loader again in the background and ends
+    // the await before its answer: every save then said "saved" and closed its card while the
+    // page still showed what was there before, for as long as the read took.
+    defaultStaleReloadMode: "blocking",
   });
   // After the router's own handler, which asks scrollRestoration above first.
   router.subscribe("onRendered", (event) => {
