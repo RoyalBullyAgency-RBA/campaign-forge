@@ -46,6 +46,19 @@ describe("the photo links a tab holds", () => {
     expect(links.held(STEFAN, hoursLater(45))).toEqual(["front"]);
   });
 
+  it("says when the page asks for new links again: an hour before the first one stops working", () => {
+    const links = new PhotoLinks();
+    expect(links.renewAt(STEFAN)).toBeNull();
+    links.linked(STEFAN, [rivet(photo("front", "front-1"))], MORNING);
+    links.linked(STEFAN, [rivet(photo("front", null), photo("waving", "waving-1"))], hoursLater(5));
+    expect(links.renewAt(STEFAN)).toEqual(hoursLater(23));
+    expect(links.held(STEFAN, links.renewAt(STEFAN) ?? MORNING)).toEqual(["waving"]);
+
+    links.linked(STEFAN, [rivet(photo("front", "front-2"), photo("waving", null))], hoursLater(23));
+    expect(links.renewAt(STEFAN)).toEqual(hoursLater(28));
+    expect(links.renewAt({ user: "jordan", client: "riverside" })).toBeNull();
+  });
+
   it("keeps the time a link was first held from when the page shows it again", () => {
     const links = new PhotoLinks();
     links.keep(STEFAN, [{ file: "front", name: "front.png", url: "front-1" }], MORNING);

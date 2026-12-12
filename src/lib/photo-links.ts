@@ -60,6 +60,19 @@ export class PhotoLinks {
   }
 
   /**
+   * When the page asks for new links again: the first moment a link this teammate's page holds for
+   * the client's photos runs into the hour kept spare, or null when it holds none.
+   */
+  renewAt(scope: PhotoScope): Date | null {
+    const prefix = keyOf(scope, "");
+    const expiries = [...this.#held]
+      .filter(([key]) => key.startsWith(prefix))
+      .map(([, link]) => link.expires);
+    if (expiries.length === 0) return null;
+    return new Date(Math.min(...expiries) - SPARE_SECONDS * 1000);
+  }
+
+  /**
    * Each thing with every photo's link: the new ones a read sent, kept from `at`, before the read
    * was asked, and the ones held for the photos it sent none for.
    */

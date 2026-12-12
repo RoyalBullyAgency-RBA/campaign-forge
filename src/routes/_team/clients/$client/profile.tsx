@@ -110,11 +110,47 @@ function useKeptLinks() {
   }, [photoLinks, user, client, people, objects]);
 }
 
+/**
+ * Reads the Profile again, for new links, once a link to a photo the page shows runs into the hour
+ * kept spare, so a tab left open for a day doesn't open an editor on a photo whose link ran out:
+ * then, or as soon as the person comes back to the tab, as a computer that slept fires no timer.
+ */
+function useRenewedLinks() {
+  const router = useRouter();
+  const { who, photoLinks } = Route.useRouteContext();
+  const { client } = Route.useParams();
+  const { people, objects } = Route.useLoaderData();
+  const user = who.signedIn ? who.id : null;
+  useEffect(() => {
+    if (user === null) return;
+    const at = photoLinks.renewAt({ user, client });
+    if (at === null) return;
+    let asked = false;
+    const renew = () => {
+      if (asked || now() < at) return;
+      asked = true;
+      void router.invalidate();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") renew();
+    };
+    const timer = setTimeout(renew, Math.max(0, at.getTime() - now().getTime()));
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", renew);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", renew);
+    };
+  }, [router, photoLinks, user, client, people, objects]);
+}
+
 function Profile() {
   const { page } = Route.useRouteContext();
   const { people, objects } = Route.useLoaderData();
   const { open, show } = useOpenCard();
   useKeptLinks();
+  useRenewedLinks();
   // Only a teammate sees a client's page, and the client's route found it for them.
   if (!page) return null;
   const { client, readAt } = page;
