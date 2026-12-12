@@ -8,5 +8,9 @@ export function routerOptions() {
     scrollRestoration: keepsPlace(),
     // Lets Query own freshness; set caching defaults on the QueryClient, not the router.
     defaultPreloadStaleTime: 0,
+    // A page read again, as router.invalidate() does after every change, is waited for: the router
+    // would otherwise read in the background a page that has data, and be done before the read is,
+    // so what a save says next, "Jordan is now an Owner", showed beside the old role.
+    defaultStaleReloadMode: "blocking" as const,
   };
 }
