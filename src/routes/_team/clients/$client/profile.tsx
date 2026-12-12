@@ -20,6 +20,7 @@ import {
   type FactKey,
 } from "@/lib/business-facts";
 import { APP_NAME } from "@/lib/app-name";
+import { now } from "@/lib/clock";
 import { doubtText, FACT_LABEL } from "@/lib/clients";
 import { showError } from "@/lib/show-error";
 import { cn } from "@/lib/utils";
@@ -45,13 +46,21 @@ type Card = z.infer<typeof CARD>;
 // `?edit=business` opens the Business card, as the Dashboard's "Add details" does.
 export const Route = createFileRoute("/_team/clients/$client/profile")({
   validateSearch: z.object({ edit: CARD.optional().catch(undefined) }),
+  // The photos this tab already holds a link to are read without a new one, so a save that leaves
+  // them as they were doesn't download them again (src/lib/photo-links.ts).
   loader: async ({ context, params }) => {
-    if (!context.page) return { people: [], objects: [] };
+    if (!context.page || !context.who.signedIn) return { people: [], objects: [] };
+    const scope = { user: context.who.id, client: params.client };
+    const at = now();
+    const read = { client: params.client, held: context.photoLinks.held(scope, at) };
     const [people, objects] = await Promise.all([
-      clientPeople({ data: { client: params.client } }),
-      clientObjects({ data: { client: params.client } }),
+      clientPeople({ data: read }),
+      clientObjects({ data: read }),
     ]);
-    return { people, objects };
+    return {
+      people: context.photoLinks.linked(scope, people, at),
+      objects: context.photoLinks.linked(scope, objects, at),
+    };
   },
   head: ({ match }) => ({
     meta: [
@@ -85,10 +94,27 @@ function useOpenCard() {
   return { open, show };
 }
 
+/**
+ * Keeps the links to the photos the page shows, for the next read to reuse: those of a page the
+ * server rendered too, which this tab's loader didn't read.
+ */
+function useKeptLinks() {
+  const { who, photoLinks } = Route.useRouteContext();
+  const { client } = Route.useParams();
+  const { people, objects } = Route.useLoaderData();
+  const user = who.signedIn ? who.id : null;
+  useEffect(() => {
+    if (user === null) return;
+    const shown = [...people, ...objects].flatMap((thing) => thing.photos);
+    photoLinks.keep({ user, client }, shown, now());
+  }, [photoLinks, user, client, people, objects]);
+}
+
 function Profile() {
   const { page } = Route.useRouteContext();
   const { people, objects } = Route.useLoaderData();
   const { open, show } = useOpenCard();
+  useKeptLinks();
   // Only a teammate sees a client's page, and the client's route found it for them.
   if (!page) return null;
   const { client, readAt } = page;

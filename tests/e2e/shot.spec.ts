@@ -1,8 +1,8 @@
 // A screenshot is of a page that has finished changing, photos included: shot() (fixtures.ts)
 // isn't taken while an image on the page is still on its way, or the proof shows blank tiles where
-// a person's photos are. Each read of a Profile signs a new link for every photo, so the browser
-// fetches them all again after every save, and a journey that waits for the text it changed can
-// reach its screenshot before they arrive. This holds a Profile's photos back to show the wait.
+// a person's photos are. A photo arrives after the text around it, as when a Profile first opens
+// or a save adds one, so a journey that waits for the text can reach its screenshot before the
+// photo arrives. This holds a Profile's photos back to show the wait.
 import type { Page, Route } from "@playwright/test";
 
 import { newClient } from "../clients";
@@ -13,10 +13,7 @@ import { photos } from "./files";
 import { expect, test } from "./fixtures";
 import { personCard, signIn } from "./steps";
 
-/**
- * Holds every photo the page asks Storage for until they're let go, after which each goes through.
- * A save reads the Profile again, signing new links, so more can be asked for once they let go.
- */
+/** Holds every photo the page asks Storage for until they're let go, after which each goes through. */
 async function holdPhotos(page: Page) {
   const held: Route[] = [];
   let holding = true;

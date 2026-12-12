@@ -6,15 +6,16 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+import { PHOTO_READ, type LinkedPhoto, type Sent } from "@/lib/photo-links";
 import { KEPT_PHOTOS, PHOTO_ROWS, PHOTOS_MAX, tooManyPhotos } from "@/lib/photos";
 import { OBJECT_NAME_LENGTH } from "@/lib/reference-objects";
 import { failure, success, type Result } from "@/lib/result";
 import { everyRow, maybe, must } from "@/server/db";
-import { keepPhotos, photoLinks, removePhotos, type PhotoRow } from "@/server/photos";
+import { keepPhotos, removePhotos, sentPhotos } from "@/server/photos";
 import { someone } from "@/server/session";
 
 /** An object's photo: where it's kept, the name it was picked with, and a link to it. */
-export type ObjectPhoto = PhotoRow & { url: string };
+export type ObjectPhoto = LinkedPhoto;
 
 /** A reference object as its row on the Profile shows it. */
 export type ReferenceObject = {
@@ -31,8 +32,8 @@ const TOO_MANY_PHOTOS = tooManyPhotos("An object");
 const SAVED_FIRST = "Someone else saved this object first. Reload the page to see their changes.";
 
 export const clientObjects = createServerFn({ method: "GET" })
-  .validator(z.object({ client: z.string() }))
-  .handler(async ({ data }): Promise<ReferenceObject[]> => {
+  .validator(PHOTO_READ)
+  .handler(async ({ data }): Promise<Sent<ReferenceObject>[]> => {
     if (!z.uuid().safeParse(data.client).success) return [];
     const person = await someone();
     const rows = await everyRow(() =>
@@ -43,15 +44,15 @@ export const clientObjects = createServerFn({ method: "GET" })
         .order("added_at")
         .order("id"),
     );
-    const held = rows.map((row) => ({ row, photos: PHOTO_ROWS.parse(row.photos) }));
-    const links = await photoLinks(
+    const photos = await sentPhotos(
       person.db,
-      held.flatMap(({ photos }) => photos.map((photo) => photo.file)),
+      rows.map((row) => PHOTO_ROWS.parse(row.photos)),
+      data.held,
     );
-    return held.map(({ row, photos }) => ({
+    return rows.map((row, at) => ({
       id: row.id,
       name: row.name,
-      photos: photos.map((photo) => ({ ...photo, url: links.get(photo.file) ?? "" })),
+      photos: photos[at] ?? [],
       version: row.version,
     }));
   });

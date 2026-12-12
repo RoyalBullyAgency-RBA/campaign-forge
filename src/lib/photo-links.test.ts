@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+
+import { PHOTO_LINK_SECONDS, PhotoLinks, type SentPhoto } from "./photo-links";
+
+const STEFAN = { user: "stefan", client: "riverside" };
+const MORNING = new Date("2026-03-02T09:00:00Z");
+const hoursLater = (hours: number) => new Date(MORNING.getTime() + hours * 60 * 60 * 1000);
+
+/** Rivet the beaver as a read sends him: with these photos. */
+const rivet = (...photos: SentPhoto[]) => ({ id: "rivet", name: "Rivet the beaver", photos });
+const photo = (file: string, url: string | null): SentPhoto => ({ file, name: `${file}.png`, url });
+
+describe("the photo links a tab holds", () => {
+  it("lasts as long as Storage's link does", () => {
+    expect(PHOTO_LINK_SECONDS).toBe(24 * 60 * 60);
+  });
+
+  it("holds the links a read sent, and fills in the ones it sent none for", () => {
+    const links = new PhotoLinks();
+    expect(links.held(STEFAN, MORNING)).toEqual([]);
+    links.linked(STEFAN, [rivet(photo("front", "front-1"), photo("waving", "waving-1"))], MORNING);
+    expect(links.held(STEFAN, hoursLater(1))).toEqual(["front", "waving"]);
+
+    const again = links.linked(
+      STEFAN,
+      [rivet(photo("waving", null), photo("front", null), photo("hard-hat", "hard-hat-1"))],
+      hoursLater(1),
+    );
+    expect(again).toEqual([
+      rivet(
+        photo("waving", "waving-1"),
+        photo("front", "front-1"),
+        photo("hard-hat", "hard-hat-1"),
+      ),
+    ]);
+  });
+
+  it("asks for a new link an hour before one stops working, and holds the new one", () => {
+    const links = new PhotoLinks();
+    links.linked(STEFAN, [rivet(photo("front", "front-1"))], MORNING);
+    expect(links.held(STEFAN, hoursLater(22.9))).toEqual(["front"]);
+    expect(links.held(STEFAN, hoursLater(23))).toEqual([]);
+
+    const renewed = links.linked(STEFAN, [rivet(photo("front", "front-2"))], hoursLater(23));
+    expect(renewed).toEqual([rivet(photo("front", "front-2"))]);
+    expect(links.held(STEFAN, hoursLater(45))).toEqual(["front"]);
+  });
+
+  it("keeps the time a link was first held from when the page shows it again", () => {
+    const links = new PhotoLinks();
+    links.keep(STEFAN, [{ file: "front", name: "front.png", url: "front-1" }], MORNING);
+    links.keep(STEFAN, [{ file: "front", name: "front.png", url: "front-1" }], hoursLater(20));
+    expect(links.held(STEFAN, hoursLater(23))).toEqual([]);
+  });
+
+  it("reuses a link only for the teammate and the client it was signed for", () => {
+    const links = new PhotoLinks();
+    links.linked(STEFAN, [rivet(photo("front", "front-1"))], MORNING);
+    expect(links.held({ user: "jordan", client: "riverside" }, MORNING)).toEqual([]);
+    expect(links.held({ user: "stefan", client: "lakeview" }, MORNING)).toEqual([]);
+    expect(() =>
+      links.linked({ user: "jordan", client: "riverside" }, [rivet(photo("front", null))], MORNING),
+    ).toThrow("No link is held for the photo front.png.");
+  });
+});

@@ -1,7 +1,9 @@
 // The photos' files of people and reference objects, kept in Storage's photos bucket under their
-// client's id, and a link signed for each, as a Profile reads them. Only teammates reach the bucket
-// (supabase/migrations/).
+// client's id, and a link signed for each, as a Profile reads them, but for the ones the page
+// already holds a link to (src/lib/photo-links.ts). Only teammates reach the bucket
+// (supabase/migrations/), and a link is signed as the teammate reading.
 import { headOf } from "@/lib/brand";
+import { PHOTO_LINK_SECONDS, type PhotoRow, type SentPhoto } from "@/lib/photo-links";
 import { asPhoto, photoName } from "@/lib/photos";
 import { failure, success, type Result } from "@/lib/result";
 
@@ -9,21 +11,32 @@ import { must, ok, type Db } from "./db";
 
 const BUCKET = "photos";
 
-/** How long a link to a photo, signed for one read of a Profile, keeps working. */
-const LINK_SECONDS = 24 * 60 * 60;
-
-/** A photo as a row holds it: where its file is kept, and the name it was picked with. */
-export type PhotoRow = { file: string; name: string };
-
-/** A link signed for each of these photos' files, by file. */
-export async function photoLinks(db: Db, files: string[]): Promise<Map<string, string>> {
-  const signed = await Promise.all(
-    files.map(async (file) => {
-      const link = must(await db.storage.from(BUCKET).createSignedUrl(file, LINK_SECONDS));
-      return [file, link.signedUrl] as const;
-    }),
+/**
+ * Each group of photos, as a read sends them: a link signed for each photo but those whose files
+ * the page says it already holds a link to, which are sent with none, and aren't signed again.
+ */
+export async function sentPhotos(
+  db: Db,
+  groups: PhotoRow[][],
+  held: readonly string[],
+): Promise<SentPhoto[][]> {
+  const kept = new Set(held);
+  const files = new Set(groups.flat().map((photo) => photo.file));
+  const signed = new Map(
+    await Promise.all(
+      [...files]
+        .filter((file) => !kept.has(file))
+        .map(async (file) => {
+          const link = must(
+            await db.storage.from(BUCKET).createSignedUrl(file, PHOTO_LINK_SECONDS),
+          );
+          return [file, link.signedUrl] as const;
+        }),
+    ),
   );
-  return new Map(signed);
+  return groups.map((photos) =>
+    photos.map((photo) => ({ ...photo, url: signed.get(photo.file) ?? null })),
+  );
 }
 
 /** Keeps a photo's file under its client, and says where. */

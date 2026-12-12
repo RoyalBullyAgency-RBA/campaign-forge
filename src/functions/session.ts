@@ -26,7 +26,15 @@ export type Me = {
 /** Who is on this page: nobody, an account that isn't on the team, or a teammate. */
 export type Who =
   | { signedIn: false }
-  | { signedIn: true; email: string; me: Me | null; sidebarShown: boolean; timeZone: string };
+  | {
+      signedIn: true;
+      /** Their account's id. */
+      id: string;
+      email: string;
+      me: Me | null;
+      sidebarShown: boolean;
+      timeZone: string;
+    };
 
 /** The cookie the frame keeps the sidebar's state in, so the page comes from the server as it was left. */
 export const SIDEBAR_COOKIE = "cc-sidebar";
@@ -51,6 +59,7 @@ export const whoAmI = createServerFn({ method: "GET" }).handler(async (): Promis
   );
   return {
     signedIn: true,
+    id: person.id,
     email: person.email,
     me: row ? { ...row, email: person.email, newEmail: person.newEmail } : null,
     sidebarShown: getCookie(SIDEBAR_COOKIE) !== "hidden",

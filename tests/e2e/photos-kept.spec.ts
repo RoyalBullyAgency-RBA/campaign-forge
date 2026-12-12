@@ -73,6 +73,7 @@ test("An owner saves a Profile without downloading unchanged photos again", asyn
   const cricket = objectRow(page, "Roof cricket");
   await photosShown(rivet, ["rivet-front.png", "rivet-waving.png", "rivet-on-roof.png"]);
   await photosShown(cricket, ["cricket-front.png", "cricket-side.png"]);
+  await section(page, "People").getByRole("heading", { name: "People" }).scrollIntoViewIfNeeded();
   await shot("profile-with-photos");
 
   // A save of the business reads the whole Profile again: no photo on it changed.
@@ -98,7 +99,7 @@ test("An owner saves a Profile without downloading unchanged photos again", asyn
     editor.getByRole("button", { name: "Add photos", exact: true }),
     photos("rivet-hard-hat.png"),
   );
-  await expect(editor.getByRole("button", { name: /^Remove / })).toHaveCount(3);
+  await expect(editor.getByRole("figure")).toHaveCount(3);
   await editor.getByRole("button", { name: "Add photos", exact: true }).scrollIntoViewIfNeeded();
   await shot("photo-swapped");
   const afterPerson = watchPhotos(page);
