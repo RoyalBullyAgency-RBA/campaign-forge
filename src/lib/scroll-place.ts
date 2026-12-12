@@ -20,7 +20,9 @@ import type { ParsedLocation } from "@tanstack/router-core";
 export function keepsPlace(): (opts: { location: ParsedLocation }) => boolean {
   let shown: string | undefined;
   return ({ location }) => {
-    document.dispatchEvent(new Event("scroll"));
+    // The server asks too, whether to send the first page a script that restores its place, and
+    // has no page to tell.
+    if (typeof document !== "undefined") document.dispatchEvent(new Event("scroll"));
     const key = location.state.__TSR_key;
     const again = shown !== undefined && key === shown;
     shown = key;
