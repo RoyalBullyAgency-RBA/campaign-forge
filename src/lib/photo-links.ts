@@ -75,8 +75,18 @@ export class PhotoLinks {
   /**
    * Each thing with every photo's link: the new ones a read sent, kept from `at`, before the read
    * was asked, and the ones held for the photos it sent none for.
+   *
+   * A read asked at `at` sends a new link for every photo it shows that `held` didn't name at `at`,
+   * so a link it didn't name then is one no read can use again: its photo was removed, or the read
+   * brings a new link for it. Those are dropped first, so every link held after a read is good past
+   * `at`, and `renewAt` always moves on after the read it asked for.
    */
   linked<T extends { photos: SentPhoto[] }>(scope: PhotoScope, sent: T[], at: Date): Linked<T>[] {
+    const good = new Set(this.held(scope, at));
+    const prefix = keyOf(scope, "");
+    for (const key of [...this.#held.keys()]) {
+      if (key.startsWith(prefix) && !good.has(key.slice(prefix.length))) this.#held.delete(key);
+    }
     return sent.map((thing) => ({
       ...thing,
       photos: thing.photos.map((photo) => ({ ...photo, url: this.#link(scope, photo, at) })),

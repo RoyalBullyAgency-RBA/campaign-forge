@@ -75,4 +75,21 @@ describe("the photo links a tab holds", () => {
       links.linked({ user: "jordan", client: "riverside" }, [rivet(photo("front", null))], MORNING),
     ).toThrow("No link is held for the photo front.png.");
   });
+  it("drops a link to a photo a read no longer shows once the link runs into the spare hour", () => {
+    const links = new PhotoLinks();
+    const hardHat = { id: "hard-hat", name: "Hard hat", photos: [photo("hat", "hat-1")] };
+    links.linked(STEFAN, [rivet(photo("front", "front-1"))], MORNING);
+    links.linked(STEFAN, [hardHat], hoursLater(5));
+
+    // The people's read at the renewal doesn't touch the object's link, which is still good.
+    links.linked(STEFAN, [rivet()], hoursLater(23));
+    expect(links.held(STEFAN, hoursLater(23))).toEqual(["hat"]);
+    const objects = links.linked(
+      STEFAN,
+      [{ ...hardHat, photos: [photo("hat", null)] }],
+      hoursLater(23),
+    );
+    expect(objects).toEqual([hardHat]);
+    expect(links.renewAt(STEFAN)).toEqual(hoursLater(28));
+  });
 });
