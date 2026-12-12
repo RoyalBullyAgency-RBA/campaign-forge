@@ -103,3 +103,55 @@ export async function keepGenerated(
   );
   return file;
 }
+
+/**
+ * Lettering for a reel's hook, as it's kept: generated, with the words painted in it, the look
+ * described, the picture sent with it and what it cost, or uploaded, with the name it was picked
+ * with.
+ */
+export type HookKept =
+  | {
+      source: "generated";
+      words: string;
+      look: string;
+      picture: NonNullable<Json>;
+      generation: string;
+      dollars: number;
+    }
+  | { source: "uploaded"; name: string };
+
+/**
+ * Keeps lettering for this reel's hook, under the reel, listed as its file first so it goes with
+ * the reel, and then as its hook's lettering, with where it came from. Where it's kept.
+ */
+export async function keepHook(
+  db: Db,
+  reel: string,
+  image: { bytes: ArrayBuffer | Blob; type: string },
+  kept: HookKept,
+): Promise<string> {
+  const file = `${reel}/${crypto.randomUUID()}`;
+  must(await db.from("reel_files").insert({ file, reel_id: reel }).select("file").single());
+  must(await db.storage.from(BUCKET).upload(file, image.bytes, { contentType: image.type }));
+  must(
+    await db
+      .from("reel_hooks")
+      .insert(
+        kept.source === "generated"
+          ? {
+              file,
+              reel_id: reel,
+              source: kept.source,
+              words: kept.words,
+              look: kept.look,
+              picture: kept.picture,
+              generation: kept.generation,
+              cost_dollars: kept.dollars,
+            }
+          : { file, reel_id: reel, source: kept.source, name: kept.name },
+      )
+      .select("file")
+      .single(),
+  );
+  return file;
+}

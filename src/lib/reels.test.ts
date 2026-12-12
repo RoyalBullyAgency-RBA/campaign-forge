@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { NO_HOOK } from "./hook-layer";
+
 import {
   coverDrafted,
   coverMissing,
@@ -131,15 +133,36 @@ describe("a cover's picture in its frame", () => {
   });
 
   it("is a draft once its picture or how it sits differs from what was saved", () => {
-    const saved: Cover = { picture: DALE, crop: { x: 20, y: 50, zoom: 1.3 } };
-    expect(coverDrafted({ picture: { ...DALE }, crop: { ...saved.crop } }, saved)).toBe(false);
+    const saved: Cover = { picture: DALE, crop: { x: 20, y: 50, zoom: 1.3 }, hook: NO_HOOK };
+    expect(
+      coverDrafted({ picture: { ...DALE }, crop: { ...saved.crop }, hook: { ...NO_HOOK } }, saved),
+    ).toBe(false);
     expect(coverDrafted({ ...saved, picture: PORCH }, saved)).toBe(true);
     expect(coverDrafted({ ...saved, crop: { ...saved.crop, zoom: 1.35 } }, saved)).toBe(true);
     expect(coverDrafted(NO_COVER, NO_COVER)).toBe(false);
   });
 
-  it("needs a picture before it can be saved", () => {
+  it("is a draft once its hook is moved, resized, restyled, given other lettering or switched off", () => {
+    const hook = { ...NO_HOOK, generated: "reel/look-1" };
+    const saved: Cover = { picture: DALE, crop: NO_CROP, hook };
+    for (const changed of [
+      { ...hook, x: 51 },
+      { ...hook, y: 40 },
+      { ...hook, size: 86 },
+      { ...hook, look: "Big bold white letters" },
+      { ...hook, generated: "reel/look-2" },
+      { ...hook, source: "upload" as const },
+      { ...hook, uploaded: "reel/free-roof-check" },
+      { ...hook, on: false },
+    ]) {
+      expect(coverDrafted({ ...saved, hook: changed }, saved), JSON.stringify(changed)).toBe(true);
+    }
+    // Moved and moved back is the same hook.
+    expect(coverDrafted({ ...saved, hook: { ...hook, x: 50 } }, saved)).toBe(false);
+  });
+
+  it("needs a picture before it can be saved, whether or not its hook has lettering", () => {
     expect(coverMissing(NO_COVER)).toBe("Needs a picture.");
-    expect(coverMissing({ picture: PORCH, crop: NO_CROP })).toBeNull();
+    expect(coverMissing({ picture: PORCH, crop: NO_CROP, hook: NO_HOOK })).toBeNull();
   });
 });

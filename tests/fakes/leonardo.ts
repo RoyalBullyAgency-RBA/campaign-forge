@@ -33,12 +33,16 @@ const COST = "0.2093";
 /** A picture as a journey gives it: its type and bytes. */
 export type FakePicture = { mimeType: string; buffer: Buffer };
 
-/** What the app asked Leonardo to make: the model, the prompt, the size and the photos sent. */
+/**
+ * What the app asked Leonardo to make: the model, the prompt, the size, whether it's see-through,
+ * and the photos sent.
+ */
 export type Asked = {
   model: string;
   prompt: string;
   width: number;
   height: number;
+  transparency: boolean;
   /** Each reference photo, by the name of the file the app sent, in order, and its strength. */
   references: { photo: string; strength: string | null }[];
 };
@@ -106,6 +110,8 @@ const GENERATE = z.object({
     width: z.number().int(),
     height: z.number().int(),
     quantity: z.number().int(),
+    // Only GPT Image takes it: it makes the picture's background see-through.
+    transparency: z.boolean().optional(),
     guidances: z
       .object({
         image_reference: z.array(
@@ -157,6 +163,10 @@ async function generate(request: IncomingMessage, response: ServerResponse) {
     refuse(response, 400, `Model ${model} not found.`);
     return;
   }
+  if (parameters.transparency !== undefined && !model.startsWith("openai/")) {
+    refuse(response, 400, `${model} doesn't take transparency.`);
+    return;
+  }
   const references = parameters.guidances?.image_reference ?? [];
   if (references.length > most) {
     refuse(response, 400, `${model} takes at most ${most} image references.`);
@@ -176,6 +186,7 @@ async function generate(request: IncomingMessage, response: ServerResponse) {
     prompt: parameters.prompt,
     width: parameters.width,
     height: parameters.height,
+    transparency: parameters.transparency ?? false,
     references: sent,
   });
   if (account.refusal !== null) {

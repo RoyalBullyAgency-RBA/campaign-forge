@@ -3,6 +3,7 @@
 // own users.
 import { describe, expect, it } from "vitest";
 
+import { NO_HOOK } from "@/lib/hook-layer";
 import { deleteReelAndFiles } from "@/server/reels";
 
 import { newUser, type TestUser } from "../support/database";
@@ -130,6 +131,7 @@ describe("a client's reels", () => {
         saved: {
           picture: { from: "profile", file: `${client}/00000000-0000-4000-8000-0000000000d1` },
           crop: { x: 50, y: 50, zoom: 1 },
+          hook: NO_HOOK,
         },
         version: 2,
       })

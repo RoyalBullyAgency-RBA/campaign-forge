@@ -1,13 +1,14 @@
 // A client's Reels: the list of them, one reel with its five steps as they were saved, starting
-// one, saving its words and its cover, uploading an image for its cover or generating one, and
-// deleting it. Any teammate does each of them; the database holds who may, and refuses a step's
+// one, saving its words and its cover, uploading an image for its cover or generating one,
+// generating or uploading the lettering for its hook, and deleting it. Any teammate does each of them; the database holds who may, and refuses a step's
 // save made over a version someone else has already saved over (supabase/migrations/).
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { now } from "@/lib/clock";
 import type { Json } from "@/database.types";
-import { asPhoto, PHOTO_ROWS, photoName } from "@/lib/photos";
+import { letteringPrompt, LOOK_LENGTH, type Hook } from "@/lib/hook-layer";
+import { asPhoto, PHOTO_BYTES, PHOTO_ROWS, photoName, photoType } from "@/lib/photos";
 import {
   IMAGE_MODEL,
   MOST_PHOTOS,
@@ -21,6 +22,7 @@ import {
 import {
   COVER,
   GENERATED,
+  hookLookName,
   generatedName,
   isFinished,
   reelTitle,
@@ -38,8 +40,8 @@ import { headOf } from "@/lib/brand";
 import { failure, success, type Result } from "@/lib/result";
 import { everyRow, maybe, must, type Db } from "@/server/db";
 import { photoLinks } from "@/server/photos";
-import { deleteReelAndFiles, keepGenerated, keepUpload, reelLinks } from "@/server/reels";
-import { madePicture, referencePhoto } from "@/server/services/leonardo";
+import { deleteReelAndFiles, keepGenerated, keepHook, keepUpload, reelLinks } from "@/server/reels";
+import { madeLettering, madePicture, referencePhoto } from "@/server/services/leonardo";
 import { someone } from "@/server/session";
 
 /**
@@ -75,6 +77,21 @@ export type Made = {
   references: string[];
 };
 
+/**
+ * Lettering for a reel's hook: generated, named Look 1 and on in the order made, with the hook's
+ * words painted in it and the look described; or uploaded, named as it was picked. And a link to it.
+ */
+export type HookLettering = {
+  file: string;
+  source: "generated" | "uploaded";
+  name: string;
+  /** The words painted in it, when it was generated. */
+  words: string | null;
+  /** The look described for it, when it was generated. */
+  look: string | null;
+  url: string;
+};
+
 /** One reel as its page shows it, from what was saved, and the time it was read at. */
 export type ReelPage = {
   readAt: string;
@@ -87,6 +104,8 @@ export type ReelPage = {
   holders: Holder[];
   /** The pictures generated for the reel, the first made first. */
   made: Made[];
+  /** The lettering made for the reel's hook, the first made first. */
+  hooks: HookLettering[];
   reel: {
     id: string;
     editedAt: string;
@@ -237,6 +256,42 @@ async function madeFor(db: Db, reel: string): Promise<Made[]> {
   });
 }
 
+/** A hook's lettering, before its link is signed. */
+type HookRow = Omit<HookLettering, "url">;
+
+/** The lettering made for this reel's hook, the first made first, each generated one named Look N. */
+async function hooksFor(db: Db, reel: string): Promise<HookRow[]> {
+  const rows = await everyRow(() =>
+    db
+      .from("reel_hooks")
+      .select("file, source, name, words, look", { count: "exact" })
+      .eq("reel_id", reel)
+      .order("made_at")
+      .order("file"),
+  );
+  let looks = 0;
+  return rows.map((row): HookRow => {
+    const source = z.enum(["generated", "uploaded"]).parse(row.source);
+    if (source === "generated") looks += 1;
+    return {
+      file: row.file,
+      source,
+      name: source === "generated" ? hookLookName(looks - 1) : (row.name ?? ""),
+      words: row.words,
+      look: row.look,
+    };
+  });
+}
+
+/** This lettering, each with a link signed to it. */
+async function withHookLinks(db: Db, rows: HookRow[]): Promise<HookLettering[]> {
+  const links = await reelLinks(
+    db,
+    rows.map((row) => row.file),
+  );
+  return rows.map((row) => ({ ...row, url: links.get(row.file) ?? "" }));
+}
+
 /** These pictures, each with a link signed to it. */
 async function withLinks(db: Db, pictures: Usable[]): Promise<Picture[]> {
   const files = (from: PictureRef["from"]) =>
@@ -326,17 +381,22 @@ export const reelPage = createServerFn({ method: "GET" })
       savedAt: steps[step].saved_at,
       savedBy: steps[step].saved_by_name,
     });
-    const [usable, holders, made] = await Promise.all([
+    const [usable, holders, made, hookRows] = await Promise.all([
       usablePictures(person.db, data.client, row.id),
       holdersOf(person.db, data.client),
       madeFor(person.db, row.id),
+      hooksFor(person.db, row.id),
     ]);
-    const pictures = await withLinks(person.db, usable);
+    const [pictures, hooks] = await Promise.all([
+      withLinks(person.db, usable),
+      withHookLinks(person.db, hookRows),
+    ]);
     return {
       readAt: now().toISOString(),
       pictures,
       holders: holders.map(({ kind, id, name, photos }) => ({ kind, id, name, photos })),
       made,
+      hooks,
       reel: {
         id: row.id,
         editedAt: row.edited_at,
@@ -416,6 +476,13 @@ export const saveWords = createServerFn({ method: "POST" })
 /** What a cover's save is told when its picture was taken off the Profile since it was picked. */
 const PICTURE_GONE = "That picture is no longer on the Profile. Pick another.";
 
+/** Whether the lettering a hook uses is this reel's own, each of the kind its slot holds. */
+function hookIsTheReels(hook: Hook, hooks: HookRow[]): boolean {
+  const has = (file: string | null, source: HookRow["source"]) =>
+    file === null || hooks.some((one) => one.file === file && one.source === source);
+  return has(hook.generated, "generated") && has(hook.uploaded, "uploaded");
+}
+
 /**
  * Saves the cover: one of the pictures this reel can use, and how it sits in the frame. Refused
  * when a teammate saved the cover first, and when the picture is no longer one it can use.
@@ -428,9 +495,15 @@ export const saveCover = createServerFn({ method: "POST" })
       await person.db.from("reels").select("client_id").eq("id", data.reel).maybeSingle(),
     );
     if (!reel) throw new Error("Someone else deleted this reel.");
-    const usable = await usablePictures(person.db, reel.client_id, data.reel);
+    const [usable, hooks] = await Promise.all([
+      usablePictures(person.db, reel.client_id, data.reel),
+      hooksFor(person.db, data.reel),
+    ]);
     if (!usable.some((picture) => samePicture(picture.ref, data.cover.picture))) {
       return failure(PICTURE_GONE);
+    }
+    if (!hookIsTheReels(data.cover.hook, hooks)) {
+      throw new Error("The hook's lettering isn't this reel's.");
     }
     return saveStep(person.db, data.reel, "cover", data.version, data.cover);
   });
@@ -565,6 +638,116 @@ export const generatePicture = createServerFn({ method: "POST" })
     const [linked] = await withLinks(person.db, [usable]);
     if (!linked) throw new Error("The picture has no link.");
     return success({ picture: linked, made: mine });
+  });
+
+/** Why lettering for the hook is refused before Leonardo is asked: there's no picture to fit. */
+const NO_PICTURE = "Pick or make the picture first: the hook is made to fit it.";
+
+/** A picture's bytes and type, from the bucket it's kept in. */
+async function pictureBytes(db: Db, picture: PictureRef): Promise<Blob> {
+  const bucket = picture.from === "profile" ? "photos" : "reels";
+  return must(await db.storage.from(bucket).download(picture.file));
+}
+
+/**
+ * Generates lettering for this reel's hook: its saved words, in the look described, on GPT Image 2.6
+ * with transparency on, with the cover's picture sent so its colours fit. Kept as the reel's hook
+ * lettering, named Look N. Refused, and nothing asked of Leonardo, when a teammate saved the cover
+ * after it was read, or the picture is no longer one the cover can use; Leonardo's own words when
+ * it refuses or fails, which costs nothing.
+ */
+export const generateHook = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      reel: z.uuid(),
+      version: z.number().int(),
+      picture: COVER.shape.picture,
+      look: z.string().max(LOOK_LENGTH),
+    }),
+  )
+  .handler(async ({ data }): Promise<Result<HookLettering, SavedFirst | string>> => {
+    const person = await someone();
+    const reel = maybe(
+      await person.db.from("reels").select("client_id").eq("id", data.reel).maybeSingle(),
+    );
+    if (!reel) throw new Error("Someone else deleted this reel.");
+    const steps = await everyRow(() =>
+      person.db
+        .from("reel_steps")
+        .select(STEP_COLUMNS, { count: "exact" })
+        .eq("reel_id", data.reel)
+        .order("step"),
+    );
+    if (byStep(steps).cover.version !== data.version) {
+      return failure(await savedFirst(person.db, data.reel, "cover"));
+    }
+    const words = wordsIn(steps);
+    if (!words) throw new Error("The hook's words aren't saved yet.");
+    const usable = await usablePictures(person.db, reel.client_id, data.reel);
+    if (!usable.some((picture) => samePicture(picture.ref, data.picture))) {
+      return failure(NO_PICTURE);
+    }
+    const picture = await pictureBytes(person.db, data.picture);
+    const sent = await referencePhoto({ type: picture.type, bytes: picture });
+    const look = data.look.trim();
+    const made = await madeLettering({ prompt: letteringPrompt(words.hook, look), picture: sent });
+    if (!made.ok) return made;
+    const file = await keepHook(
+      person.db,
+      data.reel,
+      { bytes: made.value.bytes, type: made.value.type },
+      {
+        source: "generated",
+        words: words.hook.trim(),
+        look,
+        picture: data.picture,
+        generation: made.value.generation,
+        dollars: made.value.dollars,
+      },
+    );
+    return success(await hookKept(person.db, data.reel, file));
+  });
+
+/** Lettering just kept for this reel's hook, named as the reel's lettering names it, with its link. */
+async function hookKept(db: Db, reel: string, file: string): Promise<HookLettering> {
+  const mine = (await hooksFor(db, reel)).find((one) => one.file === file);
+  if (!mine) throw new Error("The lettering just kept isn't among the reel's.");
+  const [linked] = await withHookLinks(db, [mine]);
+  if (!linked) throw new Error("The lettering has no link.");
+  return linked;
+}
+
+/**
+ * What kind of see-through image a picked file is, from its name, its size and its first bytes: a
+ * PNG or a WebP. Or what the person is told when it can't be a hook's lettering.
+ */
+function asSeeThrough(name: string, size: number, head: Uint8Array): Result<string> {
+  const type = photoType(head);
+  if (type !== "image/png" && type !== "image/webp") {
+    return failure(`${name} can't be see-through. A hook image is a PNG or WebP.`);
+  }
+  if (size > PHOTO_BYTES)
+    return failure(`${name} is larger than 10 MB. A hook image is at most 10 MB.`);
+  return success(type);
+}
+
+/**
+ * Keeps a see-through image as lettering for this reel's hook. The lettering, or what the person
+ * is told when the file can't be one.
+ */
+export const uploadHook = createServerFn({ method: "POST" })
+  .validator(UPLOAD_FORM)
+  .handler(async ({ data }): Promise<Result<HookLettering>> => {
+    const person = await someone();
+    const type = asSeeThrough(data.image.name, data.image.size, await headOf(data.image));
+    if (!type.ok) return type;
+    const file = await keepHook(
+      person.db,
+      data.reel,
+      { bytes: data.image, type: type.value },
+      { source: "uploaded", name: photoName(data.image.name) },
+    );
+    return success(await hookKept(person.db, data.reel, file));
   });
 
 export const deleteReel = createServerFn({ method: "POST" })

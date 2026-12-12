@@ -1,5 +1,6 @@
 // The one door to Leonardo: a picture made from a prompt by one of its image models, with reference
-// photos sent first as its init images. Sending a photo costs nothing; a picture costs what
+// photos sent first as its init images, and a hook's lettering, made by GPT Image 2.6 on a
+// see-through background with the cover's picture sent so its colours fit. Sending a photo costs nothing; a picture costs what
 // Leonardo says when it's asked for, and nothing when it's refused or fails. Leonardo is only ever
 // asked from the server, with the agency's key, which never reaches a browser. Leonardo calls no
 // one back for a picture, so the door asks how it's going until it's made. Tests and
@@ -131,7 +132,6 @@ const waitFor = (ms: number) =>
  * refused or failed to make it, which costs nothing. Throws when Leonardo can't be reached.
  */
 export async function madePicture(ask: PictureAsk): Promise<Result<MadePicture>> {
-  const { LEONARDO_URL, LEONARDO_API_KEY } = leonardoEnv();
   const model = MODELS[ask.model];
   const parameters: Record<string, unknown> = {
     ...PICTURE_SIZE,
@@ -147,10 +147,42 @@ export async function madePicture(ask: PictureAsk): Promise<Result<MadePicture>>
       })),
     };
   }
+  return generated(model.id, parameters, "picture");
+}
+
+/** What a hook's lettering is asked for with: the prompt, and the cover's picture's id. */
+export type LetteringAsk = { prompt: string; picture: string };
+
+/**
+ * A hook's lettering Leonardo made for this ask: GPT Image 2.6 with transparency on, at the cover's
+ * size, with the cover's picture as a reference so its colours fit, as a PNG. Or Leonardo's own
+ * words for why it refused or failed to make it, which costs nothing. Throws when Leonardo can't be
+ * reached.
+ */
+export async function madeLettering(ask: LetteringAsk): Promise<Result<MadePicture>> {
+  const parameters: Record<string, unknown> = {
+    ...PICTURE_SIZE,
+    quantity: 1,
+    prompt: ask.prompt,
+    quality: "MEDIUM",
+    transparency: true,
+    prompt_enhance: "OFF",
+    guidances: { image_reference: [{ image: { id: ask.picture, type: "UPLOADED" } }] },
+  };
+  return generated(MODELS["gpt-image-2.6"].id, parameters, "hook");
+}
+
+/** One image made by this model with these parameters, asked for and then waited on until made. */
+async function generated(
+  model: string,
+  parameters: Record<string, unknown>,
+  what: "picture" | "hook",
+): Promise<Result<MadePicture>> {
+  const { LEONARDO_URL, LEONARDO_API_KEY } = leonardoEnv();
   const asked = await fetch(new URL("/api/rest/v2/generations", LEONARDO_URL), {
     method: "POST",
     headers: headers(LEONARDO_API_KEY),
-    body: JSON.stringify({ model: model.id, public: false, parameters }),
+    body: JSON.stringify({ model, public: false, parameters }),
     signal: AbortSignal.timeout(WAIT_MS),
   });
   const said = await asked.text();
@@ -168,7 +200,7 @@ export async function madePicture(ask: PictureAsk): Promise<Result<MadePicture>>
       }),
     ).generations_by_pk;
     if (now.status === "FAILED") {
-      return failure("Leonardo couldn't make this picture. Nothing was charged.");
+      return failure(`Leonardo couldn't make this ${what}. Nothing was charged.`);
     }
     const image = now.generated_images[0];
     if (now.status === "COMPLETE" && image) {
@@ -184,7 +216,7 @@ export async function madePicture(ask: PictureAsk): Promise<Result<MadePicture>>
     }
     await waitFor(ASK_EVERY_MS);
   }
-  throw new Error(`Leonardo hadn't made picture ${started.generationId} after five minutes.`);
+  throw new Error(`Leonardo hadn't made ${what} ${started.generationId} after five minutes.`);
 }
 
 /** Text as JSON, or null when it isn't any. */

@@ -26,18 +26,22 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
   deleteReel,
+  generateHook,
   generatePicture,
   reelPage,
   saveCover,
   saveWords,
   uploadForm,
+  uploadHook,
   uploadPicture,
+  type HookLettering,
   type Made,
   type Picture,
   type ReelPage,
   type SavedFirst,
 } from "@/functions/reels";
 import { APP_NAME } from "@/lib/app-name";
+import { letteringOf, type Hook } from "@/lib/hook-layer";
 import {
   coverDrafted,
   coverMissing,
@@ -70,6 +74,7 @@ import { useTimeZone } from "@/ui/me-context";
 import { HELP } from "@/ui/page";
 import { GeneratePicture, type PictureAsk } from "@/ui/picture-prompt";
 import { CropFrame, CroppedImage, PicturePicker } from "@/ui/reel-cover";
+import { HookLayer, HookPanel } from "@/ui/reel-hook";
 
 // One reel, made in five steps down the left: Words, Cover, Video, Overlay and Finish. A step
 // opens once the steps before it are done, and any step reached can be gone back to. Each step is
@@ -198,6 +203,12 @@ function Editor({
   const [uploaded, setUploaded] = useState<Picture[]>([]);
   const [madeSince, setMadeSince] = useState<Made[]>([]);
   const made = [...loaded.made, ...madeSince];
+  // Lettering made for the hook since the page read the reel's.
+  const [letteredSince, setLetteredSince] = useState<HookLettering[]>([]);
+  const lettering = [
+    ...loaded.hooks,
+    ...letteredSince.filter((one) => !loaded.hooks.some((had) => had.file === one.file)),
+  ];
   const pictures = [
     ...loaded.pictures,
     ...uploaded.filter((one) => !loaded.pictures.some((had) => samePicture(had.ref, one.ref))),
@@ -227,7 +238,7 @@ function Editor({
       data: {
         reel: reel.id,
         version: reel.steps.cover.version,
-        cover: { picture, crop: cover.crop },
+        cover: { picture, crop: cover.crop, hook: cover.hook },
       },
     });
     if (!result.ok) {
@@ -287,7 +298,7 @@ function Editor({
     }
     const picture = result.value;
     setUploaded((before) => [...before, picture]);
-    setCover({ picture: picture.ref, crop: NO_CROP });
+    setCover((now) => ({ ...now, picture: picture.ref, crop: NO_CROP }));
   };
 
   /**
@@ -311,7 +322,58 @@ function Editor({
     const { picture } = result.value;
     setUploaded((before) => [...before, picture]);
     setMadeSince((before) => [...before, result.value.made]);
-    setCover({ picture: picture.ref, crop: NO_CROP });
+    setCover((now) => ({ ...now, picture: picture.ref, crop: NO_CROP }));
+  };
+
+  /** Puts this lettering on the cover's hook, from where it came from, where the hook sits. */
+  const letter = (made: HookLettering) => {
+    setLetteredSince((before) => [...before, made]);
+    setCover((now) => ({
+      ...now,
+      hook:
+        made.source === "generated"
+          ? { ...now.hook, on: true, source: "generate", generated: made.file }
+          : { ...now.hook, on: true, source: "upload", uploaded: made.file },
+    }));
+  };
+
+  /**
+   * Generates lettering for the hook in the look described, over the version of the cover read,
+   * to fit the picture in it now, and puts it on the cover. A teammate's later save of the cover
+   * refuses it before anything is asked of Leonardo; Leonardo's own words say why it refused or
+   * failed.
+   */
+  const generateHookLettering = async () => {
+    const { picture } = cover;
+    if (!picture) return;
+    const result = await generateHook({
+      data: {
+        reel: reel.id,
+        version: reel.steps.cover.version,
+        picture,
+        look: cover.hook.look,
+      },
+    });
+    if (!result.ok) {
+      if (typeof result.error === "string") {
+        showError(result.error);
+      } else {
+        setRefused(result.error);
+        setAsking(true);
+      }
+      return;
+    }
+    letter(result.value);
+  };
+
+  /** Keeps a see-through image as the hook's lettering and puts it on the cover. */
+  const uploadHookLettering = async (file: File) => {
+    const result = await uploadHook({ data: uploadForm(reel.id, file) });
+    if (!result.ok) {
+      showError(result.error);
+      return;
+    }
+    letter(result.value);
   };
 
   /** Puts the words back as they were saved, with a Redo that puts these back: Words' only. */
@@ -376,7 +438,7 @@ function Editor({
       <div className="grid gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] xl:gap-8">
         <div className="space-y-6 lg:sticky lg:top-[6rem] lg:self-start">
           <StepNav saved={saved} at={at} go={move} />
-          <ReelSoFar cover={reel.cover} pictures={pictures} />
+          <ReelSoFar cover={reel.cover} pictures={pictures} lettering={lettering} />
         </div>
         <section aria-label="Reel steps" className="min-w-0 self-start rounded-lg border bg-card">
           {at === "words" ? (
@@ -398,10 +460,14 @@ function Editor({
               pictures={pictures}
               holders={loaded.holders}
               made={made}
+              words={savedWords.hook}
+              lettering={lettering}
               drafted={coverIsDraft}
               onChange={setCover}
               upload={uploadToCover}
               generate={generateForCover}
+              generateHook={generateHookLettering}
+              uploadHook={uploadHookLettering}
               keep={keepCover}
               undo={undoCover}
               back={() => move("words")}
@@ -570,11 +636,23 @@ function StepMark({ number, view }: { number: number; view: StepView }) {
   );
 }
 
+/** A link to the lettering this hook uses, or null when it uses none. */
+const letteringUrl = (hook: Hook, lettering: HookLettering[]): string | null =>
+  lettering.find((one) => one.file === letteringOf(hook))?.url ?? null;
+
 /**
  * The small player for everything made so far, under the steps: nothing until the cover is saved,
- * then the cover as it was saved. A draft isn't made yet, so it isn't here.
+ * then the cover as it was saved, with its hook. A draft isn't made yet, so it isn't here.
  */
-function ReelSoFar({ cover, pictures }: { cover: Cover | null; pictures: Picture[] }) {
+function ReelSoFar({
+  cover,
+  pictures,
+  lettering,
+}: {
+  cover: Cover | null;
+  pictures: Picture[];
+  lettering: HookLettering[];
+}) {
   const picture = cover && pictures.find((one) => samePicture(one.ref, cover.picture));
   return (
     <div className="hidden lg:block">
@@ -585,6 +663,7 @@ function ReelSoFar({ cover, pictures }: { cover: Cover | null; pictures: Picture
           className="relative mx-2.5 aspect-[9/16] w-40 overflow-hidden rounded-md border bg-muted"
         >
           <CroppedImage src={picture.url} crop={cover.crop} />
+          <HookLayer hook={cover.hook} url={letteringUrl(cover.hook, lettering)} />
           <figcaption className="absolute inset-x-0 bottom-0 truncate bg-black/70 px-2 py-1 text-[0.6875rem] text-white">
             The cover, no video yet
           </figcaption>
@@ -851,10 +930,14 @@ function CoverStep({
   pictures,
   holders,
   made,
+  words,
+  lettering,
   drafted,
   onChange,
   upload,
   generate,
+  generateHook,
+  uploadHook,
   keep,
   undo,
   back,
@@ -870,12 +953,20 @@ function CoverStep({
   holders: Holder[];
   /** The pictures generated for the reel, the first made first. */
   made: Made[];
+  /** The hook's words, as Words saved them. */
+  words: string;
+  /** Every lettering made for the reel's hook, the first made first. */
+  lettering: HookLettering[];
   drafted: boolean;
   onChange: (cover: Cover) => void;
   /** Keeps an image for this reel and puts it in the cover. */
   upload: (file: File) => Promise<void>;
   /** Generates a picture and puts it in the cover. */
   generate: (ask: PictureAsk) => Promise<void>;
+  /** Generates lettering for the hook and puts it on the cover. */
+  generateHook: () => Promise<void>;
+  /** Keeps a see-through image as the hook's lettering and puts it on the cover. */
+  uploadHook: (file: File) => Promise<void>;
   keep: (onward: boolean) => Promise<void>;
   /** Undoes the step's changes, and says so with a Redo: the toast's id. */
   undo: () => string | number;
@@ -896,8 +987,12 @@ function CoverStep({
   });
   // A newly picked picture starts centred and filling the frame; the one in it stays as it is.
   const pick = (one: Picture) => {
-    if (!samePicture(one.ref, cover.picture)) onChange({ picture: one.ref, crop: NO_CROP });
+    if (!samePicture(one.ref, cover.picture)) {
+      onChange({ ...cover, picture: one.ref, crop: NO_CROP });
+    }
   };
+  const hookUrl = letteringUrl(cover.hook, lettering);
+  const setHook = (hook: Hook) => onChange({ ...cover, hook });
   return (
     <StepFrame
       step="cover"
@@ -916,7 +1011,7 @@ function CoverStep({
     >
       {refused}
       <div className="grid gap-6 md:grid-cols-[minmax(12rem,16rem)_minmax(0,1fr)]">
-        <div className="mx-auto w-full max-w-[16rem] space-y-2 md:self-start">
+        <div className="mx-auto w-full max-w-[16rem] space-y-2 md:sticky md:top-[6rem] md:self-start">
           {picture ? (
             <CropFrame
               // A newly picked picture starts from its own crop.
@@ -926,6 +1021,11 @@ function CoverStep({
               crop={cover.crop}
               onChange={(crop) => onChange({ ...cover, crop })}
               disabled={!ready}
+              overlay={
+                cover.hook.on && hookUrl ? (
+                  <HookLayer hook={cover.hook} url={hookUrl} onChange={setHook} disabled={!ready} />
+                ) : null
+              }
             />
           ) : (
             <div className="flex aspect-[9/16] w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-6 text-center text-[0.8125rem] text-muted-foreground">
@@ -936,61 +1036,75 @@ function CoverStep({
             </div>
           )}
           <p className={cn(HELP, "text-center")}>
-            What people see on the profile and tap. Clip 1 starts from the picture.
+            What people see on the profile and tap. Clip 1 starts from the picture; the hook
+            isn&apos;t sent.
           </p>
         </div>
-        <section aria-label="Picture" className="min-w-0 space-y-4">
-          <h3 className="text-sm font-semibold">
-            Picture <span className="font-normal text-muted-foreground">· no words on it</span>
-          </h3>
-          <div
-            role="radiogroup"
-            aria-label="Where the picture comes from"
-            className="inline-flex rounded-md border p-0.5"
-          >
-            {(
-              [
-                ["use", "Use an image"],
-                ["generate", "Generate it"],
-              ] as const
-            ).map(([key, label]) => (
-              <Button
-                key={key}
-                type="button"
-                role="radio"
-                aria-checked={source === key}
-                variant={source === key ? "secondary" : "ghost"}
-                size="sm"
-                className="h-8"
+        <div className="min-w-0 space-y-6">
+          <section aria-label="Picture" className="space-y-4">
+            <h3 className="text-sm font-semibold">
+              Picture <span className="font-normal text-muted-foreground">· no words on it</span>
+            </h3>
+            <div
+              role="radiogroup"
+              aria-label="Where the picture comes from"
+              className="inline-flex rounded-md border p-0.5"
+            >
+              {(
+                [
+                  ["use", "Use an image"],
+                  ["generate", "Generate it"],
+                ] as const
+              ).map(([key, label]) => (
+                <Button
+                  key={key}
+                  type="button"
+                  role="radio"
+                  aria-checked={source === key}
+                  variant={source === key ? "secondary" : "ghost"}
+                  size="sm"
+                  className="h-8"
+                  disabled={!ready}
+                  onClick={() => setSource(key)}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+            <div hidden={source !== "use"}>
+              <PicturePicker
+                pictures={pictures.filter((one) => one.ref.from !== "generated")}
+                picked={cover.picture}
+                onPick={pick}
+                upload={upload}
                 disabled={!ready}
-                onClick={() => setSource(key)}
-              >
-                {label}
-              </Button>
-            ))}
-          </div>
-          <div hidden={source !== "use"}>
-            <PicturePicker
-              pictures={pictures.filter((one) => one.ref.from !== "generated")}
-              picked={cover.picture}
-              onPick={pick}
-              upload={upload}
-              disabled={!ready}
-            />
-          </div>
-          <div hidden={source !== "generate"}>
-            <GeneratePicture
-              holders={holders}
-              photos={pictures.filter((one) => one.ref.from === "profile")}
-              generated={generated}
-              last={made[made.length - 1] ?? null}
-              picked={cover.picture}
-              onPick={pick}
-              generate={generate}
-              disabled={!ready}
-            />
-          </div>
-        </section>
+              />
+            </div>
+            <div hidden={source !== "generate"}>
+              <GeneratePicture
+                holders={holders}
+                photos={pictures.filter((one) => one.ref.from === "profile")}
+                generated={generated}
+                last={made[made.length - 1] ?? null}
+                picked={cover.picture}
+                onPick={pick}
+                generate={generate}
+                disabled={!ready}
+              />
+            </div>
+          </section>
+          <HookPanel
+            hook={cover.hook}
+            words={words}
+            lettering={lettering}
+            picture={picture?.url ?? null}
+            onChange={setHook}
+            generate={generateHook}
+            upload={uploadHook}
+            toWords={back}
+            disabled={!ready}
+          />
+        </div>
       </div>
     </StepFrame>
   );

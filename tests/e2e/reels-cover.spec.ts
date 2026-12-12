@@ -304,6 +304,7 @@ test("A teammate generates the cover picture from a prompt that mentions a perso
         "Dale Whitaker stands on a ladder at the gutter of a two-story house, smiling at the camera, late afternoon light.",
       width: 768,
       height: 1376,
+      transparency: false,
       references: Array.from({ length: 4 }, () => ({
         photo: "reference.png",
         strength: "HIGH",

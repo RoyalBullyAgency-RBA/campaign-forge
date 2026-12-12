@@ -191,6 +191,64 @@ export type Database = {
           },
         ];
       };
+      reel_hooks: {
+        Row: {
+          cost_dollars: number | null;
+          file: string;
+          generation: string | null;
+          look: string | null;
+          made_at: string;
+          made_by: string | null;
+          name: string | null;
+          picture: Json | null;
+          reel_id: string;
+          source: string;
+          words: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          cost_dollars?: number | null;
+          file: string;
+          generation?: string | null;
+          look?: string | null;
+          made_at?: string;
+          made_by?: string | null;
+          name?: string | null;
+          picture?: Json | null;
+          reel_id: string;
+          source: string;
+          words?: string | null;
+        };
+        Update: {
+          cost_dollars?: number | null;
+          file?: string;
+          generation?: string | null;
+          look?: string | null;
+          made_at?: string;
+          made_by?: string | null;
+          name?: string | null;
+          picture?: Json | null;
+          reel_id?: string;
+          source?: string;
+          words?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "reel_hooks_file_fkey";
+            columns: ["file"];
+            isOneToOne: true;
+            referencedRelation: "reel_files";
+            referencedColumns: ["file"];
+          },
+          {
+            foreignKeyName: "reel_hooks_reel_id_fkey";
+            columns: ["reel_id"];
+            isOneToOne: false;
+            referencedRelation: "reels";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       reel_pictures: {
         Row: {
           cost_dollars: number;
@@ -432,6 +490,7 @@ export type Database = {
       };
       invite_role: { Args: { link: string }; Returns: Database["public"]["Enums"]["team_role"] };
       is_reel_cover: { Args: { cover: Json; reel: string }; Returns: boolean };
+      is_reel_hook: { Args: { hook: Json; reel: string }; Returns: boolean };
       join_team: {
         Args: { link: string; name: string };
         Returns: Database["public"]["Enums"]["team_role"];

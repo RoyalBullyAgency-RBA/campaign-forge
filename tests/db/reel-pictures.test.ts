@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Json } from "@/database.types";
+import { NO_HOOK } from "@/lib/hook-layer";
 import { deleteReelAndFiles, keepGenerated } from "@/server/reels";
 
 import { newUser, type TestUser } from "../support/database";
@@ -171,16 +172,22 @@ describe("a picture generated for a reel's cover", () => {
     const saved = await saveCover(owner, reel, 1, {
       picture: { from: "generated", file },
       crop: { x: 50, y: 40, zoom: 1.1 },
+      hook: NO_HOOK,
     });
     expect(saved.data).toEqual([
       {
-        saved: { picture: { from: "generated", file }, crop: { x: 50, y: 40, zoom: 1.1 } },
+        saved: {
+          picture: { from: "generated", file },
+          crop: { x: 50, y: 40, zoom: 1.1 },
+          hook: NO_HOOK,
+        },
         version: 2,
       },
     ]);
     const wrong = await saveCover(owner, reel, 2, {
       picture: { from: "generated", file: theirs },
       crop: CENTRED,
+      hook: NO_HOOK,
     });
     expect(wrong.error?.message).toMatch(/saved_cover_is_a_cover/);
   });

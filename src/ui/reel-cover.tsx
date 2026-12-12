@@ -2,7 +2,14 @@
 // photos and Upload, in a grid of a fixed height that scrolls, so a client with a thousand photos
 // is still usable; and the 9:16 frame the picture is dragged and zoomed in.
 import { Check, ImageIcon, Search, Upload, ZoomIn, ZoomOut } from "lucide-react";
-import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -211,7 +218,9 @@ const WHEEL_ZOOM = 0.0015;
 
 /**
  * The picture in the cover's 9:16 frame: dragged to move it, scrolled or the slider to zoom it,
- * arrow keys and + or - too, and Reset to put it back centred and filling the frame.
+ * arrow keys and + or - too, and Reset to put it back centred and filling the frame. What's laid on
+ * top of it, the hook, sits over the frame beside the picture, never inside it, so each is moved on
+ * its own.
  */
 export function CropFrame({
   src,
@@ -219,12 +228,15 @@ export function CropFrame({
   crop,
   onChange,
   disabled,
+  overlay,
 }: {
   src: string;
   name: string;
   crop: Crop;
   onChange: (crop: Crop) => void;
   disabled: boolean;
+  /** What's laid on the picture, placed in % of the frame, or nothing. */
+  overlay?: ReactNode;
 }) {
   const frame = useRef<HTMLDivElement>(null);
   const latest = useRef({ crop, onChange, disabled });
@@ -270,42 +282,49 @@ export function CropFrame({
 
   return (
     <div className="space-y-2">
-      <div
-        ref={frame}
-        tabIndex={0}
-        // Moved and zoomed by the keys a slider takes, so it's one, its value how it sits.
-        role="slider"
-        aria-label={`${name} in the cover. Drag to move it, scroll to zoom. Arrow keys and + or - work too.`}
-        aria-valuemin={ZOOM.least}
-        aria-valuemax={ZOOM.most}
-        aria-valuenow={crop.zoom}
-        aria-valuetext={`Zoom ${crop.zoom}, ${crop.x}% across and ${crop.y}% down in the frame`}
-        onPointerDown={(event) => {
-          if (disabled) return;
-          event.currentTarget.setPointerCapture(event.pointerId);
-          grab.current = { x: event.clientX, y: event.clientY, from: crop };
-        }}
-        onPointerMove={(event) => {
-          const from = grab.current;
-          if (!from) return;
-          onChange(
-            dragged(
-              from.from,
-              (event.clientX - from.x) / width(),
-              (event.clientY - from.y) / width(),
-            ),
-          );
-        }}
-        onPointerUp={() => {
-          grab.current = null;
-        }}
-        onPointerCancel={() => {
-          grab.current = null;
-        }}
-        onKeyDown={onKey}
-        className="relative mx-auto aspect-[9/16] w-full cursor-grab touch-none select-none overflow-hidden rounded-xl border bg-muted shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
-      >
-        <CroppedImage src={src} crop={crop} />
+      <div className="relative mx-auto aspect-[9/16] w-full">
+        <div
+          ref={frame}
+          tabIndex={0}
+          // Moved and zoomed by the keys a slider takes, so it's one, its value how it sits.
+          role="slider"
+          aria-label={`${name} in the cover. Drag to move it, scroll to zoom. Arrow keys and + or - work too.`}
+          aria-valuemin={ZOOM.least}
+          aria-valuemax={ZOOM.most}
+          aria-valuenow={crop.zoom}
+          aria-valuetext={`Zoom ${crop.zoom}, ${crop.x}% across and ${crop.y}% down in the frame`}
+          onPointerDown={(event) => {
+            if (disabled) return;
+            event.currentTarget.setPointerCapture(event.pointerId);
+            grab.current = { x: event.clientX, y: event.clientY, from: crop };
+          }}
+          onPointerMove={(event) => {
+            const from = grab.current;
+            if (!from) return;
+            onChange(
+              dragged(
+                from.from,
+                (event.clientX - from.x) / width(),
+                (event.clientY - from.y) / width(),
+              ),
+            );
+          }}
+          onPointerUp={() => {
+            grab.current = null;
+          }}
+          onPointerCancel={() => {
+            grab.current = null;
+          }}
+          onKeyDown={onKey}
+          className="absolute inset-0 cursor-grab touch-none select-none overflow-hidden rounded-xl border bg-muted shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
+        >
+          <CroppedImage src={src} crop={crop} />
+        </div>
+        {overlay && (
+          <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl">
+            {overlay}
+          </div>
+        )}
       </div>
       <div className="flex items-center gap-2">
         <Button
@@ -349,7 +368,10 @@ export function CropFrame({
           Reset
         </Button>
       </div>
-      <p className={cn(HELP, "text-center")}>Drag the picture to move it, scroll to zoom.</p>
+      <p className={cn(HELP, "text-center")}>
+        Drag the picture to move it, scroll to zoom.
+        {overlay ? " Drag the hook to move it, its corner to resize it." : ""}
+      </p>
     </div>
   );
 }

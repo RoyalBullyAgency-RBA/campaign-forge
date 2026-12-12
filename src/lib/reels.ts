@@ -3,6 +3,8 @@
 // is remembered: each answer comes from the steps as saved, so no screen has to keep it.
 import { z } from "zod";
 
+import { HOOK, NO_HOOK, sameHook, type Hook } from "./hook-layer";
+
 /** The five steps, in the order a reel goes through them. */
 export const STEPS = ["words", "cover", "video", "overlay", "finish"] as const;
 
@@ -154,13 +156,16 @@ export function dragged(from: Crop, dx: number, dy: number): Crop {
   };
 }
 
-/** A reel's cover as its step holds it: the picture, or none picked yet, and how it sits. */
-export type Cover = { picture: PictureRef | null; crop: Crop };
+/**
+ * A reel's cover as its step holds it: the picture, or none picked yet, how it sits, and the hook
+ * laid on top of it.
+ */
+export type Cover = { picture: PictureRef | null; crop: Crop; hook: Hook };
 
-/** No cover yet: a reel's Cover step before anything's picked. */
-export const NO_COVER: Cover = { picture: null, crop: NO_CROP };
+/** No cover yet: a reel's Cover step before anything's picked, with a new hook. */
+export const NO_COVER: Cover = { picture: null, crop: NO_CROP, hook: NO_HOOK };
 
-/** A cover as a save sends it: a picture, and a crop inside its ranges. */
+/** A cover as a save sends it: a picture, a crop inside its ranges, and the hook. */
 export const COVER = z.object({
   picture: z.object({
     from: z.enum(["profile", "upload", "generated"]),
@@ -171,6 +176,7 @@ export const COVER = z.object({
     y: z.number().min(0).max(100),
     zoom: z.number().min(ZOOM.least).max(ZOOM.most),
   }),
+  hook: HOOK,
 });
 
 /** Whether two pictures are the same one. */
@@ -179,14 +185,16 @@ export const samePicture = (one: PictureRef | null, other: PictureRef | null): b
   (one !== null && other !== null && one.from === other.from && one.file === other.file);
 
 /**
- * Whether the cover on the step is a draft: another picture, or the same one sitting otherwise,
- * than what was saved. Moved and moved back is the same cover, so it's no draft.
+ * Whether the cover on the step is a draft: another picture, the same one sitting otherwise, or
+ * the hook changed in any way, than what was saved. Moved and moved back is the same cover, so it's
+ * no draft.
  */
 export const coverDrafted = (shown: Cover, saved: Cover): boolean =>
   !samePicture(shown.picture, saved.picture) ||
   shown.crop.x !== saved.crop.x ||
   shown.crop.y !== saved.crop.y ||
-  shown.crop.zoom !== saved.crop.zoom;
+  shown.crop.zoom !== saved.crop.zoom ||
+  !sameHook(shown.hook, saved.hook);
 
 /** What the cover still needs before it can be saved, or null. */
 export const coverMissing = (cover: Cover): string | null =>
@@ -200,3 +208,6 @@ export const GENERATED = "Generated";
 
 /** A picture generated for a reel, as it's named: the first made is Picture v1. */
 export const generatedName = (index: number): string => `Picture v${index + 1}`;
+
+/** Lettering generated for a reel's hook, as it's named: the first made is Look 1. */
+export const hookLookName = (index: number): string => `Look ${index + 1}`;

@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Json } from "@/database.types";
+import { NO_HOOK } from "@/lib/hook-layer";
 import { deleteReelAndFiles } from "@/server/reels";
 
 import { newUser, type TestUser } from "../support/database";
@@ -91,11 +92,16 @@ describe("a reel's cover picture", () => {
     const first = await saveCover(member, reel, 1, {
       picture: { from: "profile", file: photo },
       crop: { x: 20, y: 50, zoom: 1.3 },
+      hook: NO_HOOK,
     });
     expect(first.error).toBeNull();
     expect(first.data).toMatchObject([
       {
-        saved: { picture: { from: "profile", file: photo }, crop: { x: 20, y: 50, zoom: 1.3 } },
+        saved: {
+          picture: { from: "profile", file: photo },
+          crop: { x: 20, y: 50, zoom: 1.3 },
+          hook: NO_HOOK,
+        },
         version: 2,
         saved_by_name: "Jordan Reyes",
       },
@@ -105,6 +111,7 @@ describe("a reel's cover picture", () => {
     const second = await saveCover(owner, reel, 2, {
       picture: { from: "upload", file },
       crop: CENTRED,
+      hook: NO_HOOK,
     });
     expect(second.data).toMatchObject([{ version: 3, saved_by_name: "Stefan" }]);
 
@@ -112,6 +119,7 @@ describe("a reel's cover picture", () => {
     const late = await saveCover(member, reel, 2, {
       picture: { from: "profile", file: photo },
       crop: CENTRED,
+      hook: NO_HOOK,
     });
     expect(late.error).toBeNull();
     expect(late.data).toEqual([]);
@@ -127,14 +135,15 @@ describe("a reel's cover picture", () => {
     const picture = { from: "profile", file: photo };
 
     for (const cover of [
-      { picture: { from: "upload", file: theirs }, crop: CENTRED },
-      { picture: { from: "drive", file: photo }, crop: CENTRED },
-      { picture: { from: "profile", file: "dale-front.png" }, crop: CENTRED },
-      { picture, crop: { x: 50, y: 50, zoom: 0.5 } },
-      { picture, crop: { x: 120, y: 50, zoom: 1 } },
-      { picture, crop: { x: 50, y: 50 } },
-      { picture },
+      { picture: { from: "upload", file: theirs }, crop: CENTRED, hook: NO_HOOK },
+      { picture: { from: "drive", file: photo }, crop: CENTRED, hook: NO_HOOK },
+      { picture: { from: "profile", file: "dale-front.png" }, crop: CENTRED, hook: NO_HOOK },
+      { picture, crop: { x: 50, y: 50, zoom: 0.5 }, hook: NO_HOOK },
+      { picture, crop: { x: 120, y: 50, zoom: 1 }, hook: NO_HOOK },
+      { picture, crop: { x: 50, y: 50 }, hook: NO_HOOK },
+      { picture, hook: NO_HOOK },
       { picture, crop: CENTRED, hook: "on" },
+      { picture, crop: CENTRED },
     ]) {
       const saved = await saveCover(owner, reel, 1, cover);
       expect(saved.error?.message, JSON.stringify(cover)).toMatch(/saved_cover_is_a_cover/);
