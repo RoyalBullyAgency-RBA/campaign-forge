@@ -4,6 +4,8 @@ import {
   currentStep,
   isFinished,
   NO_WORDS,
+  openStep,
+  STEP_SEARCH,
   reelTitle,
   viewOf,
   whereItIs,
@@ -75,5 +77,31 @@ describe("a reel's words", () => {
     expect(wordsDrafted(saved, saved)).toBe(false);
     expect(wordsDrafted({ ...saved, hook: "Icicles!" }, saved)).toBe(true);
     expect(wordsDrafted({ ...saved, hook: "Icicles!".slice(0, 7) }, saved)).toBe(false);
+  });
+});
+
+describe("the step a reel's page opens on", () => {
+  const atCover = { ...NONE, words: true };
+
+  it("is where the reel is when no step is asked for", () => {
+    expect(openStep(NONE, undefined)).toBe("words");
+    expect(openStep(atCover, undefined)).toBe("cover");
+  });
+
+  it("is a step already done, or the one it's at, when asked for", () => {
+    expect(openStep(atCover, "words")).toBe("words");
+    expect(openStep(atCover, "cover")).toBe("cover");
+  });
+
+  it("is never a step not reached yet, even asked for by its address", () => {
+    expect(openStep(atCover, "video")).toBe("cover");
+    expect(openStep(atCover, "finish")).toBe("cover");
+    expect(openStep(NONE, "cover")).toBe("words");
+  });
+
+  it("reads an address's step, and no step from anything else", () => {
+    expect(STEP_SEARCH.parse({ step: "video" })).toEqual({ step: "video" });
+    expect(STEP_SEARCH.parse({ step: "clips" })).toEqual({ step: undefined });
+    expect(STEP_SEARCH.parse({})).toEqual({});
   });
 });

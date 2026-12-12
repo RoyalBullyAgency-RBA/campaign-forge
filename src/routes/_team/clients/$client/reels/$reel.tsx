@@ -2,14 +2,14 @@ import {
   createFileRoute,
   Link,
   notFound,
+  useBlocker,
   useHydrated,
   useNavigate,
   useRouter,
 } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, ImageIcon, Trash2 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { z } from "zod";
 
 import {
   AlertDialog,
@@ -27,9 +27,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { deleteReel, reelPage, saveWords, type ReelPage, type SavedFirst } from "@/functions/reels";
 import { APP_NAME } from "@/lib/app-name";
 import {
-  currentStep,
   NO_WORDS,
+  openStep,
   reelTitle,
+  STEP_SEARCH,
   STEP_TITLE,
   STEPS,
   VIEW_LABEL,
@@ -52,10 +53,11 @@ import { HELP } from "@/ui/page";
 // One reel, made in five steps down the left: Words, Cover, Video, Overlay and Finish. A step
 // opens once the steps before it are done, and any step reached can be gone back to. Each step is
 // saved on its own; what's on a step until then is a draft, seen only inside that step, so the
-// reel's title, where it is and when it was last edited are what was saved. `?step=cover` opens a
-// step; without it, the reel opens on the step it's at.
+// reel's title, where it is and when it was last edited are what was saved. Leaving a step with a
+// draft, wherever it's left from, asks first; closing the tab shows only the browser's own box.
+// `?step=cover` opens a step; without it, the reel opens on the step it's at.
 export const Route = createFileRoute("/_team/clients/$client/reels/$reel")({
-  validateSearch: z.object({ step: z.enum(STEPS).optional().catch(undefined) }),
+  validateSearch: STEP_SEARCH,
   loader: async ({ context, params }) => {
     if (!context.page) return null;
     const page = await reelPage({ data: { client: params.client, reel: params.reel } });
@@ -114,22 +116,43 @@ function Editor({ client, loaded }: { client: { id: string; name: string }; load
   const asked = Route.useSearch().step;
   const saved = savedOf(reel);
   // A step not reached yet can't be opened, even by its address: the reel opens where it is.
-  const at = asked && viewOf(saved, asked) !== "locked" ? asked : currentStep(saved);
-  const go = (step: StepKey) => navigate({ to: ".", search: { step }, resetScroll: false });
+  const at = openStep(saved, asked);
+  const go = (step: StepKey, saved = false) =>
+    // A step just saved has no draft left to ask about, though the page still holds what it read.
+    navigate({ to: ".", search: { step }, resetScroll: false, ignoreBlocker: saved });
+  // A move a draft holds up, where the person stays, never ends, so a button that moves between
+  // steps starts the move and is free again at once, rather than waiting on it.
+  const move = (step: StepKey) => {
+    void go(step);
+  };
 
   const savedWords = reel.words ?? NO_WORDS;
   const [words, setWords] = useState<Words>(savedWords);
+  const drafted = wordsDrafted(words, savedWords);
 
-  const keepWords = async (onward: boolean) => {
+  /** Saves the words over the version read. Whether they were: a teammate's later save wins. */
+  const saveTheWords = async (): Promise<boolean> => {
     const result = await saveWords({
       data: { reel: reel.id, version: reel.steps.words.version, words },
     });
-    if (!result.ok) {
-      showError(savedFirstText(result.error, timeZone));
-      return;
-    }
-    if (onward) await go("cover");
+    if (!result.ok) showError(savedFirstText(result.error, timeZone));
+    return result.ok;
+  };
+
+  const keepWords = async (onward: boolean) => {
+    if (!(await saveTheWords())) return;
+    if (onward) await go("cover", true);
     await router.invalidate();
+  };
+
+  /** Puts the words back as they were saved, with a Redo that puts these back: Words' only. */
+  const undoWords = () => {
+    const undone = words;
+    setWords(savedWords);
+    return toast("Changes to Words undone", {
+      duration: 10_000,
+      action: { label: "Redo", onClick: () => setWords(undone) },
+    });
   };
 
   const title = reelTitle(reel.words);
@@ -158,7 +181,7 @@ function Editor({ client, loaded }: { client: { id: string; name: string }; load
       </div>
       <div className="grid gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] xl:gap-8">
         <div className="space-y-6 lg:sticky lg:top-[6rem] lg:self-start">
-          <StepNav saved={saved} at={at} go={go} />
+          <StepNav saved={saved} at={at} go={move} />
           <ReelSoFar />
         </div>
         <section aria-label="Reel steps" className="min-w-0 self-start rounded-lg border bg-card">
@@ -166,16 +189,26 @@ function Editor({ client, loaded }: { client: { id: string; name: string }; load
             <WordsStep
               view={viewOf(saved, "words")}
               words={words}
-              savedWords={savedWords}
+              drafted={drafted}
               onChange={setWords}
               keep={keepWords}
-              next={() => go("cover")}
+              undo={undoWords}
+              next={() => move("cover")}
             />
           ) : (
-            <LaterStep step={at} view={viewOf(saved, at)} back={go} />
+            <LaterStep step={at} view={viewOf(saved, at)} back={move} />
           )}
         </section>
       </div>
+      {/* Only Words has anything of its own to change yet, so only Words has a draft to ask about. */}
+      <LeaveDraft
+        step="words"
+        drafted={at === "words" && drafted}
+        stays={(search) => openStep(saved, STEP_SEARCH.parse(search).step) === at}
+        missing={wordsMissing(words)}
+        undo={() => setWords(savedWords)}
+        save={saveTheWords}
+      />
     </>
   );
 }
@@ -188,7 +221,7 @@ function StepNav({
 }: {
   saved: SavedSteps;
   at: StepKey;
-  go: (step: StepKey) => Promise<void>;
+  go: (step: StepKey) => void;
 }) {
   return (
     <nav
@@ -337,21 +370,32 @@ function Field({
 function WordsStep({
   view,
   words,
-  savedWords,
+  drafted,
   onChange,
   keep,
+  undo,
   next,
 }: {
   view: StepView;
   words: Words;
-  savedWords: Words;
+  drafted: boolean;
   onChange: (words: Words) => void;
   keep: (onward: boolean) => Promise<void>;
-  next: () => Promise<void>;
+  /** Undoes the step's changes, and says so with a Redo: the toast's id. */
+  undo: () => string | number;
+  next: () => void;
 }) {
   const ready = useHydrated();
-  const drafted = wordsDrafted(words, savedWords);
   const missing = wordsMissing(words);
+  // Redo is offered only while its step is open: gone from the step, the changes it'd put back
+  // would be a draft nobody can see.
+  const redo = useRef<string | number | null>(null);
+  useEffect(
+    () => () => {
+      if (redo.current !== null) toast.dismiss(redo.current);
+    },
+    [],
+  );
   const set = (key: keyof Words) => (value: string) => onChange({ ...words, [key]: value });
   return (
     <StepFrame
@@ -368,6 +412,15 @@ function WordsStep({
                 <span className="flex items-center gap-1.5 text-[0.8125rem] font-medium text-amber-300">
                   <span className="h-2 w-2 rounded-full bg-amber-300" aria-hidden /> Unsaved changes
                 </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    redo.current = undo();
+                  }}
+                >
+                  Undo changes
+                </Button>
                 <Button
                   size="sm"
                   variant="outline"
@@ -445,6 +498,80 @@ function WordsStep({
   );
 }
 
+/**
+ * Asks before a step with a draft is left, wherever it's left from: another step, the sidebar or
+ * any link. Stay here keeps the draft; Undo changes and go puts the step back as it was saved; Save
+ * and go saves it first, and stays if the save is refused. Closing or reloading the tab gets only
+ * the browser's own box, which is all a page may show then.
+ */
+function LeaveDraft({
+  step,
+  drafted,
+  stays,
+  missing,
+  undo,
+  save,
+}: {
+  step: StepKey;
+  drafted: boolean;
+  /** Whether a move within the reel's page, to this address's search, stays on the step. */
+  stays: (search: Record<string, unknown>) => boolean;
+  /** What the draft still needs before it can be saved, or null. */
+  missing: string | null;
+  undo: () => void;
+  save: () => Promise<boolean>;
+}) {
+  const router = useRouter();
+  const blocker = useBlocker({
+    shouldBlockFn: ({ current, next }) => next.pathname !== current.pathname || !stays(next.search),
+    enableBeforeUnload: drafted,
+    disabled: !drafted,
+    withResolver: true,
+  });
+  if (blocker.status !== "blocked") return null;
+  const { proceed, reset } = blocker;
+
+  const saveAndGo = async () => {
+    if (!(await save())) {
+      reset();
+      return;
+    }
+    proceed();
+    await router.invalidate();
+  };
+
+  return (
+    <AlertDialog open onOpenChange={(open) => !open && reset()}>
+      <AlertDialogContent className="max-w-md">
+        <AlertDialogHeader>
+          <AlertDialogTitle>Unsaved changes in {STEP_TITLE[step]}</AlertDialogTitle>
+          <AlertDialogDescription>
+            Save them before you go, or undo them to put this step back to how it was.
+            {missing && ` ${missing.replace(/^Needs/, "To save, it needs")}`}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel asChild>
+            <Button variant="outline">Stay here</Button>
+          </AlertDialogCancel>
+          <Button
+            variant="outline"
+            onClick={() => {
+              undo();
+              proceed();
+            }}
+          >
+            Undo changes and go
+          </Button>
+          <Button disabled={missing !== null} onClick={saveAndGo}>
+            Save and go
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
 /** What each later step makes, until it's built. */
 const LATER: Record<Exclude<StepKey, "words">, string> = {
   cover:
@@ -462,7 +589,7 @@ function LaterStep({
 }: {
   step: Exclude<StepKey, "words">;
   view: StepView;
-  back: (step: StepKey) => Promise<void>;
+  back: (step: StepKey) => void;
 }) {
   const before = STEPS[STEPS.indexOf(step) - 1] ?? "words";
   return (

@@ -50,6 +50,16 @@ export function currentStep(saved: SavedSteps): StepKey {
   return STEPS.find((step) => viewOf(saved, step) !== "done") ?? "finish";
 }
 
+/**
+ * The step a reel's page opens on when `asked` for one by its address (`?step=video`): that one if
+ * it's been reached, and where the reel is otherwise, so a step not reached yet can't be opened.
+ */
+export const openStep = (saved: SavedSteps, asked: StepKey | undefined): StepKey =>
+  asked && viewOf(saved, asked) !== "locked" ? asked : currentStep(saved);
+
+/** A reel page's address after its path: which step it asks for, if any. Anything else is none. */
+export const STEP_SEARCH = z.object({ step: z.enum(STEPS).optional().catch(undefined) });
+
 /** Where a reel is, as the reels list says it: "Step 2 of 5: Cover, to do", or "Finished". */
 export function whereItIs(saved: SavedSteps): string {
   if (isFinished(saved)) return "Finished";

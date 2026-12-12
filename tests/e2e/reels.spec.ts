@@ -1,11 +1,12 @@
-// Reels: the list of a client's reels, starting one and typing its words, and deleting one.
+// Reels: the list of a client's reels, starting one and typing its words, deleting one, moving
+// between its steps, and being asked before leaving a step with unsaved changes.
 import type { Page } from "@playwright/test";
 
 import { newClient } from "../clients";
 import { newReel } from "../reels";
 import { newTeammate, type Account } from "../team";
 import { expect, test } from "./fixtures";
-import { pageHeading, signIn } from "./steps";
+import { pageHeading, signIn, toasted } from "./steps";
 
 /** The five steps down the left of a reel. */
 const stepNav = (page: Page) => page.getByRole("navigation", { name: "Steps" });
@@ -204,4 +205,190 @@ test("A teammate deletes a reel after being asked first", async ({ page, shot })
     /Three signs of hail damage\s*Step 2 of 5: Cover, to do\s*Dec 3, 2026/,
   ]);
   await shot("reel-gone");
+});
+
+/** Opens Riverside's cricket reel, on to its cover, as the owner who started it. */
+async function openCricket(page: Page): Promise<string> {
+  const owner = await newTeammate("Stefan", "owner");
+  const client = await riverside(owner);
+  await page.goto(`/clients/${client}/reels`);
+  await signIn(page, owner);
+  await rows(page).filter({ hasText: CRICKET.title }).getByRole("link").click();
+  await expect(stepHeading(page)).toHaveText("2. Cover");
+  return client;
+}
+
+/** The box that asks before a step with unsaved changes is left. */
+const leaving = (page: Page) => page.getByRole("alertdialog", { name: "Unsaved changes in Words" });
+
+test("A teammate goes back to a step already done and cannot open one not reached yet", async ({
+  page,
+  shot,
+}) => {
+  const client = await openCricket(page);
+  await expect(stepButton(page, "Words")).toHaveAccessibleName(/^Done/);
+  await expect(stepButton(page, "Cover")).toHaveAttribute("aria-current", "step");
+  for (const [later, after] of [
+    ["Video", "Cover"],
+    ["Overlay", "Video"],
+    ["Finish", "Overlay"],
+  ] as const) {
+    await expect(stepButton(page, later)).toBeDisabled();
+    await expect(stepButton(page, later)).toHaveAttribute("title", `Opens after ${after}`);
+  }
+  await shot("at-cover");
+
+  await stepButton(page, "Words").click();
+  await expect(stepHeading(page)).toHaveText("1. Words");
+  await expect(stepButton(page, "Words")).toHaveAttribute("aria-current", "step");
+  const panel = stepPanel(page);
+  await expect(panel.getByText("Done", { exact: true })).toBeVisible();
+  await expect(panel.getByRole("textbox", { name: "Title" })).toHaveValue(CRICKET.title);
+  await shot("back-at-words");
+
+  // A greyed step takes no click.
+  await stepButton(page, "Video").click({ force: true });
+  await expect(stepHeading(page)).toHaveText("1. Words");
+  await expect(stepButton(page, "Video")).not.toHaveAttribute("aria-current", "step");
+
+  await panel.getByRole("button", { name: "Next" }).click();
+  await expect(stepHeading(page)).toHaveText("2. Cover");
+  await expect(stepButton(page, "Cover")).toHaveAttribute("aria-current", "step");
+  await shot("forward-to-cover");
+
+  // Nor does its address open it: the reel opens where it is.
+  const reel = new URL(page.url()).pathname;
+  await page.goto(`${reel}?step=video`);
+  await expect(pageHeading(page)).toHaveText(CRICKET.title);
+  await expect(stepHeading(page)).toHaveText("2. Cover");
+  await expect(stepButton(page, "Video")).toBeDisabled();
+  await expect(page).toHaveURL(new RegExp(`/clients/${client}/reels/`));
+});
+
+test("A teammate leaving a step with unsaved changes is asked to stay, undo or save", async ({
+  page,
+  shot,
+}) => {
+  await openCricket(page);
+  await stepButton(page, "Words").click();
+  await expect(stepHeading(page)).toHaveText("1. Words");
+  const panel = stepPanel(page);
+  const title = panel.getByRole("textbox", { name: "Title" });
+  await title.fill("What a roof cricket does for your chimney");
+  await expect(panel.getByText("Unsaved changes")).toBeVisible();
+  await shot("title-changed");
+
+  await stepButton(page, "Cover").click();
+  const ask = leaving(page);
+  await expect(ask).toContainText(
+    "Save them before you go, or undo them to put this step back to how it was.",
+  );
+  await expect(ask.getByRole("button")).toHaveText([
+    "Stay here",
+    "Undo changes and go",
+    "Save and go",
+  ]);
+  await shot("asked-before-leaving");
+
+  await ask.getByRole("button", { name: "Stay here" }).click();
+  await expect(ask).toBeHidden();
+  await expect(stepHeading(page)).toHaveText("1. Words");
+  await expect(title).toHaveValue("What a roof cricket does for your chimney");
+  await shot("stayed-with-changes");
+
+  await stepButton(page, "Cover").click();
+  await ask.getByRole("button", { name: "Undo changes and go" }).click();
+  await expect(stepHeading(page)).toHaveText("2. Cover");
+  await expect(pageHeading(page)).toHaveText(CRICKET.title);
+  await shot("undone-and-on-cover");
+
+  await stepButton(page, "Words").click();
+  await expect(title).toHaveValue(CRICKET.title);
+  await expect(panel.getByText("Unsaved changes")).toBeHidden();
+  await title.fill("What a roof cricket does for your chimney");
+  await stepButton(page, "Cover").click();
+  await ask.getByRole("button", { name: "Save and go" }).click();
+  await expect(stepHeading(page)).toHaveText("2. Cover");
+  await expect(pageHeading(page)).toHaveText("What a roof cricket does for your chimney");
+  await expect(stepButton(page, "Words")).toHaveAccessibleName(/^Done/);
+  await expect(whereLine(page)).toHaveText("Step 2 of 5: Cover, to do · Last edited just now");
+  await shot("saved-and-on-cover");
+});
+
+test("A teammate leaving a reel by the sidebar with unsaved changes is asked to stay, undo or save", async ({
+  page,
+  shot,
+}) => {
+  const client = await openCricket(page);
+  const reel = new URL(page.url()).pathname;
+  await stepButton(page, "Words").click();
+  await expect(stepHeading(page)).toHaveText("1. Words");
+  const title = stepPanel(page).getByRole("textbox", { name: "Title" });
+  await title.fill("What a roof cricket does for your chimney");
+  await expect(page.getByText("Unsaved changes", { exact: true })).toBeVisible();
+  // A draft is seen only inside its own step: the reel's title above still says what was saved.
+  await expect(pageHeading(page)).toHaveText(CRICKET.title);
+  await shot("title-changed");
+
+  const sidebar = page.getByRole("navigation", { name: "Main" });
+  await sidebar.getByRole("link", { name: "Profile", exact: true }).click();
+  const ask = leaving(page);
+  await expect(ask.getByRole("button")).toHaveText([
+    "Stay here",
+    "Undo changes and go",
+    "Save and go",
+  ]);
+  await shot("asked-before-leaving");
+
+  await ask.getByRole("button", { name: "Stay here" }).click();
+  await expect(ask).toBeHidden();
+  await expect(page).toHaveURL(new RegExp(`${reel}\\?step=words$`));
+  await expect(title).toHaveValue("What a roof cricket does for your chimney");
+
+  await sidebar.getByRole("link", { name: "Reels", exact: true }).click();
+  await ask.getByRole("button", { name: "Save and go" }).click();
+  await expect(page).toHaveURL(new RegExp(`/clients/${client}/reels$`));
+  await expect(rows(page)).toHaveText([
+    /Reel\s*Where it is\s*Last edited/,
+    /What a roof cricket does for your chimney\s*Step 2 of 5: Cover, to do\s*just now/,
+  ]);
+  await shot("saved-and-on-the-reels-list");
+});
+
+// Redo comes only with the step's own Undo changes button. Undo changes and go, when leaving,
+// offers no Redo.
+test("A teammate undoes a step's changes with Undo changes and brings them back with Redo", async ({
+  page,
+  shot,
+}) => {
+  await openCricket(page);
+  await stepButton(page, "Words").click();
+  await expect(stepHeading(page)).toHaveText("1. Words");
+  const panel = stepPanel(page);
+  const hook = panel.getByRole("textbox", { name: "Hook" });
+  const caption = panel.getByRole("textbox", { name: "Post caption" });
+  await expect(hook).toHaveValue(CRICKET.hook);
+  await hook.fill("Is your chimney sending water into your attic?");
+  await caption.fill("A cricket sends water around your chimney. #RoofRepair");
+  await expect(panel.getByText("Unsaved changes")).toBeVisible();
+  await shot("hook-changed");
+
+  await panel.getByRole("button", { name: "Undo changes" }).click();
+  await toasted(page, "Changes to Words undone");
+  await expect(hook).toHaveValue(CRICKET.hook);
+  await expect(caption).toHaveValue(CRICKET.caption);
+  await expect(panel.getByText("Unsaved changes")).toBeHidden();
+  // A person reaching for Redo has the pointer on the toast, which keeps it there.
+  const redo = page.locator("[data-sonner-toast]").getByRole("button", { name: "Redo" });
+  await redo.hover();
+  await shot("undone-with-redo");
+
+  await redo.click();
+  await expect(hook).toHaveValue("Is your chimney sending water into your attic?");
+  await expect(caption).toHaveValue("A cricket sends water around your chimney. #RoofRepair");
+  await expect(panel.getByText("Unsaved changes")).toBeVisible();
+  // Redo put back Words' own values, and nothing else: the reel is as it was saved.
+  await expect(pageHeading(page)).toHaveText(CRICKET.title);
+  await expect(whereLine(page)).toHaveText("Step 2 of 5: Cover, to do · Last edited Dec 5, 2026");
+  await shot("brought-back");
 });
