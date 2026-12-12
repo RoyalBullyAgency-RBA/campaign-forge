@@ -164,6 +164,104 @@ export type Database = {
           },
         ];
       };
+      reel_files: {
+        Row: {
+          file: string;
+          kept_at: string;
+          reel_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          file: string;
+          kept_at?: string;
+          reel_id: string;
+        };
+        Update: {
+          file?: string;
+          kept_at?: string;
+          reel_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "reel_files_reel_id_fkey";
+            columns: ["reel_id"];
+            isOneToOne: false;
+            referencedRelation: "reels";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      reel_steps: {
+        Row: {
+          reel_id: string;
+          saved: NonNullable<Json>;
+          saved_at: string | null;
+          saved_by: string | null;
+          step: Database["public"]["Enums"]["reel_step"];
+          version: number;
+          saved_by_name: string | null;
+        };
+        ComputedFields: "saved_by_name";
+        Insert: {
+          reel_id: string;
+          saved?: NonNullable<Json>;
+          saved_at?: string | null;
+          saved_by?: string | null;
+          step: Database["public"]["Enums"]["reel_step"];
+          version?: number;
+        };
+        Update: {
+          reel_id?: string;
+          saved?: NonNullable<Json>;
+          saved_at?: string | null;
+          saved_by?: string | null;
+          step?: Database["public"]["Enums"]["reel_step"];
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "reel_steps_reel_id_fkey";
+            columns: ["reel_id"];
+            isOneToOne: false;
+            referencedRelation: "reels";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      reels: {
+        Row: {
+          added_at: string;
+          client_id: string;
+          edited_at: string;
+          edited_by: string | null;
+          id: string;
+          last_editor_name: string | null;
+        };
+        ComputedFields: "last_editor_name";
+        Insert: {
+          added_at?: string;
+          client_id: string;
+          edited_at?: string;
+          edited_by?: string | null;
+          id?: string;
+        };
+        Update: {
+          added_at?: string;
+          client_id?: string;
+          edited_at?: string;
+          edited_by?: string | null;
+          id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "reels_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       reference_objects: {
         Row: {
           added_at: string;
@@ -233,6 +331,7 @@ export type Database = {
       are_colours: { Args: { colours: Json }; Returns: boolean };
       are_doubts: { Args: { doubts: Json }; Returns: boolean };
       are_photos: { Args: { client: string; photos: Json }; Returns: boolean };
+      are_reel_words: { Args: { words: Json }; Returns: boolean };
       edited_by_name: {
         Args: {
           client: Omit<
@@ -247,6 +346,15 @@ export type Database = {
         Args: { link: string; name: string };
         Returns: Database["public"]["Enums"]["team_role"];
       };
+      last_editor_name: {
+        Args: {
+          reel: Omit<
+            Database["public"]["Tables"]["reels"]["Row"],
+            Database["public"]["Tables"]["reels"]["ComputedFields"]
+          >;
+        };
+        Returns: string;
+      };
       may_manage: { Args: { target: Database["public"]["Enums"]["team_role"] }; Returns: boolean };
       my_role: {
         Args: Record<PropertyKey, never>;
@@ -254,6 +362,15 @@ export type Database = {
       };
       remove_teammate: { Args: { teammate: string }; Returns: boolean };
       runs_clients: { Args: Record<PropertyKey, never>; Returns: boolean };
+      saved_by_name: {
+        Args: {
+          step: Omit<
+            Database["public"]["Tables"]["reel_steps"]["Row"],
+            Database["public"]["Tables"]["reel_steps"]["ComputedFields"]
+          >;
+        };
+        Returns: string;
+      };
       set_role: {
         Args: {
           new_role: Database["public"]["Enums"]["team_role"];
@@ -262,6 +379,7 @@ export type Database = {
         };
         Returns: boolean;
       };
+      start_reel: { Args: { client: string }; Returns: string };
       team: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -275,6 +393,7 @@ export type Database = {
       };
     };
     Enums: {
+      reel_step: "words" | "cover" | "video" | "overlay" | "finish";
       team_role: "owner" | "admin" | "member";
       voice_kind: "cloned" | "default" | "designed" | "library";
       voice_model: "eleven_v4" | "eleven_v4_turbo" | "eleven_v3";
@@ -392,6 +511,7 @@ export const Constants = {
   },
   public: {
     Enums: {
+      reel_step: ["words", "cover", "video", "overlay", "finish"],
       team_role: ["owner", "admin", "member"],
       voice_kind: ["cloned", "default", "designed", "library"],
       voice_model: ["eleven_v4", "eleven_v4_turbo", "eleven_v3"],

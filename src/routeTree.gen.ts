@@ -22,6 +22,8 @@ import { Route as TeamSettingsAccountRouteImport } from './routes/_team/settings
 import { Route as TeamSettingsTeamRouteImport } from './routes/_team/settings/team'
 import { Route as TeamClientsClientProfileRouteImport } from './routes/_team/clients/$client/profile'
 import { Route as TeamClientsClientSettingsRouteImport } from './routes/_team/clients/$client/settings'
+import { Route as TeamClientsClientReelsIndexRouteImport } from './routes/_team/clients/$client/reels/index'
+import { Route as TeamClientsClientReelsReelRouteImport } from './routes/_team/clients/$client/reels/$reel'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -89,6 +91,18 @@ const TeamClientsClientSettingsRoute =
     path: '/settings',
     getParentRoute: () => TeamClientsClientRouteRoute,
   } as any)
+const TeamClientsClientReelsIndexRoute =
+  TeamClientsClientReelsIndexRouteImport.update({
+    id: '/reels/',
+    path: '/reels/',
+    getParentRoute: () => TeamClientsClientRouteRoute,
+  } as any)
+const TeamClientsClientReelsReelRoute =
+  TeamClientsClientReelsReelRouteImport.update({
+    id: '/reels/$reel',
+    path: '/reels/$reel',
+    getParentRoute: () => TeamClientsClientRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -103,6 +117,8 @@ export interface FileRoutesByFullPath {
   '/settings/': typeof TeamSettingsIndexRoute
   '/clients/$client/profile': typeof TeamClientsClientProfileRoute
   '/clients/$client/settings': typeof TeamClientsClientSettingsRoute
+  '/clients/$client/reels/$reel': typeof TeamClientsClientReelsReelRoute
+  '/clients/$client/reels/': typeof TeamClientsClientReelsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -116,6 +132,8 @@ export interface FileRoutesByTo {
   '/settings': typeof TeamSettingsIndexRoute
   '/clients/$client/profile': typeof TeamClientsClientProfileRoute
   '/clients/$client/settings': typeof TeamClientsClientSettingsRoute
+  '/clients/$client/reels/$reel': typeof TeamClientsClientReelsReelRoute
+  '/clients/$client/reels': typeof TeamClientsClientReelsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -132,6 +150,8 @@ export interface FileRoutesById {
   '/_team/settings/': typeof TeamSettingsIndexRoute
   '/_team/clients/$client/profile': typeof TeamClientsClientProfileRoute
   '/_team/clients/$client/settings': typeof TeamClientsClientSettingsRoute
+  '/_team/clients/$client/reels/$reel': typeof TeamClientsClientReelsReelRoute
+  '/_team/clients/$client/reels/': typeof TeamClientsClientReelsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -148,6 +168,8 @@ export interface FileRouteTypes {
     | '/settings/'
     | '/clients/$client/profile'
     | '/clients/$client/settings'
+    | '/clients/$client/reels/$reel'
+    | '/clients/$client/reels/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -161,6 +183,8 @@ export interface FileRouteTypes {
     | '/settings'
     | '/clients/$client/profile'
     | '/clients/$client/settings'
+    | '/clients/$client/reels/$reel'
+    | '/clients/$client/reels'
   id:
     | '__root__'
     | '/'
@@ -176,6 +200,8 @@ export interface FileRouteTypes {
     | '/_team/settings/'
     | '/_team/clients/$client/profile'
     | '/_team/clients/$client/settings'
+    | '/_team/clients/$client/reels/$reel'
+    | '/_team/clients/$client/reels/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -278,6 +304,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TeamClientsClientSettingsRouteImport
       parentRoute: typeof TeamClientsClientRouteRoute
     }
+    '/_team/clients/$client/reels/': {
+      id: '/_team/clients/$client/reels/'
+      path: '/reels'
+      fullPath: '/clients/$client/reels/'
+      preLoaderRoute: typeof TeamClientsClientReelsIndexRouteImport
+      parentRoute: typeof TeamClientsClientRouteRoute
+    }
+    '/_team/clients/$client/reels/$reel': {
+      id: '/_team/clients/$client/reels/$reel'
+      path: '/reels/$reel'
+      fullPath: '/clients/$client/reels/$reel'
+      preLoaderRoute: typeof TeamClientsClientReelsReelRouteImport
+      parentRoute: typeof TeamClientsClientRouteRoute
+    }
   }
 }
 
@@ -299,12 +339,16 @@ const TeamSettingsRouteRouteWithChildren =
 interface TeamClientsClientRouteRouteChildren {
   TeamClientsClientProfileRoute: typeof TeamClientsClientProfileRoute
   TeamClientsClientSettingsRoute: typeof TeamClientsClientSettingsRoute
+  TeamClientsClientReelsReelRoute: typeof TeamClientsClientReelsReelRoute
+  TeamClientsClientReelsIndexRoute: typeof TeamClientsClientReelsIndexRoute
 }
 
 const TeamClientsClientRouteRouteChildren: TeamClientsClientRouteRouteChildren =
   {
     TeamClientsClientProfileRoute: TeamClientsClientProfileRoute,
     TeamClientsClientSettingsRoute: TeamClientsClientSettingsRoute,
+    TeamClientsClientReelsReelRoute: TeamClientsClientReelsReelRoute,
+    TeamClientsClientReelsIndexRoute: TeamClientsClientReelsIndexRoute,
   }
 
 const TeamClientsClientRouteRouteWithChildren =

@@ -1,11 +1,12 @@
 // The app's frame around every page a teammate sees: the sidebar with the app's name, its pages and
 // who's signed in, and the top bar with the switcher between the agency and each client. On a
-// client's pages the sidebar holds that client's pages instead of the agency's. One toggle in the top-left corner, or Ctrl+B (⌘B on a Mac),
+// client's pages the sidebar holds that client's pages instead of the agency's: Profile, Reels and Settings. One toggle in the top-left corner, or Ctrl+B (⌘B on a Mac),
 // hides the sidebar. On a wide screen it slides away and stays as it was left, in a cookie the
 // server reads, so the page arrives as it was. Below 768 px it opens over the page instead, and
 // closes once a page is picked, even the page already open.
 import { Link, useMatch, useRouter, useRouterState } from "@tanstack/react-router";
 import {
+  Clapperboard,
   IdCard,
   LayoutGrid,
   PanelLeft,
@@ -95,6 +96,10 @@ function Pages({ client, onPick }: { client: ClientSummary | null; onPick: OnPic
       <Link to="/clients/$client/profile" params={{ client: client.id }} onClick={onPick} {...RAIL}>
         <IdCard className="h-4 w-4 shrink-0" aria-hidden />
         Profile
+      </Link>
+      <Link to="/clients/$client/reels" params={{ client: client.id }} onClick={onPick} {...RAIL}>
+        <Clapperboard className="h-4 w-4 shrink-0" aria-hidden />
+        Reels
       </Link>
       <Link
         to="/clients/$client/settings"
