@@ -130,7 +130,12 @@ export const test = base.extend<
       await settled(of);
       // The run's own address, as in an invite link, is on a free port that differs on every run,
       // so it's covered, with what follows it in the same text, such as the link's secret token.
-      await of.screenshot({ path: file, mask: [of.getByText(new URL(of.url()).host)] });
+      const mask = [of.getByText(new URL(of.url()).host)];
+      const drawn = await of.screenshot({ path: file, mask });
+      // A screenshot is of the page as it stays: the same page shot again draws the same, so the
+      // same commit draws the same on every run.
+      const again = await of.screenshot({ mask });
+      expect(drawn.equals(again), `Drawn differently when shot again at "${name}"`).toBe(true);
       taken.push({ name, file, screen: new URL(of.url()).pathname });
       expect(await unusable(of), `Not usable by everyone at "${name}"`).toEqual([]);
     });
