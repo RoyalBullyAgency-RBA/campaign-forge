@@ -20,6 +20,8 @@ export type Facts = {
   email?: string;
   website?: string;
   address?: string;
+  /** When it was added, as in "2026-01-15T20:00:00Z": the time it's made, unless given. */
+  addedAt?: string;
   /** Facts marked Not sure, by the column each fact is held in. */
   doubts?: Partial<Record<"business_name" | "phone" | "email" | "website" | "address", Doubt>>;
 };
@@ -37,6 +39,7 @@ export async function newClient(by: Account, name: string, facts: Facts = {}): P
       address: facts.address ?? null,
       doubts: facts.doubts ?? {},
       edited_by: by.id,
+      ...(facts.addedAt ? { added_at: facts.addedAt } : {}),
     })
     .select("id")
     .single();

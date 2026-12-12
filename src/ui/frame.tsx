@@ -4,7 +4,7 @@
 // hides the sidebar. On a wide screen it slides away and stays as it was left, in a cookie the
 // server reads, so the page arrives as it was. Below 768 px it opens over the page instead, and
 // closes once a page is picked, even the page already open.
-import { Link, useMatch, useRouter, useRouterState } from "@tanstack/react-router";
+import { Link, useMatch, useRouterState } from "@tanstack/react-router";
 import {
   IdCard,
   LayoutGrid,
@@ -15,7 +15,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -24,7 +24,6 @@ import { SIDEBAR_COOKIE, TIME_ZONE_COOKIE, type Me } from "@/functions/session";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { APP_NAME } from "@/lib/app-name";
 import { initials, roleName } from "@/lib/people";
-import { showError } from "@/lib/show-error";
 import { browserTimeZone } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import type { FileRouteTypes } from "@/routeTree.gen";
@@ -185,18 +184,23 @@ function useClientOnPage(clients: ClientSummary[]): ClientSummary | null {
   return clients.find((client) => client.id === id) ?? null;
 }
 
+/** The browser's time zone never changes while a page is open, so nothing is told it did. */
+const zoneNeverChanges = () => () => {};
+
 /**
- * Tells the server the browser's time zone, the first time it's not the one the page was written
- * in, and writes the page again in it.
+ * The time zone the page writes its times in: the one the server wrote it in until the browser
+ * has rendered, then the browser's own. Only how times are written depends on it, so a zone that
+ * differs is a render, not a read: the page's data is the same in every zone, and reading it again
+ * would move the page while the person reads it. The server is told the zone, so the next page it
+ * writes is in it from the start.
  */
-function useBrowserTimeZone(written: string) {
-  const router = useRouter();
+function useBrowserTimeZone(written: string): string {
+  const zone = useSyncExternalStore(zoneNeverChanges, browserTimeZone, () => written);
   useEffect(() => {
-    const zone = browserTimeZone();
     if (zone === written) return;
     document.cookie = `${TIME_ZONE_COOKIE}=${encodeURIComponent(zone)}; path=/; max-age=${KEPT}; samesite=lax`;
-    router.invalidate().catch(showError);
-  }, [router, written]);
+  }, [zone, written]);
+  return zone;
 }
 
 export function Frame({
@@ -212,7 +216,7 @@ export function Frame({
   timeZone: string;
   children: ReactNode;
 }) {
-  useBrowserTimeZone(timeZone);
+  const zone = useBrowserTimeZone(timeZone);
   const client = useClientOnPage(clients.clients);
   const phone = useIsMobile();
   const [shown, setShown] = useState(sidebarShown);
@@ -250,7 +254,7 @@ export function Frame({
   return (
     <MeContext.Provider value={me}>
       <ClientsContext.Provider value={clients}>
-        <TimeZoneContext.Provider value={timeZone}>
+        <TimeZoneContext.Provider value={zone}>
           <div className="flex min-h-screen">
             <aside
               className={cn(

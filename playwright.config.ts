@@ -39,8 +39,8 @@ export default defineConfig({
     // so nothing on a journey's page is ever halfway: a toast that times out is there or it's gone.
     reducedMotion: "reduce",
     // The same time zone on every machine, so a date on a screen doesn't depend on where the run
-    // was: GitHub's runner is in UTC, and a browser left in another zone makes the page read
-    // again once it says its own.
+    // was: GitHub's runner is in UTC. A journey about another zone says so with test.use()
+    // (tests/e2e/time-zone.spec.ts).
     timezoneId: "UTC",
     video: ci ? "on" : "retain-on-failure",
     screenshot: "only-on-failure",

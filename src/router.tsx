@@ -1,5 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
+
+import { keepsPlace } from "./lib/scroll-place";
 import { routeTree } from "./routeTree.gen";
 
 export const getRouter = () => {
@@ -9,7 +11,8 @@ export const getRouter = () => {
   const router = createRouter({
     routeTree,
     context: { queryClient },
-    scrollRestoration: true,
+    // Each router keeps its own record of the entry it last showed (src/lib/scroll-place.ts).
+    scrollRestoration: keepsPlace(),
     // Lets Query own freshness; set caching defaults on the QueryClient, not the router.
     defaultPreloadStaleTime: 0,
     // A page read again waits for its loaders, so `await router.invalidate()` ends once the page
