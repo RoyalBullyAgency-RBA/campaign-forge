@@ -15,7 +15,7 @@ import { personCard, signIn } from "./steps";
 
 /**
  * Holds every photo the page asks Storage for until they're let go, after which each goes through.
- * The Profile reads itself again once it's shown, signing new links, so more can be asked for.
+ * A save reads the Profile again, signing new links, so more can be asked for once they let go.
  */
 async function holdPhotos(page: Page) {
   const held: Route[] = [];
@@ -60,4 +60,26 @@ test("A screenshot waits for the photos on the page, and isn't taken while one i
   await held.letGo();
   await rivet.scrollIntoViewIfNeeded();
   await shot("photos-arrived");
+});
+
+// Playwright leaves the mouse where it last clicked, so the button it pressed, or whatever the page
+// then moves under it, is drawn hovered, in some runs and not others: the browser hovers what's
+// under a still mouse after the page moves when it gets to it. A journey that hovers on purpose
+// keeps its hover.
+test("A screenshot shows no button hovered because a click left the mouse on it, and keeps a hover the journey asked for", async ({
+  page,
+  shot,
+}) => {
+  const me = await newTeammate("Stefan", "member");
+  await page.goto("/dashboard");
+  await signIn(page, me);
+  const toggle = page.getByRole("button", { name: "Toggle sidebar" });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await shot("clicked-not-hovered");
+  await expect(page.locator("button:hover")).toHaveCount(0);
+
+  await toggle.hover();
+  await shot("hovered-on-purpose");
+  await expect(page.locator("button:hover")).toHaveCount(1);
 });
