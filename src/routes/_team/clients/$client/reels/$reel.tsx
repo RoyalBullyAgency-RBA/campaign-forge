@@ -639,8 +639,13 @@ function DeleteReel({
       return;
     }
     setAsking(false);
-    // Off its page first, which would find it gone, then the list reads the reels again.
-    await navigate({ to: "/clients/$client/reels", params: { client: client.id } });
+    // Off its page first, which would find it gone, then the list reads the reels again. A deleted
+    // reel has no draft left to save or undo, so leaving it asks nothing.
+    await navigate({
+      to: "/clients/$client/reels",
+      params: { client: client.id },
+      ignoreBlocker: true,
+    });
     await router.invalidate();
     toast.success(`"${title}" deleted`);
   };
