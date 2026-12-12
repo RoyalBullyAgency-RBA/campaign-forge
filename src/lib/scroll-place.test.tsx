@@ -168,4 +168,23 @@ describe("keepsPlace", () => {
     expect(page.at()).toBe(300);
     page.done();
   });
+
+  it("tells the server, which asks whether to send the first page's restoring script, to send it", () => {
+    const router = createRouter({
+      routeTree: createRootRoute(),
+      history: createMemoryHistory({ initialEntries: ["/profile"] }),
+    });
+    // The server has no page.
+    vi.stubGlobal("document", undefined);
+    const asked = () => {
+      try {
+        return keepsPlace()({ location: router.latestLocation });
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    };
+    expect(asked).not.toThrow();
+    vi.stubGlobal("document", undefined);
+    expect(asked()).toBe(true);
+  });
 });
