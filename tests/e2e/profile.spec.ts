@@ -12,6 +12,7 @@ import { newObject } from "../reference-objects";
 import { newTeammate, type Account } from "../team";
 import { ACCOUNT, CALLUM, ERIC, SARAH, SOUTHERN } from "../voices";
 import { expect, test } from "./fixtures";
+import { heldReads } from "./held";
 import { logos, notAnImage, notAudio, photos, pickFiles, recordings } from "./files";
 import { objectRow, pageHeading, personCard, section, signIn, toasted } from "./steps";
 
@@ -789,7 +790,17 @@ test("An owner renames a reference object and removes one of its photos", async 
   await editor.getByRole("button", { name: "Add photos", exact: true }).scrollIntoViewIfNeeded();
   await shot("renamed-photo-removed");
 
-  await editor.getByRole("button", { name: "Save object" }).click();
+  // The Profile is read again once it's saved, and that read is held: the editor stays open and
+  // nothing is said until the page has the new name to show.
+  const saving = (await heldReads(page))("Chimney cricket");
+  const save = editor.getByRole("button", { name: "Save object" });
+  await save.click();
+  await saving.held;
+  await expect(save).toBeDisabled();
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+  await expect(editor.getByRole("textbox", { name: "Name" })).toHaveValue("Chimney cricket");
+  await shot("object-saving");
+  saving.release();
   await toasted(page, "Chimney cricket saved");
   const renamed = objectRow(page, "Chimney cricket");
   await expect(objectNames(page)).toHaveText(["Chimney cricket", "Company truck"]);

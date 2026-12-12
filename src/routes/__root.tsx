@@ -14,6 +14,7 @@ import appCss from "../styles.css?url";
 import { Button } from "../components/ui/button";
 import { Toaster } from "../components/ui/sonner";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import type { PhotoLinks } from "../lib/photo-links";
 
 function NotFoundComponent() {
   return (
@@ -75,7 +76,10 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   );
 }
 
-export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+export const Route = createRootRouteWithContext<{
+  queryClient: QueryClient;
+  photoLinks: PhotoLinks;
+}>()({
   head: () => ({
     // Each content route, / included, must still set its own head(). Never add og:image or
     // twitter:image here: every page without its own would inherit the root's preview image.

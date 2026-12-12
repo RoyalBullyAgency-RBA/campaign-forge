@@ -17,11 +17,12 @@ import {
   VOICE_NAME_LENGTH,
   type Slots,
 } from "@/lib/clones";
+import { PHOTO_READ, type LinkedPhoto, type Sent } from "@/lib/photo-links";
 import { KEPT_PHOTOS, PHOTO_ROWS, PHOTOS_MAX, tooManyPhotos } from "@/lib/photos";
 import { failure, success, type Result } from "@/lib/result";
 import { SAMPLE_LINE, type Voice, type VoiceKind } from "@/lib/voices";
 import { everyRow, maybe, must, type Db } from "@/server/db";
-import { keepPhotos, photoLinks, removePhotos, type PhotoRow } from "@/server/photos";
+import { keepPhotos, removePhotos, sentPhotos } from "@/server/photos";
 import {
   accountVoices,
   clonedVoice,
@@ -33,7 +34,7 @@ import {
 import { someone, type Person as SignedIn } from "@/server/session";
 
 /** A person's photo: where it's kept, the name it was picked with, and a link to it. */
-export type PersonPhoto = PhotoRow & { url: string };
+export type PersonPhoto = LinkedPhoto;
 
 /** A person as their card shows them. */
 export type Person = {
@@ -90,8 +91,8 @@ const voiceColumns = (voice: Voice) => ({
 });
 
 export const clientPeople = createServerFn({ method: "GET" })
-  .validator(z.object({ client: z.string() }))
-  .handler(async ({ data }): Promise<Person[]> => {
+  .validator(PHOTO_READ)
+  .handler(async ({ data }): Promise<Sent<Person>[]> => {
     if (!z.uuid().safeParse(data.client).success) return [];
     const person = await someone();
     const rows = await everyRow(() =>
@@ -102,18 +103,18 @@ export const clientPeople = createServerFn({ method: "GET" })
         .order("added_at")
         .order("id"),
     );
-    const held = rows.map((row) => ({ row, photos: PHOTO_ROWS.parse(row.photos) }));
-    const links = await photoLinks(
+    const photos = await sentPhotos(
       person.db,
-      held.flatMap(({ photos }) => photos.map((photo) => photo.file)),
+      rows.map((row) => PHOTO_ROWS.parse(row.photos)),
+      data.held,
     );
-    return held.map(({ row, photos }) => ({
+    return rows.map((row, at) => ({
       id: row.id,
       name: row.name,
       title: row.title,
       voice: { id: row.voice_id, name: row.voice_name, kind: row.voice_kind },
       sayAs: row.say_as,
-      photos: photos.map((photo) => ({ ...photo, url: links.get(photo.file) ?? "" })),
+      photos: photos[at] ?? [],
       version: row.version,
     }));
   });

@@ -4,6 +4,7 @@ import type { Locator, Page } from "@playwright/test";
 import { newClient } from "../clients";
 import { newAccount, newTeammate, type Account } from "../team";
 import { expect, test } from "./another";
+import { heldReads } from "./held";
 import { choices, pageHeading, pasted, section, signIn, toasted } from "./steps";
 
 test("An account that is not on the team sees only that it is not on the team and Sign out", async ({
@@ -79,11 +80,26 @@ test("An owner makes an invite link for a new member and then revokes it", async
   await expect(role).toHaveText("Member");
   await expect(invites.getByText("Clients only. Can't see Team.")).toBeVisible();
 
-  await invites.getByRole("button", { name: "Create and copy link" }).click();
+  // The Team page is read again once the link is made, and that read is held: nothing is copied
+  // or said until the page has the new link to show. The run starts with one link of its own
+  // (supabase/rows), and the page lists only it until then.
+  const links = invites.getByRole("listitem");
+  await expect(links).toHaveCount(1);
+  const hold = await heldReads(page);
+  const making = hold("teammates");
+  const create = invites.getByRole("button", { name: "Create and copy link" });
+  await create.click();
+  await making.held;
+  await expect(create).toBeDisabled();
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+  await expect(links).toHaveCount(1);
+  await shot("invite-being-made");
+  making.release();
   await toasted(page, "Invite link copied");
   const link = await pasted(page);
   expect(link).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/join\/[\w-]{24}$/);
   const invite = inviteItem(page, link);
+  await expect(links).toHaveCount(2);
   await expect(invite.getByText("Member", { exact: true })).toBeVisible();
   await shot("invite-made");
 
@@ -113,7 +129,15 @@ test("An owner makes an invite link for a new member and then revokes it", async
   await jordan.scrollIntoViewIfNeeded();
   await shot("new-member-on-team");
 
-  await inviteItem(page, link).getByRole("button", { name: "Revoke" }).click();
+  const revoke = inviteItem(page, link).getByRole("button", { name: "Revoke" });
+  const revoking = hold("teammates");
+  await revoke.click();
+  await revoking.held;
+  await expect(revoke).toBeDisabled();
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+  await expect(inviteItem(page, link)).toHaveCount(1);
+  await shot("invite-being-revoked");
+  revoking.release();
   await toasted(page, "Invite link revoked");
   await expect(inviteItem(page, link)).toHaveCount(0);
   await shot("invite-revoked");
