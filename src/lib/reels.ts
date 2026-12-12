@@ -117,9 +117,10 @@ export const wordsDrafted = (shown: Words, saved: Words): boolean =>
 
 /**
  * Where a cover's picture is from: one of the client's Profile photos, by its file in the photos
- * bucket, or an image uploaded for this reel only, by its file under the reel.
+ * bucket, an image uploaded for this reel only, or a picture generated for it, each by its file
+ * under the reel.
  */
-export type PictureRef = { from: "profile" | "upload"; file: string };
+export type PictureRef = { from: "profile" | "upload" | "generated"; file: string };
 
 /**
  * How the picture sits in the 9:16 frame: the point of it kept in the middle, x and y from 0 to
@@ -162,7 +163,7 @@ export const NO_COVER: Cover = { picture: null, crop: NO_CROP };
 /** A cover as a save sends it: a picture, and a crop inside its ranges. */
 export const COVER = z.object({
   picture: z.object({
-    from: z.enum(["profile", "upload"]),
+    from: z.enum(["profile", "upload", "generated"]),
     file: z.string().min(1).max(300),
   }),
   crop: z.object({
@@ -193,3 +194,9 @@ export const coverMissing = (cover: Cover): string | null =>
 
 /** Who an image a reel uploaded belongs to, as Whose photos names them. */
 export const UPLOADED = "Uploaded for this reel";
+
+/** Who a picture generated for a reel belongs to, as its History tile names it. */
+export const GENERATED = "Generated";
+
+/** A picture generated for a reel, as it's named: the first made is Picture v1. */
+export const generatedName = (index: number): string => `Picture v${index + 1}`;

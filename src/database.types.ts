@@ -191,6 +191,58 @@ export type Database = {
           },
         ];
       };
+      reel_pictures: {
+        Row: {
+          cost_dollars: number;
+          file: string;
+          generation: string;
+          made_at: string;
+          made_by: string | null;
+          model: string;
+          prompt: NonNullable<Json>;
+          reel_id: string;
+          reference_photos: NonNullable<Json>;
+        };
+        ComputedFields: never;
+        Insert: {
+          cost_dollars: number;
+          file: string;
+          generation: string;
+          made_at?: string;
+          made_by?: string | null;
+          model: string;
+          prompt: NonNullable<Json>;
+          reel_id: string;
+          reference_photos?: NonNullable<Json>;
+        };
+        Update: {
+          cost_dollars?: number;
+          file?: string;
+          generation?: string;
+          made_at?: string;
+          made_by?: string | null;
+          model?: string;
+          prompt?: NonNullable<Json>;
+          reel_id?: string;
+          reference_photos?: NonNullable<Json>;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "reel_pictures_file_fkey";
+            columns: ["file"];
+            isOneToOne: true;
+            referencedRelation: "reel_files";
+            referencedColumns: ["file"];
+          },
+          {
+            foreignKeyName: "reel_pictures_reel_id_fkey";
+            columns: ["reel_id"];
+            isOneToOne: false;
+            referencedRelation: "reels";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       reel_steps: {
         Row: {
           reel_id: string;

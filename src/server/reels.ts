@@ -1,6 +1,8 @@
 // Deleting a reel and everything made for it. Every file kept for a reel is listed in reel_files
 // before the reels bucket takes it (supabase/migrations/), so the list holds them all: it goes
 // with the reel's row, and its files are removed from the bucket.
+import type { Json } from "@/database.types";
+
 import { everyRow, maybe, must, ok, type Db } from "./db";
 
 const BUCKET = "reels";
@@ -55,6 +57,47 @@ export async function keepUpload(
     await db
       .from("reel_uploads")
       .insert({ file, reel_id: reel, name: image.name })
+      .select("file")
+      .single(),
+  );
+  return file;
+}
+
+/** A picture generated for a reel, as it's kept: what it was made from, and what it cost. */
+export type Generation = {
+  prompt: NonNullable<Json>;
+  model: string;
+  references: string[];
+  generation: string;
+  dollars: number;
+};
+
+/**
+ * Keeps a picture generated for this reel, under the reel, listed as its file first so it goes
+ * with the reel, and then as one of its generated pictures, with what it was made from and what
+ * it cost. Where it's kept.
+ */
+export async function keepGenerated(
+  db: Db,
+  reel: string,
+  image: { bytes: ArrayBuffer; type: string },
+  made: Generation,
+): Promise<string> {
+  const file = `${reel}/${crypto.randomUUID()}`;
+  must(await db.from("reel_files").insert({ file, reel_id: reel }).select("file").single());
+  must(await db.storage.from(BUCKET).upload(file, image.bytes, { contentType: image.type }));
+  must(
+    await db
+      .from("reel_pictures")
+      .insert({
+        file,
+        reel_id: reel,
+        prompt: made.prompt,
+        model: made.model,
+        reference_photos: made.references,
+        generation: made.generation,
+        cost_dollars: made.dollars,
+      })
       .select("file")
       .single(),
   );

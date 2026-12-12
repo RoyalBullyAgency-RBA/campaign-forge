@@ -104,3 +104,18 @@ export async function uploadedFor(reel: string, image: Photo, at: Date): Promise
     .insert({ file, reel_id: reel, name: image.name, uploaded_at: at.toISOString() });
   if (upload.error) throw new Error(upload.error.message);
 }
+
+/**
+ * What Leonardo charged for each picture generated for this reel, the first made first, as the
+ * database keeps it out of the app's sight.
+ */
+export async function generatedCosts(reel: string): Promise<number[]> {
+  const db = admin();
+  const read = await db
+    .from("reel_pictures")
+    .select("cost_dollars")
+    .eq("reel_id", reel)
+    .order("made_at");
+  if (read.error) throw new Error(read.error.message);
+  return read.data.map((row) => row.cost_dollars);
+}

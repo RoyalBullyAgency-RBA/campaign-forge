@@ -1,7 +1,7 @@
 // A client's Reels: the list of them, one reel with its five steps as they were saved, starting
-// one, saving its words and its cover, uploading an image for its cover, and deleting it. Any teammate does each of them; the database holds who
-// may, and refuses a step's save made over a version someone else has already saved over
-// (supabase/migrations/).
+// one, saving its words and its cover, uploading an image for its cover or generating one, and
+// deleting it. Any teammate does each of them; the database holds who may, and refuses a step's
+// save made over a version someone else has already saved over (supabase/migrations/).
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
@@ -9,7 +9,19 @@ import { now } from "@/lib/clock";
 import type { Json } from "@/database.types";
 import { asPhoto, PHOTO_ROWS, photoName } from "@/lib/photos";
 import {
+  IMAGE_MODEL,
+  MOST_PHOTOS,
+  modelOf,
+  PROMPT,
+  promptText,
+  type Holder,
+  type ImageModel,
+  type PromptPart,
+} from "@/lib/prompts";
+import {
   COVER,
+  GENERATED,
+  generatedName,
   isFinished,
   reelTitle,
   samePicture,
@@ -26,7 +38,8 @@ import { headOf } from "@/lib/brand";
 import { failure, success, type Result } from "@/lib/result";
 import { everyRow, maybe, must, type Db } from "@/server/db";
 import { photoLinks } from "@/server/photos";
-import { deleteReelAndFiles, keepUpload, reelLinks } from "@/server/reels";
+import { deleteReelAndFiles, keepGenerated, keepUpload, reelLinks } from "@/server/reels";
+import { madePicture, referencePhoto } from "@/server/services/leonardo";
 import { someone } from "@/server/session";
 
 /**
@@ -53,11 +66,27 @@ export type StepSave = { version: number; savedAt: string | null; savedBy: strin
  */
 export type Picture = { ref: PictureRef; name: string; owner: string; url: string };
 
+/** A picture generated for a reel, by its file, and what it was made from. */
+export type Made = {
+  file: string;
+  prompt: PromptPart[];
+  model: ImageModel;
+  /** The Profile photos sent as references, by file. */
+  references: string[];
+};
+
 /** One reel as its page shows it, from what was saved, and the time it was read at. */
 export type ReelPage = {
   readAt: string;
-  /** Every picture its cover can use: the client's people's photos, its objects', then its uploads. */
+  /**
+   * Every picture its cover can use: the client's people's photos, its objects', its uploads, then
+   * the pictures generated for it.
+   */
   pictures: Picture[];
+  /** The client's people and objects, which a prompt can mention, with their photos. */
+  holders: Holder[];
+  /** The pictures generated for the reel, the first made first. */
+  made: Made[];
   reel: {
     id: string;
     editedAt: string;
@@ -113,7 +142,46 @@ type Usable = Omit<Picture, "url">;
  * the first uploaded first. Another reel's uploads are never among them.
  */
 async function usablePictures(db: Db, client: string, reel: string): Promise<Usable[]> {
-  const [people, objects, uploads] = await Promise.all([
+  const [holders, uploads, made] = await Promise.all([
+    holdersOf(db, client),
+    everyRow(() =>
+      db
+        .from("reel_uploads")
+        .select("file, name", { count: "exact" })
+        .eq("reel_id", reel)
+        .order("uploaded_at")
+        .order("file"),
+    ),
+    madeFor(db, reel),
+  ]);
+  const profile = holders.flatMap((holder) =>
+    holder.rows.map((photo): Usable => ({
+      ref: { from: "profile", file: photo.file },
+      name: photo.name,
+      owner: holder.name,
+    })),
+  );
+  return [
+    ...profile,
+    ...uploads.map((upload): Usable => ({
+      ref: { from: "upload", file: upload.file },
+      name: upload.name,
+      owner: UPLOADED,
+    })),
+    ...made.map((one, at): Usable => ({
+      ref: { from: "generated", file: one.file },
+      name: generatedName(at),
+      owner: GENERATED,
+    })),
+  ];
+}
+
+/** A person or object on the Profile, with its photos as its row holds them. */
+type HolderRows = Holder & { rows: { file: string; name: string }[] };
+
+/** The client's people, then its objects, as their Profile orders them, each with its photos. */
+async function holdersOf(db: Db, client: string): Promise<HolderRows[]> {
+  const [people, objects] = await Promise.all([
     everyRow(() =>
       db
         .from("people")
@@ -130,43 +198,56 @@ async function usablePictures(db: Db, client: string, reel: string): Promise<Usa
         .order("added_at")
         .order("id"),
     ),
-    everyRow(() =>
-      db
-        .from("reel_uploads")
-        .select("file, name", { count: "exact" })
-        .eq("reel_id", reel)
-        .order("uploaded_at")
-        .order("file"),
-    ),
   ]);
-  const profile = [...people, ...objects].flatMap((holder) =>
-    PHOTO_ROWS.parse(holder.photos).map((photo): Usable => ({
-      ref: { from: "profile", file: photo.file },
-      name: photo.name,
-      owner: holder.name,
-    })),
+  const holder =
+    (kind: Holder["kind"]) =>
+    (row: { id: string; name: string; photos: unknown }): HolderRows => {
+      const rows = PHOTO_ROWS.parse(row.photos);
+      return { kind, id: row.id, name: row.name, photos: rows.map((one) => one.file), rows };
+    };
+  return [...people.map(holder("person")), ...objects.map(holder("object"))];
+}
+
+/** A generated picture's prompt and photos, as the database holds them. */
+const HELD_MADE = z.object({
+  file: z.string(),
+  prompt: z.array(z.unknown()).transform((parts) => PROMPT.parse(parts)),
+  model: IMAGE_MODEL,
+  reference_photos: z.array(z.string()),
+});
+
+/** The pictures generated for this reel, the first made first. */
+async function madeFor(db: Db, reel: string): Promise<Made[]> {
+  const rows = await everyRow(() =>
+    db
+      .from("reel_pictures")
+      .select("file, prompt, model, reference_photos", { count: "exact" })
+      .eq("reel_id", reel)
+      .order("made_at")
+      .order("file"),
   );
-  return [
-    ...profile,
-    ...uploads.map((upload): Usable => ({
-      ref: { from: "upload", file: upload.file },
-      name: upload.name,
-      owner: UPLOADED,
-    })),
-  ];
+  return rows.map((row) => {
+    const held = HELD_MADE.parse(row);
+    return {
+      file: held.file,
+      prompt: held.prompt,
+      model: held.model,
+      references: held.reference_photos,
+    };
+  });
 }
 
 /** These pictures, each with a link signed to it. */
 async function withLinks(db: Db, pictures: Usable[]): Promise<Picture[]> {
   const files = (from: PictureRef["from"]) =>
     pictures.filter((picture) => picture.ref.from === from).map((picture) => picture.ref.file);
-  const [profile, uploads] = await Promise.all([
+  const [profile, reels] = await Promise.all([
     photoLinks(db, files("profile")),
-    reelLinks(db, files("upload")),
+    reelLinks(db, [...files("upload"), ...files("generated")]),
   ]);
   return pictures.map((picture) => ({
     ...picture,
-    url: (picture.ref.from === "profile" ? profile : uploads).get(picture.ref.file) ?? "",
+    url: (picture.ref.from === "profile" ? profile : reels).get(picture.ref.file) ?? "",
   }));
 }
 
@@ -245,13 +326,17 @@ export const reelPage = createServerFn({ method: "GET" })
       savedAt: steps[step].saved_at,
       savedBy: steps[step].saved_by_name,
     });
-    const pictures = await withLinks(
-      person.db,
-      await usablePictures(person.db, data.client, row.id),
-    );
+    const [usable, holders, made] = await Promise.all([
+      usablePictures(person.db, data.client, row.id),
+      holdersOf(person.db, data.client),
+      madeFor(person.db, row.id),
+    ]);
+    const pictures = await withLinks(person.db, usable);
     return {
       readAt: now().toISOString(),
       pictures,
+      holders: holders.map(({ kind, id, name, photos }) => ({ kind, id, name, photos })),
+      made,
       reel: {
         id: row.id,
         editedAt: row.edited_at,
@@ -304,6 +389,11 @@ async function saveStep(
       .maybeSingle(),
   );
   if (done) return success(null);
+  return failure(await savedFirst(db, reel, step));
+}
+
+/** Who saved this step of a reel last, and when. */
+async function savedFirst(db: Db, reel: string, step: StepKey): Promise<SavedFirst> {
   const first = maybe(
     await db
       .from("reel_steps")
@@ -313,7 +403,7 @@ async function saveStep(
       .maybeSingle(),
   );
   if (!first?.saved_at) throw new Error("Someone else deleted this reel.");
-  return failure({ step, by: first.saved_by_name, at: first.saved_at });
+  return { step, by: first.saved_by_name, at: first.saved_at };
 }
 
 export const saveWords = createServerFn({ method: "POST" })
@@ -379,6 +469,102 @@ export const uploadPicture = createServerFn({ method: "POST" })
     const [picture] = await withLinks(person.db, [usable]);
     if (!picture) throw new Error("The upload has no link.");
     return success(picture);
+  });
+
+/** A picture generated for a reel's cover, and what it was made from. */
+export type Generated = { picture: Picture; made: Made };
+
+/**
+ * Generates a picture for this reel's cover from a prompt, on the image model picked, with these
+ * Profile photos as references, and keeps it as one of the reel's pictures. Each mention in the
+ * prompt is a person or object on the reel's client, sent by the name it has now. Refused, and
+ * nothing asked of Leonardo, when a teammate saved the cover after it was read, or a photo is no
+ * longer on the Profile; Leonardo's own words when it refuses or fails, which costs nothing.
+ */
+export const generatePicture = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      reel: z.uuid(),
+      version: z.number().int(),
+      model: IMAGE_MODEL,
+      prompt: PROMPT,
+      references: z.array(z.string().min(1).max(300)).max(MOST_PHOTOS),
+    }),
+  )
+  .handler(async ({ data }): Promise<Result<Generated, SavedFirst | string>> => {
+    const person = await someone();
+    const reel = maybe(
+      await person.db.from("reels").select("client_id").eq("id", data.reel).maybeSingle(),
+    );
+    if (!reel) throw new Error("Someone else deleted this reel.");
+    const step = must(
+      await person.db
+        .from("reel_steps")
+        .select("version")
+        .eq("reel_id", data.reel)
+        .eq("step", "cover")
+        .single(),
+    );
+    if (step.version !== data.version) {
+      return failure(await savedFirst(person.db, data.reel, "cover"));
+    }
+    const holders = await holdersOf(person.db, reel.client_id);
+    // Each mention is sent by the name it has now; one taken off the Profile is no longer one.
+    const prompt: PromptPart[] = [];
+    for (const part of data.prompt) {
+      if (!("mention" in part)) {
+        prompt.push(part);
+        continue;
+      }
+      const holder = holders.find(
+        (one) => one.id === part.mention.id && one.kind === part.mention.kind,
+      );
+      if (!holder) return failure(`${part.mention.name} is no longer on the Profile.`);
+      prompt.push({ mention: { kind: holder.kind, id: holder.id, name: holder.name } });
+    }
+    if (data.references.length > modelOf(data.model).photos) {
+      return failure(
+        `${modelOf(data.model).name} takes ${modelOf(data.model).photos} photos at most.`,
+      );
+    }
+    const onProfile = new Set(holders.flatMap((holder) => holder.photos));
+    if (data.references.some((file) => !onProfile.has(file))) return failure(PICTURE_GONE);
+
+    const references: string[] = [];
+    for (const file of data.references) {
+      const photo = must(await person.db.storage.from("photos").download(file));
+      references.push(await referencePhoto({ type: photo.type, bytes: photo }));
+    }
+    const picture = await madePicture({
+      model: data.model,
+      prompt: promptText(prompt),
+      references,
+    });
+    if (!picture.ok) return picture;
+    const file = await keepGenerated(
+      person.db,
+      data.reel,
+      { bytes: picture.value.bytes, type: picture.value.type },
+      {
+        prompt,
+        model: data.model,
+        references: data.references,
+        generation: picture.value.generation,
+        dollars: picture.value.dollars,
+      },
+    );
+    const made = await madeFor(person.db, data.reel);
+    const at = made.findIndex((one) => one.file === file);
+    const mine = made[at];
+    if (!mine) throw new Error("The picture just kept isn't among the reel's.");
+    const usable: Usable = {
+      ref: { from: "generated", file },
+      name: generatedName(at),
+      owner: GENERATED,
+    };
+    const [linked] = await withLinks(person.db, [usable]);
+    if (!linked) throw new Error("The picture has no link.");
+    return success({ picture: linked, made: mine });
   });
 
 export const deleteReel = createServerFn({ method: "POST" })

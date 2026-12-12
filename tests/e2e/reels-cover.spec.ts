@@ -5,7 +5,8 @@ import type { Page } from "@playwright/test";
 import { newClient } from "../clients";
 import { newPerson } from "../people";
 import { newObject } from "../reference-objects";
-import { newReel, uploadedFor } from "../reels";
+import { leonardo } from "../fakes/leonardo.ts";
+import { generatedCosts, newReel, uploadedFor } from "../reels";
 import { newTeammate, type Account } from "../team";
 import { ERIC, SARAH } from "../voices";
 import { scenes, pickFiles } from "./files";
@@ -24,6 +25,7 @@ function cover(page: Page) {
     frame: panel.getByRole("slider", { name: /in the cover\. Drag to move it/ }),
     zoom: panel.getByRole("slider", { name: "Zoom", exact: true }),
     looksGood: panel.getByRole("button", { name: /Looks good/ }),
+    history: picture.getByRole("radiogroup", { name: "Generated pictures" }),
     unsaved: panel.getByText("Unsaved changes", { exact: true }),
     steps: page.getByRole("navigation", { name: "Steps" }),
     soFar: page.getByRole("figure", { name: "The cover, no video yet" }),
@@ -209,4 +211,163 @@ test("A teammate uploads an image and uses it as the cover picture", async ({ pa
   await expect(c.frame).toHaveAccessibleName(/^porch-at-dusk\.png in the cover/);
   await expect(c.photos.getByRole("radio")).toHaveCount(7);
   await expect(c.photos.getByRole("radio", { name: /hail-on-the-deck\.png/ })).toHaveCount(0);
+});
+
+/** Riverside Roofing with Dale, who has four photos, and Marisol, with one. The client's id. */
+async function riversideWithDale(owner: Account): Promise<string> {
+  const client = await newClient(owner, "Riverside Roofing", {
+    businessName: "Riverside Roofing",
+    phone: "(555) 010-0144",
+  });
+  await newPerson(client, {
+    name: "Dale Whitaker",
+    title: "Owner",
+    voice: ERIC,
+    photos: scenes("dale-front.png", "dale-smiling.png", "dale-side.png", "dale-on-the-roof.png"),
+  });
+  await newPerson(client, {
+    name: "Marisol Vega",
+    title: "Office manager",
+    voice: SARAH,
+    photos: scenes("marisol-front.png"),
+  });
+  return client;
+}
+
+test("A teammate generates the cover picture from a prompt that mentions a person", async ({
+  page,
+  shot,
+}) => {
+  const owner = await newTeammate("Stefan", "owner");
+  const client = await riversideWithDale(owner);
+  // Leonardo makes Dale on his ladder, once it's let finish.
+  leonardo.makes(...scenes("dale-on-the-ladder.png"));
+  leonardo.holds();
+
+  // A new reel, so the picture has never been made before.
+  await page.goto(`/clients/${client}/reels`);
+  await signIn(page, owner);
+  await page.getByRole("button", { name: "New reel" }).click();
+  const panel = page.getByRole("region", { name: "Reel steps" });
+  await panel.getByRole("textbox", { name: "Title" }).fill("Gutter guards before winter");
+  await panel.getByRole("textbox", { name: "Hook" }).fill("Are your gutters ready for ice?");
+  await panel
+    .getByRole("textbox", { name: "Post caption" })
+    .fill("Gutter guards keep ice dams off your roof. Free check from Riverside Roofing.");
+  await panel.getByRole("button", { name: /Looks good/ }).click();
+  const c = cover(page);
+  await expect(c.heading).toHaveText("2. Cover");
+
+  await c.picture
+    .getByRole("radiogroup", { name: "Where the picture comes from" })
+    .getByRole("radio", { name: "Generate it" })
+    .click();
+  await expect(
+    page.getByText("No picture yet. It shows here, 9:16, once it's made."),
+  ).toBeVisible();
+  await expect(c.picture.getByText("0 of 6 sent")).toBeVisible();
+  await shot("generate-chosen");
+
+  const prompt = c.picture.getByRole("textbox", { name: "Picture prompt" });
+  await prompt.click();
+  await page.keyboard.type("@Da");
+  const people = page.getByRole("listbox", { name: "People and objects" });
+  await expect(people.getByRole("option")).toHaveText([/Dale Whitaker\s*Person · 4 photos/]);
+  await shot("mention-list");
+
+  await page.keyboard.press("Enter");
+  await page.keyboard.type(
+    "stands on a ladder at the gutter of a two-story house, smiling at the camera, late afternoon light.",
+  );
+  await expect(people).toBeHidden();
+  await expect(prompt.locator("[data-mention]")).toHaveText("Dale Whitaker");
+  // Mentioning Dale sends his Profile photos, so the model knows what he looks like.
+  await expect(c.picture.getByText("4 of 6 sent")).toBeVisible();
+  await expect(
+    c.picture.getByRole("checkbox", { name: /Dale Whitaker$/, checked: true }),
+  ).toHaveCount(4);
+  await shot("person-mentioned");
+
+  await c.picture.getByRole("button", { name: "Generate", exact: true }).click();
+  await expect(c.picture.getByRole("button", { name: "Making the picture…" })).toBeDisabled();
+  leonardo.finishes();
+  await expect(c.frame).toHaveAccessibleName(/^Picture v1 in the cover/);
+  await expect(c.picture.getByRole("button", { name: "Generate again" })).toBeVisible();
+  await expect(c.history.getByRole("radio", { name: "Picture v1" })).toContainText("Generated");
+  await expect(c.unsaved).toBeVisible();
+  // Leonardo was asked once, on Nano Banana Pro at 768x1376, for Dale by his name, with his four
+  // photos, each sent strongly.
+  expect(leonardo.asked()).toEqual([
+    {
+      model: "gemini-image-2",
+      prompt:
+        "Dale Whitaker stands on a ladder at the gutter of a two-story house, smiling at the camera, late afternoon light.",
+      width: 768,
+      height: 1376,
+      references: Array.from({ length: 4 }, () => ({
+        photo: "reference.png",
+        strength: "HIGH",
+      })),
+    },
+  ]);
+  await c.frame.scrollIntoViewIfNeeded();
+  await shot("picture-generated");
+
+  // The generated picture is zoomed like a photo, and kept by Looks good.
+  await c.frame.focus();
+  await page.keyboard.press("+");
+  await expect(c.zoom).toHaveValue("1.1");
+  await c.looksGood.click();
+  await expect(c.heading).toHaveText("3. Video");
+  await expect(c.soFar).toBeVisible();
+  const reel = /\/reels\/([^/?]+)/.exec(page.url())?.[1] ?? "";
+  // What it cost is kept, and shown nowhere.
+  expect(await generatedCosts(reel)).toEqual([0.2093]);
+  await expect(page.getByText(/0\.2093|\$0\.21/)).toHaveCount(0);
+
+  // After a reload, the cover is the generated picture as it sat, made from the prompt shown.
+  await c.steps.getByRole("button", { name: /Cover$/ }).click();
+  await page.reload();
+  await expect(c.frame).toHaveAccessibleName(/^Picture v1 in the cover/);
+  await expect(c.zoom).toHaveValue("1.1");
+  await expect(prompt.locator("[data-mention]")).toHaveText("Dale Whitaker");
+  await expect(c.picture.getByText("4 of 6 sent")).toBeVisible();
+});
+
+test("A teammate whose picture Leonardo won't make is told why, and the cover stays as it was", async ({
+  page,
+  shot,
+}) => {
+  const owner = await newTeammate("Stefan", "owner");
+  const { client, reel } = await riverside(owner);
+  leonardo.makes();
+  leonardo.refuses("Your prompt was flagged by our content moderation filter.");
+  await page.goto(`/clients/${client}/reels/${reel}`);
+  await signIn(page, owner);
+  const c = cover(page);
+  await c.photos.getByRole("radio", { name: "dale-front.png (Dale Whitaker)" }).click();
+  await expect(c.frame).toHaveAccessibleName(/^dale-front\.png in the cover/);
+
+  await c.picture.getByRole("radio", { name: "Generate it" }).click();
+  const prompt = c.picture.getByRole("textbox", { name: "Picture prompt" });
+  await prompt.click();
+  // A name typed after an @ but never picked from the list is only words, and sends no photos.
+  await page.keyboard.type("@Marisol");
+  await page.keyboard.press("Escape");
+  await page.keyboard.type(" waves from the porch.");
+  await expect(prompt.locator("[data-mention]")).toHaveCount(0);
+  await expect(c.picture.getByText("0 of 6 sent")).toBeVisible();
+  await c.picture.getByRole("button", { name: "Generate", exact: true }).click();
+
+  await expect(
+    page.getByText("Your prompt was flagged by our content moderation filter."),
+  ).toBeVisible();
+  await expect(c.picture.getByRole("button", { name: "Generate", exact: true })).toBeEnabled();
+  await expect(c.frame).toHaveAccessibleName(/^dale-front\.png in the cover/);
+  await expect(c.history).toHaveCount(0);
+  await shot("leonardo-refused");
+  expect(leonardo.asked().map((ask) => [ask.prompt, ask.references.length])).toEqual([
+    ["@Marisol waves from the porch.", 0],
+  ]);
+  expect(await generatedCosts(reel)).toEqual([]);
 });

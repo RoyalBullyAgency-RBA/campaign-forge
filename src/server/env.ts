@@ -1,6 +1,7 @@
 // The server's settings and secrets, read and checked in one place. Lint fails a read of
 // `process` anywhere else in src/. Production's values are in Lovable's Secrets; the check and
-// `node scripts/dev.ts` set this checkout's own database's instead, and send ElevenLabs calls to its fake.
+// `node scripts/dev.ts` set this checkout's own database's instead, and send ElevenLabs and Leonardo
+// calls to their fakes.
 import { z } from "zod";
 
 const Env = z.object({
@@ -43,6 +44,30 @@ export function elevenLabsEnv(): ElevenLabsSettings {
   if (!read.success) {
     const wrong = read.error.issues.map((issue) => issue.path.join(".")).join(", ");
     throw new Error(`The server's ElevenLabs settings are missing or wrong: ${wrong}.`);
+  }
+  return read.data;
+}
+
+const LeonardoEnv = z.object({
+  LEONARDO_URL: z.url().default("https://cloud.leonardo.ai"),
+  LEONARDO_API_KEY: z.string().min(1),
+});
+
+export type LeonardoSettings = z.infer<typeof LeonardoEnv>;
+
+/**
+ * Where Leonardo is and the agency account's key, which src/server/services/leonardo.ts calls it
+ * with. Read only when the app asks Leonardo for something, so the rest of the app works before its
+ * key is in Lovable's Secrets.
+ */
+export function leonardoEnv(): LeonardoSettings {
+  const read = LeonardoEnv.safeParse({
+    LEONARDO_URL: process.env["LEONARDO_URL"] || undefined,
+    LEONARDO_API_KEY: process.env["LEONARDO_API_KEY"] || undefined,
+  });
+  if (!read.success) {
+    const wrong = read.error.issues.map((issue) => issue.path.join(".")).join(", ");
+    throw new Error(`The server's Leonardo settings are missing or wrong: ${wrong}.`);
   }
   return read.data;
 }

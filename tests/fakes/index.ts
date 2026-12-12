@@ -9,5 +9,6 @@
 // and uses no `@/` path.
 import type { Fake } from "../support/fakes.ts";
 import { elevenLabs } from "./elevenlabs.ts";
+import { leonardo } from "./leonardo.ts";
 
-export const FAKES: Fake[] = [elevenLabs];
+export const FAKES: Fake[] = [elevenLabs, leonardo];

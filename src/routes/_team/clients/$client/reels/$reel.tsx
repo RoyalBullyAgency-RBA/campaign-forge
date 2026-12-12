@@ -26,11 +26,13 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
   deleteReel,
+  generatePicture,
   reelPage,
   saveCover,
   saveWords,
   uploadForm,
   uploadPicture,
+  type Made,
   type Picture,
   type ReelPage,
   type SavedFirst,
@@ -60,11 +62,13 @@ import {
   type StepView,
   type Words,
 } from "@/lib/reels";
+import type { Holder } from "@/lib/prompts";
 import { showError } from "@/lib/show-error";
 import { formatAgo, formatMoment } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { useTimeZone } from "@/ui/me-context";
 import { HELP } from "@/ui/page";
+import { GeneratePicture, type PictureAsk } from "@/ui/picture-prompt";
 import { CropFrame, CroppedImage, PicturePicker } from "@/ui/reel-cover";
 
 // One reel, made in five steps down the left: Words, Cover, Video, Overlay and Finish. A step
@@ -190,8 +194,10 @@ function Editor({
   const savedCover = reel.cover ?? NO_COVER;
   const [cover, setCover] = useState<Cover>(putBack?.step === "cover" ? putBack.cover : savedCover);
   const coverIsDraft = coverDrafted(cover, savedCover);
-  // Images uploaded for the reel since the page read its pictures.
+  // Images uploaded for the reel, and pictures generated for it, since the page read its pictures.
   const [uploaded, setUploaded] = useState<Picture[]>([]);
+  const [madeSince, setMadeSince] = useState<Made[]>([]);
+  const made = [...loaded.made, ...madeSince];
   const pictures = [
     ...loaded.pictures,
     ...uploaded.filter((one) => !loaded.pictures.some((had) => samePicture(had.ref, one.ref))),
@@ -284,6 +290,30 @@ function Editor({
     setCover({ picture: picture.ref, crop: NO_CROP });
   };
 
+  /**
+   * Generates a picture for the cover over the version of it read, and puts it in the cover,
+   * centred and filling the frame. A teammate's later save of the cover refuses it before anything
+   * is asked of Leonardo; Leonardo's own words say why it refused or failed.
+   */
+  const generateForCover = async (ask: PictureAsk) => {
+    const result = await generatePicture({
+      data: { reel: reel.id, version: reel.steps.cover.version, ...ask },
+    });
+    if (!result.ok) {
+      if (typeof result.error === "string") {
+        showError(result.error);
+      } else {
+        setRefused(result.error);
+        setAsking(true);
+      }
+      return;
+    }
+    const { picture } = result.value;
+    setUploaded((before) => [...before, picture]);
+    setMadeSince((before) => [...before, result.value.made]);
+    setCover({ picture: picture.ref, crop: NO_CROP });
+  };
+
   /** Puts the words back as they were saved, with a Redo that puts these back: Words' only. */
   const undoWords = () => {
     const undone = words;
@@ -366,9 +396,12 @@ function Editor({
               view={viewOf(saved, "cover")}
               cover={cover}
               pictures={pictures}
+              holders={loaded.holders}
+              made={made}
               drafted={coverIsDraft}
               onChange={setCover}
               upload={uploadToCover}
+              generate={generateForCover}
               keep={keepCover}
               undo={undoCover}
               back={() => move("words")}
@@ -816,9 +849,12 @@ function CoverStep({
   view,
   cover,
   pictures,
+  holders,
+  made,
   drafted,
   onChange,
   upload,
+  generate,
   keep,
   undo,
   back,
@@ -830,10 +866,16 @@ function CoverStep({
   cover: Cover;
   /** Every picture the cover can use. */
   pictures: Picture[];
+  /** The client's people and objects, which a prompt can mention. */
+  holders: Holder[];
+  /** The pictures generated for the reel, the first made first. */
+  made: Made[];
   drafted: boolean;
   onChange: (cover: Cover) => void;
   /** Keeps an image for this reel and puts it in the cover. */
   upload: (file: File) => Promise<void>;
+  /** Generates a picture and puts it in the cover. */
+  generate: (ask: PictureAsk) => Promise<void>;
   keep: (onward: boolean) => Promise<void>;
   /** Undoes the step's changes, and says so with a Redo: the toast's id. */
   undo: () => string | number;
@@ -842,6 +884,20 @@ function CoverStep({
 }) {
   const ready = useHydrated();
   const picture = pictures.find((one) => samePicture(one.ref, cover.picture));
+  // Where the picture comes from: picked from the photos, or generated from a prompt.
+  const [source, setSource] = useState<"use" | "generate">(
+    cover.picture?.from === "generated" ? "generate" : "use",
+  );
+  const generated = made.flatMap((one) => {
+    const found = pictures.find((each) =>
+      samePicture(each.ref, { from: "generated", file: one.file }),
+    );
+    return found ? [found] : [];
+  });
+  // A newly picked picture starts centred and filling the frame; the one in it stays as it is.
+  const pick = (one: Picture) => {
+    if (!samePicture(one.ref, cover.picture)) onChange({ picture: one.ref, crop: NO_CROP });
+  };
   return (
     <StepFrame
       step="cover"
@@ -874,7 +930,9 @@ function CoverStep({
           ) : (
             <div className="flex aspect-[9/16] w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-6 text-center text-[0.8125rem] text-muted-foreground">
               <ImageIcon className="h-6 w-6" aria-hidden />
-              Pick an image. Then drag and zoom it to fit.
+              {source === "generate"
+                ? "No picture yet. It shows here, 9:16, once it's made."
+                : "Pick an image. Then drag and zoom it to fit."}
             </div>
           )}
           <p className={cn(HELP, "text-center")}>
@@ -885,17 +943,53 @@ function CoverStep({
           <h3 className="text-sm font-semibold">
             Picture <span className="font-normal text-muted-foreground">· no words on it</span>
           </h3>
-          <PicturePicker
-            pictures={pictures}
-            picked={cover.picture}
-            // A newly picked picture starts centred and filling the frame; the one in it stays as it is.
-            onPick={(one) => {
-              if (!samePicture(one.ref, cover.picture))
-                onChange({ picture: one.ref, crop: NO_CROP });
-            }}
-            upload={upload}
-            disabled={!ready}
-          />
+          <div
+            role="radiogroup"
+            aria-label="Where the picture comes from"
+            className="inline-flex rounded-md border p-0.5"
+          >
+            {(
+              [
+                ["use", "Use an image"],
+                ["generate", "Generate it"],
+              ] as const
+            ).map(([key, label]) => (
+              <Button
+                key={key}
+                type="button"
+                role="radio"
+                aria-checked={source === key}
+                variant={source === key ? "secondary" : "ghost"}
+                size="sm"
+                className="h-8"
+                disabled={!ready}
+                onClick={() => setSource(key)}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+          <div hidden={source !== "use"}>
+            <PicturePicker
+              pictures={pictures.filter((one) => one.ref.from !== "generated")}
+              picked={cover.picture}
+              onPick={pick}
+              upload={upload}
+              disabled={!ready}
+            />
+          </div>
+          <div hidden={source !== "generate"}>
+            <GeneratePicture
+              holders={holders}
+              photos={pictures.filter((one) => one.ref.from === "profile")}
+              generated={generated}
+              last={made[made.length - 1] ?? null}
+              picked={cover.picture}
+              onPick={pick}
+              generate={generate}
+              disabled={!ready}
+            />
+          </div>
         </section>
       </div>
     </StepFrame>
