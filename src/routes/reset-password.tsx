@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PASSWORD_LENGTH } from "@/functions/account";
-import { LINK_GONE, openReset, resetOpen, saveNewPassword } from "@/functions/recovery";
+import { closeReset, LINK_GONE, openReset, resetOpen, saveNewPassword } from "@/functions/recovery";
 import { APP_NAME } from "@/lib/app-name";
 import { FIRST_PAGE } from "@/lib/next-page";
 import { showError } from "@/lib/show-error";
@@ -17,7 +17,8 @@ import { ResetRequest } from "@/ui/reset-request";
 // Where a password reset link from the email lands. The auth server puts the link's session in the
 // address after `#`, which only the page sees: it's taken off the address at once and handed to
 // the server, which holds it for the new password. A link that's mistyped, ran out or was used
-// already lands here with an error instead, and offers to send a new one.
+// already lands here with an error instead, and offers to send a new one. The link held before
+// is used only when the address carries nothing, as on a reload.
 export const Route = createFileRoute("/reset-password")({
   loader: async () => ({ held: await resetOpen() }),
   head: () => ({ meta: [{ title: `Reset your password · ${APP_NAME}` }] }),
@@ -40,11 +41,22 @@ function ResetPassword() {
   const [step, setStep] = useState<Step>("opening");
 
   useEffect(() => {
-    const session = linkSession(window.location.hash);
+    const hash = window.location.hash;
+    const session = linkSession(hash);
     // Off the address before anything else, so it's in no history, bookmark or shared link.
     window.history.replaceState(window.history.state, "", window.location.pathname);
-    if (!session) {
+    if (!hash.replace(/^#/, "")) {
       setStep(held ? "reset" : "gone");
+      return;
+    }
+    if (!session) {
+      closeReset().then(
+        () => setStep("gone"),
+        (error: unknown) => {
+          setStep("gone");
+          showError(error);
+        },
+      );
       return;
     }
     openReset({ data: session }).then(

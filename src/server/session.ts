@@ -158,6 +158,8 @@ export const fromEmailedLink = (claims: Claims): boolean =>
  * session from a password, or a token it didn't sign, is refused. Nobody is signed in by it.
  */
 export async function holdRecovery(tokens: Tokens): Promise<boolean> {
+  // Whatever link this browser held before is let go of, whether this one works or not.
+  dropRecovery();
   const auth = nobody().auth;
   // The auth server itself answers whether it still takes the token: a signature alone doesn't
   // say whether the session was ended.
@@ -178,7 +180,8 @@ function keepRecovery(tokens: Tokens) {
   setCookie(RECOVERY_REFRESH, tokens.refresh_token, cookieOptions());
 }
 
-function dropRecovery() {
+/** Lets go of the reset link's session this browser holds, if it holds one. */
+export function dropRecovery() {
   deleteCookie(RECOVERY_ACCESS, { path: "/" });
   deleteCookie(RECOVERY_REFRESH, { path: "/" });
 }

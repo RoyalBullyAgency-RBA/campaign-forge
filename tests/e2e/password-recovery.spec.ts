@@ -177,6 +177,15 @@ test("A teammate with an unusable reset link can request a new one", async ({ pa
   await expect(page.locator("[data-sonner-toast]").first()).toBeVisible();
   await expect(pageHeading(page)).toHaveText("Set a new password");
 
+  // A bad link opened after it says so, though this browser held the good one unused, and lets
+  // go of the good one: on a shared browser, it may have been someone else's.
+  await page.goto(link.href);
+  await expect(pageHeading(page)).toHaveText("This reset link no longer works");
+  await expect(page).toHaveURL(/\/reset-password$/);
+  await page.reload();
+  await expect(pageHeading(page)).toHaveText("This reset link no longer works");
+  await expect(page.getByLabel("New password")).toHaveCount(0);
+
   // Nothing above changed the password.
   await page.goto("/sign-in");
   await signIn(page, me, "old-password-1");

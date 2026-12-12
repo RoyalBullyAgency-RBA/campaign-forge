@@ -6,7 +6,14 @@ import { z } from "zod";
 
 import { PASSWORD_LENGTH } from "@/functions/account";
 import { failure, success, type Result } from "@/lib/result";
-import { holdRecovery, nobody, recoveryHeld, refused, resetPassword } from "@/server/session";
+import {
+  dropRecovery,
+  holdRecovery,
+  nobody,
+  recoveryHeld,
+  refused,
+  resetPassword,
+} from "@/server/session";
 
 /** Where a reset link lands, on the site this request came to, never on an address it was sent. */
 function resetPage(): string {
@@ -44,6 +51,15 @@ export const openReset = createServerFn({ method: "POST" })
     });
     return held ? success(null) : failure(LINK_GONE);
   });
+
+/**
+ * Lets go of the reset link this browser held, when it opens one that doesn't work: the held one
+ * may have been someone else's, on a shared browser.
+ */
+export const closeReset = createServerFn({ method: "POST" }).handler((): null => {
+  dropRecovery();
+  return null;
+});
 
 /** Whether this browser holds a reset link that still works, as after a reload. */
 export const resetOpen = createServerFn({ method: "GET" }).handler(async (): Promise<boolean> =>
