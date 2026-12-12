@@ -11,6 +11,7 @@ import { ActionForm } from "@/ui/action";
 import { APP_NAME } from "@/lib/app-name";
 import { OutsidePage } from "@/ui/outside";
 import { HELP } from "@/ui/page";
+import { ResetRequest } from "@/ui/reset-request";
 
 // The way into the app. The team joins by invite, so there's no way to make an account here.
 export const Route = createFileRoute("/sign-in")({
@@ -30,6 +31,18 @@ function SignIn() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [refused, setRefused] = useState<string | null>(null);
+  const [forgot, setForgot] = useState(false);
+
+  if (forgot)
+    return (
+      <ResetRequest
+        email={email}
+        onBack={() => {
+          setRefused(null);
+          setForgot(false);
+        }}
+      />
+    );
 
   const submit = async () => {
     setRefused(null);
@@ -58,7 +71,21 @@ function SignIn() {
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="sign-in-password">Password</Label>
+          <div className="flex items-center justify-between">
+            <Label htmlFor="sign-in-password">Password</Label>
+            <Button
+              type="button"
+              variant="link"
+              className="h-auto p-0 text-[0.8125rem]"
+              onClick={() => {
+                // The password typed so far is dropped, never carried into the request.
+                setPassword("");
+                setForgot(true);
+              }}
+            >
+              Forgot password?
+            </Button>
+          </div>
           <Input
             id="sign-in-password"
             type="password"
