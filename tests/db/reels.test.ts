@@ -126,7 +126,13 @@ describe("a client's reels", () => {
     expect((await saveWords(owner, reel, 1)).data).toHaveLength(1);
     const cover = await owner.db
       .from("reel_steps")
-      .update({ saved: { picked: true }, version: 2 })
+      .update({
+        saved: {
+          picture: { from: "profile", file: `${client}/00000000-0000-4000-8000-0000000000d1` },
+          crop: { x: 50, y: 50, zoom: 1 },
+        },
+        version: 2,
+      })
       .eq("reel_id", reel)
       .eq("step", "cover")
       .eq("version", 1)
