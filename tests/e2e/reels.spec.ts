@@ -1,9 +1,10 @@
 // Reels: the list of a client's reels, starting one and typing its words, deleting one, moving
-// between its steps, and being asked before leaving a step with unsaved changes.
+// between its steps, being asked before leaving a step with unsaved changes, and a save refused
+// because a teammate saved that step first.
 import type { Page } from "@playwright/test";
 
 import { newClient } from "../clients";
-import { newReel } from "../reels";
+import { newReel, wordsSavedBy } from "../reels";
 import { newTeammate, type Account } from "../team";
 import { expect, test } from "./fixtures";
 import { pageHeading, signIn, toasted } from "./steps";
@@ -391,4 +392,84 @@ test("A teammate undoes a step's changes with Undo changes and brings them back 
   await expect(pageHeading(page)).toHaveText(CRICKET.title);
   await expect(whereLine(page)).toHaveText("Step 2 of 5: Cover, to do · Last edited Dec 5, 2026");
   await shot("brought-back");
+});
+
+test("A teammate saving a step a teammate saved first is told who and when, opens theirs and puts their own back on top", async ({
+  page,
+  shot,
+}) => {
+  const owner = await newTeammate("Stefan", "owner");
+  const dana = await newTeammate("Dana Whitfield", "member");
+  const client = await newClient(owner, "Riverside Roofing", {
+    businessName: "Riverside Roofing",
+    phone: "(555) 010-0144",
+  });
+  const reel = await newReel(owner, client, {
+    at: new Date("2026-12-05T14:00:00Z"),
+    words: { words: CRICKET, savedAt: new Date("2026-12-05T15:00:00Z") },
+  });
+  await page.goto(`/clients/${client}/reels/${reel}?step=words`);
+  await signIn(page, owner);
+  await expect(stepHeading(page)).toHaveText("1. Words");
+  const panel = stepPanel(page);
+  const hook = panel.getByRole("textbox", { name: "Hook" });
+  const caption = panel.getByRole("textbox", { name: "Post caption" });
+  const mine = "Is your chimney sending water into your attic?";
+  await hook.fill(mine);
+  await expect(panel.getByText("Unsaved changes")).toBeVisible();
+  // Dana saves the same step from her own browser while this one is still open.
+  const danas = {
+    title: CRICKET.title,
+    hook: "Your chimney needs a roof of its own.",
+    caption: "A cricket is a little roof behind your chimney. Ask us to check yours. #RoofRepair",
+  };
+  await wordsSavedBy(dana, reel, danas, new Date("2026-12-06T09:30:00Z"));
+  await shot("hook-changed");
+
+  await panel.getByRole("button", { name: "Save", exact: true }).click();
+  const refused = page.getByRole("alertdialog", {
+    name: "Dana Whitfield saved Words at Dec 6, 2026, 9:30 AM. Yours wasn't saved.",
+  });
+  await expect(refused.getByRole("button")).toHaveText(["Keep looking at mine", "Open Dana's"]);
+  await shot("save-refused");
+
+  await refused.getByRole("button", { name: "Keep looking at mine" }).click();
+  await expect(refused).toBeHidden();
+  const banner = panel.getByRole("status");
+  await expect(banner).toContainText(
+    "Dana Whitfield saved Words at Dec 6, 2026, 9:30 AM. Yours wasn't saved. You're looking at your own copy.",
+  );
+  await expect(banner.getByRole("button", { name: "Open Dana's" })).toBeVisible();
+  await expect(hook).toHaveValue(mine);
+  await expect(panel.getByText("Unsaved changes")).toBeVisible();
+  await shot("still-on-my-copy");
+
+  // Saving again before theirs is opened is refused again: a save goes only on top of what was opened.
+  await panel.getByRole("button", { name: "Save", exact: true }).click();
+  await refused.getByRole("button", { name: "Open Dana's" }).click();
+  await expect(refused).toBeHidden();
+  await toasted(page, "Showing Words as Dana saved it");
+  await expect(banner).toBeHidden();
+  await expect(hook).toHaveValue(danas.hook);
+  await expect(caption).toHaveValue(danas.caption);
+  await expect(panel.getByText("Unsaved changes")).toBeHidden();
+  await expect(whereLine(page)).toHaveText("Step 2 of 5: Cover, to do · Last edited Dec 6, 2026");
+  // A person reaching for the toast's button has the pointer on the toast, which keeps it there.
+  const putBack = page
+    .locator("[data-sonner-toast]")
+    .getByRole("button", { name: "Put mine back on top" });
+  await putBack.hover();
+  await shot("theirs-open");
+
+  await putBack.click();
+  // Mine comes back whole, never mixed with theirs: the caption is the one I had.
+  await expect(hook).toHaveValue(mine);
+  await expect(caption).toHaveValue(CRICKET.caption);
+  await expect(panel.getByText("Unsaved changes")).toBeVisible();
+  await panel.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(panel.getByText("Unsaved changes")).toBeHidden();
+  await expect(refused).toBeHidden();
+  await expect(hook).toHaveValue(mine);
+  await expect(whereLine(page)).toHaveText("Step 2 of 5: Cover, to do · Last edited just now");
+  await shot("mine-saved-on-top");
 });

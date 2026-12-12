@@ -7,7 +7,7 @@ import {
   useNavigate,
   useRouter,
 } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, Check, ImageIcon, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ImageIcon, Trash2, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
@@ -85,18 +85,35 @@ const savedOf = (reel: Reel): SavedSteps => ({
   finish: reel.steps.finish.savedAt !== null,
 });
 
+/** Words a teammate put back on top of the version of Words they opened, as a draft over it. */
+type PutBack = { version: number; words: Words; times: number };
+
 function ReelEditor() {
   const { page } = Route.useRouteContext();
   const loaded = Route.useLoaderData();
+  const [putBack, setPutBack] = useState<PutBack | null>(null);
+  // The version of Words shown now, for a put back asked for after the page read it.
+  const shown = useRef<number | null>(null);
+  shown.current = loaded?.reel.steps.words.version ?? null;
   // Only a teammate sees a client's page, and the client's route found it for them.
   if (!page || !loaded) return null;
+  const version = loaded.reel.steps.words.version;
+  // Mine, put back on top, goes over the version that was open when it was asked for, and only
+  // that one: a save since then shows that save as it was saved.
+  const mine = putBack?.version === version ? putBack : null;
   // The page starts again from what was saved each time its words are saved, so the words shown
-  // are the saved ones until they're changed again.
+  // are the saved ones until they're changed again, and again when mine are put back on top.
   return (
     <Editor
-      key={`${loaded.reel.id}-${loaded.reel.steps.words.version}`}
+      key={`${loaded.reel.id}-${version}-${mine?.times ?? 0}`}
       client={page.client}
       loaded={loaded}
+      drafted={mine?.words ?? null}
+      putBack={(words) => {
+        const over = shown.current;
+        if (over === null) return;
+        setPutBack((before) => ({ version: over, words, times: (before?.times ?? 0) + 1 }));
+      }}
     />
   );
 }
@@ -108,7 +125,28 @@ const savedFirstText = (first: SavedFirst, timeZone: string) =>
     timeZone,
   )}. Yours wasn't saved.`;
 
-function Editor({ client, loaded }: { client: { id: string; name: string }; loaded: ReelPage }) {
+/** The first name of whoever saved first, or null once they've left the team. */
+const firstName = (first: SavedFirst): string | null => first.by?.trim().split(/\s+/)[0] || null;
+
+/** Whose save stands, as a button opens it: "Open Dana's", or "Open theirs". */
+const openTheirsText = (first: SavedFirst): string => {
+  const name = firstName(first);
+  return `Open ${name ? `${name}'s` : "theirs"}`;
+};
+
+function Editor({
+  client,
+  loaded,
+  drafted: putBackWords,
+  putBack,
+}: {
+  client: { id: string; name: string };
+  loaded: ReelPage;
+  /** My words, put back on top of the version opened, or null to start from what was saved. */
+  drafted: Words | null;
+  /** Puts these words back on top of whichever version of Words is open by then. */
+  putBack: (words: Words) => void;
+}) {
   const { reel, readAt } = loaded;
   const router = useRouter();
   const navigate = useNavigate();
@@ -127,16 +165,38 @@ function Editor({ client, loaded }: { client: { id: string; name: string }; load
   };
 
   const savedWords = reel.words ?? NO_WORDS;
-  const [words, setWords] = useState<Words>(savedWords);
+  const [words, setWords] = useState<Words>(putBackWords ?? savedWords);
   const drafted = wordsDrafted(words, savedWords);
+  // A save refused because a teammate saved first: said in a box at once, and on the step until
+  // theirs is opened, which reads the page again and starts it over from their save.
+  const [refused, setRefused] = useState<SavedFirst | null>(null);
+  const [asking, setAsking] = useState(false);
 
   /** Saves the words over the version read. Whether they were: a teammate's later save wins. */
   const saveTheWords = async (): Promise<boolean> => {
     const result = await saveWords({
       data: { reel: reel.id, version: reel.steps.words.version, words },
     });
-    if (!result.ok) showError(savedFirstText(result.error, timeZone));
+    if (!result.ok) {
+      setRefused(result.error);
+      setAsking(true);
+    }
     return result.ok;
+  };
+
+  /**
+   * Opens the teammate's save in place of mine, with a way to put mine back on top of it: whole,
+   * as a draft, never mixed with theirs.
+   */
+  const openTheirs = async (first: SavedFirst) => {
+    const mine = words;
+    const name = firstName(first);
+    setAsking(false);
+    await router.invalidate();
+    toast(`Showing ${STEP_TITLE[first.step]} as ${name ? `${name} saved it` : "it was saved"}`, {
+      duration: 10_000,
+      action: { label: "Put mine back on top", onClick: () => putBack(mine) },
+    });
   };
 
   const keepWords = async (onward: boolean) => {
@@ -187,6 +247,15 @@ function Editor({ client, loaded }: { client: { id: string; name: string }; load
         <section aria-label="Reel steps" className="min-w-0 self-start rounded-lg border bg-card">
           {at === "words" ? (
             <WordsStep
+              refused={
+                refused && (
+                  <Refused
+                    text={`${savedFirstText(refused, timeZone)} You're looking at your own copy.`}
+                    open={openTheirsText(refused)}
+                    onOpen={() => openTheirs(refused)}
+                  />
+                )
+              }
               view={viewOf(saved, "words")}
               words={words}
               drafted={drafted}
@@ -209,7 +278,82 @@ function Editor({ client, loaded }: { client: { id: string; name: string }; load
         undo={() => setWords(savedWords)}
         save={saveTheWords}
       />
+      {refused && (
+        <SavedFirstBox
+          first={refused}
+          open={asking}
+          onClose={() => setAsking(false)}
+          onOpenTheirs={() => openTheirs(refused)}
+        />
+      )}
     </>
+  );
+}
+
+/** The line a step shows while a teammate's save stands over mine and theirs isn't open. */
+function Refused({
+  text,
+  open,
+  onOpen,
+}: {
+  text: string;
+  open: string;
+  onOpen: () => Promise<void>;
+}) {
+  return (
+    <div
+      role="status"
+      className="mb-5 flex flex-wrap items-center gap-3 rounded-md border border-amber-300/40 bg-amber-300/10 px-3 py-2.5 text-sm text-amber-200"
+    >
+      <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden />
+      <p className="min-w-0 flex-1">{text}</p>
+      <Button
+        size="sm"
+        variant="outline"
+        className="border-amber-300/50 bg-transparent text-amber-200 hover:bg-amber-300/15 hover:text-amber-100"
+        onClick={onOpen}
+      >
+        {open}
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * Says a save was refused, as soon as it is: who saved first and when, that theirs stands, and that
+ * mine isn't lost. Keep looking at mine leaves the step as it is; Open theirs shows their save.
+ */
+function SavedFirstBox({
+  first,
+  open,
+  onClose,
+  onOpenTheirs,
+}: {
+  first: SavedFirst;
+  open: boolean;
+  onClose: () => void;
+  onOpenTheirs: () => Promise<void>;
+}) {
+  const timeZone = useTimeZone();
+  return (
+    <AlertDialog open={open} onOpenChange={(still) => !still && onClose()}>
+      <AlertDialogContent className="max-w-md">
+        <AlertDialogHeader>
+          <AlertDialogTitle>{savedFirstText(first, timeZone)}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {firstName(first) ?? "Someone"} saved after you opened this step, so theirs stands and
+            nothing of it was changed. Open theirs to carry on. Your changes aren&apos;t lost: you
+            can put them back on top once you&apos;ve seen theirs.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel asChild>
+            <Button variant="outline">Keep looking at mine</Button>
+          </AlertDialogCancel>
+          <Button onClick={onOpenTheirs}>{openTheirsText(first)}</Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
@@ -368,6 +512,7 @@ function Field({
 
 /** Step 1: the reel's title, hook and post caption, typed by hand. */
 function WordsStep({
+  refused,
   view,
   words,
   drafted,
@@ -376,6 +521,8 @@ function WordsStep({
   undo,
   next,
 }: {
+  /** What a refused save says on the step, or nothing. */
+  refused: ReactNode;
   view: StepView;
   words: Words;
   drafted: boolean;
@@ -445,6 +592,7 @@ function WordsStep({
         </>
       }
     >
+      {refused}
       <div className="grid gap-5">
         <Field
           id="reel-title"

@@ -47,3 +47,37 @@ export async function newReel(by: Account, client: string, started: Started): Pr
   if (steps.error) throw new Error(steps.error.message);
   return reel.data.id;
 }
+
+/**
+ * A reel's words saved by this teammate at this time, over whichever version is there, as their
+ * own save from another browser would have been: one version on, with their name and time.
+ */
+export async function wordsSavedBy(
+  by: Account,
+  reel: string,
+  words: Words,
+  at: Date,
+): Promise<void> {
+  const db = admin();
+  const read = await db
+    .from("reel_steps")
+    .select("version")
+    .eq("reel_id", reel)
+    .eq("step", "words")
+    .single();
+  if (read.error) throw new Error(read.error.message);
+  const saved = await db
+    .from("reel_steps")
+    .update({
+      saved: words,
+      version: read.data.version + 1,
+      saved_at: at.toISOString(),
+      saved_by: by.id,
+    })
+    .eq("reel_id", reel)
+    .eq("step", "words")
+    .eq("version", read.data.version)
+    .select("version")
+    .single();
+  if (saved.error) throw new Error(saved.error.message);
+}
