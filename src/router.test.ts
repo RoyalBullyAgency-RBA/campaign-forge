@@ -47,9 +47,13 @@ describe("the app's router", () => {
       path: "/",
       loader: () => reads[asked++]?.read() ?? "",
     });
-    // The app's own router settings, over a page of the test's.
+    // The app's own settings for when a page's loaders are read, over a page of the test's.
+    const { defaultStaleReloadMode, defaultStaleTime, defaultPreloadStaleTime } =
+      getRouter().options;
     const router = createRouter({
-      ...getRouter().options,
+      ...(defaultStaleReloadMode !== undefined && { defaultStaleReloadMode }),
+      ...(defaultStaleTime !== undefined && { defaultStaleTime }),
+      ...(defaultPreloadStaleTime !== undefined && { defaultPreloadStaleTime }),
       routeTree: root.addChildren([profile]),
       history: createMemoryHistory({ initialEntries: ["/"] }),
     });
