@@ -24,11 +24,26 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { deleteReel, reelPage, saveWords, type ReelPage, type SavedFirst } from "@/functions/reels";
+import {
+  deleteReel,
+  reelPage,
+  saveCover,
+  saveWords,
+  uploadForm,
+  uploadPicture,
+  type Picture,
+  type ReelPage,
+  type SavedFirst,
+} from "@/functions/reels";
 import { APP_NAME } from "@/lib/app-name";
 import {
+  coverDrafted,
+  coverMissing,
+  NO_COVER,
+  NO_CROP,
   NO_WORDS,
   openStep,
+  samePicture,
   reelTitle,
   STEP_SEARCH,
   STEP_TITLE,
@@ -39,6 +54,7 @@ import {
   wordsDrafted,
   wordsMissing,
   WORDS_LENGTH,
+  type Cover,
   type SavedSteps,
   type StepKey,
   type StepView,
@@ -49,6 +65,7 @@ import { formatAgo, formatMoment } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { useTimeZone } from "@/ui/me-context";
 import { HELP } from "@/ui/page";
+import { CropFrame, CroppedImage, PicturePicker } from "@/ui/reel-cover";
 
 // One reel, made in five steps down the left: Words, Cover, Video, Overlay and Finish. A step
 // opens once the steps before it are done, and any step reached can be gone back to. Each step is
@@ -85,34 +102,37 @@ const savedOf = (reel: Reel): SavedSteps => ({
   finish: reel.steps.finish.savedAt !== null,
 });
 
-/** Words a teammate put back on top of the version of Words they opened, as a draft over it. */
-type PutBack = { version: number; words: Words; times: number };
+/** A step's own changes, which a teammate puts back on top of a teammate's save of it. */
+type Mine = { step: "words"; words: Words } | { step: "cover"; cover: Cover };
+
+/** My changes put back on top of the version of their step I opened, as a draft over it. */
+type PutBack = Mine & { version: number; times: number };
 
 function ReelEditor() {
   const { page } = Route.useRouteContext();
   const loaded = Route.useLoaderData();
   const [putBack, setPutBack] = useState<PutBack | null>(null);
-  // The version of Words shown now, for a put back asked for after the page read it.
-  const shown = useRef<number | null>(null);
-  shown.current = loaded?.reel.steps.words.version ?? null;
+  // The steps shown now, for a put back asked for after the page read them.
+  const shown = useRef<Reel["steps"] | null>(null);
+  shown.current = loaded?.reel.steps ?? null;
   // Only a teammate sees a client's page, and the client's route found it for them.
   if (!page || !loaded) return null;
-  const version = loaded.reel.steps.words.version;
+  const { steps } = loaded.reel;
   // Mine, put back on top, goes over the version that was open when it was asked for, and only
   // that one: a save since then shows that save as it was saved.
-  const mine = putBack?.version === version ? putBack : null;
-  // The page starts again from what was saved each time its words are saved, so the words shown
-  // are the saved ones until they're changed again, and again when mine are put back on top.
+  const mine = putBack && putBack.version === steps[putBack.step].version ? putBack : null;
+  // The page starts again from what was saved each time a step is saved, so what a step shows is
+  // what was saved until it's changed again, and again when mine are put back on top.
   return (
     <Editor
-      key={`${loaded.reel.id}-${version}-${mine?.times ?? 0}`}
+      key={`${loaded.reel.id}-${steps.words.version}-${steps.cover.version}-${mine?.times ?? 0}`}
       client={page.client}
       loaded={loaded}
-      drafted={mine?.words ?? null}
-      putBack={(words) => {
-        const over = shown.current;
-        if (over === null) return;
-        setPutBack((before) => ({ version: over, words, times: (before?.times ?? 0) + 1 }));
+      drafted={mine}
+      putBack={(changes) => {
+        const over = shown.current?.[changes.step].version;
+        if (over === undefined) return;
+        setPutBack((before) => ({ ...changes, version: over, times: (before?.times ?? 0) + 1 }));
       }}
     />
   );
@@ -137,15 +157,15 @@ const openTheirsText = (first: SavedFirst): string => {
 function Editor({
   client,
   loaded,
-  drafted: putBackWords,
-  putBack,
+  drafted: putBack,
+  putBack: putBackOnTop,
 }: {
   client: { id: string; name: string };
   loaded: ReelPage;
-  /** My words, put back on top of the version opened, or null to start from what was saved. */
-  drafted: Words | null;
-  /** Puts these words back on top of whichever version of Words is open by then. */
-  putBack: (words: Words) => void;
+  /** My changes to a step, put back on top of the version opened, or null to start from what was saved. */
+  drafted: Mine | null;
+  /** Puts these changes back on top of whichever version of their step is open by then. */
+  putBack: (mine: Mine) => void;
 }) {
   const { reel, readAt } = loaded;
   const router = useRouter();
@@ -165,8 +185,17 @@ function Editor({
   };
 
   const savedWords = reel.words ?? NO_WORDS;
-  const [words, setWords] = useState<Words>(putBackWords ?? savedWords);
+  const [words, setWords] = useState<Words>(putBack?.step === "words" ? putBack.words : savedWords);
   const drafted = wordsDrafted(words, savedWords);
+  const savedCover = reel.cover ?? NO_COVER;
+  const [cover, setCover] = useState<Cover>(putBack?.step === "cover" ? putBack.cover : savedCover);
+  const coverIsDraft = coverDrafted(cover, savedCover);
+  // Images uploaded for the reel since the page read its pictures.
+  const [uploaded, setUploaded] = useState<Picture[]>([]);
+  const pictures = [
+    ...loaded.pictures,
+    ...uploaded.filter((one) => !loaded.pictures.some((had) => samePicture(had.ref, one.ref))),
+  ];
   // A save refused because a teammate saved first: said in a box at once, and on the step until
   // theirs is opened, which reads the page again and starts it over from their save.
   const [refused, setRefused] = useState<SavedFirst | null>(null);
@@ -184,18 +213,40 @@ function Editor({
     return result.ok;
   };
 
+  /** Saves the cover over the version read. Whether it was: a teammate's later save wins. */
+  const saveTheCover = async (): Promise<boolean> => {
+    const { picture } = cover;
+    if (!picture) return false;
+    const result = await saveCover({
+      data: {
+        reel: reel.id,
+        version: reel.steps.cover.version,
+        cover: { picture, crop: cover.crop },
+      },
+    });
+    if (!result.ok) {
+      if (typeof result.error === "string") {
+        showError(result.error);
+      } else {
+        setRefused(result.error);
+        setAsking(true);
+      }
+    }
+    return result.ok;
+  };
+
   /**
    * Opens the teammate's save in place of mine, with a way to put mine back on top of it: whole,
    * as a draft, never mixed with theirs.
    */
   const openTheirs = async (first: SavedFirst) => {
-    const mine = words;
+    const mine: Mine = first.step === "cover" ? { step: "cover", cover } : { step: "words", words };
     const name = firstName(first);
     setAsking(false);
     await router.invalidate();
     toast(`Showing ${STEP_TITLE[first.step]} as ${name ? `${name} saved it` : "it was saved"}`, {
       duration: 10_000,
-      action: { label: "Put mine back on top", onClick: () => putBack(mine) },
+      action: { label: "Put mine back on top", onClick: () => putBackOnTop(mine) },
     });
   };
 
@@ -203,6 +254,34 @@ function Editor({
     if (!(await saveTheWords())) return;
     if (onward) await go("cover", true);
     await router.invalidate();
+  };
+
+  const keepCover = async (onward: boolean) => {
+    if (!(await saveTheCover())) return;
+    if (onward) await go("video", true);
+    await router.invalidate();
+  };
+
+  /** Puts the cover back as it was saved, with a Redo that puts this one back: Cover's only. */
+  const undoCover = () => {
+    const undone = cover;
+    setCover(savedCover);
+    return toast("Changes to Cover undone", {
+      duration: 10_000,
+      action: { label: "Redo", onClick: () => setCover(undone) },
+    });
+  };
+
+  /** Keeps an image for this reel and puts it in the cover, centred and filling the frame. */
+  const uploadToCover = async (file: File) => {
+    const result = await uploadPicture({ data: uploadForm(reel.id, file) });
+    if (!result.ok) {
+      showError(result.error);
+      return;
+    }
+    const picture = result.value;
+    setUploaded((before) => [...before, picture]);
+    setCover({ picture: picture.ref, crop: NO_CROP });
   };
 
   /** Puts the words back as they were saved, with a Redo that puts these back: Words' only. */
@@ -216,6 +295,31 @@ function Editor({
   };
 
   const title = reelTitle(reel.words);
+  // A refused save is said on the step it was refused on.
+  const refusedHere = refused?.step === at && (
+    <Refused
+      text={`${savedFirstText(refused, timeZone)} You're looking at your own copy.`}
+      open={openTheirsText(refused)}
+      onOpen={() => openTheirs(refused)}
+    />
+  );
+  // The open step's draft, which leaving the step asks about: only Words and Cover have one yet.
+  const draft =
+    at === "words"
+      ? {
+          drafted,
+          missing: wordsMissing(words),
+          undo: () => setWords(savedWords),
+          save: saveTheWords,
+        }
+      : at === "cover"
+        ? {
+            drafted: coverIsDraft,
+            missing: coverMissing(cover),
+            undo: () => setCover(savedCover),
+            save: saveTheCover,
+          }
+        : null;
   return (
     <>
       <Link
@@ -242,20 +346,12 @@ function Editor({
       <div className="grid gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] xl:gap-8">
         <div className="space-y-6 lg:sticky lg:top-[6rem] lg:self-start">
           <StepNav saved={saved} at={at} go={move} />
-          <ReelSoFar />
+          <ReelSoFar cover={reel.cover} pictures={pictures} />
         </div>
         <section aria-label="Reel steps" className="min-w-0 self-start rounded-lg border bg-card">
           {at === "words" ? (
             <WordsStep
-              refused={
-                refused && (
-                  <Refused
-                    text={`${savedFirstText(refused, timeZone)} You're looking at your own copy.`}
-                    open={openTheirsText(refused)}
-                    onOpen={() => openTheirs(refused)}
-                  />
-                )
-              }
+              refused={refusedHere}
               view={viewOf(saved, "words")}
               words={words}
               drafted={drafted}
@@ -264,19 +360,32 @@ function Editor({
               undo={undoWords}
               next={() => move("cover")}
             />
+          ) : at === "cover" ? (
+            <CoverStep
+              refused={refusedHere}
+              view={viewOf(saved, "cover")}
+              cover={cover}
+              pictures={pictures}
+              drafted={coverIsDraft}
+              onChange={setCover}
+              upload={uploadToCover}
+              keep={keepCover}
+              undo={undoCover}
+              back={() => move("words")}
+              next={() => move("video")}
+            />
           ) : (
             <LaterStep step={at} view={viewOf(saved, at)} back={move} />
           )}
         </section>
       </div>
-      {/* Only Words has anything of its own to change yet, so only Words has a draft to ask about. */}
       <LeaveDraft
-        step="words"
-        drafted={at === "words" && drafted}
+        step={at}
+        drafted={draft?.drafted ?? false}
         stays={(search) => openStep(saved, STEP_SEARCH.parse(search).step) === at}
-        missing={wordsMissing(words)}
-        undo={() => setWords(savedWords)}
-        save={saveTheWords}
+        missing={draft?.missing ?? null}
+        undo={() => draft?.undo()}
+        save={() => draft?.save() ?? Promise.resolve(true)}
       />
       {refused && (
         <SavedFirstBox
@@ -428,15 +537,31 @@ function StepMark({ number, view }: { number: number; view: StepView }) {
   );
 }
 
-/** The small player for everything made so far, under the steps. Nothing is made in Words. */
-function ReelSoFar() {
+/**
+ * The small player for everything made so far, under the steps: nothing until the cover is saved,
+ * then the cover as it was saved. A draft isn't made yet, so it isn't here.
+ */
+function ReelSoFar({ cover, pictures }: { cover: Cover | null; pictures: Picture[] }) {
+  const picture = cover && pictures.find((one) => samePicture(one.ref, cover.picture));
   return (
     <div className="hidden lg:block">
       <p className="px-2.5 pb-2 text-xs font-medium text-muted-foreground">The reel so far</p>
-      <div className="mx-2.5 flex aspect-[9/16] w-40 flex-col items-center justify-center gap-2 rounded-md border border-dashed text-sm text-muted-foreground">
-        <ImageIcon className="h-5 w-5" aria-hidden />
-        Nothing yet.
-      </div>
+      {cover && picture ? (
+        <figure
+          aria-label="The cover, no video yet"
+          className="relative mx-2.5 aspect-[9/16] w-40 overflow-hidden rounded-md border bg-muted"
+        >
+          <CroppedImage src={picture.url} crop={cover.crop} />
+          <figcaption className="absolute inset-x-0 bottom-0 truncate bg-black/70 px-2 py-1 text-[0.6875rem] text-white">
+            The cover, no video yet
+          </figcaption>
+        </figure>
+      ) : (
+        <div className="mx-2.5 flex aspect-[9/16] w-40 flex-col items-center justify-center gap-2 rounded-md border border-dashed text-sm text-muted-foreground">
+          <ImageIcon className="h-5 w-5" aria-hidden />
+          Nothing yet.
+        </div>
+      )}
     </div>
   );
 }
@@ -510,6 +635,84 @@ function Field({
   );
 }
 
+/**
+ * A step's bar of buttons: Back, and, while the step has a draft, Unsaved changes with Undo changes
+ * and Save; then Looks good, which saves and moves on, or Next once the step is done and unchanged.
+ */
+function KeepBar({
+  back,
+  view,
+  drafted,
+  missing,
+  keep,
+  undo,
+  next,
+}: {
+  /** Goes to the step before, or null on the first. */
+  back: (() => void) | null;
+  view: StepView;
+  drafted: boolean;
+  /** What the step still needs before it can be saved, or null. */
+  missing: string | null;
+  keep: (onward: boolean) => Promise<void>;
+  /** Undoes the step's changes, and says so with a Redo: the toast's id. */
+  undo: () => string | number;
+  next: () => void;
+}) {
+  // Redo is offered only while its step is open: gone from the step, the changes it'd put back
+  // would be a draft nobody can see.
+  const redo = useRef<string | number | null>(null);
+  useEffect(
+    () => () => {
+      if (redo.current !== null) toast.dismiss(redo.current);
+    },
+    [],
+  );
+  return (
+    <>
+      <Button variant="ghost" size="sm" disabled={back === null} onClick={() => back?.()}>
+        <ArrowLeft aria-hidden /> Back
+      </Button>
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+        {drafted && (
+          <>
+            <span className="flex items-center gap-1.5 text-[0.8125rem] font-medium text-amber-300">
+              <span className="h-2 w-2 rounded-full bg-amber-300" aria-hidden /> Unsaved changes
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                redo.current = undo();
+              }}
+            >
+              Undo changes
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={missing !== null}
+              onClick={() => keep(false)}
+            >
+              Save
+            </Button>
+          </>
+        )}
+        {missing && <p className={cn(HELP, "max-w-[32ch] text-right")}>{missing}</p>}
+        {view === "done" && !drafted ? (
+          <Button size="sm" onClick={next}>
+            Next <ArrowRight aria-hidden />
+          </Button>
+        ) : (
+          <Button size="sm" disabled={missing !== null} onClick={() => keep(true)}>
+            <Check aria-hidden /> Looks good <ArrowRight aria-hidden /> Next
+          </Button>
+        )}
+      </div>
+    </>
+  );
+}
+
 /** Step 1: the reel's title, hook and post caption, typed by hand. */
 function WordsStep({
   refused,
@@ -533,63 +736,21 @@ function WordsStep({
   next: () => void;
 }) {
   const ready = useHydrated();
-  const missing = wordsMissing(words);
-  // Redo is offered only while its step is open: gone from the step, the changes it'd put back
-  // would be a draft nobody can see.
-  const redo = useRef<string | number | null>(null);
-  useEffect(
-    () => () => {
-      if (redo.current !== null) toast.dismiss(redo.current);
-    },
-    [],
-  );
   const set = (key: keyof Words) => (value: string) => onChange({ ...words, [key]: value });
   return (
     <StepFrame
       step="words"
       view={view}
       bar={
-        <>
-          <Button variant="ghost" size="sm" disabled>
-            <ArrowLeft aria-hidden /> Back
-          </Button>
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-            {drafted && (
-              <>
-                <span className="flex items-center gap-1.5 text-[0.8125rem] font-medium text-amber-300">
-                  <span className="h-2 w-2 rounded-full bg-amber-300" aria-hidden /> Unsaved changes
-                </span>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    redo.current = undo();
-                  }}
-                >
-                  Undo changes
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={missing !== null}
-                  onClick={() => keep(false)}
-                >
-                  Save
-                </Button>
-              </>
-            )}
-            {missing && <p className={cn(HELP, "max-w-[32ch] text-right")}>{missing}</p>}
-            {view === "done" && !drafted ? (
-              <Button size="sm" onClick={next}>
-                Next <ArrowRight aria-hidden />
-              </Button>
-            ) : (
-              <Button size="sm" disabled={missing !== null} onClick={() => keep(true)}>
-                <Check aria-hidden /> Looks good <ArrowRight aria-hidden /> Next
-              </Button>
-            )}
-          </div>
-        </>
+        <KeepBar
+          back={null}
+          view={view}
+          drafted={drafted}
+          missing={wordsMissing(words)}
+          keep={keep}
+          undo={undo}
+          next={next}
+        />
       }
     >
       {refused}
@@ -641,6 +802,101 @@ function WordsStep({
             onChange={(event) => set("caption")(event.target.value)}
           />
         </Field>
+      </div>
+    </StepFrame>
+  );
+}
+
+/**
+ * Step 2: the cover's picture, one of the client's photos or an image uploaded for this reel,
+ * dragged and zoomed inside the 9:16 frame people see on the profile. Clip 1 starts from it.
+ */
+function CoverStep({
+  refused,
+  view,
+  cover,
+  pictures,
+  drafted,
+  onChange,
+  upload,
+  keep,
+  undo,
+  back,
+  next,
+}: {
+  /** What a refused save says on the step, or nothing. */
+  refused: ReactNode;
+  view: StepView;
+  cover: Cover;
+  /** Every picture the cover can use. */
+  pictures: Picture[];
+  drafted: boolean;
+  onChange: (cover: Cover) => void;
+  /** Keeps an image for this reel and puts it in the cover. */
+  upload: (file: File) => Promise<void>;
+  keep: (onward: boolean) => Promise<void>;
+  /** Undoes the step's changes, and says so with a Redo: the toast's id. */
+  undo: () => string | number;
+  back: () => void;
+  next: () => void;
+}) {
+  const ready = useHydrated();
+  const picture = pictures.find((one) => samePicture(one.ref, cover.picture));
+  return (
+    <StepFrame
+      step="cover"
+      view={view}
+      bar={
+        <KeepBar
+          back={back}
+          view={view}
+          drafted={drafted}
+          missing={coverMissing(cover)}
+          keep={keep}
+          undo={undo}
+          next={next}
+        />
+      }
+    >
+      {refused}
+      <div className="grid gap-6 md:grid-cols-[minmax(12rem,16rem)_minmax(0,1fr)]">
+        <div className="mx-auto w-full max-w-[16rem] space-y-2 md:self-start">
+          {picture ? (
+            <CropFrame
+              // A newly picked picture starts from its own crop.
+              key={`${picture.ref.from}:${picture.ref.file}`}
+              src={picture.url}
+              name={picture.name}
+              crop={cover.crop}
+              onChange={(crop) => onChange({ ...cover, crop })}
+              disabled={!ready}
+            />
+          ) : (
+            <div className="flex aspect-[9/16] w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-6 text-center text-[0.8125rem] text-muted-foreground">
+              <ImageIcon className="h-6 w-6" aria-hidden />
+              Pick an image. Then drag and zoom it to fit.
+            </div>
+          )}
+          <p className={cn(HELP, "text-center")}>
+            What people see on the profile and tap. Clip 1 starts from the picture.
+          </p>
+        </div>
+        <section aria-label="Picture" className="min-w-0 space-y-4">
+          <h3 className="text-sm font-semibold">
+            Picture <span className="font-normal text-muted-foreground">· no words on it</span>
+          </h3>
+          <PicturePicker
+            pictures={pictures}
+            picked={cover.picture}
+            // A newly picked picture starts centred and filling the frame; the one in it stays as it is.
+            onPick={(one) => {
+              if (!samePicture(one.ref, cover.picture))
+                onChange({ picture: one.ref, crop: NO_CROP });
+            }}
+            upload={upload}
+            disabled={!ready}
+          />
+        </section>
       </div>
     </StepFrame>
   );
@@ -721,9 +977,7 @@ function LeaveDraft({
 }
 
 /** What each later step makes, until it's built. */
-const LATER: Record<Exclude<StepKey, "words">, string> = {
-  cover:
-    "The picture people see on the profile, with the hook on top. Clip 1 starts from the picture.",
+const LATER: Record<Exclude<StepKey, "words" | "cover">, string> = {
   video: "The clips, each made on its own, in order.",
   overlay: "What's drawn on top of the clips: the hook, subtitles, the logo and the end card.",
   finish: "The whole reel, to download as an MP4, and its post caption to copy.",
@@ -735,7 +989,7 @@ function LaterStep({
   view,
   back,
 }: {
-  step: Exclude<StepKey, "words">;
+  step: Exclude<StepKey, "words" | "cover">;
   view: StepView;
   back: (step: StepKey) => void;
 }) {

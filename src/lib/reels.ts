@@ -114,3 +114,82 @@ export function wordsMissing(words: Words): string | null {
  */
 export const wordsDrafted = (shown: Words, saved: Words): boolean =>
   shown.title !== saved.title || shown.hook !== saved.hook || shown.caption !== saved.caption;
+
+/**
+ * Where a cover's picture is from: one of the client's Profile photos, by its file in the photos
+ * bucket, or an image uploaded for this reel only, by its file under the reel.
+ */
+export type PictureRef = { from: "profile" | "upload"; file: string };
+
+/**
+ * How the picture sits in the 9:16 frame: the point of it kept in the middle, x and y from 0 to
+ * 100, and its zoom, from 1, filling the frame, to 3.
+ */
+export type Crop = { x: number; y: number; zoom: number };
+
+/** A picture as it's first put in the frame: centred and filling it. */
+export const NO_CROP: Crop = { x: 50, y: 50, zoom: 1 };
+
+/** The least and most a picture is zoomed. */
+export const ZOOM = { least: 1, most: 3 } as const;
+
+const clamp = (value: number, least: number, most: number) =>
+  Math.min(most, Math.max(least, value));
+
+/** A zoom kept inside its range, to two places. */
+export const zoomed = (zoom: number): number =>
+  Math.round(clamp(zoom, ZOOM.least, ZOOM.most) * 100) / 100;
+
+/**
+ * The crop after the picture is dragged by dx and dy, as parts of the frame's width: the point kept
+ * in the middle moves the other way, less the more it's zoomed in, and stays on the picture.
+ */
+export function dragged(from: Crop, dx: number, dy: number): Crop {
+  const move = 140 / from.zoom;
+  return {
+    ...from,
+    x: Math.round(clamp(from.x - dx * move, 0, 100)),
+    y: Math.round(clamp(from.y - dy * move, 0, 100)),
+  };
+}
+
+/** A reel's cover as its step holds it: the picture, or none picked yet, and how it sits. */
+export type Cover = { picture: PictureRef | null; crop: Crop };
+
+/** No cover yet: a reel's Cover step before anything's picked. */
+export const NO_COVER: Cover = { picture: null, crop: NO_CROP };
+
+/** A cover as a save sends it: a picture, and a crop inside its ranges. */
+export const COVER = z.object({
+  picture: z.object({
+    from: z.enum(["profile", "upload"]),
+    file: z.string().min(1).max(300),
+  }),
+  crop: z.object({
+    x: z.number().min(0).max(100),
+    y: z.number().min(0).max(100),
+    zoom: z.number().min(ZOOM.least).max(ZOOM.most),
+  }),
+});
+
+/** Whether two pictures are the same one. */
+export const samePicture = (one: PictureRef | null, other: PictureRef | null): boolean =>
+  one === other ||
+  (one !== null && other !== null && one.from === other.from && one.file === other.file);
+
+/**
+ * Whether the cover on the step is a draft: another picture, or the same one sitting otherwise,
+ * than what was saved. Moved and moved back is the same cover, so it's no draft.
+ */
+export const coverDrafted = (shown: Cover, saved: Cover): boolean =>
+  !samePicture(shown.picture, saved.picture) ||
+  shown.crop.x !== saved.crop.x ||
+  shown.crop.y !== saved.crop.y ||
+  shown.crop.zoom !== saved.crop.zoom;
+
+/** What the cover still needs before it can be saved, or null. */
+export const coverMissing = (cover: Cover): string | null =>
+  cover.picture ? null : "Needs a picture.";
+
+/** Who an image a reel uploaded belongs to, as Whose photos names them. */
+export const UPLOADED = "Uploaded for this reel";

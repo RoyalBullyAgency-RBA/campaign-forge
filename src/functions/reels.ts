@@ -1,23 +1,32 @@
 // A client's Reels: the list of them, one reel with its five steps as they were saved, starting
-// one, saving its words and deleting it. Any teammate does each of them; the database holds who
+// one, saving its words and its cover, uploading an image for its cover, and deleting it. Any teammate does each of them; the database holds who
 // may, and refuses a step's save made over a version someone else has already saved over
 // (supabase/migrations/).
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { now } from "@/lib/clock";
+import type { Json } from "@/database.types";
+import { asPhoto, PHOTO_ROWS, photoName } from "@/lib/photos";
 import {
+  COVER,
   isFinished,
   reelTitle,
+  samePicture,
+  UPLOADED,
   whereItIs,
   WORDS,
+  type Cover,
+  type PictureRef,
   type SavedSteps,
   type StepKey,
   type Words,
 } from "@/lib/reels";
+import { headOf } from "@/lib/brand";
 import { failure, success, type Result } from "@/lib/result";
-import { everyRow, maybe, must } from "@/server/db";
-import { deleteReelAndFiles } from "@/server/reels";
+import { everyRow, maybe, must, type Db } from "@/server/db";
+import { photoLinks } from "@/server/photos";
+import { deleteReelAndFiles, keepUpload, reelLinks } from "@/server/reels";
 import { someone } from "@/server/session";
 
 /**
@@ -38,9 +47,17 @@ export type ReelList = { readAt: string; reels: ReelSummary[] };
 /** A step as it was last saved: its version, and who saved it and when, or null if never. */
 export type StepSave = { version: number; savedAt: string | null; savedBy: string | null };
 
+/**
+ * A picture a cover can use: where it's from, its name, whose it is (a person's or an object's
+ * name, or Uploaded for this reel), and a link to it.
+ */
+export type Picture = { ref: PictureRef; name: string; owner: string; url: string };
+
 /** One reel as its page shows it, from what was saved, and the time it was read at. */
 export type ReelPage = {
   readAt: string;
+  /** Every picture its cover can use: the client's people's photos, its objects', then its uploads. */
+  pictures: Picture[];
   reel: {
     id: string;
     editedAt: string;
@@ -48,6 +65,8 @@ export type ReelPage = {
     steps: Record<StepKey, StepSave>;
     /** Its words as saved, or null until they are. */
     words: Words | null;
+    /** Its cover as saved, or null until it is. */
+    cover: Cover | null;
   };
 };
 
@@ -72,6 +91,84 @@ const HELD_WORDS = z.union([
 const wordsIn = (rows: StepRow[]): Words | null => {
   return HELD_WORDS.parse(rows.find((row) => row.step === "words")?.saved ?? {});
 };
+
+/** A saved cover, as the database holds it: the cover, or {} until it's saved. */
+const HELD_COVER = z.union([
+  COVER,
+  z
+    .object({})
+    .strict()
+    .transform(() => null),
+]);
+
+const coverIn = (rows: StepRow[]): Cover | null =>
+  HELD_COVER.parse(rows.find((row) => row.step === "cover")?.saved ?? {});
+
+/** A picture a cover can use, before its link is signed. */
+type Usable = Omit<Picture, "url">;
+
+/**
+ * Every picture this client's reel can use for its cover, in the order the picker shows them: each
+ * person's photos, as their Profile orders them, then each object's, then this reel's own uploads,
+ * the first uploaded first. Another reel's uploads are never among them.
+ */
+async function usablePictures(db: Db, client: string, reel: string): Promise<Usable[]> {
+  const [people, objects, uploads] = await Promise.all([
+    everyRow(() =>
+      db
+        .from("people")
+        .select("id, name, photos", { count: "exact" })
+        .eq("client_id", client)
+        .order("added_at")
+        .order("id"),
+    ),
+    everyRow(() =>
+      db
+        .from("reference_objects")
+        .select("id, name, photos", { count: "exact" })
+        .eq("client_id", client)
+        .order("added_at")
+        .order("id"),
+    ),
+    everyRow(() =>
+      db
+        .from("reel_uploads")
+        .select("file, name", { count: "exact" })
+        .eq("reel_id", reel)
+        .order("uploaded_at")
+        .order("file"),
+    ),
+  ]);
+  const profile = [...people, ...objects].flatMap((holder) =>
+    PHOTO_ROWS.parse(holder.photos).map((photo): Usable => ({
+      ref: { from: "profile", file: photo.file },
+      name: photo.name,
+      owner: holder.name,
+    })),
+  );
+  return [
+    ...profile,
+    ...uploads.map((upload): Usable => ({
+      ref: { from: "upload", file: upload.file },
+      name: upload.name,
+      owner: UPLOADED,
+    })),
+  ];
+}
+
+/** These pictures, each with a link signed to it. */
+async function withLinks(db: Db, pictures: Usable[]): Promise<Picture[]> {
+  const files = (from: PictureRef["from"]) =>
+    pictures.filter((picture) => picture.ref.from === from).map((picture) => picture.ref.file);
+  const [profile, uploads] = await Promise.all([
+    photoLinks(db, files("profile")),
+    reelLinks(db, files("upload")),
+  ]);
+  return pictures.map((picture) => ({
+    ...picture,
+    url: (picture.ref.from === "profile" ? profile : uploads).get(picture.ref.file) ?? "",
+  }));
+}
 
 /** Each step's row, by step. A reel has all five from the start. */
 function byStep(rows: StepRow[]): Record<StepKey, StepRow> {
@@ -148,8 +245,13 @@ export const reelPage = createServerFn({ method: "GET" })
       savedAt: steps[step].saved_at,
       savedBy: steps[step].saved_by_name,
     });
+    const pictures = await withLinks(
+      person.db,
+      await usablePictures(person.db, data.client, row.id),
+    );
     return {
       readAt: now().toISOString(),
+      pictures,
       reel: {
         id: row.id,
         editedAt: row.edited_at,
@@ -161,6 +263,7 @@ export const reelPage = createServerFn({ method: "GET" })
           finish: save("finish"),
         },
         words: wordsIn(row.reel_steps),
+        cover: coverIn(row.reel_steps),
       },
     };
   });
@@ -179,31 +282,103 @@ export const startReel = createServerFn({ method: "POST" })
  */
 export type SavedFirst = { step: StepKey; by: string | null; at: string };
 
+/**
+ * Saves one step of a reel over the version that was read, as whoever is signed in. Refused, and
+ * nothing of it changed, when someone else saved that step after it was read: who did, and when.
+ */
+async function saveStep(
+  db: Db,
+  reel: string,
+  step: StepKey,
+  version: number,
+  saved: NonNullable<Json>,
+): Promise<Result<null, SavedFirst>> {
+  const done = maybe(
+    await db
+      .from("reel_steps")
+      .update({ saved, version: version + 1 })
+      .eq("reel_id", reel)
+      .eq("step", step)
+      .eq("version", version)
+      .select("version")
+      .maybeSingle(),
+  );
+  if (done) return success(null);
+  const first = maybe(
+    await db
+      .from("reel_steps")
+      .select("saved_at, saved_by_name")
+      .eq("reel_id", reel)
+      .eq("step", step)
+      .maybeSingle(),
+  );
+  if (!first?.saved_at) throw new Error("Someone else deleted this reel.");
+  return failure({ step, by: first.saved_by_name, at: first.saved_at });
+}
+
 export const saveWords = createServerFn({ method: "POST" })
   .validator(z.object({ reel: z.uuid(), version: z.number().int(), words: WORDS }))
   .handler(async ({ data }): Promise<Result<null, SavedFirst>> => {
     const person = await someone();
-    const saved = maybe(
-      await person.db
-        .from("reel_steps")
-        .update({ saved: data.words, version: data.version + 1 })
-        .eq("reel_id", data.reel)
-        .eq("step", "words")
-        .eq("version", data.version)
-        .select("version")
-        .maybeSingle(),
+    return saveStep(person.db, data.reel, "words", data.version, data.words);
+  });
+
+/** What a cover's save is told when its picture was taken off the Profile since it was picked. */
+const PICTURE_GONE = "That picture is no longer on the Profile. Pick another.";
+
+/**
+ * Saves the cover: one of the pictures this reel can use, and how it sits in the frame. Refused
+ * when a teammate saved the cover first, and when the picture is no longer one it can use.
+ */
+export const saveCover = createServerFn({ method: "POST" })
+  .validator(z.object({ reel: z.uuid(), version: z.number().int(), cover: COVER }))
+  .handler(async ({ data }): Promise<Result<null, SavedFirst | string>> => {
+    const person = await someone();
+    const reel = maybe(
+      await person.db.from("reels").select("client_id").eq("id", data.reel).maybeSingle(),
     );
-    if (saved) return success(null);
-    const first = maybe(
-      await person.db
-        .from("reel_steps")
-        .select("saved_at, saved_by_name")
-        .eq("reel_id", data.reel)
-        .eq("step", "words")
-        .maybeSingle(),
-    );
-    if (!first?.saved_at) throw new Error("Someone else deleted this reel.");
-    return failure({ step: "words", by: first.saved_by_name, at: first.saved_at });
+    if (!reel) throw new Error("Someone else deleted this reel.");
+    const usable = await usablePictures(person.db, reel.client_id, data.reel);
+    if (!usable.some((picture) => samePicture(picture.ref, data.cover.picture))) {
+      return failure(PICTURE_GONE);
+    }
+    return saveStep(person.db, data.reel, "cover", data.version, data.cover);
+  });
+
+/** An image uploaded for a reel's cover, as uploadPicture() sends it: the reel and the file. */
+const UPLOAD_FORM = z
+  .instanceof(FormData)
+  .transform((form) => ({ reel: form.get("reel"), image: form.get("image") }))
+  .pipe(z.object({ reel: z.uuid(), image: z.instanceof(File) }));
+
+/** The form an upload for a reel's cover sends. */
+export function uploadForm(reel: string, image: File): FormData {
+  const form = new FormData();
+  form.set("reel", reel);
+  form.set("image", image);
+  return form;
+}
+
+/**
+ * Keeps an image for this reel's cover, as one of this reel's own pictures. The picture, or what
+ * the person is told when the file isn't an image a cover can use.
+ */
+export const uploadPicture = createServerFn({ method: "POST" })
+  .validator(UPLOAD_FORM)
+  .handler(async ({ data }): Promise<Result<Picture>> => {
+    const person = await someone();
+    const type = asPhoto(data.image.name, data.image.size, await headOf(data.image));
+    if (!type.ok) return type;
+    const name = photoName(data.image.name);
+    const file = await keepUpload(person.db, data.reel, {
+      file: data.image,
+      type: type.value,
+      name,
+    });
+    const usable: Usable = { ref: { from: "upload", file }, name, owner: UPLOADED };
+    const [picture] = await withLinks(person.db, [usable]);
+    if (!picture) throw new Error("The upload has no link.");
+    return success(picture);
   });
 
 export const deleteReel = createServerFn({ method: "POST" })

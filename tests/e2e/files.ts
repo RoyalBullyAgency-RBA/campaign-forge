@@ -120,3 +120,57 @@ export const notAudio = (name: string): Picked => ({
   mimeType: "audio/mpeg",
   buffer: Buffer.from("Notes from the call with Marisol, not a recording of it.\n"),
 });
+
+/**
+ * A 240×320 PNG of a scene, wider than a reel's 9:16 frame, so moving and zooming it in the frame
+ * shows: a sky over ground, a sun off to the left and a row of posts, in this hue (0–360).
+ */
+function scene(hue: number): Buffer {
+  const width = 240;
+  const height = 320;
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.writeUInt8(8, 8); // bits per channel
+  header.writeUInt8(2, 9); // RGB
+  const tint = (light: number): Rgb => {
+    const turn = (hue / 360) * 2 * Math.PI;
+    return [
+      Math.round(light * (0.6 + 0.4 * Math.cos(turn))),
+      Math.round(light * (0.6 + 0.4 * Math.cos(turn - 2.1))),
+      Math.round(light * (0.6 + 0.4 * Math.cos(turn + 2.1))),
+    ];
+  };
+  const rows: Buffer[] = [];
+  for (let y = 0; y < height; y += 1) {
+    const row = Buffer.alloc(1 + width * 3);
+    for (let x = 0; x < width; x += 1) {
+      const sun = (x - 70) ** 2 + (y - 90) ** 2 < 32 ** 2;
+      const post = y > 190 && y < 260 && x % 40 < 8;
+      const ground = y >= 200;
+      const [r, g, b]: Rgb = sun
+        ? [250, 214, 90]
+        : post
+          ? [40, 30, 24]
+          : ground
+            ? tint(110 - Math.round((y - 200) / 4))
+            : tint(250 - Math.round(y / 2));
+      row.set([r, g, b], 1 + x * 3);
+    }
+    rows.push(row);
+  }
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(Buffer.concat(rows))),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+/** Pictures with these names, each a PNG of a scene in a hue its name picks. */
+export const scenes = (...names: string[]): Picked[] =>
+  names.map((name) => ({
+    name,
+    mimeType: "image/png",
+    buffer: scene([...name].reduce((hue, letter) => (hue * 31 + letter.charCodeAt(0)) % 360, 0)),
+  }));

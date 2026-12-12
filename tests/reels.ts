@@ -1,9 +1,11 @@
 // Reels a test makes for itself, as a teammate would have started them and saved their steps.
 import { createClient } from "@supabase/supabase-js";
+import { randomUUID } from "node:crypto";
 
 import type { Database } from "@/database.types";
 import { STEPS, type Words } from "@/lib/reels";
 
+import type { Photo } from "./people";
 import { local } from "./support/database";
 import type { Account } from "./team";
 
@@ -80,4 +82,25 @@ export async function wordsSavedBy(
     .select("version")
     .single();
   if (saved.error) throw new Error(saved.error.message);
+}
+
+/**
+ * An image a teammate uploaded for this reel at this time, kept in the reels bucket under the reel
+ * and listed as its file and as one of its uploads, as the Cover step's Upload keeps one.
+ */
+export async function uploadedFor(reel: string, image: Photo, at: Date): Promise<void> {
+  const db = admin();
+  const file = `${reel}/${randomUUID()}`;
+  const listed = await db
+    .from("reel_files")
+    .insert({ file, reel_id: reel, kept_at: at.toISOString() });
+  if (listed.error) throw new Error(listed.error.message);
+  const kept = await db.storage
+    .from("reels")
+    .upload(file, image.buffer, { contentType: image.mimeType });
+  if (kept.error) throw new Error(kept.error.message);
+  const upload = await db
+    .from("reel_uploads")
+    .insert({ file, reel_id: reel, name: image.name, uploaded_at: at.toISOString() });
+  if (upload.error) throw new Error(upload.error.message);
 }

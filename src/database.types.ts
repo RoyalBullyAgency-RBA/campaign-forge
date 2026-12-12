@@ -228,6 +228,43 @@ export type Database = {
           },
         ];
       };
+      reel_uploads: {
+        Row: {
+          file: string;
+          name: string;
+          reel_id: string;
+          uploaded_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          file: string;
+          name: string;
+          reel_id: string;
+          uploaded_at?: string;
+        };
+        Update: {
+          file?: string;
+          name?: string;
+          reel_id?: string;
+          uploaded_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "reel_uploads_file_fkey";
+            columns: ["file"];
+            isOneToOne: true;
+            referencedRelation: "reel_files";
+            referencedColumns: ["file"];
+          },
+          {
+            foreignKeyName: "reel_uploads_reel_id_fkey";
+            columns: ["reel_id"];
+            isOneToOne: false;
+            referencedRelation: "reels";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       reels: {
         Row: {
           added_at: string;
@@ -342,6 +379,7 @@ export type Database = {
         Returns: string;
       };
       invite_role: { Args: { link: string }; Returns: Database["public"]["Enums"]["team_role"] };
+      is_reel_cover: { Args: { cover: Json; reel: string }; Returns: boolean };
       join_team: {
         Args: { link: string; name: string };
         Returns: Database["public"]["Enums"]["team_role"];

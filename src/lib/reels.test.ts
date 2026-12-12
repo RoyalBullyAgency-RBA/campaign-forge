@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  coverDrafted,
+  coverMissing,
   currentStep,
+  dragged,
+  NO_COVER,
+  NO_CROP,
   isFinished,
   NO_WORDS,
   openStep,
@@ -11,6 +16,9 @@ import {
   whereItIs,
   wordsDrafted,
   wordsMissing,
+  zoomed,
+  type Cover,
+  type PictureRef,
   type SavedSteps,
 } from "./reels";
 
@@ -103,5 +111,35 @@ describe("the step a reel's page opens on", () => {
     expect(STEP_SEARCH.parse({ step: "video" })).toEqual({ step: "video" });
     expect(STEP_SEARCH.parse({ step: "clips" })).toEqual({ step: undefined });
     expect(STEP_SEARCH.parse({})).toEqual({});
+  });
+});
+
+describe("a cover's picture in its frame", () => {
+  const DALE: PictureRef = { from: "profile", file: "client/dale" };
+  const PORCH: PictureRef = { from: "upload", file: "reel/porch" };
+
+  it("zooms from filling the frame to three times, to two places", () => {
+    expect(zoomed(1.15 + 0.15)).toBe(1.3);
+    expect(zoomed(0.4)).toBe(1);
+    expect(zoomed(7)).toBe(3);
+  });
+
+  it("moves the other way to a drag, less the more it's zoomed in, and stays on the picture", () => {
+    expect(dragged(NO_CROP, 0.25, 0)).toEqual({ x: 15, y: 50, zoom: 1 });
+    expect(dragged({ x: 50, y: 50, zoom: 2 }, 0.25, -0.25)).toEqual({ x: 33, y: 68, zoom: 2 });
+    expect(dragged(NO_CROP, 5, -5)).toEqual({ x: 0, y: 100, zoom: 1 });
+  });
+
+  it("is a draft once its picture or how it sits differs from what was saved", () => {
+    const saved: Cover = { picture: DALE, crop: { x: 20, y: 50, zoom: 1.3 } };
+    expect(coverDrafted({ picture: { ...DALE }, crop: { ...saved.crop } }, saved)).toBe(false);
+    expect(coverDrafted({ ...saved, picture: PORCH }, saved)).toBe(true);
+    expect(coverDrafted({ ...saved, crop: { ...saved.crop, zoom: 1.35 } }, saved)).toBe(true);
+    expect(coverDrafted(NO_COVER, NO_COVER)).toBe(false);
+  });
+
+  it("needs a picture before it can be saved", () => {
+    expect(coverMissing(NO_COVER)).toBe("Needs a picture.");
+    expect(coverMissing({ picture: PORCH, crop: NO_CROP })).toBeNull();
   });
 });
