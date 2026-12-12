@@ -67,6 +67,20 @@ function marksHovers() {
   addEventListener("pointerdown", () => Reflect.set(window, "journeyHovers", false), true);
 }
 
+/**
+ * Runs in every page a journey opens, before the app: no text cursor is drawn, from the start, so
+ * none blinks into a screenshot. Playwright's own way, its default for every screenshot, is to
+ * write the hiding into each input's style just before the shot and take it out after, and the
+ * browser draws those inputs and what is near them again for it, their edges a few levels apart
+ * from one time to the next: up to 24 on a still page shot 25 times. A style sheet the page adopts
+ * is outside its document, so the app's first render matches the server's.
+ */
+function hidesCaret() {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync("*, *::before, *::after { caret-color: transparent !important; }");
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+}
+
 /** What a keyboard or a screen reader can't use on the page as it is now: WCAG 2.2, A and AA. */
 async function unusable(page: Page): Promise<string[]> {
   await settled(page);
@@ -92,6 +106,7 @@ export const test = base.extend<
       browser.newContext = async (options) => {
         const context = await opened(options);
         await context.addInitScript(marksHovers);
+        await context.addInitScript(hidesCaret);
         return context;
       };
       await provide(browser);
@@ -131,10 +146,11 @@ export const test = base.extend<
       // The run's own address, as in an invite link, is on a free port that differs on every run,
       // so it's covered, with what follows it in the same text, such as the link's secret token.
       const mask = [of.getByText(new URL(of.url()).host)];
-      const drawn = await of.screenshot({ path: file, mask });
+      // The cursor is hidden already (hidesCaret), so the shot changes nothing on the page.
+      const drawn = await of.screenshot({ path: file, mask, caret: "initial" });
       // A screenshot is of the page as it stays: the same page shot again draws the same, so the
       // same commit draws the same on every run.
-      const again = await of.screenshot({ mask });
+      const again = await of.screenshot({ mask, caret: "initial" });
       expect(drawn.equals(again), `Drawn differently when shot again at "${name}"`).toBe(true);
       taken.push({ name, file, screen: new URL(of.url()).pathname });
       expect(await unusable(of), `Not usable by everyone at "${name}"`).toEqual([]);
