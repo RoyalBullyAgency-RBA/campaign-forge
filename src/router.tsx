@@ -12,6 +12,11 @@ export const getRouter = () => {
     scrollRestoration: true,
     // Lets Query own freshness; set caching defaults on the QueryClient, not the router.
     defaultPreloadStaleTime: 0,
+    // A page read again waits for its loaders, so `await router.invalidate()` ends once the page
+    // shows what was saved. The router's default reads a loader again in the background and ends
+    // the await before its answer: a save then said so, copied its link or closed its editor while
+    // the page still showed what was there before, for as long as the read took.
+    defaultStaleReloadMode: "blocking",
   });
 
   return router;
