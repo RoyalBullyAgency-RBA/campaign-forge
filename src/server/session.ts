@@ -14,6 +14,14 @@ import { serverEnv } from "./env";
 const ACCESS = "cc-access";
 const REFRESH = "cc-refresh";
 
+/**
+ * The session a password reset link gave, until a new password is saved with it. It signs nobody
+ * in: the app's session is the two cookies above. The browser keeps it until it closes, never on
+ * disk, and the page's own scripts can't read it.
+ */
+const RECOVERY_ACCESS = "cc-recovery-access";
+const RECOVERY_REFRESH = "cc-recovery-refresh";
+
 /** How long the browser keeps the cookies, in seconds: the most a browser allows. */
 const KEPT = 400 * 24 * 60 * 60;
 
@@ -56,15 +64,18 @@ export const refused = (failure: AuthFailure): boolean =>
 export const nobody = (): Db => dbAs(serverEnv().SUPABASE_PUBLISHABLE_KEY);
 
 function keep(tokens: Tokens) {
-  const options = {
+  const options = { ...cookieOptions(), maxAge: KEPT };
+  setCookie(ACCESS, tokens.access_token, options);
+  setCookie(REFRESH, tokens.refresh_token, options);
+}
+
+function cookieOptions() {
+  return {
     httpOnly: true,
     sameSite: "lax",
     path: "/",
     secure: getRequestProtocol({ xForwardedProto: true }) === "https",
-    maxAge: KEPT,
   } satisfies Parameters<typeof setCookie>[2];
-  setCookie(ACCESS, tokens.access_token, options);
-  setCookie(REFRESH, tokens.refresh_token, options);
 }
 
 function forget() {
@@ -127,4 +138,104 @@ export async function endSession(): Promise<void> {
   const { error } = await nobody().auth.admin.signOut(access, "local");
   // A session the auth server already refuses is ended as it is.
   if (error && !refused(error)) throw new Error(error.message);
+}
+
+/** How the auth server says a session began: from a link it emailed, or a password, and so on. */
+type Claims = { amr?: ({ method: string } | string)[] | undefined };
+
+/**
+ * Whether these claims are of a session the auth server began from a link it emailed, as a
+ * password reset link's is, rather than from a password.
+ */
+export const fromEmailedLink = (claims: Claims): boolean =>
+  (claims.amr ?? []).some((entry) => {
+    const method = typeof entry === "string" ? entry : entry.method;
+    return method === "otp" || method === "recovery";
+  });
+
+/**
+ * Holds the session a password reset link gave, once the auth server confirms it is one: a
+ * session from a password, or a token it didn't sign, is refused. Nobody is signed in by it.
+ */
+export async function holdRecovery(tokens: Tokens): Promise<boolean> {
+  // Whatever link this browser held before is let go of, whether this one works or not.
+  dropRecovery();
+  const auth = nobody().auth;
+  // The auth server itself answers whether it still takes the token: a signature alone doesn't
+  // say whether the session was ended.
+  const user = await auth.getUser(tokens.access_token);
+  if (user.error) {
+    if (refused(user.error)) return false;
+    throw new Error(user.error.message);
+  }
+  const { data, error } = await auth.getClaims(tokens.access_token);
+  if (error) throw new Error(error.message);
+  if (!data || !fromEmailedLink(data.claims)) return false;
+  keepRecovery(tokens);
+  return true;
+}
+
+function keepRecovery(tokens: Tokens) {
+  setCookie(RECOVERY_ACCESS, tokens.access_token, cookieOptions());
+  setCookie(RECOVERY_REFRESH, tokens.refresh_token, cookieOptions());
+}
+
+/** Lets go of the reset link's session this browser holds, if it holds one. */
+export function dropRecovery() {
+  deleteCookie(RECOVERY_ACCESS, { path: "/" });
+  deleteCookie(RECOVERY_REFRESH, { path: "/" });
+}
+
+/**
+ * The auth server's client acting as the account whose reset link this browser opened, or null
+ * when it opened none, or the auth server no longer takes that session. Only this session, never
+ * the one the app's cookies hold, may set that account's password.
+ */
+async function recovering(): Promise<Db["auth"] | null> {
+  const access = getCookie(RECOVERY_ACCESS);
+  const refresh = getCookie(RECOVERY_REFRESH);
+  if (!access || !refresh) {
+    dropRecovery();
+    return null;
+  }
+  const auth = nobody().auth;
+  const { data, error } = await auth.setSession({ access_token: access, refresh_token: refresh });
+  if (error) {
+    if (!refused(error)) throw new Error(error.message);
+    dropRecovery();
+    return null;
+  }
+  // An access token that had run out was swapped for a new one, and the refresh token with it.
+  if (data.session && data.session.access_token !== access) keepRecovery(data.session);
+  return auth;
+}
+
+/** Whether this browser holds a reset link's session the auth server still takes. */
+export async function recoveryHeld(): Promise<boolean> {
+  return (await recovering()) !== null;
+}
+
+/** What saving a new password with a reset link's session came to. */
+export type Reset =
+  { saved: true } | { saved: false; linkGone: true } | { saved: false; refusal: string };
+
+/**
+ * Sets the password of the account whose reset link this browser opened, then signs this browser
+ * in as that account, ending whatever session it held before, whoever's it was.
+ */
+export async function resetPassword(password: string): Promise<Reset> {
+  const auth = await recovering();
+  if (!auth) return { saved: false, linkGone: true };
+  const changed = await auth.updateUser({ password });
+  if (changed.error) {
+    if (refused(changed.error)) return { saved: false, refusal: changed.error.message };
+    throw new Error(changed.error.message);
+  }
+  const { data, error } = await auth.getSession();
+  if (error) throw new Error(error.message);
+  if (!data.session) throw new Error("The auth server gave no session after the new password.");
+  dropRecovery();
+  await endSession();
+  keep(data.session);
+  return { saved: true };
 }

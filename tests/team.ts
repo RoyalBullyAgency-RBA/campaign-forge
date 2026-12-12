@@ -1,6 +1,6 @@
 // Putting a test's own accounts on the team, as the first Owner's is put on it outside the app,
 // and making accounts that sign in with a password, as a person does on the sign-in page.
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type Session } from "@supabase/supabase-js";
 
 import type { Database } from "@/database.types";
 
@@ -61,4 +61,26 @@ export async function changedRole(account: Account, role: Role): Promise<void> {
     .update({ role, version: read.data.version + 1 })
     .eq("user_id", account.id);
   if (error) throw new Error(error.message);
+}
+
+/**
+ * Whether the auth server has an account with this address: it makes a reset link only for one.
+ * The link is made, not sent, so the mailbox stays as it was.
+ */
+export async function accountWith(email: string): Promise<boolean> {
+  const { error } = await admin().auth.admin.generateLink({ type: "recovery", email });
+  if (error?.code === "user_not_found") return false;
+  if (error) throw new Error(error.message);
+  return true;
+}
+
+/** A session from signing in with this account's password, as the sign-in page starts one. */
+export async function sessionOf(account: Account): Promise<Session> {
+  const { url, publishableKey } = local();
+  const auth = createClient<Database>(url, publishableKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  }).auth;
+  const { data, error } = await auth.signInWithPassword(account);
+  if (error) throw new Error(error.message);
+  return data.session;
 }
