@@ -1,0 +1,80 @@
+{
+  "journeys": [
+    {
+      "title": "A teammate resets a forgotten password by email and arrives signed in",
+      "file": "tests/e2e/password-recovery.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "sign-in",
+          "file": "runs/password-recovery-A-teamma-c5c72-email-and-arrives-signed-in/01-sign-in.png",
+          "screen": "/sign-in"
+        },
+        {
+          "name": "request-link",
+          "file": "runs/password-recovery-A-teamma-c5c72-email-and-arrives-signed-in/02-request-link.png",
+          "screen": "/sign-in"
+        },
+        {
+          "name": "check-email",
+          "file": "runs/password-recovery-A-teamma-c5c72-email-and-arrives-signed-in/03-check-email.png",
+          "screen": "/sign-in"
+        },
+        {
+          "name": "new-password",
+          "file": "runs/password-recovery-A-teamma-c5c72-email-and-arrives-signed-in/04-new-password.png",
+          "screen": "/sign-in"
+        },
+        {
+          "name": "signed-in",
+          "file": "runs/password-recovery-A-teamma-c5c72-email-and-arrives-signed-in/05-signed-in.png",
+          "screen": "/dashboard"
+        }
+      ]
+    },
+    {
+      "title": "Someone who enters an unknown email sees the same reset instructions",
+      "file": "tests/e2e/password-recovery.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "unknown-email",
+          "file": "runs/password-recovery-Someone--52da0-the-same-reset-instructions/01-unknown-email.png",
+          "screen": "/sign-in"
+        },
+        {
+          "name": "same-instructions",
+          "file": "runs/password-recovery-Someone--52da0-the-same-reset-instructions/02-same-instructions.png",
+          "screen": "/sign-in"
+        },
+        {
+          "name": "try-again",
+          "file": "runs/password-recovery-Someone--52da0-the-same-reset-instructions/03-try-again.png",
+          "screen": "/sign-in"
+        },
+        {
+          "name": "back-to-sign-in",
+          "file": "runs/password-recovery-Someone--52da0-the-same-reset-instructions/04-back-to-sign-in.png",
+          "screen": "/sign-in"
+        }
+      ]
+    },
+    {
+      "title": "A teammate with an unusable reset link can request a new one",
+      "file": "tests/e2e/password-recovery.spec.ts",
+      "status": "passed",
+      "shots": [
+        {
+          "name": "unusable-link",
+          "file": "runs/password-recovery-A-teamma-2198a--link-can-request-a-new-one/01-unusable-link.png",
+          "screen": "/sign-in"
+        },
+        {
+          "name": "request-again",
+          "file": "runs/password-recovery-A-teamma-2198a--link-can-request-a-new-one/02-request-again.png",
+          "screen": "/sign-in"
+        }
+      ]
+    }
+  ]
+}
