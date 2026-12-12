@@ -211,3 +211,49 @@ export const generatedName = (index: number): string => `Picture v${index + 1}`;
 
 /** Lettering generated for a reel's hook, as it's named: the first made is Look 1. */
 export const hookLookName = (index: number): string => `Look ${index + 1}`;
+
+/** A picture a reel's cover was saved with, as it sat when the cover was last saved with it. */
+export type CoverSave = { picture: PictureRef; crop: Crop; savedAt: string };
+
+/** What a picture in a cover's History is there for: generated for the reel, saved in its cover, or both. */
+export type HistoryTag = "Generated" | "Saved" | "Generated · saved";
+
+/**
+ * A picture in a cover's History, as one click puts it back in use: where it's from, how it sits
+ * (as it was last saved, or centred and filling the frame if it never was), and why it's there.
+ */
+export type HistoryEntry = { picture: PictureRef; crop: Crop; tag: HistoryTag };
+
+/**
+ * A cover's History: every picture generated for the reel, and every picture its cover was saved
+ * with, once each, the latest made or saved first. Nothing else is in it, so a picture only
+ * clicked on and never saved leaves no trace.
+ */
+export function coverHistory(
+  made: { file: string; madeAt: string }[],
+  saves: CoverSave[],
+): HistoryEntry[] {
+  const entries: (HistoryEntry & { at: number })[] = [];
+  for (const one of made) {
+    const picture: PictureRef = { from: "generated", file: one.file };
+    const saved = saves.find((save) => samePicture(save.picture, picture));
+    entries.push({
+      picture,
+      crop: saved?.crop ?? NO_CROP,
+      tag: saved ? "Generated · saved" : "Generated",
+      at: Math.max(Date.parse(one.madeAt), saved ? Date.parse(saved.savedAt) : 0),
+    });
+  }
+  for (const save of saves) {
+    if (entries.some((entry) => samePicture(entry.picture, save.picture))) continue;
+    entries.push({
+      picture: save.picture,
+      crop: save.crop,
+      tag: "Saved",
+      at: Date.parse(save.savedAt),
+    });
+  }
+  return entries
+    .sort((one, other) => other.at - one.at)
+    .map(({ picture, crop, tag }) => ({ picture, crop, tag }));
+}

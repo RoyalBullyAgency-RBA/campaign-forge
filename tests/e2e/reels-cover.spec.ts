@@ -1,15 +1,25 @@
 // A reel's Cover step: its picture, one of the client's Profile photos or an image uploaded for
-// this reel, moved and zoomed inside the 9:16 frame, and kept by Looks good.
+// this reel, moved and zoomed inside the 9:16 frame, and kept by Looks good; how each app shows the
+// cover; and its History, from which an earlier picture is put back in use.
 import type { Page } from "@playwright/test";
 
 import { newClient } from "../clients";
-import { newPerson } from "../people";
+import { NO_HOOK } from "@/lib/hook-layer";
+
+import { newPerson, photosOf } from "../people";
 import { newObject } from "../reference-objects";
 import { leonardo } from "../fakes/leonardo.ts";
-import { generatedCosts, newReel, uploadedFor } from "../reels";
+import {
+  coverSavedBy,
+  generatedCosts,
+  generatedFor,
+  letteredFor,
+  newReel,
+  uploadedFor,
+} from "../reels";
 import { newTeammate, type Account } from "../team";
 import { ERIC, SARAH } from "../voices";
-import { scenes, pickFiles } from "./files";
+import { lettering, scenes, pickFiles } from "./files";
 import { expect, test } from "./fixtures";
 import { pageHeading, signIn } from "./steps";
 
@@ -25,7 +35,10 @@ function cover(page: Page) {
     frame: panel.getByRole("slider", { name: /in the cover\. Drag to move it/ }),
     zoom: panel.getByRole("slider", { name: "Zoom", exact: true }),
     looksGood: panel.getByRole("button", { name: /Looks good/ }),
-    history: picture.getByRole("radiogroup", { name: "Generated pictures" }),
+    history: picture.getByRole("radiogroup", { name: "Pictures this reel generated or saved" }),
+    save: panel.getByRole("button", { name: "Save", exact: true }),
+    shown: panel.getByRole("radiogroup", { name: "How it's shown" }),
+    inApp: panel.getByRole("radiogroup", { name: "Where in the app" }),
     unsaved: panel.getByText("Unsaved changes", { exact: true }),
     steps: page.getByRole("navigation", { name: "Steps" }),
     soFar: page.getByRole("figure", { name: "The cover, no video yet" }),
@@ -293,7 +306,9 @@ test("A teammate generates the cover picture from a prompt that mentions a perso
   leonardo.finishes();
   await expect(c.frame).toHaveAccessibleName(/^Picture v1 in the cover/);
   await expect(c.picture.getByRole("button", { name: "Generate again" })).toBeVisible();
-  await expect(c.history.getByRole("radio", { name: "Picture v1" })).toContainText("Generated");
+  await expect(c.history.getByRole("radio", { name: "Picture v1, Generated" })).toContainText(
+    "Generated",
+  );
   await expect(c.unsaved).toBeVisible();
   // Leonardo was asked once, on Nano Banana Pro at 768x1376, for Dale by his name, with his four
   // photos, each sent strongly.
@@ -371,4 +386,219 @@ test("A teammate whose picture Leonardo won't make is told why, and the cover st
     ["@Marisol waves from the porch.", 0],
   ]);
   expect(await generatedCosts(reel)).toEqual([]);
+});
+
+/** The hook's words, as the reel's Words saved them. */
+const HOOK_WORDS = "Free roof check this week.";
+
+/**
+ * Riverside Roofing with Dale and the company truck, each with photos, and a reel whose words were
+ * saved on Dec 5, then a picture generated for it, then its cover saved with Dale on the roof,
+ * zoomed in a little, and lettering on its hook. The reel's address.
+ */
+async function riversideWithACover(owner: Account): Promise<{ client: string; reel: string }> {
+  const client = await newClient(owner, "Riverside Roofing", {
+    businessName: "Riverside Roofing",
+    phone: "(555) 010-0144",
+  });
+  const dale = await newPerson(client, {
+    name: "Dale Whitaker",
+    title: "Owner",
+    voice: ERIC,
+    photos: scenes("dale-front.png", "dale-on-the-roof.png"),
+  });
+  await newObject(client, "Company truck", scenes("truck-side.png"));
+  const reel = await newReel(owner, client, {
+    at: new Date("2026-12-05T14:00:00Z"),
+    words: {
+      words: {
+        title: "Free roof check",
+        hook: HOOK_WORDS,
+        caption: "Free roof checks all week from Riverside Roofing. Comment ROOF and we'll DM you.",
+      },
+      savedAt: new Date("2026-12-05T15:00:00Z"),
+    },
+  });
+  const [truck] = scenes("truck-by-the-roof.png");
+  if (!truck) throw new Error("A scene was asked for.");
+  await generatedFor(reel, truck, new Date("2026-12-05T15:30:00Z"));
+  const [, onTheRoof] = await photosOf(dale);
+  if (!onTheRoof) throw new Error("Dale has two photos.");
+  const picture = { from: "profile" as const, file: onTheRoof };
+  const letters = await letteredFor(reel, lettering("hook.png", "FREE ROOF", "CHECK"), {
+    words: HOOK_WORDS,
+    look: "Big bold yellow letters",
+    picture,
+    at: new Date("2026-12-05T15:45:00Z"),
+  });
+  await coverSavedBy(
+    owner,
+    reel,
+    {
+      picture,
+      crop: { x: 50, y: 50, zoom: 1.2 },
+      hook: { ...NO_HOOK, generated: letters, look: "Big bold yellow letters" },
+    },
+    new Date("2026-12-05T16:00:00Z"),
+  );
+  return { client, reel };
+}
+
+/**
+ * Brings the cover's History to the middle of the screen, clear of the bar across the top, which a
+ * scroll only as far as it's needed can leave it under.
+ */
+const toHistory = (c: ReturnType<typeof cover>) =>
+  c.history.evaluate((element) => element.scrollIntoView({ block: "center" }));
+
+test("A teammate sees the cover as each app shows it, on the profile grid and playing", async ({
+  page,
+  shot,
+}) => {
+  const owner = await newTeammate("Stefan", "owner");
+  const { client, reel } = await riversideWithACover(owner);
+  await page.goto(`/clients/${client}/reels/${reel}?step=cover`);
+  await signIn(page, owner);
+  const c = cover(page);
+  await expect(c.heading).toHaveText("2. Cover");
+  const app = (name: string) => c.shown.getByRole("radio", { name, exact: true });
+  const where = (name: string) => c.inApp.getByRole("radio", { name, exact: true });
+  await expect(app("Edit")).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByText("Editing", { exact: true })).toBeVisible();
+  await expect(c.frame).toHaveAccessibleName(/^dale-on-the-roof\.png in the cover/);
+
+  await app("Facebook").click();
+  await expect(where("Reels tab")).toHaveAttribute("aria-checked", "true");
+  const facebook = page.getByRole("figure", { name: "Facebook reels tab with this cover" });
+  await expect(facebook).toContainText("Facebook's Reels tab shows the whole cover.");
+  await expect(facebook).toContainText("Riverside Roofing");
+  await expect(page.getByText("As seen in Facebook")).toBeVisible();
+  await expect(c.frame).toHaveCount(0);
+  await shot("facebook-reels-tab");
+
+  await where("Playing").click();
+  const playing = page.getByRole("figure", { name: "The cover, playing" });
+  await expect(
+    playing.getByRole("group", { name: "Facebook's buttons and caption" }),
+  ).toContainText("Free roof checks all week from Riverside Roofing.");
+  await shot("facebook-playing");
+
+  // Playing stays picked while switching apps.
+  await app("Instagram").click();
+  await expect(where("Playing")).toHaveAttribute("aria-checked", "true");
+  await expect(
+    playing.getByRole("group", { name: "Instagram's buttons and caption" }),
+  ).toContainText("riversideroofing");
+  await shot("instagram-playing");
+
+  await where("Profile grid").click();
+  await expect(
+    page.getByRole("figure", { name: "Instagram profile grid with this cover" }),
+  ).toContainText("Instagram's grid shows only the middle 3:4.");
+  await shot("instagram-profile-grid");
+
+  await app("TikTok").click();
+  await expect(
+    page.getByRole("figure", { name: "TikTok profile grid with this cover" }),
+  ).toContainText("TikTok's grid shows only the middle 3:4.");
+  await where("Playing").click();
+  await expect(playing.getByRole("group", { name: "TikTok's buttons and caption" })).toContainText(
+    "@riversideroofing",
+  );
+  await shot("tiktok-playing");
+
+  await app("YouTube").click();
+  await expect(playing.getByRole("group", { name: "YouTube's buttons and caption" })).toContainText(
+    "Subscribe",
+  );
+  await where("Shorts tab").click();
+  await expect(
+    page.getByRole("figure", { name: "YouTube shorts tab with this cover" }),
+  ).toContainText("YouTube's Shorts tab shows only the middle 2:3.");
+  await shot("youtube-shorts-tab");
+
+  // Looking at the cover in an app changes nothing about it.
+  await expect(c.unsaved).toBeHidden();
+  await app("Edit").click();
+  await expect(c.frame).toBeVisible();
+  await expect(c.zoom).toHaveValue("1.2");
+  await expect(c.inApp).toHaveCount(0);
+  await shot("back-to-editing");
+});
+
+test("A teammate puts an earlier cover from History back in use", async ({ page, shot }) => {
+  const owner = await newTeammate("Stefan", "owner");
+  const { client, reel } = await riversideWithACover(owner);
+  await page.goto(`/clients/${client}/reels/${reel}?step=cover`);
+  await signIn(page, owner);
+  const c = cover(page);
+  await expect(c.heading).toHaveText("2. Cover");
+  const dale = c.history.getByRole("radio", { name: /^dale-on-the-roof\.png/ });
+  const generated = c.history.getByRole("radio", { name: /^Picture v1/ });
+  // The picture the cover was saved with, and the one generated for it and never saved.
+  await expect(c.history.getByRole("radio")).toHaveCount(2);
+  await expect(dale).toContainText("Saved");
+  await expect(dale).toHaveAttribute("aria-checked", "true");
+  await expect(generated).toHaveAccessibleName("Picture v1, Generated");
+  await expect(generated).toHaveAttribute("aria-checked", "false");
+  await toHistory(c);
+  await shot("history-one-saved");
+
+  await c.photos.getByRole("radio", { name: "truck-side.png (Company truck)" }).click();
+  await expect(c.frame).toHaveAccessibleName(/^truck-side\.png in the cover/);
+  await expect(c.unsaved).toBeVisible();
+  // Picking without saving leaves no trace in History.
+  await expect(c.history.getByRole("radio")).toHaveCount(2);
+  await c.save.click();
+  await expect(c.unsaved).toBeHidden();
+  const truck = c.history.getByRole("radio", { name: /^truck-side\.png/ });
+  await expect(c.history.getByRole("radio")).toHaveCount(3);
+  await expect(truck).toContainText("Saved");
+  await expect(truck).toHaveAttribute("aria-checked", "true");
+  await expect(dale).toHaveAttribute("aria-checked", "false");
+  await toHistory(c);
+  await shot("truck-saved");
+
+  // One click puts Dale back, as he sat when he was saved.
+  await dale.click();
+  await expect(dale).toHaveAttribute("aria-checked", "true");
+  await expect(c.frame).toHaveAccessibleName(/^dale-on-the-roof\.png in the cover/);
+  await expect(c.zoom).toHaveValue("1.2");
+  await expect(
+    c.photos.getByRole("radio", { name: "dale-on-the-roof.png (Dale Whitaker)" }),
+  ).toHaveAttribute("aria-checked", "true");
+  await expect(c.unsaved).toBeVisible();
+  await toHistory(c);
+  await shot("earlier-cover-back");
+
+  await c.save.click();
+  await expect(c.unsaved).toBeHidden();
+  await expect(c.history.getByRole("radio")).toHaveCount(3);
+  await expect(dale).toHaveAttribute("aria-checked", "true");
+  await toHistory(c);
+  await shot("earlier-cover-saved");
+
+  // An earlier generated picture is put back the same way, and once saved it's both.
+  await generated.click();
+  await expect(c.frame).toHaveAccessibleName(/^Picture v1 in the cover/);
+  await expect(c.zoom).toHaveValue("1");
+  await c.save.click();
+  await expect(c.unsaved).toBeHidden();
+  await expect(generated).toHaveAccessibleName("Picture v1, Generated · saved");
+  await expect(generated).toHaveAttribute("aria-checked", "true");
+  await expect(c.history.getByRole("radio")).toHaveCount(3);
+  await toHistory(c);
+  await shot("generated-picture-saved");
+
+  // History belongs to this reel: another of the client's reels has none.
+  const other = await newReel(owner, client, {
+    at: new Date("2026-12-06T10:00:00Z"),
+    words: {
+      words: { title: "Gutters", hook: "Gutters ready?", caption: "Gutter checks this week." },
+      savedAt: new Date("2026-12-06T10:30:00Z"),
+    },
+  });
+  await page.goto(`/clients/${client}/reels/${other}?step=cover`);
+  await expect(c.heading).toHaveText("2. Cover");
+  await expect(c.history).toHaveCount(0);
 });

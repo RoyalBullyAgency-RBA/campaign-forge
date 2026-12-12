@@ -4,6 +4,7 @@ import { NO_HOOK } from "./hook-layer";
 
 import {
   coverDrafted,
+  coverHistory,
   coverMissing,
   currentStep,
   dragged,
@@ -164,5 +165,40 @@ describe("a cover's picture in its frame", () => {
   it("needs a picture before it can be saved, whether or not its hook has lettering", () => {
     expect(coverMissing(NO_COVER)).toBe("Needs a picture.");
     expect(coverMissing({ picture: PORCH, crop: NO_CROP, hook: NO_HOOK })).toBeNull();
+  });
+});
+
+describe("a cover's History", () => {
+  const v1 = { file: "reel/v1", madeAt: "2026-12-13T12:00:00Z" };
+  const v2 = { file: "reel/v2", madeAt: "2026-12-13T12:10:00Z" };
+  const dale: PictureRef = { from: "profile", file: "client/dale" };
+  const zoomedIn = { x: 40, y: 50, zoom: 1.4 };
+
+  it("holds every picture generated and every one saved, once each, the latest first", () => {
+    expect(
+      coverHistory(
+        [v1, v2],
+        [
+          { picture: dale, crop: zoomedIn, savedAt: "2026-12-13T12:20:00Z" },
+          {
+            picture: { from: "generated", file: "reel/v1" },
+            crop: NO_CROP,
+            savedAt: "2026-12-13T12:05:00Z",
+          },
+        ],
+      ),
+    ).toEqual([
+      { picture: dale, crop: zoomedIn, tag: "Saved" },
+      { picture: { from: "generated", file: "reel/v2" }, crop: NO_CROP, tag: "Generated" },
+      {
+        picture: { from: "generated", file: "reel/v1" },
+        crop: NO_CROP,
+        tag: "Generated · saved",
+      },
+    ]);
+  });
+
+  it("is empty until a picture is generated or the cover is saved", () => {
+    expect(coverHistory([], [])).toEqual([]);
   });
 });

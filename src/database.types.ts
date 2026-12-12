@@ -164,6 +164,36 @@ export type Database = {
           },
         ];
       };
+      reel_cover_saves: {
+        Row: {
+          crop: NonNullable<Json>;
+          picture: NonNullable<Json>;
+          reel_id: string;
+          saved_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          crop: NonNullable<Json>;
+          picture: NonNullable<Json>;
+          reel_id: string;
+          saved_at: string;
+        };
+        Update: {
+          crop?: NonNullable<Json>;
+          picture?: NonNullable<Json>;
+          reel_id?: string;
+          saved_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "reel_cover_saves_reel_id_fkey";
+            columns: ["reel_id"];
+            isOneToOne: false;
+            referencedRelation: "reels";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       reel_files: {
         Row: {
           file: string;

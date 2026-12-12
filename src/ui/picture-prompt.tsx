@@ -1,8 +1,8 @@
 // A cover picture generated from a prompt: the image model, the prompt with @ mentions of the
 // client's people and objects, the reference photos a mention sends, which can be left out or added
-// to, Generate, and the pictures generated for the reel so far. A mention is one only once it's
+// to, and Generate; the pictures generated for the reel are in the cover's History. A mention is one only once it's
 // picked from the list: a half-typed @name stays plain text and sends no photos.
-import { Check, ImageIcon, Plus, Users } from "lucide-react";
+import { Check, Plus, Users } from "lucide-react";
 import {
   useEffect,
   useId,
@@ -37,7 +37,6 @@ import {
   type Mention,
   type PromptPart,
 } from "@/lib/prompts";
-import { samePicture, type PictureRef } from "@/lib/reels";
 import { cn } from "@/lib/utils";
 import { ActionButton } from "@/ui/action";
 import { HELP } from "@/ui/page";
@@ -373,73 +372,6 @@ function ReferencePhotos({
   );
 }
 
-/**
- * The pictures generated for the reel, the first made first, each tagged Generated: a click puts
- * one in the cover.
- */
-function Generated({
-  pictures,
-  picked,
-  onPick,
-  disabled,
-}: {
-  pictures: Picture[];
-  picked: PictureRef | null;
-  onPick: (picture: Picture) => void;
-  disabled: boolean;
-}) {
-  if (pictures.length === 0) return null;
-  return (
-    <section aria-label="History" className="space-y-2">
-      <h4 className="text-sm font-medium">History</h4>
-      <div
-        role="radiogroup"
-        aria-label="Generated pictures"
-        className="flex flex-wrap gap-2 rounded-md border p-2"
-      >
-        {pictures.map((picture) => {
-          const on = samePicture(picture.ref, picked);
-          return (
-            <ActionButton
-              key={picture.ref.file}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              aria-label={picture.name}
-              disabled={disabled}
-              onClick={() => onPick(picture)}
-              className={cn(
-                "relative w-24 overflow-hidden rounded-md border text-left outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default",
-                on ? "border-foreground ring-1 ring-foreground" : "hover:border-foreground/40",
-              )}
-            >
-              <span className="relative flex aspect-[9/16] max-h-28 w-full items-center justify-center overflow-hidden bg-muted">
-                <ImageIcon className="h-5 w-5 text-muted-foreground" aria-hidden />
-                <img
-                  src={picture.url}
-                  alt=""
-                  className="absolute inset-0 h-full w-full object-cover"
-                />
-                <span className="absolute left-1 top-1 rounded bg-background/85 px-1 text-[0.625rem] font-semibold uppercase tracking-wide text-foreground">
-                  Generated
-                </span>
-                {on && (
-                  <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-foreground text-background">
-                    <Check className="h-2.5 w-2.5" strokeWidth={3} aria-hidden />
-                  </span>
-                )}
-              </span>
-              <span className="block truncate px-1.5 py-1 text-[0.6875rem] text-muted-foreground">
-                {picture.name}
-              </span>
-            </ActionButton>
-          );
-        })}
-      </div>
-    </section>
-  );
-}
-
 /** How the reference photos start: as the last picture was made, or none. */
 function startingPhotos(holders: Holder[], last: Made | null) {
   if (!last) return { added: [], leftOut: [] };
@@ -465,20 +397,16 @@ export function GeneratePicture({
   photos,
   generated,
   last,
-  picked,
-  onPick,
   generate,
   disabled,
 }: {
   holders: Holder[];
   /** Every Profile photo. */
   photos: Picture[];
-  /** The pictures generated for the reel, the first made first. */
-  generated: Picture[];
+  /** How many pictures were generated for the reel. */
+  generated: number;
   /** How the last picture was made, or null before any is. */
   last: Made | null;
-  picked: PictureRef | null;
-  onPick: (picture: Picture) => void;
   /** Generates a picture and puts it in the cover. */
   generate: (ask: PictureAsk) => Promise<void>;
   disabled: boolean;
@@ -569,13 +497,8 @@ export function GeneratePicture({
         disabled={disabled || busy || written === ""}
         onClick={() => run({ model, prompt, references: references.sent })}
       >
-        {busy && !disabled
-          ? "Making the picture…"
-          : generated.length > 0
-            ? "Generate again"
-            : "Generate"}
+        {busy && !disabled ? "Making the picture…" : generated > 0 ? "Generate again" : "Generate"}
       </Button>
-      <Generated pictures={generated} picked={picked} onPick={onPick} disabled={disabled} />
     </div>
   );
 }

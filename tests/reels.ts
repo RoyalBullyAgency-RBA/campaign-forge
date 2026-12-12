@@ -191,3 +191,33 @@ export async function generatedCosts(reel: string): Promise<number[]> {
   if (read.error) throw new Error(read.error.message);
   return read.data.map((row) => row.cost_dollars);
 }
+
+/**
+ * A picture generated for this reel at this time from a prompt that mentions no one, kept in the
+ * reels bucket under the reel and listed as its file and as one of its pictures, as the Cover
+ * step's Generate keeps one. Where it's kept.
+ */
+export async function generatedFor(reel: string, image: Photo, at: Date): Promise<string> {
+  const db = admin();
+  const file = `${reel}/${randomUUID()}`;
+  const listed = await db
+    .from("reel_files")
+    .insert({ file, reel_id: reel, kept_at: at.toISOString() });
+  if (listed.error) throw new Error(listed.error.message);
+  const kept = await db.storage
+    .from("reels")
+    .upload(file, image.buffer, { contentType: image.mimeType });
+  if (kept.error) throw new Error(kept.error.message);
+  const picture = await db.from("reel_pictures").insert({
+    file,
+    reel_id: reel,
+    prompt: [{ text: "A white pickup truck parked by a roof, late afternoon light." }],
+    model: "nano-banana-pro",
+    reference_photos: [],
+    generation: "1f1ef3f8-407a-6e30-8acb-5a948176c38a",
+    cost_dollars: 0.2093,
+    made_at: at.toISOString(),
+  });
+  if (picture.error) throw new Error(picture.error.message);
+  return file;
+}

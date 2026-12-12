@@ -66,3 +66,17 @@ export async function newPerson(client: string, person: NewPerson): Promise<stri
   if (error) throw new Error(error.message);
   return data.id;
 }
+
+/** Where this person's photos are kept, as their Profile orders them. */
+export async function photosOf(person: string): Promise<string[]> {
+  const { data, error } = await admin().from("people").select("photos").eq("id", person).single();
+  if (error) throw new Error(error.message);
+  const photos: unknown = data.photos;
+  if (!Array.isArray(photos)) throw new Error("A person's photos are a list.");
+  return photos.map((photo: unknown) => {
+    if (typeof photo !== "object" || photo === null || !("file" in photo)) {
+      throw new Error("Each photo names its file.");
+    }
+    return String(photo.file);
+  });
+}

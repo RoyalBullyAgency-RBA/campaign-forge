@@ -29,6 +29,7 @@ import {
   ZOOM,
   zoomed,
   type Crop,
+  type HistoryEntry,
   type PictureRef,
 } from "@/lib/reels";
 import { cn } from "@/lib/utils";
@@ -185,6 +186,87 @@ export function PicturePicker({
             })}
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The cover's History: every picture generated for the reel and every picture its cover was saved
+ * with, each tagged Generated, Saved, or Generated · saved, the one in use ticked. One click puts
+ * a picture back in use, as it sat when it was last saved. Nothing until there's one; a picture no
+ * longer on the Profile isn't shown, as it can't be used.
+ */
+export function CoverHistory({
+  entries,
+  pictures,
+  picked,
+  onUse,
+  disabled,
+}: {
+  entries: HistoryEntry[];
+  /** Every picture the cover can use. */
+  pictures: Picture[];
+  picked: PictureRef | null;
+  onUse: (entry: HistoryEntry) => void;
+  disabled: boolean;
+}) {
+  const shown = entries.flatMap((entry) => {
+    const picture = pictures.find((one) => samePicture(one.ref, entry.picture));
+    return picture ? [{ entry, picture }] : [];
+  });
+  if (shown.length === 0) return null;
+  return (
+    <div className="space-y-1.5">
+      <h4 className="text-xs font-medium text-muted-foreground">History</h4>
+      <div className="max-h-[13.5rem] overflow-y-auto rounded-md border bg-background/40 p-2">
+        <div
+          role="radiogroup"
+          aria-label="Pictures this reel generated or saved"
+          className="grid grid-cols-[repeat(auto-fill,minmax(5.25rem,1fr))] gap-2"
+        >
+          {shown.map(({ entry, picture }) => {
+            const on = samePicture(picture.ref, picked);
+            // A generated picture's own name says it was generated.
+            const title = picture.ref.from === "generated" ? picture.name : pictureTitle(picture);
+            return (
+              <ActionButton
+                key={`${picture.ref.from}:${picture.ref.file}`}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                aria-label={`${title}, ${entry.tag}`}
+                title={title}
+                disabled={disabled}
+                onClick={() => onUse(entry)}
+                className={cn(
+                  "min-w-0 overflow-hidden rounded-md border text-left outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default",
+                  on ? "border-foreground ring-1 ring-foreground" : "hover:border-foreground/40",
+                )}
+              >
+                <span className="relative flex aspect-square items-center justify-center overflow-hidden bg-muted">
+                  <ImageIcon className="h-5 w-5 text-muted-foreground" aria-hidden />
+                  <img
+                    src={picture.url}
+                    alt=""
+                    className="absolute inset-0 h-full w-full object-cover"
+                  />
+                  <span className="absolute bottom-1 left-1 max-w-[calc(100%-0.5rem)] rounded bg-black/75 px-1 py-px text-[0.5625rem] font-medium uppercase leading-tight text-white">
+                    {entry.tag}
+                  </span>
+                  {on && (
+                    <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-foreground text-background">
+                      <Check className="h-3 w-3" strokeWidth={3} aria-hidden />
+                    </span>
+                  )}
+                </span>
+                <span className="block truncate px-1.5 py-1 text-[0.6875rem] text-muted-foreground">
+                  {picture.ref.from === "generated" ? picture.name : picture.owner}
+                </span>
+              </ActionButton>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

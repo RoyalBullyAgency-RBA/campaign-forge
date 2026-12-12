@@ -31,6 +31,7 @@ import {
   whereItIs,
   WORDS,
   type Cover,
+  type CoverSave,
   type PictureRef,
   type SavedSteps,
   type StepKey,
@@ -75,6 +76,8 @@ export type Made = {
   model: ImageModel;
   /** The Profile photos sent as references, by file. */
   references: string[];
+  /** When it was made. */
+  madeAt: string;
 };
 
 /**
@@ -106,6 +109,8 @@ export type ReelPage = {
   made: Made[];
   /** The lettering made for the reel's hook, the first made first. */
   hooks: HookLettering[];
+  /** Each picture its cover was saved with, once each, as it sat when last saved with it. */
+  saves: CoverSave[];
   reel: {
     id: string;
     editedAt: string;
@@ -117,6 +122,29 @@ export type ReelPage = {
     cover: Cover | null;
   };
 };
+
+/** A held picture and crop, as the database keeps a cover's History. */
+const HELD_SAVE = z.object({
+  picture: COVER.shape.picture,
+  crop: COVER.shape.crop,
+  saved_at: z.string(),
+});
+
+/** Each picture this reel's cover was saved with, the last saved first. */
+async function savesOf(db: Db, reel: string): Promise<CoverSave[]> {
+  const rows = await everyRow(() =>
+    db
+      .from("reel_cover_saves")
+      .select("picture, crop, saved_at", { count: "exact" })
+      .eq("reel_id", reel)
+      .order("saved_at", { ascending: false })
+      .order("picture"),
+  );
+  return rows.map((row) => {
+    const held = HELD_SAVE.parse(row);
+    return { picture: held.picture, crop: held.crop, savedAt: held.saved_at };
+  });
+}
 
 /** A step's row, as a reel is read with its steps. */
 type StepRow = {
@@ -233,6 +261,7 @@ const HELD_MADE = z.object({
   prompt: z.array(z.unknown()).transform((parts) => PROMPT.parse(parts)),
   model: IMAGE_MODEL,
   reference_photos: z.array(z.string()),
+  made_at: z.string(),
 });
 
 /** The pictures generated for this reel, the first made first. */
@@ -240,7 +269,7 @@ async function madeFor(db: Db, reel: string): Promise<Made[]> {
   const rows = await everyRow(() =>
     db
       .from("reel_pictures")
-      .select("file, prompt, model, reference_photos", { count: "exact" })
+      .select("file, prompt, model, reference_photos, made_at", { count: "exact" })
       .eq("reel_id", reel)
       .order("made_at")
       .order("file"),
@@ -252,6 +281,7 @@ async function madeFor(db: Db, reel: string): Promise<Made[]> {
       prompt: held.prompt,
       model: held.model,
       references: held.reference_photos,
+      madeAt: held.made_at,
     };
   });
 }
@@ -381,11 +411,12 @@ export const reelPage = createServerFn({ method: "GET" })
       savedAt: steps[step].saved_at,
       savedBy: steps[step].saved_by_name,
     });
-    const [usable, holders, made, hookRows] = await Promise.all([
+    const [usable, holders, made, hookRows, saves] = await Promise.all([
       usablePictures(person.db, data.client, row.id),
       holdersOf(person.db, data.client),
       madeFor(person.db, row.id),
       hooksFor(person.db, row.id),
+      savesOf(person.db, row.id),
     ]);
     const [pictures, hooks] = await Promise.all([
       withLinks(person.db, usable),
@@ -397,6 +428,7 @@ export const reelPage = createServerFn({ method: "GET" })
       holders: holders.map(({ kind, id, name, photos }) => ({ kind, id, name, photos })),
       made,
       hooks,
+      saves,
       reel: {
         id: row.id,
         editedAt: row.edited_at,

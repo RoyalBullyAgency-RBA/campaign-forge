@@ -44,6 +44,7 @@ import { APP_NAME } from "@/lib/app-name";
 import { letteringOf, type Hook } from "@/lib/hook-layer";
 import {
   coverDrafted,
+  coverHistory,
   coverMissing,
   NO_COVER,
   NO_CROP,
@@ -61,6 +62,7 @@ import {
   wordsMissing,
   WORDS_LENGTH,
   type Cover,
+  type HistoryEntry,
   type SavedSteps,
   type StepKey,
   type StepView,
@@ -73,7 +75,8 @@ import { cn } from "@/lib/utils";
 import { useTimeZone } from "@/ui/me-context";
 import { HELP } from "@/ui/page";
 import { GeneratePicture, type PictureAsk } from "@/ui/picture-prompt";
-import { CropFrame, CroppedImage, PicturePicker } from "@/ui/reel-cover";
+import { AppPicker, OnThePage, Playing, type App, type Seen } from "@/ui/reel-apps";
+import { CoverHistory, CropFrame, CroppedImage, PicturePicker } from "@/ui/reel-cover";
 import { HookLayer, HookPanel } from "@/ui/reel-hook";
 
 // One reel, made in five steps down the left: Words, Cover, Video, Overlay and Finish. A step
@@ -460,6 +463,9 @@ function Editor({
               pictures={pictures}
               holders={loaded.holders}
               made={made}
+              history={coverHistory(made, loaded.saves)}
+              account={client.name}
+              caption={savedWords.caption}
               words={savedWords.hook}
               lettering={lettering}
               drafted={coverIsDraft}
@@ -930,6 +936,9 @@ function CoverStep({
   pictures,
   holders,
   made,
+  history,
+  account,
+  caption,
   words,
   lettering,
   drafted,
@@ -953,6 +962,12 @@ function CoverStep({
   holders: Holder[];
   /** The pictures generated for the reel, the first made first. */
   made: Made[];
+  /** The cover's History: every picture generated for it, and every one it was saved with. */
+  history: HistoryEntry[];
+  /** The account the reel is posted from, as the apps name it. */
+  account: string;
+  /** The post caption, as Words saved it. */
+  caption: string;
   /** The hook's words, as Words saved them. */
   words: string;
   /** Every lettering made for the reel's hook, the first made first. */
@@ -979,12 +994,9 @@ function CoverStep({
   const [source, setSource] = useState<"use" | "generate">(
     cover.picture?.from === "generated" ? "generate" : "use",
   );
-  const generated = made.flatMap((one) => {
-    const found = pictures.find((each) =>
-      samePicture(each.ref, { from: "generated", file: one.file }),
-    );
-    return found ? [found] : [];
-  });
+  // How the cover is shown: Edit, or as one of the apps shows it, on its page or playing.
+  const [app, setApp] = useState<App | null>(null);
+  const [seen, setSeen] = useState<Seen>("page");
   // A newly picked picture starts centred and filling the frame; the one in it stays as it is.
   const pick = (one: Picture) => {
     if (!samePicture(one.ref, cover.picture)) {
@@ -993,6 +1005,13 @@ function CoverStep({
   };
   const hookUrl = letteringUrl(cover.hook, lettering);
   const setHook = (hook: Hook) => onChange({ ...cover, hook });
+  // The cover as people see it: the picture as it sits, and the hook on it.
+  const art = picture && (
+    <>
+      <CroppedImage src={picture.url} crop={cover.crop} />
+      <HookLayer hook={cover.hook} url={hookUrl} />
+    </>
+  );
   return (
     <StepFrame
       step="cover"
@@ -1012,7 +1031,13 @@ function CoverStep({
       {refused}
       <div className="grid gap-6 md:grid-cols-[minmax(12rem,16rem)_minmax(0,1fr)]">
         <div className="mx-auto w-full max-w-[16rem] space-y-2 md:sticky md:top-[6rem] md:self-start">
-          {picture ? (
+          {picture && app ? (
+            seen === "page" ? (
+              <OnThePage app={app} name={account} cover={art} />
+            ) : (
+              <Playing app={app} name={account} caption={caption} cover={art} />
+            )
+          ) : picture ? (
             <CropFrame
               // A newly picked picture starts from its own crop.
               key={`${picture.ref.from}:${picture.ref.file}`}
@@ -1034,6 +1059,9 @@ function CoverStep({
                 ? "No picture yet. It shows here, 9:16, once it's made."
                 : "Pick an image. Then drag and zoom it to fit."}
             </div>
+          )}
+          {picture && (
+            <AppPicker app={app} seen={seen} onApp={setApp} onSeen={setSeen} disabled={!ready} />
           )}
           <p className={cn(HELP, "text-center")}>
             What people see on the profile and tap. Clip 1 starts from the picture; the hook
@@ -1084,14 +1112,19 @@ function CoverStep({
               <GeneratePicture
                 holders={holders}
                 photos={pictures.filter((one) => one.ref.from === "profile")}
-                generated={generated}
+                generated={made.length}
                 last={made[made.length - 1] ?? null}
-                picked={cover.picture}
-                onPick={pick}
                 generate={generate}
                 disabled={!ready}
               />
             </div>
+            <CoverHistory
+              entries={history}
+              pictures={pictures}
+              picked={cover.picture}
+              onUse={(entry) => onChange({ ...cover, picture: entry.picture, crop: entry.crop })}
+              disabled={!ready}
+            />
           </section>
           <HookPanel
             hook={cover.hook}
